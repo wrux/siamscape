@@ -27,6 +27,8 @@ pub enum Choice {
     Rally(Vec2),
     Follow(Option<u64>),
     Compare(u64),
+    Message(u64, String),
+    PrivateChat(bool),
     Greet(u64),
     Xp(crate::protocol::XpHud),
     ResetSessionXp,
@@ -125,7 +127,7 @@ pub(crate) fn hit_distance(ray: &Ray3d, transform: &GlobalTransform, size: Vec3)
 }
 
 pub fn point(
-    (guide, market, talk, mut selection, mut tracking, chart, mut gains): (
+    (guide, market, talk, mut selection, mut tracking, chart, mut gains, mut chat, private_tab): (
         Res<crate::ui::guide::Guide>,
         Res<crate::ui::market::Market>,
         Res<crate::ui::dialogue::Conversation>,
@@ -133,6 +135,8 @@ pub fn point(
         ResMut<crate::ui::Tracking>,
         Res<wayfinding::ChartState>,
         ResMut<crate::ui::gains::Tracking>,
+        ResMut<crate::chat::Chat>,
+        Single<&RelativeCursorPosition, With<crate::chat::PrivateTab>>,
     ),
     mut commands: Commands,
     buttons: Res<ButtonInput<MouseButton>>,
@@ -323,6 +327,8 @@ pub fn point(
                 continue;
             }
             match choice {
+                Choice::Message(id, name) => chat.message(*id, name.clone()),
+                Choice::PrivateChat(enabled) => network.private_chat(*enabled),
                 Choice::Compare(id) => {
                     feedback.mark(menu.origin, Intent::Use);
                     network.compare(*id);
@@ -441,6 +447,33 @@ pub fn point(
             selection.0 = None;
             target.set(Some(pose.translation()));
             pending.0 = Some(action.clone());
+            menu.consumed = true;
+        }
+        return;
+    }
+    if private_tab.cursor_over() && network.connected {
+        feedback.interactive = true;
+        feedback.hint = Some("Private messages  /  Right-click for privacy".into());
+        if right {
+            let off = session.state.private_chat_off;
+            menu.open(
+                &mut commands,
+                window.size() / scale.0,
+                pointer / scale.0,
+                "Private messages",
+                vec![
+                    (
+                        (if off {
+                            "Turn private chat on"
+                        } else {
+                            "Turn private chat off"
+                        })
+                        .into(),
+                        Choice::PrivateChat(off),
+                    ),
+                    ("Cancel".into(), Choice::Cancel),
+                ],
+            );
             menu.consumed = true;
         }
         return;
@@ -682,6 +715,9 @@ pub fn point(
     if let Some((_, id, name)) = other {
         if hit.is_none() {
             title = name;
+        }
+        if !session.state.private_chat_off {
+            choices.push((format!("Message {name}"), Choice::Message(id, name.into())));
         }
         choices.push((format!("Wai to {name}"), Choice::Greet(id)));
         let short_name: String = name.chars().take(11).collect();

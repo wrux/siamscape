@@ -10,7 +10,7 @@ use bevy::{
     prelude::*,
     ui::RelativeCursorPosition,
 };
-use history::{Channel, History};
+use history::{Channel, Draft, History, Peer};
 use std::collections::HashMap;
 
 pub fn install(app: &mut App) {
@@ -25,7 +25,8 @@ pub struct Chat {
     history: History,
     bubbles: HashMap<u64, Entity>,
 
-    draft: Option<String>,
+    draft: Option<Draft>,
+    reply: Option<Peer>,
     next_send: f64,
 }
 
@@ -41,18 +42,67 @@ impl Chat {
         self.history
             .push(Channel::Game, "Welcome to Siamscape.".into());
     }
-    fn begin(&mut self) {
-        let channel = if self.history.filter == Channel::Game {
-            Channel::Nearby
-        } else {
-            self.history.filter
-        };
-        self.history.show(channel);
-        self.draft.get_or_insert_with(String::new);
+    pub fn message(&mut self, id: u64, name: String) {
+        self.history.show(Channel::Private);
+        let peer = Peer { id, name };
+        self.reply = Some(peer.clone());
+        self.draft = Some(Draft {
+            to: Some(peer),
+            text: String::new(),
+        });
     }
-    pub fn receive(&mut self, commands: &mut Commands, owner: u64, name: &str, text: &str) {
-        self.history
-            .push(Channel::Nearby, format!("{name}  >  {text}"));
+    pub fn whisper(&mut self, id: u64, name: String, outgoing: bool, text: String) {
+        let peer = Peer { id, name };
+        let direction = if outgoing { "To" } else { "From" };
+        self.history.append(
+            Channel::Private,
+            format!("{direction} {}  >  {text}", peer.name),
+            Some(peer.clone()),
+            outgoing,
+        );
+        self.reply = Some(peer);
+    }
+    pub fn unavailable(&mut self, id: u64) {
+        if self.reply.as_ref().is_some_and(|p| p.id == id) {
+            self.reply = None;
+        }
+        self.history.push(
+            Channel::Private,
+            "Private message not sent. That player is unavailable.".into(),
+        );
+    }
+    fn begin(&mut self, private: bool) {
+        if self.draft.is_some() {
+            return;
+        }
+        if private || self.history.filter == Channel::Private {
+            self.history.show(Channel::Private);
+            if let Some(peer) = self.reply.clone() {
+                self.message(peer.id, peer.name);
+            }
+        } else {
+            self.history.show(if self.history.filter == Channel::Game {
+                Channel::Nearby
+            } else {
+                self.history.filter
+            });
+            self.draft = Some(Draft::default());
+        }
+    }
+    pub fn receive(
+        &mut self,
+        commands: &mut Commands,
+        owner: u64,
+        name: &str,
+        text: &str,
+        outgoing: bool,
+    ) {
+        self.history.append(
+            Channel::Nearby,
+            format!("{name}  >  {text}"),
+            None,
+            outgoing,
+        );
         let bubble = commands
             .spawn((
                 Speech {
@@ -103,17 +153,17 @@ fn compose(
         match event.key_code {
             KeyCode::Enter | KeyCode::NumpadEnter if !event.repeat => {
                 consumed = true;
-                if let Some(text) = chat.draft.take() {
-                    if !text.trim().is_empty() {
+                if let Some(draft) = chat.draft.take() {
+                    if !draft.text.trim().is_empty() {
                         if time.elapsed_secs_f64() < chat.next_send {
-                            chat.draft = Some(text);
+                            chat.draft = Some(draft);
                         } else {
-                            network.say(text);
+                            network.say(draft.to.map(|peer| peer.id), draft.text);
                             chat.next_send = time.elapsed_secs_f64() + CHAT_DELAY_MS as f64 / 1000.;
                         }
                     }
                 } else {
-                    chat.begin();
+                    chat.begin(keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]));
                 }
             }
             KeyCode::Escape if chat.draft.is_some() => {
@@ -121,15 +171,17 @@ fn compose(
             }
             KeyCode::Backspace => {
                 if let Some(draft) = &mut chat.draft {
-                    draft.pop();
+                    draft.text.pop();
                 }
             }
             _ => {
                 if let Some(draft) = &mut chat.draft
                     && let Some(text) = &event.text
                 {
-                    let room = CHAT_LIMIT.saturating_sub(draft.chars().count());
-                    draft.extend(text.chars().filter(|c| !c.is_control()).take(room));
+                    let room = CHAT_LIMIT.saturating_sub(draft.text.chars().count());
+                    draft
+                        .text
+                        .extend(text.chars().filter(|c| !c.is_control()).take(room));
                 }
             }
         }
@@ -149,7 +201,7 @@ enum Part {
 #[derive(Component)]
 pub struct LogPanel;
 #[derive(Component)]
-struct Line(usize);
+struct Line(usize, Option<Peer>);
 #[derive(Component)]
 struct Input;
 #[derive(Component)]
@@ -157,7 +209,9 @@ struct Track;
 #[derive(Component)]
 struct Thumb;
 #[derive(Component)]
-struct NearbyCaption;
+struct Caption(Channel);
+#[derive(Component)]
+pub(crate) struct PrivateTab;
 const INK: Color = Color::srgb(0.17, 0.094, 0.065);
 const TEAL: Color = Color::srgb(0.015, 0.26, 0.28);
 const ROWS: usize = 5;
@@ -184,9 +238,29 @@ fn tab(assets: &AssetServer, part: Part, title: &str, width: f32) -> impl Bundle
         )],
     )
 }
+fn channel_tab(assets: &AssetServer, channel: Channel) -> impl Bundle {
+    (
+        Part::Filter(channel),
+        RelativeCursorPosition::default(),
+        Node {
+            width: px(99),
+            height: px(32),
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::Center,
+            ..default()
+        },
+        ImageNode::new(assets.load("ui/hud-tab.png"))
+            .with_mode(bevy::ui::widget::NodeImageMode::Stretch),
+        children![(
+            Caption(channel),
+            crate::ui::lettering(assets, "", 16., crate::ui::CREAM, true)
+        )],
+    )
+}
 fn line(assets: &AssetServer, index: usize) -> impl Bundle {
     (
-        Line(index),
+        Line(index, None),
+        RelativeCursorPosition::default(),
         Node {
             width: percent(100),
             flex_shrink: 0.,
@@ -276,32 +350,13 @@ pub fn panel(assets: &AssetServer) -> impl Bundle {
                     ..default()
                 },
                 children![
-                    tab(assets, Part::Filter(Channel::All), "All", 76.),
-                    tab(assets, Part::Filter(Channel::Game), "Game", 87.),
-                    (
-                        Part::Filter(Channel::Nearby),
-                        RelativeCursorPosition::default(),
-                        Node {
-                            width: px(107),
-                            height: px(32),
-                            align_items: AlignItems::Center,
-                            justify_content: JustifyContent::Center,
-                            ..default()
-                        },
-                        ImageNode::new(assets.load("ui/hud-tab.png"))
-                            .with_mode(bevy::ui::widget::NodeImageMode::Stretch),
-                        children![(
-                            NearbyCaption,
-                            crate::ui::lettering(assets, "Nearby", 16., crate::ui::CREAM, true)
-                        )]
-                    ),
-                    Node {
-                        width: px(10),
-                        ..default()
-                    },
-                    tab(assets, Part::Gesture(Emote::Wai), "Wai", 70.),
-                    tab(assets, Part::Gesture(Emote::Wave), "Wave", 77.),
-                    tab(assets, Part::Gesture(Emote::Cheer), "Cheer", 77.)
+                    tab(assets, Part::Filter(Channel::All), "All", 52.),
+                    tab(assets, Part::Filter(Channel::Game), "Game", 64.),
+                    channel_tab(assets, Channel::Nearby),
+                    (PrivateTab, channel_tab(assets, Channel::Private)),
+                    tab(assets, Part::Gesture(Emote::Wai), "Wai", 56.),
+                    tab(assets, Part::Gesture(Emote::Wave), "Wave", 65.),
+                    tab(assets, Part::Gesture(Emote::Cheer), "Cheer", 69.)
                 ]
             )
         ],
@@ -309,6 +364,9 @@ pub fn panel(assets: &AssetServer) -> impl Bundle {
 }
 
 fn ink(channel: Channel, text: &str) -> Color {
+    if channel == Channel::Private {
+        return Color::srgb(0.43, 0.09, 0.43);
+    }
     if channel == Channel::Nearby {
         return Color::srgb(0.065, 0.19, 0.53);
     }
@@ -336,20 +394,25 @@ fn update_panel(
     mut thumb: Single<&mut Node, With<Thumb>>,
     trim: Res<crate::ui::Trim>,
     mut tabs: Query<(&Part, &RelativeCursorPosition, &mut ImageNode)>,
-    mut lines: Query<(&Line, &mut Text, &mut TextColor)>,
-    (entry, mut nearby): (
+    mut lines: Query<(
+        &mut Line,
+        &RelativeCursorPosition,
+        &mut Text,
+        &mut TextColor,
+    )>,
+    (entry, mut captions): (
         Single<
             (&RelativeCursorPosition, &mut Text, &mut BackgroundColor),
             (With<Input>, Without<Line>),
         >,
-        Single<&mut Text, (With<NearbyCaption>, Without<Line>, Without<Input>)>,
+        Query<(&Caption, &mut Text), (Without<Line>, Without<Input>)>,
     ),
 ) {
     chat.history.sync(&session.state.journal);
     let (cursor, mut input, mut bg) = entry.into_inner();
     let click = buttons.just_pressed(MouseButton::Left) && !menu.consumed;
     if click && cursor.cursor_over() && network.connected {
-        chat.begin();
+        chat.begin(false);
     }
     for (part, cursor, _) in &tabs {
         let over = cursor.cursor_over();
@@ -367,7 +430,6 @@ fn update_panel(
                 }
                 Part::Filter(filter) => {
                     chat.history.show(*filter);
-                    chat.draft = None;
                 }
             }
         }
@@ -383,6 +445,22 @@ fn update_panel(
         };
         trim.paint(&mut art, active, over);
     }
+    if session.state.private_chat_off {
+        chat.reply = None;
+        if chat.draft.as_ref().is_some_and(|draft| draft.to.is_some()) {
+            chat.draft = None;
+        }
+    } else if click && chat.draft.is_none() && network.connected {
+        for (line, cursor, _, _) in &lines {
+            if cursor.cursor_over()
+                && let Some(peer) = &line.1
+            {
+                chat.message(peer.id, peer.name.clone());
+                break;
+            }
+        }
+    }
+    let drafting = chat.draft.is_some();
     let h = &mut chat.history;
     let max_offset = h.visible().count().saturating_sub(1);
     h.offset = h.offset.min(max_offset);
@@ -406,21 +484,49 @@ fn update_panel(
     if thumb.top != top {
         thumb.top = top;
     }
-    let caption = if h.unread > 0 {
-        format!("Nearby ({})", h.unread.min(99))
-    } else {
-        "Nearby".into()
-    };
-    if nearby.0 != caption {
-        nearby.0 = caption;
+    for (channel, mut caption) in &mut captions {
+        let (name, unread) = if channel.0 == Channel::Private {
+            (
+                if session.state.private_chat_off {
+                    "Private off"
+                } else {
+                    "Private"
+                },
+                h.private_unread,
+            )
+        } else {
+            ("Nearby", h.unread)
+        };
+        let value = if unread > 0 {
+            format!("{name} ({})", unread.min(99))
+        } else {
+            name.into()
+        };
+        if caption.0 != value {
+            caption.0 = value;
+        }
     }
     let shown: [Option<_>; ROWS] = {
         let mut messages = h.visible().rev().skip(h.offset);
         std::array::from_fn(|_| messages.next())
     };
-    for (idx, mut text, mut color) in &mut lines {
+    for (mut idx, _, mut text, mut color) in &mut lines {
+        let peer = shown[ROWS - 1 - idx.0].and_then(|(_, _, p)| p.as_ref());
+        if idx.1.as_ref() != peer {
+            idx.1 = peer.cloned();
+        }
         let (channel, body) = match shown[ROWS - 1 - idx.0] {
-            Some((c, s)) => (*c, s.as_str()),
+            Some((c, s, _)) => (*c, s.as_str()),
+            None if idx.0 == ROWS - 1 && h.filter == Channel::Private => (
+                Channel::Private,
+                if session.state.private_chat_off {
+                    "Private messages are off."
+                } else if drafting {
+                    "Press Enter to send or Escape to cancel."
+                } else {
+                    "Right-click a nearby player and choose Message."
+                },
+            ),
             None if idx.0 == ROWS - 1 && h.filter == Channel::Nearby => (
                 Channel::Nearby,
                 "No messages yet. Press Enter to talk to nearby players.",
@@ -446,16 +552,38 @@ fn update_panel(
     } else if !network.connected {
         "Nearby chat is available when connected.".into()
     } else if let Some(draft) = &chat.draft {
-        let tail = draft
-            .chars()
-            .skip(draft.chars().count().saturating_sub(31))
-            .collect::<String>();
-        let prompt = if time.elapsed_secs_f64() < chat.next_send {
-            "Wait"
+        let prefix = if let Some(peer) = &draft.to {
+            format!("To {}", peer.name)
         } else {
-            "Say"
+            "Nearby".into()
         };
-        format!("{prompt}  >  {tail}|")
+        let wait = if time.elapsed_secs_f64() < chat.next_send {
+            "Wait · "
+        } else {
+            ""
+        };
+        let room = 38usize
+            .saturating_sub(prefix.chars().count() + wait.chars().count())
+            .max(6);
+        let tail = draft
+            .text
+            .chars()
+            .skip(draft.text.chars().count().saturating_sub(room))
+            .collect::<String>();
+        format!("{wait}{prefix}  >  {tail}|")
+    } else if chat.history.filter == Channel::Private {
+        if session.state.private_chat_off {
+            "Right-click Private to enable messages".into()
+        } else if let Some(peer) = &chat.reply {
+            format!(
+                "Enter to reply to {}   /   Click a message to reply",
+                peer.name
+            )
+        } else {
+            "Choose Message on a nearby player".into()
+        }
+    } else if chat.reply.is_some() {
+        format!("{name}   /   Enter for nearby   /   Shift+Enter to reply")
     } else {
         format!("{name}    /    Press Enter to talk nearby")
     };

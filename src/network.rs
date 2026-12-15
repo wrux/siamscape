@@ -227,9 +227,17 @@ impl NetworkClient {
             });
         }
     }
-    pub fn say(&self, text: String) {
+    pub fn private_chat(&self, enabled: bool) {
         if let Some(outbound) = &self.outbound {
-            let _ = outbound.send(ClientMessage::Say { text });
+            let _ = outbound.send(ClientMessage::SetPrivateChat { enabled });
+        }
+    }
+    pub fn say(&self, to: Option<u64>, text: String) {
+        if let Some(outbound) = &self.outbound {
+            let _ = outbound.send(match to {
+                Some(player_id) => ClientMessage::Whisper { player_id, text },
+                None => ClientMessage::Say { text },
+            });
         }
     }
     pub fn move_item(&self, request: crate::protocol::SlotMove) {
@@ -669,12 +677,29 @@ fn apply_server_messages(
                     sent: Instant::now(),
                 });
             }
+            NetworkEvent::Message(ServerMessage::Whisper {
+                peer_id,
+                peer_name,
+                outgoing,
+                text,
+            }) => {
+                chat.whisper(peer_id, peer_name, outgoing, text);
+            }
+            NetworkEvent::Message(ServerMessage::WhisperUnavailable { peer_id }) => {
+                chat.unavailable(peer_id)
+            }
             NetworkEvent::Message(ServerMessage::Speech {
                 player_id,
                 player_name,
                 text,
             }) => {
-                chat.receive(&mut commands, player_id, &player_name, &text);
+                chat.receive(
+                    &mut commands,
+                    player_id,
+                    &player_name,
+                    &text,
+                    client.local_player_id == Some(player_id),
+                );
             }
         }
     }

@@ -87,6 +87,13 @@ pub enum ClientMessage {
     Rally {
         point: [f32; 2],
     },
+    Whisper {
+        player_id: u64,
+        text: String,
+    },
+    SetPrivateChat {
+        enabled: bool,
+    },
     Say {
         text: String,
     },
@@ -182,6 +189,15 @@ pub enum ServerMessage {
         player_name: String,
         point: [f32; 2],
     },
+    Whisper {
+        peer_id: u64,
+        peer_name: String,
+        outgoing: bool,
+        text: String,
+    },
+    WhisperUnavailable {
+        peer_id: u64,
+    },
     Speech {
         player_id: u64,
         player_name: String,
@@ -257,6 +273,8 @@ impl XpHud {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct PlayerGameState {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub private_chat_off: bool,
     #[serde(default, skip_serializing_if = "XpHud::is_default")]
     pub xp_hud: XpHud,
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]

@@ -1,7 +1,7 @@
 #![allow(dead_code)]
 
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::{HashMap, HashSet, VecDeque},
     env, fs,
     io::{BufRead, BufReader},
     net::{TcpListener, TcpStream},
@@ -18,6 +18,9 @@ use std::{
 mod accounts;
 #[path = "../actions.rs"]
 mod actions;
+#[cfg(test)]
+#[path = "../chat/history.rs"]
+mod chat_history;
 #[path = "../content.rs"]
 mod content;
 #[path = "../delivery.rs"]
@@ -75,6 +78,7 @@ struct ServerPlayer {
     updates: Vec<ServerMessage>,
     last_rally: Option<Instant>,
     last_speech: Option<Instant>,
+    contacts: HashSet<u64>,
     speech: VecDeque<ServerMessage>,
     market: Option<ServerMessage>,
     storage_reply: Option<ServerMessage>,
@@ -178,6 +182,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         updates: Vec::new(),
                         last_rally: None,
                         last_speech: None,
+                        contacts: HashSet::new(),
                         speech: VecDeque::new(),
                         market: None,
                         storage_reply: None,
@@ -566,6 +571,18 @@ fn read_client(
                         broadcast_nearby(players, origin, marker);
                         continue;
                     }
+                    ClientMessage::SetPrivateChat { enabled } => {
+                        let off = !enabled;
+                        changed_state = player.state.private_chat_off != off;
+                        player.state.private_chat_off = off;
+                    }
+                    ClientMessage::Whisper {
+                        player_id: peer,
+                        text,
+                    } => {
+                        whisper(players, player_id, peer, &text);
+                        continue;
+                    }
                     ClientMessage::Say { text } => {
                         let now = Instant::now();
                         let Some(text) = accept_speech(&text, &mut player.last_speech, now) else {
@@ -798,6 +815,10 @@ fn read_client(
                 if changed_state {
                     player.persist(&mut store.lock().unwrap());
                     player.queue_state(player_id);
+                    if player.state.private_chat_off && !player.contacts.is_empty() {
+                        let contacts = std::mem::take(&mut player.contacts);
+                        forget_contacts(players, player_id, contacts);
+                    }
                 }
             }
             Err(error) => {
@@ -837,6 +858,11 @@ fn disconnect(shared: &mut SharedState, store: &Mutex<accounts::Store>, id: u64)
         return;
     };
     if !player.account_id.is_empty() {
+        forget_contacts(
+            &mut shared.players,
+            id,
+            std::mem::take(&mut player.contacts),
+        );
         // Keep the final full save serialized with the next join.
         player.persist(&mut store.lock().unwrap());
         if player.unsaved {
@@ -924,6 +950,56 @@ fn clean_text(value: &str, limit: usize) -> String {
         .collect::<String>()
         .trim()
         .to_owned()
+}
+
+fn forget_contacts(players: &mut HashMap<u64, ServerPlayer>, id: u64, contacts: HashSet<u64>) {
+    for peer in contacts {
+        if let Some(other) = players.get_mut(&peer) {
+            other.contacts.remove(&id);
+        }
+    }
+}
+
+// New conversations start in the same area. A connection ID is never reused
+// during the lifetime of the world, even if the same character signs in again.
+fn whisper(players: &mut HashMap<u64, ServerPlayer>, sender: u64, peer: u64, text: &str) {
+    let Some(actor) = players.get_mut(&sender) else {
+        return;
+    };
+    let Some(text) = accept_speech(text, &mut actor.last_speech, Instant::now()) else {
+        return;
+    };
+    let actor = &players[&sender];
+    let recipient = players.get(&peer).filter(|other| {
+        peer != sender
+            && !other.account_id.is_empty()
+            && !actor.state.private_chat_off
+            && !other.state.private_chat_off
+            && (actor.contacts.contains(&peer) && other.contacts.contains(&sender)
+                || Vec3::from_array(actor.position)
+                    .xz()
+                    .distance(Vec3::from_array(other.position).xz())
+                    <= protocol::FOLLOW_RANGE)
+    });
+    let Some(other) = recipient else {
+        players
+            .get_mut(&sender)
+            .unwrap()
+            .updates
+            .push(ServerMessage::WhisperUnavailable { peer_id: peer });
+        return;
+    };
+    let names = (actor.name.clone(), other.name.clone());
+    for (id, peer_id, peer_name) in [(sender, peer, names.1), (peer, sender, names.0)] {
+        let player = players.get_mut(&id).unwrap();
+        player.contacts.insert(peer_id);
+        player.updates.push(ServerMessage::Whisper {
+            peer_id,
+            peer_name,
+            outgoing: id == sender,
+            text: text.clone(),
+        });
+    }
 }
 
 fn broadcast_nearby(

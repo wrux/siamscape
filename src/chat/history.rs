@@ -6,37 +6,60 @@ pub(super) enum Channel {
     All,
     Game,
     Nearby,
+    Private,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Peer {
+    pub id: u64,
+    pub name: String,
+}
+
+#[derive(Default)]
+pub(super) struct Draft {
+    pub to: Option<Peer>,
+    pub text: String,
 }
 
 #[derive(Default)]
 pub(super) struct History {
-    messages: VecDeque<(Channel, String)>,
+    messages: VecDeque<(Channel, String, Option<Peer>)>,
     journal: Vec<String>,
     pub filter: Channel,
     pub offset: usize,
     pub unread: u32,
+    pub private_unread: u32,
 }
 
 impl History {
     pub fn show(&mut self, channel: Channel) {
         self.filter = channel;
         self.offset = 0;
-        if channel != Channel::Game {
+        if matches!(channel, Channel::All | Channel::Private) {
+            self.private_unread = 0;
+        }
+        if matches!(channel, Channel::All | Channel::Nearby) {
             self.unread = 0;
         }
     }
 
     pub fn push(&mut self, channel: Channel, line: String) {
+        self.append(channel, line, None, false);
+    }
+
+    pub fn append(&mut self, channel: Channel, line: String, peer: Option<Peer>, outgoing: bool) {
         if channel == self.filter || self.filter == Channel::All {
             if self.offset > 0 {
                 self.offset += 1;
             }
-        } else if channel == Channel::Nearby {
+        } else if !outgoing && channel == Channel::Private {
+            self.private_unread = self.private_unread.saturating_add(1);
+        } else if !outgoing && channel == Channel::Nearby {
             self.unread = self.unread.saturating_add(1);
         }
-        self.messages.push_back((channel, line));
-        if self.messages.iter().filter(|(c, _)| *c == channel).count() > 32
-            && let Some(first) = self.messages.iter().position(|(c, _)| *c == channel)
+        self.messages.push_back((channel, line, peer));
+        if self.messages.iter().filter(|(c, ..)| *c == channel).count() > 32
+            && let Some(first) = self.messages.iter().position(|(c, ..)| *c == channel)
         {
             self.messages.remove(first);
         }
@@ -65,10 +88,10 @@ impl History {
         self.journal.extend_from_slice(journal);
     }
 
-    pub fn visible(&self) -> impl DoubleEndedIterator<Item = &(Channel, String)> {
+    pub fn visible(&self) -> impl DoubleEndedIterator<Item = &(Channel, String, Option<Peer>)> {
         self.messages
             .iter()
-            .filter(|(c, _)| self.filter == Channel::All || self.filter == *c)
+            .filter(|(c, ..)| self.filter == Channel::All || self.filter == *c)
     }
 }
 
@@ -104,5 +127,51 @@ mod tests {
         assert_eq!(h.visible().count(), 33);
         h.show(Channel::Nearby);
         assert_eq!(h.visible().next().unwrap().1, "13");
+    }
+
+    #[test]
+    fn private_lines_and_badges_stay_separate() {
+        let mut h = History::default();
+        let peer = Peer {
+            id: 7,
+            name: "Dao".into(),
+        };
+        h.show(Channel::Game);
+        h.append(
+            Channel::Private,
+            "From Dao".into(),
+            Some(peer.clone()),
+            false,
+        );
+        h.push(Channel::Nearby, "Dao".into());
+        h.show(Channel::Nearby);
+        assert_eq!((h.unread, h.private_unread), (0, 1));
+        assert!(h.visible().next().unwrap().2.is_none());
+        h.show(Channel::Private);
+        assert_eq!(h.private_unread, 0);
+        assert_eq!(h.visible().next().unwrap().2.as_ref(), Some(&peer));
+        h.push(Channel::Nearby, "new".into());
+        assert_eq!(h.unread, 1);
+        h.show(Channel::All);
+        assert_eq!((h.visible().count(), h.unread), (3, 0));
+    }
+
+    #[test]
+    fn changing_filters_keeps_the_draft_recipient_and_only_incoming_messages_count() {
+        let mut h = History::default();
+        let peer = Peer {
+            id: 4,
+            name: "Mali".into(),
+        };
+        let draft = Draft {
+            to: Some(peer.clone()),
+            text: "Meet here".into(),
+        };
+        h.show(Channel::Nearby);
+        h.append(Channel::Private, draft.text, draft.to, true);
+        assert_eq!(h.private_unread, 0);
+        assert_eq!(h.messages[0].2.as_ref(), Some(&peer));
+        h.append(Channel::Private, "Reply".into(), Some(peer), false);
+        assert_eq!(h.private_unread, 1);
     }
 }

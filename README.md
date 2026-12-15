@@ -231,6 +231,7 @@ SIAMSCAPE_ACCOUNTS_DB="$PWD/target/accounts-test.sqlite" SIAMSCAPE_WEB_PORT=4174
 SIAMSCAPE_ACCOUNTS_DB="$PWD/target/accounts-test.sqlite" SIAMSCAPE_WEB_PORT=4174 node web/check-accounts.mjs
 SIAMSCAPE_WEB_PORT=4174 node web/check-market.mjs
 SIAMSCAPE_WEB_PORT=4174 node web/check-demo.mjs
+SIAMSCAPE_ACCOUNTS_DB="$PWD/target/accounts-test.sqlite" SIAMSCAPE_WEB_PORT=4174 node web/check-chat.mjs
 node --test web/check-world-link.mjs
 SIAMSCAPE_WEB_PORT=4174 node web/check-region.mjs
 SIAMSCAPE_WEB_PORT=4174 node web/check.mjs
@@ -264,13 +265,17 @@ Open **Skills** with **1**. Read the current value above the slash and your base
 
 The interface uses [Alegreya Sans](https://github.com/google/fonts/tree/main/ofl/alegreyasans) under the [SIL Open Font License](assets/fonts/OFL.txt). Run `python3 tools/lacquer.py` with Pillow to regenerate the wood, parchment, brass trim and buttons.
 
-## Nearby chat
+## Nearby and private chat
 
 Open the [temple gym](http://127.0.0.1:4173/?start=yard&name=Anan) and [temple courtyard](http://127.0.0.1:4173/?start=temple&name=Dao) in separate tabs. Cyan dots on the ward map show other players.
 
-Press **Enter** or click the chat bar to start typing. **Enter** sends and **Escape** cancels. Other players within 18 world units see your message above your character for five seconds and in their **Nearby** tab. **All** shows activity and local chat together. **Game** filters out nearby conversations and **Nearby** shows only player messages. Scroll the log or drag its brass handle to review older entries. Select the channel again to return to the latest message.
+Press **Enter** or click the chat bar to start typing. **Enter** sends and **Escape** cancels. Other players within 18 world units see your message above your character for five seconds and in their **Nearby** tab. **All** combines game events, nearby speech and private messages. The other three tabs show one stream each. Scroll the log or drag its brass handle to review older entries. Select the channel again to return to the latest message.
 
-The server accepts up to 80 characters per message, with 900 ms between messages. Chat stays out of character saves. Each client keeps up to 32 nearby messages until disconnect. Display names can be shared by separate guest profiles.
+Right-click another player within 24 world units and choose **Message**. The input shows the recipient. Switching tabs while typing preserves the draft and its destination. **Shift+Enter** opens the latest private conversation from any tab. On **Private**, Enter replies to the name shown in the input bar. Click a purple message to reply to that specific player. With no recipient, the Private tab never sends to Nearby. Messages appear only in the two participants’ logs.
+
+After the first message you can continue across cities while both players stay connected. Right-click **Private** to switch private chat off or on. Switching off closes existing contacts and prevents sending and receiving private messages. This setting is saved per character. Conversations end when either player disconnects. Select the player again after reconnecting. Display names can be shared by separate guest profiles, so delivery uses live player IDs.
+
+The server accepts up to 80 characters per message, with a shared 900 ms delay between nearby and private messages. Chat stays out of character saves. Each client keeps up to 32 entries per stream until disconnect.
 
 ## Headless server
 
