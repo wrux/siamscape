@@ -1,3 +1,4 @@
+mod unlocks;
 use super::journal::Source;
 use super::*;
 use crate::{
@@ -6,11 +7,19 @@ use crate::{
 };
 use bevy::ui::FocusPolicy;
 
+#[derive(Clone, Copy, Default, PartialEq)]
+enum GuideTab {
+    #[default]
+    Training,
+    Levels(usize),
+    Unlocks(usize),
+}
+
 #[derive(Resource, Default)]
 pub(crate) struct Guide {
     selected: Option<usize>,
     goal: Option<Goal>,
-    levels: Option<usize>,
+    tab: GuideTab,
     training_page: usize,
     origin: Vec2,
     overlay: Option<(Entity, View)>,
@@ -28,7 +37,7 @@ struct View {
     xp: u64,
     dialog: bool,
     goal: Option<Goal>,
-    levels: Option<usize>,
+    tab: GuideTab,
     training_page: usize,
     origin: Vec2,
 }
@@ -40,6 +49,8 @@ pub(super) enum Control {
     ClearGoal,
     Training(usize),
     Levels(usize),
+    Unlocks(usize),
+    Open(Page),
     Walk(Source),
     Map(Source),
 }
@@ -94,7 +105,7 @@ fn button(p: &mut ChildSpawnerCommands, text: &str, control: Control, active: bo
         control,
         RelativeCursorPosition::default(),
         Node {
-            padding: UiRect::axes(px(15), px(7)),
+            padding: UiRect::axes(px(11), px(7)),
             border: UiRect::all(px(1)),
             ..default()
         },
@@ -112,6 +123,20 @@ struct Activity {
     source: Source,
 }
 
+fn nearest_station(db: &ContentDatabase, origin: Vec2, method: usize) -> Option<usize> {
+    let def = &db.game.interactions[method];
+    db.world
+        .objects
+        .iter()
+        .enumerate()
+        .filter(|(_, o)| db.game.offers(o, &def.id, |_| true))
+        .min_by(|(_, a), (_, b)| {
+            let distance = |p: [f32; 3]| Vec3::from_array(p).xz().distance_squared(origin);
+            distance(a.position).total_cmp(&distance(b.position))
+        })
+        .map(|(i, _)| i)
+}
+
 fn activities(
     db: &ContentDatabase,
     id: &str,
@@ -120,17 +145,7 @@ fn activities(
 ) -> Vec<Activity> {
     let mut entries = Vec::new();
     for (method, def) in db.game.interactions.iter().enumerate() {
-        let Some((object, _)) = db
-            .world
-            .objects
-            .iter()
-            .enumerate()
-            .filter(|(_, o)| db.game.offers(o, &def.id, |_| true))
-            .min_by(|(_, a), (_, b)| {
-                let distance = |p: [f32; 3]| Vec3::from_array(p).xz().distance_squared(origin);
-                distance(a.position).total_cmp(&distance(b.position))
-            })
-        else {
+        let Some(object) = nearest_station(db, origin, method) else {
             continue;
         };
         let training = Source::Training(object, method);
@@ -334,30 +349,70 @@ fn draw(
         )],
     ));
     p.spawn(lettering(assets, &caption, 17., GREEN, true));
+    let entries = db.game.unlocks(&skill.id);
+    let next = entries.iter().position(|u| u.level() > level);
     if !view.dialog {
+        if let Some(i) = next {
+            let first = entries[i];
+            let more = entries[i + 1..]
+                .iter()
+                .take_while(|u| u.level() == first.level())
+                .count();
+            let extra = if more > 0 {
+                format!(" +{more}")
+            } else {
+                String::new()
+            };
+            p.spawn(lettering(
+                assets,
+                &format!("Lv {}   {}{extra}", first.level(), first.name()),
+                16.,
+                GOLD,
+                true,
+            ));
+        }
         return;
     }
     let goal = view.goal.filter(|g| g.skill == view.skill);
-    let methods = activities(db, &skill.id, view.origin, session);
+    let methods = if view.tab == GuideTab::Training {
+        activities(db, &skill.id, view.origin, session)
+    } else {
+        Vec::new()
+    };
     p.spawn(row()).with_children(|tabs| {
         button(
             tabs,
             "Training",
             Control::Training(view.training_page),
-            view.levels.is_none(),
+            view.tab == GuideTab::Training,
         );
+        if !entries.is_empty() {
+            button(
+                tabs,
+                "Unlocks",
+                Control::Unlocks(next.unwrap_or(0) / unlocks::page_size(entries.len())),
+                matches!(view.tab, GuideTab::Unlocks(_)),
+            );
+        }
         button(
             tabs,
             "XP table",
             Control::Levels((level as usize - 1) / PER_PAGE),
-            view.levels.is_some(),
+            matches!(view.tab, GuideTab::Levels(_)),
         );
-        if let Some(page) = view.levels {
+        if let GuideTab::Levels(page) = view.tab {
             if page > 0 {
                 button(tabs, "< Back", Control::Levels(page - 1), false);
             }
             if (page + 1) * PER_PAGE < LEVEL_XP.len() {
                 button(tabs, "Next >", Control::Levels(page + 1), false);
+            }
+        } else if let GuideTab::Unlocks(page) = view.tab {
+            if page > 0 {
+                button(tabs, "< Back", Control::Unlocks(page - 1), false);
+            }
+            if (page + 1) * unlocks::page_size(entries.len()) < entries.len() {
+                button(tabs, "Next >", Control::Unlocks(page + 1), false);
             }
         } else {
             let page = view.training_page;
@@ -379,7 +434,9 @@ fn draw(
             button(r, "Clear goal", Control::ClearGoal, false);
         });
     }
-    if let Some(page) = view.levels {
+    if let GuideTab::Unlocks(page) = view.tab {
+        unlocks::draw(p, view, db, assets, &entries, page);
+    } else if let GuideTab::Levels(page) = view.tab {
         let start = page * PER_PAGE;
         p.spawn(label(
             &format!(
@@ -567,7 +624,7 @@ pub(super) fn update(
     mut feedback: ResMut<crate::cursor::Feedback>,
     mouse: Res<ButtonInput<MouseButton>>,
     keys: Res<ButtonInput<KeyCode>>,
-    page: Res<Page>,
+    mut page: ResMut<Page>,
     db: Res<ContentDatabase>,
     (session, player, mut target, mut pending, residents, mut tracking, atlas, network): (
         Res<GameSession>,
@@ -676,15 +733,20 @@ pub(super) fn update(
                                         level,
                                         start: xp,
                                     });
-                                    guide.levels = None;
+                                    guide.tab = GuideTab::Training;
                                 }
                             }
                         }
                         Control::Training(page) => {
-                            guide.levels = None;
+                            guide.tab = GuideTab::Training;
                             guide.training_page = page;
                         }
-                        Control::Levels(i) => guide.levels = Some(i),
+                        Control::Levels(i) => guide.tab = GuideTab::Levels(i),
+                        Control::Unlocks(i) => guide.tab = GuideTab::Unlocks(i),
+                        Control::Open(panel) => {
+                            *page = panel;
+                            guide.selected = None;
+                        }
                     }
                 }
             }
@@ -695,7 +757,7 @@ pub(super) fn update(
             guide.origin = player.single().map_or(Vec2::ZERO, |t| t.translation.xz());
             guide.selected = over;
             guide.training_page = 0;
-            guide.levels = None;
+            guide.tab = GuideTab::Training;
         }
     }
     let view = guide.selected.or(over).map(|i| View {
@@ -708,14 +770,14 @@ pub(super) fn update(
             .unwrap_or_default(),
         dialog: guide.open(),
         goal: guide.goal,
-        levels: guide.levels,
+        tab: guide.tab,
         training_page: guide.training_page,
         origin: guide.origin,
     });
     let locate = |node: &mut Node| {
         if let Some(point) = pos {
             node.left = px((point.x - 344.).max(0.));
-            node.top = px((point.y - 64.).clamp(0., (window.height() / scale.0 - 148.).max(0.)));
+            node.top = px((point.y - 64.).clamp(0., (window.height() / scale.0 - 178.).max(0.)));
         }
     };
     if let Some((root, old)) = guide.overlay {

@@ -223,14 +223,8 @@ fn execute(
                     state
                         .journal
                         .push(format!("Your {} level is now {new}!", skill.name));
-                    for action in &game.interactions {
-                        if let Some((id, level)) = &action.requirement
-                            && id == skill_id
-                            && *level > old
-                            && *level <= new
-                        {
-                            state.journal.push(format!("Unlocked {}", action.prompt));
-                        }
+                    for name in game.unlocked_between(skill_id, old, new) {
+                        state.journal.push(format!("Unlocked {name}"));
                     }
                 }
             }
@@ -991,6 +985,47 @@ pub fn advance_with_hits(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn newly_available_prayers_spells_and_station_actions_are_announced_once() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let mut state = PlayerGameState::default();
+        let grant = |state: &mut PlayerGameState, id: &str, level: usize| {
+            let xp = state.skill_xp.get(id).copied().unwrap_or_default();
+            execute(
+                state,
+                &game,
+                &[GameAction::GrantExperience {
+                    skill_id: id.into(),
+                    amount: LEVEL_XP[level - 1] - xp,
+                }],
+                false,
+            )
+            .unwrap();
+        };
+        grant(&mut state, "prayer", 7);
+        grant(&mut state, "prayer", 8);
+        grant(&mut state, "sak_yant", 9);
+        grant(&mut state, "sak_yant", 10);
+        grant(&mut state, "fishing", 2);
+        assert_eq!(
+            state
+                .journal
+                .iter()
+                .filter_map(|line| line.strip_prefix("Unlocked "))
+                .collect::<Vec<_>>(),
+            [
+                "Tiger Spirit",
+                "River Blessing",
+                "Hearth Glow",
+                "Sun Smelt",
+                "Naga Tide",
+                "Haul with basket"
+            ]
+        );
+        assert!(game.unlocked_between("sak_yant", 32, 99).next().is_none());
+    }
 
     #[test]
     fn equipment_panel_projects_trained_levels_and_next_bout() {

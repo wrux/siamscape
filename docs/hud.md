@@ -164,6 +164,12 @@ Siamscape currently awards the following training XP on a successful bout. Fixed
 
 To check the whole interaction, choose Hook, remove the wraps, select Block and put the wraps back on. Hook should be selected again. After winning a bout, check the Strength gain against the skill tooltip and the total XP change against all the gains combined.
 
+### Following a skill unlock
+
+In Siamscape, the skill tooltip previews the next unlock and counts any others at the same level. The **Unlocks** tab opens on the page containing the next milestone. The guide and level-up messages read the same level requirements from activities, prayers and combat spells. A gain that crosses several thresholds announces each new entry once.
+
+Try Magic on the test character. With 9,200 XP, Moon Chime at level 32 is 7,256 XP away. Pick **Set goal** beside it to see training estimates. Use **Clear goal** to end tracking. On a new character, train Prayer to level 4, check for Tiger Spirit in the journal and choose it as a quick prayer. Reconnect to check the selection.
+
 ### What counts as a slot
 
 The [interface guide](https://oldschool.runescape.wiki/w/Interface#Inventory) distinguishes 28 carried slots from 11 worn slots. A stack occupies one carried slot. Two identical non-stackable items occupy two. Equipping an item can free space for another pickup.

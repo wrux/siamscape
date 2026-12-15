@@ -290,6 +290,7 @@ SIAMSCAPE_ACCOUNTS_DB="$PWD/target/accounts-test.sqlite" SIAMSCAPE_WEB_PORT=4174
 
 ```sh
 SIAMSCAPE_ACCOUNTS_DB="$PWD/target/accounts-test.sqlite" SIAMSCAPE_WEB_PORT=4174 node web/check-auth.mjs
+SIAMSCAPE_ACCOUNTS_DB="$PWD/target/accounts-test.sqlite" SIAMSCAPE_WEB_PORT=4174 node web/check-unlocks.mjs
 SIAMSCAPE_ACCOUNTS_DB="$PWD/target/accounts-test.sqlite" SIAMSCAPE_WEB_PORT=4174 node web/check-accounts.mjs
 SIAMSCAPE_WEB_PORT=4174 node web/check-market.mjs
 SIAMSCAPE_WEB_PORT=4174 node web/check-demo.mjs
@@ -402,6 +403,8 @@ Click the **XP** orb beside the minimap to show or hide the tracker. Right-click
 Right-click **XP** and choose **Left**, **Centre** or **Right**. Reopen the menu to choose **Compact**, **Normal** or **Large**. Both choices show the tracker and save to your character. Compact keeps the skill bar and hides the extra progress line. The centre tracker moves below the scoreboard while sparring and leaves room underneath for XP drops. Session XP starts at zero on login or reconnect. **Reset session XP** clears only that counter. It leaves skill levels, saved XP and goals untouched.
 
 Press **1** and hover a skill to see total XP, the next threshold, XP remaining and progress within the level. Click a skill for its training guide and XP table. Select a future level in the table to track a goal and see how many successful actions each available method would take. Use **Clear goal** in the guide to remove it. Close with **Esc** or **X**. The shared level curve reaches 99 at 13,034,431 XP. A brief notification groups recent XP gains for each skill. Level-ups stay visible for six seconds and show newly unlocked actions. Right-click training stations for alternate actions. At level 2 (83 XP) Woodcutting yields two bundles from mature bamboo, Crafting lets you weave two baskets together, Fishing lets you trade a basket for four prawns at a trap, and Cooking lets you fry one prawn with basil for two servings.
+
+Skills with level requirements have an **Unlocks** tab. Hover a skill to preview the next unlock. Open the tab to see which activities, prayers and spells become available at each level. Choose **Set goal** on a locked entry to track the XP remaining. Available entries link to the map, prayers or spellbook.
 
 Set `requirement: Some(("fishing", 2))` on an interaction in gameplay.ron to gate it by skill level. The guide reads its XP, ingredients and rewards from the action list. Set the same `resource: Some("catch")` on alternative methods that should share a reservation and cooldown on one object.
 

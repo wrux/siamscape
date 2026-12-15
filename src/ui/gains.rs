@@ -55,17 +55,13 @@ pub(super) fn update(
             let level = level_progress(gain.to).0;
             let raised = level > before;
             let (progress, fraction) = guide::progress(gain.to);
-            let unlocks = db
-                .game
-                .interactions
-                .iter()
-                .filter(|d| {
-                    d.requirement
-                        .as_ref()
-                        .is_some_and(|(id, n)| id == &skill.id && *n > before && *n <= level)
-                })
-                .map(|d| d.prompt.as_str())
-                .collect::<Vec<_>>();
+            let unlocks = if raised {
+                db.game
+                    .unlocked_between(&skill.id, before, level)
+                    .collect::<Vec<_>>()
+            } else {
+                Vec::new()
+            };
             p.spawn((
                 Node {
                     width: px(344),

@@ -395,7 +395,63 @@ pub enum Reply {
     Act(String),
 }
 
+/// A level gate shared by the journal, XP drops and skill guides.
+#[derive(Clone, Copy)]
+pub enum Unlock<'a> {
+    Activity(usize, &'a InteractionDefinition, u8),
+    Prayer(&'a Prayer),
+    Spell(&'a CombatSpell),
+}
+
+impl<'a> Unlock<'a> {
+    pub fn level(self) -> u8 {
+        match self {
+            Self::Activity(_, _, level) => level,
+            Self::Prayer(p) => p.level,
+            Self::Spell(s) => s.level,
+        }
+    }
+
+    pub fn name(self) -> &'a str {
+        match self {
+            Self::Activity(_, d, _) => &d.prompt,
+            Self::Prayer(p) => &p.name,
+            Self::Spell(s) => &s.name,
+        }
+    }
+}
+
 impl GameDefinitions {
+    pub fn unlocks(&self, skill: &str) -> Vec<Unlock<'_>> {
+        let mut entries = Vec::new();
+        for (i, def) in self.interactions.iter().enumerate() {
+            if let Some((id, level)) = &def.requirement
+                && id == skill
+            {
+                entries.push(Unlock::Activity(i, def, *level));
+            }
+        }
+        match skill {
+            "prayer" => entries.extend(self.prayers.iter().map(Unlock::Prayer)),
+            "sak_yant" => entries.extend(self.combat_spells.iter().map(Unlock::Spell)),
+            _ => {}
+        }
+        entries.sort_by_key(|entry| entry.level());
+        entries
+    }
+
+    pub fn unlocked_between<'a>(
+        &'a self,
+        skill: &str,
+        old: u8,
+        new: u8,
+    ) -> impl Iterator<Item = &'a str> {
+        self.unlocks(skill)
+            .into_iter()
+            .filter(move |u| u.level() > old && u.level() <= new)
+            .map(Unlock::name)
+    }
+
     // A temporary checkpoint action belongs in the menu only while it is
     // the local primary. Always keep the usual shop or dialogue accessible.
     pub fn menu_actions<'a>(

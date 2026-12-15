@@ -208,11 +208,7 @@ pub(super) fn update(
                 format!("{}   /   {status}", shown.name)
             }
             Caption::Description => {
-                let effect = match shown.effect {
-                    PrayerEffect::Ward(n) => format!("Block up to {n} damage per hit"),
-                    PrayerEffect::Focus(n) => format!("Add {n} damage to each strike"),
-                    PrayerEffect::Mend(n) => format!("Heal up to {n} HP when you strike"),
-                };
+                let effect = shown.effect.description();
                 let unit = if shown.cost == 1 { "charge" } else { "charges" };
                 format!("{effect}\nCosts {} {unit} per use", shown.cost)
             }
@@ -230,6 +226,16 @@ pub(super) fn update(
                 state, work, actor, ..
             } = &mut *session;
             crate::actions::combat_input(&db.game, state, work, *actor, input);
+        }
+    }
+}
+
+impl PrayerEffect {
+    pub(super) fn description(self) -> String {
+        match self {
+            PrayerEffect::Ward(n) => format!("Block up to {n} damage per hit"),
+            PrayerEffect::Focus(n) => format!("Add {n} damage to each strike"),
+            PrayerEffect::Mend(n) => format!("Heal up to {n} HP when you strike"),
         }
     }
 }
