@@ -1,5 +1,7 @@
+mod book;
 use super::*;
 use crate::navigation::Stop;
+use book::{Book, Filter};
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Source {
     Quest(usize),
@@ -76,11 +78,21 @@ impl Tracking {
     }
 }
 
+const COMPLETE: Color = Color::srgb(0.72, 0.9, 0.47);
 const SIZE: usize = 3;
 const SELECTED: Color = Color::srgb(0.39, 0.19, 0.09);
 
 #[derive(Component, Clone, Copy)]
 pub(super) enum Entry {
+    Show(bool),
+    Browse(Filter),
+    Heading,
+    Name,
+    Combat,
+    Level,
+    Experience,
+    Session,
+    Progress,
     Previous,
     Next,
     Title(usize),
@@ -92,8 +104,19 @@ pub(super) enum Entry {
 fn button(p: &mut ChildSpawnerCommands, entry: Entry, title: &str, assets: &AssetServer) {
     p.spawn((
         entry,
+        if matches!(entry, Entry::Show(_)) {
+            TextLayout::justify(Justify::Center)
+        } else {
+            TextLayout::default()
+        },
         RelativeCursorPosition::default(),
         Node {
+            flex_grow: if matches!(entry, Entry::Show(_)) {
+                1.
+            } else {
+                0.
+            },
+
             padding: UiRect::axes(px(6), px(3)),
             border: UiRect::all(px(1)),
             ..default()
@@ -113,32 +136,140 @@ fn button(p: &mut ChildSpawnerCommands, entry: Entry, title: &str, assets: &Asse
         ),
     ));
 }
+#[derive(Component)]
+pub(super) enum Section {
+    Journal,
+    Profile,
+    Progress,
+}
+fn profile(p: &mut ChildSpawnerCommands, assets: &AssetServer) {
+    p.spawn((
+        Node {
+            align_items: AlignItems::Center,
+            column_gap: px(8),
+            ..default()
+        },
+        children![
+            (
+                ImageNode::new(assets.load("ui/dance-fan.png")),
+                Node {
+                    width: px(32),
+                    height: px(32),
+                    ..default()
+                }
+            ),
+            (
+                Entry::Name,
+                lettering(assets, "", 21., GOLD, true),
+                TextLayout::no_wrap()
+            )
+        ],
+    ));
+    for (icon, title, entry) in [
+        ("hud-fist", "Combat level", Entry::Combat),
+        ("skills", "Total level", Entry::Level),
+        ("inscription", "Total XP", Entry::Experience),
+        ("boat-lantern", "Session XP", Entry::Session),
+        ("quests", "Quests completed", Entry::Progress),
+    ] {
+        p.spawn((
+            Node {
+                align_items: AlignItems::Center,
+                column_gap: px(7),
+                height: px(26),
+                padding: UiRect::horizontal(px(6)),
+                ..default()
+            },
+            BackgroundColor(Color::srgba(0.08, 0.045, 0.025, 0.55)),
+            children![
+                (
+                    ImageNode::new(assets.load(format!("ui/{icon}.png"))),
+                    Node {
+                        width: px(22),
+                        height: px(22),
+                        ..default()
+                    }
+                ),
+                lettering(assets, title, 16., CREAM, true),
+                (
+                    entry,
+                    lettering(assets, "", 17., GOLD, true),
+                    Node {
+                        margin: UiRect::left(Val::Auto),
+                        ..default()
+                    }
+                )
+            ],
+        ));
+    }
+    p.spawn((
+        Node {
+            height: px(8),
+            border: UiRect::all(px(1)),
+            ..default()
+        },
+        BorderColor::all(Color::srgb(0.55, 0.4, 0.2)),
+        BackgroundColor(INK),
+        children![(
+            Section::Progress,
+            Node {
+                width: px(0),
+                height: percent(100),
+                ..default()
+            },
+            BackgroundColor(COMPLETE)
+        )],
+    ));
+    for filter in [Filter::Active, Filter::New, Filter::Completed] {
+        button(p, Entry::Browse(filter), "", assets);
+    }
+}
+
 pub(super) fn setup(commands: &mut Commands, pane: Entity, count: usize, assets: &AssetServer) {
     commands.entity(pane).with_children(|p| {
-        p.spawn(Node {
-            align_items: AlignItems::Center,
-            justify_content: JustifyContent::SpaceBetween,
-            ..default()
-        })
-        .with_children(|p| {
-            p.spawn(lettering(assets, "Quest journal", 20., GOLD, true));
-            if count > SIZE {
-                button(p, Entry::Previous, "<", assets);
-                button(p, Entry::Next, ">", assets);
-            }
-        });
-        for i in 0..count.min(SIZE) {
-            button(p, Entry::Title(i), "", assets);
-        }
         p.spawn(Node {
             column_gap: px(5),
             ..default()
         })
         .with_children(|row| {
-            button(row, Entry::Track, "Track", assets);
-            button(row, Entry::Walk, "Walk", assets);
+            button(row, Entry::Show(false), "Quest journal", assets);
+            button(row, Entry::Show(true), "Character", assets);
         });
-        p.spawn((Entry::Detail, lettering(assets, "", 16., CREAM, false)));
+        let column = |display, gap| Node {
+            display,
+            flex_direction: FlexDirection::Column,
+            row_gap: px(gap),
+            ..default()
+        };
+        p.spawn((Section::Profile, column(Display::None, 4.)))
+            .with_children(|p| profile(p, assets));
+        p.spawn((Section::Journal, column(Display::Flex, 5.)))
+            .with_children(|p| {
+                p.spawn(Node {
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::SpaceBetween,
+                    ..default()
+                })
+                .with_children(|p| {
+                    p.spawn((Entry::Heading, lettering(assets, "", 17., GOLD, true)));
+                    if count > SIZE {
+                        button(p, Entry::Previous, "<", assets);
+                        button(p, Entry::Next, ">", assets);
+                    }
+                });
+                for i in 0..count.min(SIZE) {
+                    button(p, Entry::Title(i), "", assets);
+                }
+                p.spawn(Node {
+                    column_gap: px(5),
+                    ..default()
+                })
+                .with_children(|row| {
+                    button(row, Entry::Track, "Track", assets);
+                    button(row, Entry::Walk, "Walk", assets);
+                });
+                p.spawn((Entry::Detail, lettering(assets, "", 16., CREAM, false)));
+            });
     });
 }
 pub(super) fn update(
@@ -148,7 +279,9 @@ pub(super) fn update(
     mouse: Res<ButtonInput<MouseButton>>,
     menu: Res<crate::pointer::Menu>,
     mut feedback: ResMut<crate::cursor::Feedback>,
-    mut selected: Local<usize>,
+    (network, gains): (Res<NetworkClient>, Res<gains::Tracking>),
+    mut book: Local<Book>,
+    mut sections: Query<(&Section, &mut Node), Without<Entry>>,
     mut tracking: ResMut<Tracking>,
     mut target: ResMut<crate::game::MoveTarget>,
     mut pending: ResMut<crate::game::PendingInteraction>,
@@ -188,32 +321,63 @@ pub(super) fn update(
             *tracking = default();
         }
     }
-    if *page != Page::Quests || quests.is_empty() {
+    if *page != Page::Quests {
         return;
     }
-    let pages = quests.len().div_ceil(SIZE);
-    let current = *selected / SIZE;
+    let state = &session.state;
+    book.refresh(state, quests);
+    let pages = book.visible.len().div_ceil(SIZE).max(1);
+    let current = book.page(SIZE);
     if !menu.consumed && menu.root.is_none() {
         for (entry, _, _, _, button) in &entries {
             if !button.is_some_and(|(cursor, _)| cursor.cursor_over()) {
                 continue;
             }
+            if let Entry::Browse(filter) = entry {
+                if filter.count(state, quests) == 0 {
+                    continue;
+                }
+                feedback.hint = Some(format!("Show quests   /   {}", filter.label()));
+            }
+            if matches!(entry, Entry::Show(false)) {
+                feedback.hint = Some("Show all quests".into());
+            }
             feedback.interactive = true;
             if mouse.just_pressed(MouseButton::Left) {
-                *selected = match entry {
-                    Entry::Previous => (current + pages - 1) % pages * SIZE,
-                    Entry::Next => (current + 1) % pages * SIZE,
-                    Entry::Title(i) => (current * SIZE + i).min(quests.len() - 1),
+                match entry {
+                    Entry::Show(summary) => {
+                        book.summary = *summary;
+                        if !summary {
+                            book.filter = Filter::All;
+                        }
+                        book.refresh(state, quests);
+                    }
+                    Entry::Browse(filter) => {
+                        book.summary = false;
+                        book.filter = *filter;
+                        book.refresh(state, quests);
+                    }
+                    Entry::Previous | Entry::Next | Entry::Title(_) => {
+                        let row = match entry {
+                            Entry::Previous => (current + pages - 1) % pages * SIZE,
+                            Entry::Next => (current + 1) % pages * SIZE,
+                            Entry::Title(i) => current * SIZE + i,
+                            _ => unreachable!(),
+                        };
+                        if let Some(&index) = book.visible.get(row) {
+                            book.selected = index;
+                        }
+                    }
                     Entry::Track | Entry::Walk => {
                         if matches!(entry, Entry::Track)
-                            && tracking.source == Some(Source::Quest(*selected))
+                            && tracking.source == Some(Source::Quest(book.selected))
                         {
                             *tracking = default();
                         } else if let Some((obj, point, station)) =
-                            destination(Source::Quest(*selected))
+                            destination(Source::Quest(book.selected))
                         {
                             *tracking = Tracking {
-                                source: Some(Source::Quest(*selected)),
+                                source: Some(Source::Quest(book.selected)),
                                 station: Some(station),
                                 radius: obj.collision_radius,
                                 point: Some(point.xz()),
@@ -232,14 +396,122 @@ pub(super) fn update(
                         }
                         break;
                     }
-                    Entry::Detail => continue,
+                    _ => continue,
                 };
                 break;
             }
         }
     }
-    let selected_target = destination(Source::Quest(*selected));
+    let completed = Filter::Completed.count(state, quests);
+    for (section, mut node) in &mut sections {
+        let visible = match section {
+            Section::Journal => !book.summary,
+            Section::Profile => book.summary,
+            Section::Progress => {
+                let width = percent(100. * completed as f32 / quests.len().max(1) as f32);
+                if node.width != width {
+                    node.width = width;
+                }
+                continue;
+            }
+        };
+        let display = if visible {
+            Display::Flex
+        } else {
+            Display::None
+        };
+        if node.display != display {
+            node.display = display;
+        }
+    }
+    let pages = book.visible.len().div_ceil(SIZE).max(1);
+    let current = book.page(SIZE);
+    let selected_target = destination(Source::Quest(book.selected));
     for (entry, mut text, mut color, mut node, button) in &mut entries {
+        if let Entry::Show(summary) = entry {
+            if let Some((cursor, mut bg)) = button {
+                bg.set_if_neq(BackgroundColor(if *summary == book.summary {
+                    SELECTED
+                } else if cursor.cursor_over() {
+                    Color::srgb(0.32, 0.17, 0.09)
+                } else {
+                    INK
+                }));
+                color.set_if_neq(TextColor(if *summary == book.summary {
+                    GOLD
+                } else {
+                    CREAM
+                }));
+            }
+            continue;
+        }
+        if book.summary {
+            let value = match entry {
+                Entry::Name => {
+                    if network.connected && !network.character_name.is_empty() {
+                        network.character_name.clone()
+                    } else {
+                        "Wayfarer".into()
+                    }
+                }
+                Entry::Level => total_level(&session, &content).to_string(),
+                Entry::Combat => state.combat_level().to_string(),
+                Entry::Experience => guide::number(total_xp(&session, &content)),
+                Entry::Session => format!("+{}", guide::number(gains.0.earned)),
+                Entry::Progress => format!("{completed} / {}", quests.len()),
+                Entry::Browse(filter) => {
+                    let count = filter.count(state, quests);
+                    if let Some((cursor, mut bg)) = button {
+                        bg.set_if_neq(BackgroundColor(if count > 0 && cursor.cursor_over() {
+                            SELECTED
+                        } else {
+                            INK
+                        }));
+                    }
+                    color.set_if_neq(TextColor(if count == 0 {
+                        Color::srgb(0.68, 0.59, 0.47)
+                    } else {
+                        match filter {
+                            Filter::Active => GOLD,
+                            Filter::Completed => COMPLETE,
+                            _ => CREAM,
+                        }
+                    }));
+                    format!(
+                        "{}    {count}{}",
+                        filter.label(),
+                        if count > 0 { "     >" } else { "" }
+                    )
+                }
+                _ => continue,
+            };
+            if text.0 != value {
+                text.0 = value;
+            }
+            continue;
+        }
+        if matches!(entry, Entry::Heading) {
+            let value = if quests.is_empty() {
+                "No quests".into()
+            } else {
+                format!("{}    {}/{}", book.filter.label(), current + 1, pages)
+            };
+            if text.0 != value {
+                text.0 = value;
+            }
+            continue;
+        }
+        if matches!(entry, Entry::Previous | Entry::Next) {
+            let display = if pages > 1 {
+                Display::Flex
+            } else {
+                Display::None
+            };
+            if node.display != display {
+                node.display = display;
+            }
+            continue;
+        }
         if matches!(entry, Entry::Track | Entry::Walk) {
             let Some((obj, _, _)) = selected_target else {
                 if node.display != Display::None {
@@ -250,8 +522,8 @@ pub(super) fn update(
             if node.display != Display::Flex {
                 node.display = Display::Flex;
             }
-            let pinned =
-                matches!(entry, Entry::Track) && tracking.source == Some(Source::Quest(*selected));
+            let pinned = matches!(entry, Entry::Track)
+                && tracking.source == Some(Source::Quest(book.selected));
             let value = if matches!(entry, Entry::Walk) {
                 format!("Walk: {}", obj.name)
             } else if pinned {
@@ -274,8 +546,12 @@ pub(super) fn update(
             continue;
         }
         let index = match entry {
-            Entry::Title(i) => *selected / SIZE * SIZE + i,
-            Entry::Detail => *selected,
+            Entry::Title(i) => book
+                .visible
+                .get(current * SIZE + i)
+                .copied()
+                .unwrap_or(usize::MAX),
+            Entry::Detail => book.selected,
             _ => continue,
         };
         let Some(q) = quests.get(index) else {
@@ -290,14 +566,14 @@ pub(super) fn update(
         let status = session.state.quests.get(&q.id).map(String::as_str);
         let value = if let Some((cursor, mut bg)) = button {
             bg.set_if_neq(BackgroundColor(
-                if index == *selected || cursor.cursor_over() {
+                if index == book.selected || cursor.cursor_over() {
                     SELECTED
                 } else {
                     INK
                 },
             ));
             color.set_if_neq(TextColor(match status {
-                Some("completed") => Color::srgb(0.72, 0.9, 0.47),
+                Some("completed") => COMPLETE,
                 Some(_) => GOLD,
                 None => CREAM,
             }));

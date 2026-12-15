@@ -38,6 +38,9 @@ mod guidance;
 mod interest;
 #[path = "../inventory.rs"]
 mod inventory;
+#[cfg(test)]
+#[path = "../ui/journal/book.rs"]
+mod journal_book;
 #[path = "../protocol.rs"]
 mod protocol;
 #[path = "../social.rs"]

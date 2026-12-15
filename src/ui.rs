@@ -793,6 +793,23 @@ fn switch_page(
         }
     }
 }
+fn total_level(session: &GameSession, db: &ContentDatabase) -> u32 {
+    db.game
+        .skills
+        .iter()
+        .map(|skill| {
+            u32::from(level_from_xp(
+                session
+                    .state
+                    .skill_xp
+                    .get(&skill.id)
+                    .copied()
+                    .unwrap_or_default(),
+            ))
+        })
+        .sum()
+}
+
 fn total_xp(session: &GameSession, db: &ContentDatabase) -> u64 {
     db.game.skills.iter().fold(0u64, |sum, skill| {
         sum.saturating_add(
@@ -880,13 +897,7 @@ fn refresh_hud(
                 }
                 .to_string()
             }
-            Field::Total => format!(
-                "Total level   {}",
-                game.skills
-                    .iter()
-                    .map(|s| u32::from(level_from_xp(xp(&s.id))))
-                    .sum::<u32>()
-            ),
+            Field::Total => format!("Total level   {}", total_level(&session, &content)),
             Field::TotalXp => format!("{} XP", guide::number(total_xp(&session, &content))),
             Field::District => player
                 .single()
