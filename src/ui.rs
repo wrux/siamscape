@@ -1,3 +1,4 @@
+mod combat;
 mod compare;
 pub(crate) mod dialogue;
 mod gains;
@@ -9,7 +10,7 @@ pub(crate) mod pack;
 pub(crate) mod wayfinding;
 use crate::actions::level_progress;
 use crate::{
-    content::{ContentDatabase, parse_color},
+    content::ContentDatabase,
     game::{GameSession, Player},
     network::NetworkClient,
 };
@@ -18,7 +19,8 @@ use bevy::{prelude::*, ui::RelativeCursorPosition};
 pub struct UiPlugin;
 impl Plugin for UiPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<wayfinding::ChartState>()
+        app.add_systems(Update, combat::update.after(switch_page))
+            .init_resource::<wayfinding::ChartState>()
             .add_systems(
                 PostUpdate,
                 wayfinding::show_rally.after(TransformSystems::Propagate),
@@ -40,6 +42,7 @@ impl Plugin for UiPlugin {
                     pack::update,
                     pack::render_drag,
                     refresh_hud,
+                    decorate_skills,
                     reconnect_notice,
                     trial_clock,
                     update_run,
@@ -79,21 +82,24 @@ pub(crate) enum Page {
     Skills,
     Pack,
     Quests,
+    Combat,
+    Gear,
 }
 #[derive(Component)]
 enum Field {
     District,
     Connection,
     Prompt,
-    Skill(usize),
+    Skill(usize, bool),
     Worn(usize),
     Count(usize),
     Details,
     Total,
+    TotalXp,
 }
 
 const GOLD: Color = Color::srgb(1., 0.81, 0.43);
-const CREAM: Color = Color::srgb(0.99, 0.93, 0.8);
+pub(crate) const CREAM: Color = Color::srgb(0.99, 0.93, 0.8);
 const INK: Color = Color::srgb(0.18, 0.10, 0.065);
 
 pub(crate) fn label(value: &str, size: f32, tint: Color) -> impl Bundle {
@@ -106,6 +112,66 @@ pub(crate) fn label(value: &str, size: f32, tint: Color) -> impl Bundle {
         TextColor(tint),
     )
 }
+pub(crate) fn lettering(
+    assets: &AssetServer,
+    value: &str,
+    size: f32,
+    tint: Color,
+    bold: bool,
+) -> impl Bundle {
+    (
+        Text::new(value),
+        TextFont {
+            font: bevy::text::FontSource::Handle(assets.load(if bold {
+                "fonts/AlegreyaSans-Bold.ttf"
+            } else {
+                "fonts/AlegreyaSans-Medium.ttf"
+            })),
+            font_size: FontSize::Px(size),
+            ..default()
+        },
+        TextColor(tint),
+    )
+}
+
+#[derive(Resource)]
+pub(crate) struct Trim {
+    pub tab: Handle<Image>,
+    pub hover: Handle<Image>,
+    pub active: Handle<Image>,
+    tile: Handle<Image>,
+    lit: Handle<Image>,
+}
+impl Trim {
+    pub fn paint(&self, node: &mut ImageNode, active: bool, over: bool) {
+        let texture = if active {
+            &self.active
+        } else if over {
+            &self.hover
+        } else {
+            &self.tab
+        };
+        if node.image != *texture {
+            node.image = texture.clone();
+        }
+    }
+}
+fn decorate_skills(
+    trim: Res<Trim>,
+    mut tiles: Query<(&RelativeCursorPosition, &mut ImageNode), With<SkillTile>>,
+) {
+    for (cursor, mut tile) in &mut tiles {
+        let art = if cursor.cursor_over() {
+            &trim.lit
+        } else {
+            &trim.tile
+        };
+        if tile.image != *art {
+            tile.image = art.clone();
+        }
+    }
+}
+
 fn floating(width: f32, height: f32) -> Node {
     Node {
         position_type: PositionType::Absolute,
@@ -278,8 +344,15 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
         BorderColor::all(GOLD),
         BackgroundColor(INK),
         GlobalZIndex(7),
-        children![(ClockText, label("", 16., GOLD))],
+        children![(ClockText, lettering(&assets, "", 17., GOLD, true))],
     ));
+    commands.insert_resource(Trim {
+        tab: assets.load("ui/hud-tab.png"),
+        hover: assets.load("ui/hud-hover.png"),
+        active: assets.load("ui/hud-active.png"),
+        tile: assets.load("ui/hud-tile.png"),
+        lit: assets.load("ui/hud-lit.png"),
+    });
     let art = |path: &str| ImageNode::new(assets.load(format!("ui/{path}.png")));
     let frame = |name: &str| {
         (
@@ -303,9 +376,9 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
             ..floating(232., 62.)
         },
         children![
-            frame("crest"),
-            (Field::District, label("", 17., GOLD)),
-            (Field::Connection, label("", 12., CREAM))
+            frame("hud-seal"),
+            (Field::District, lettering(&assets, "", 19., GOLD, true)),
+            (Field::Connection, lettering(&assets, "", 14., CREAM, false))
         ],
     ));
     commands.spawn((
@@ -328,7 +401,7 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
         BackgroundColor(INK),
         BorderColor::all(GOLD),
         children![
-            (RunLabel, label("", 13., CREAM)),
+            (RunLabel, lettering(&assets, "", 16., CREAM, true)),
             (
                 Node {
                     width: px(104),
@@ -357,7 +430,7 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
                 ..floating(224., 224.)
             },
             children![
-                frame("map"),
+                frame("hud-map"),
                 (
                     Node {
                         width: percent(100),
@@ -369,7 +442,7 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
                         (
                             wayfinding::MapControl::Toggle,
                             RelativeCursorPosition::default(),
-                            label("[M] REGION MAP", 15., GOLD)
+                            lettering(&assets, "[M]   REGION MAP", 16., GOLD, true)
                         ),
                         (
                             wayfinding::North,
@@ -443,57 +516,49 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
     let panel = commands
         .spawn((
             RelativeCursorPosition::default(),
-            children![frame("teak")],
+            children![frame("hud-cabinet")],
             Node {
                 right: px(12),
                 bottom: px(12),
-                row_gap: px(9),
-                ..floating(282., 340.)
+                row_gap: px(6),
+                ..floating(306., 402.)
             },
         ))
         .id();
     let tabs = commands
         .spawn(Node {
-            column_gap: px(4),
+            column_gap: px(1),
             ..default()
         })
         .id();
     commands.entity(panel).add_child(tabs);
-    for (page, title, icon) in [
-        (Page::Skills, "Skills", "skills"),
-        (Page::Pack, "Pack", "pack"),
-        (Page::Quests, "Quests", "quests"),
+    for (page, icon) in [
+        (Page::Combat, "hud-fist"),
+        (Page::Skills, "skills"),
+        (Page::Quests, "quests"),
+        (Page::Pack, "pack"),
+        (Page::Gear, "defence"),
     ] {
-        let button = commands
-            .spawn((
-                RelativeCursorPosition::default(),
-                Tab(page),
-                BackgroundColor(INK),
+        commands.entity(tabs).with_child((
+            RelativeCursorPosition::default(),
+            Tab(page),
+            art("hud-tab").with_mode(bevy::ui::widget::NodeImageMode::Stretch),
+            Node {
+                width: px(54.8),
+                height: px(40),
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::Center,
+                ..default()
+            },
+            children![(
+                art(icon),
                 Node {
-                    width: px(82),
-                    height: px(46),
-                    align_items: AlignItems::Center,
-                    justify_content: JustifyContent::Center,
-                    column_gap: px(3),
-                    border: UiRect::all(px(1)),
-                    border_radius: BorderRadius::all(px(4)),
+                    width: px(33),
+                    height: px(33),
                     ..default()
-                },
-                BorderColor::all(Color::srgb(0.61, 0.43, 0.24)),
-                children![
-                    (
-                        art(icon),
-                        Node {
-                            width: px(26),
-                            height: px(26),
-                            ..default()
-                        }
-                    ),
-                    label(title, 12., CREAM)
-                ],
-            ))
-            .id();
-        commands.entity(tabs).add_child(button);
+                }
+            )],
+        ));
     }
     let mut pane = |page| {
         let id = commands
@@ -513,57 +578,87 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
     let skills = pane(Page::Skills);
     let pack = pane(Page::Pack);
     let quests = pane(Page::Quests);
+    let fight = pane(Page::Combat);
+    let gear = pane(Page::Gear);
+    combat::setup(&mut commands, &assets, fight, gear);
     let skill_grid = commands
         .spawn(Node {
-            flex_wrap: FlexWrap::Wrap,
-            column_gap: px(3),
-            row_gap: px(3),
+            display: Display::Grid,
+            grid_template_columns: RepeatedGridTrack::px(3, 92.),
+            grid_auto_rows: vec![GridTrack::px(41.)],
+            column_gap: px(1),
+            row_gap: px(2),
             ..default()
         })
         .id();
     commands.entity(skills).add_child(skill_grid);
     for (i, skill) in content.game.skills.iter().enumerate() {
-        let tile = commands
-            .spawn((
-                SkillTile(i),
-                RelativeCursorPosition::default(),
+        let number = |upper: bool| {
+            (
+                Field::Skill(i, upper),
+                lettering(&assets, "", 19., Color::srgb(1., 0.96, 0.33), true),
+                bevy::text::LineHeight::Px(18.),
+                bevy::ui::widget::TextShadow {
+                    offset: Vec2::new(1.3, 1.6),
+                    color: Color::BLACK,
+                },
                 Node {
-                    width: px(82),
-                    height: px(27),
-                    padding: UiRect::horizontal(px(3)),
-                    align_items: AlignItems::Center,
-                    justify_content: JustifyContent::SpaceBetween,
-                    border: UiRect::all(px(1)),
+                    position_type: PositionType::Absolute,
+                    right: px(if upper { 27 } else { 6 }),
+                    top: px(if upper { 2 } else { 20 }),
                     ..default()
                 },
-                BorderColor::all(parse_color(&skill.color).with_alpha(0.57)),
-                BackgroundColor(INK),
-                children![
-                    (
-                        ImageNode::new(
-                            assets
-                                .load(skill.icon.clone().unwrap_or_else(|| "ui/skills.png".into()))
-                        ),
-                        Node {
-                            width: px(23),
-                            height: px(23),
-                            ..default()
-                        }
+            )
+        };
+        commands.entity(skill_grid).with_child((
+            SkillTile(i),
+            RelativeCursorPosition::default(),
+            art("hud-tile").with_mode(bevy::ui::widget::NodeImageMode::Stretch),
+            Node {
+                width: px(92),
+                height: px(41),
+                align_items: AlignItems::Center,
+                padding: UiRect::left(px(6)),
+                ..default()
+            },
+            children![
+                (
+                    ImageNode::new(
+                        assets.load(skill.icon.clone().unwrap_or_else(|| "ui/skills.png".into()))
                     ),
-                    label(skill.short.as_deref().unwrap_or(&skill.name), 11., CREAM),
-                    (Field::Skill(i), label("", 13., GOLD))
-                ],
-            ))
-            .id();
-        commands.entity(skill_grid).add_child(tile);
+                    Node {
+                        width: px(34),
+                        height: px(34),
+                        ..default()
+                    }
+                ),
+                number(true),
+                number(false)
+            ],
+        ));
     }
-    commands
-        .entity(skills)
-        .with_child((Field::Total, label("", 12., GOLD)));
+    commands.entity(skills).with_child((
+        Node {
+            height: px(23),
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::SpaceBetween,
+            border: UiRect::all(px(1)),
+            padding: UiRect::horizontal(px(9)),
+            ..default()
+        },
+        BorderColor::all(Color::srgb(0.47, 0.36, 0.23)),
+        BackgroundColor(Color::srgb(0.07, 0.055, 0.04)),
+        children![
+            (Field::Total, lettering(&assets, "", 17., GOLD, true)),
+            (Field::TotalXp, lettering(&assets, "", 16., CREAM, true))
+        ],
+    ));
     pack::controls(&mut commands, pack);
     let grid = commands
         .spawn(Node {
-            flex_wrap: FlexWrap::Wrap,
+            display: Display::Grid,
+            grid_template_columns: RepeatedGridTrack::px(4, 66.),
+            grid_auto_rows: vec![GridTrack::px(45.)],
             column_gap: px(4),
             row_gap: px(4),
             ..default()
@@ -572,7 +667,7 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
     commands
         .entity(pack)
         .add_child(grid)
-        .with_child((Field::Details, label("", 13., CREAM)));
+        .with_child((Field::Details, lettering(&assets, "", 16., CREAM, false)));
     for i in 0..crate::inventory::PAGE_SIZE {
         let slot = commands
             .spawn((
@@ -580,8 +675,8 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
                 Slot(i),
                 BackgroundColor(Color::srgba(0.11, 0.06, 0.04, 0.6)),
                 Node {
-                    width: px(47),
-                    height: px(36),
+                    width: px(66),
+                    height: px(45),
                     border: UiRect::all(px(1)),
                     justify_content: JustifyContent::Center,
                     align_items: AlignItems::Center,
@@ -600,22 +695,25 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
                     ),
                     (
                         Field::Worn(i),
-                        label("", 12., Color::srgb(0.52, 1., 0.92)),
+                        lettering(&assets, "", 13., Color::srgb(0.52, 1., 0.92), true),
                         Node {
                             position_type: PositionType::Absolute,
-                            left: px(1),
+                            right: px(1),
                             top: px(0),
                             ..default()
                         }
                     ),
                     (
                         Field::Count(i),
-                        label("", 13., GOLD),
-                        BackgroundColor(Color::srgba(0.08, 0.04, 0.02, 0.91)),
+                        lettering(&assets, "", 16., Color::srgb(1., 0.94, 0.33), true),
+                        bevy::ui::widget::TextShadow {
+                            offset: Vec2::new(1., 1.5),
+                            color: Color::BLACK
+                        },
                         Node {
                             position_type: PositionType::Absolute,
-                            right: px(0),
-                            bottom: px(0),
+                            left: px(3),
+                            top: px(0),
                             padding: UiRect::horizontal(px(2)),
                             ..default()
                         }
@@ -625,22 +723,22 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
             .id();
         commands.entity(grid).add_child(slot);
     }
-    journal::setup(&mut commands, quests, content.game.quests.len());
+    journal::setup(&mut commands, quests, content.game.quests.len(), &assets);
     commands.spawn((
         RelativeCursorPosition::default(),
         Node {
             left: px(12),
             bottom: px(12),
             row_gap: px(4),
-            ..floating(520., 176.)
+            ..floating(544., 190.)
         },
-        children![frame("journal"), crate::chat::panel()],
+        children![frame("hud-ledger"), crate::chat::panel(&assets)],
     ));
     commands.spawn((
         PromptPanel,
         Node {
             position_type: PositionType::Absolute,
-            bottom: px(198),
+            bottom: px(211),
             width: percent(100),
             justify_content: JustifyContent::Center,
             ..default()
@@ -653,7 +751,7 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
             },
             BackgroundColor(Color::srgba(0.1, 0.067, 0.04, 0.90)),
             BorderColor::all(GOLD),
-            children![(Field::Prompt, label("", 15., GOLD))]
+            children![(Field::Prompt, lettering(&assets, "", 17., GOLD, true))]
         )],
     ));
 }
@@ -669,7 +767,9 @@ fn switch_page(
     mut preview: Local<Option<bool>>,
     keys: Res<ButtonInput<KeyCode>>,
     mut page: ResMut<Page>,
-    mut tabs: Query<(&RelativeCursorPosition, &Tab, &mut BackgroundColor)>,
+    trim: Res<Trim>,
+    mut feedback: ResMut<crate::cursor::Feedback>,
+    mut tabs: Query<(&RelativeCursorPosition, &Tab, &mut ImageNode)>,
     mut panes: Query<(&Pane, &mut Node)>,
 ) {
     if guide.open() || talk.open() {
@@ -683,6 +783,8 @@ fn switch_page(
         (KeyCode::Digit1, Page::Skills),
         (KeyCode::Digit2, Page::Pack),
         (KeyCode::Digit3, Page::Quests),
+        (KeyCode::Digit4, Page::Combat),
+        (KeyCode::Digit5, Page::Gear),
     ] {
         if keys.just_pressed(key) {
             *page = choice;
@@ -693,15 +795,21 @@ fn switch_page(
             page.set_if_neq(tab.0);
         }
     }
-    for (interaction, tab, mut color) in &mut tabs {
-        let fill = if tab.0 == *page {
-            Color::srgb(0.52, 0.18, 0.10)
-        } else if interaction.cursor_over() {
-            Color::srgb(0.4, 0.29, 0.18)
-        } else {
-            INK
-        };
-        color.set_if_neq(BackgroundColor(fill));
+    for (interaction, tab, mut image) in &mut tabs {
+        trim.paint(&mut image, tab.0 == *page, interaction.cursor_over());
+        if interaction.cursor_over() && !menu.consumed && menu.root.is_none() {
+            feedback.interactive = true;
+            feedback.hint = Some(
+                match tab.0 {
+                    Page::Combat => "Combat options  [4]",
+                    Page::Skills => "Skills  [1]",
+                    Page::Pack => "Inventory  [2]",
+                    Page::Gear => "Worn equipment  [5]",
+                    Page::Quests => "Quest journal  [3]",
+                }
+                .into(),
+            );
+        }
     }
     for (pane, mut node) in &mut panes {
         let display = if *page == pane.0 {
@@ -735,7 +843,7 @@ fn refresh_hud(
     mut prompt: Query<&mut Visibility, With<PromptPanel>>,
     mut fields: Query<(&Field, &mut Text)>,
     slots: Query<(&Slot, &RelativeCursorPosition)>,
-    mut tiles: Query<(&SkillTile, &RelativeCursorPosition, &mut BackgroundColor)>,
+
     mut icons: Query<(&SlotIcon, &mut ImageNode, &mut Visibility), Without<PromptPanel>>,
 ) {
     let game = &content.game;
@@ -764,25 +872,44 @@ fn refresh_hud(
         }
     }
     let xp = |id: &str| session.state.skill_xp.get(id).copied().unwrap_or_default();
-    for (_, cursor, mut background) in &mut tiles {
-        background.set_if_neq(BackgroundColor(if cursor.cursor_over() {
-            Color::srgb(0.42, 0.21, 0.10)
-        } else {
-            INK
-        }));
-    }
     for (field, mut text) in &mut fields {
         let value = match field {
-            Field::Skill(i) => {
-                let points = xp(&game.skills[*i].id);
-                level_from_xp(points).to_string()
+            Field::Skill(i, upper) => {
+                let id = &game.skills[*i].id;
+                let base = level_from_xp(xp(id));
+                match (id.as_str(), pack::active_bout(&session)) {
+                    ("vitality", Some(b)) => {
+                        if *upper {
+                            b.health
+                        } else {
+                            b.maximum
+                        }
+                    }
+                    ("prayer", Some(b)) => {
+                        if *upper {
+                            b.prayer
+                        } else {
+                            2 + (u16::from(base) - 1) / 2
+                        }
+                    }
+                    _ => u16::from(base),
+                }
+                .to_string()
             }
             Field::Total => format!(
-                "Total level {}  |  Click a skill for its guide",
+                "Total level   {}",
                 game.skills
                     .iter()
                     .map(|s| u32::from(level_from_xp(xp(&s.id))))
                     .sum::<u32>()
+            ),
+            Field::TotalXp => format!(
+                "{} XP",
+                guide::number(
+                    game.skills
+                        .iter()
+                        .fold(0u64, |sum, s| sum.saturating_add(xp(&s.id)))
+                )
             ),
             Field::District => player
                 .single()

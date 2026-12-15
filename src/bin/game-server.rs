@@ -582,6 +582,10 @@ fn read_client(
                             changed_state = true;
                         }
                     }
+                    ClientMessage::Combat { input } => {
+                        changed_state =
+                            actions::combat_input(&game, &mut player.state, work, player_id, input);
+                    }
                     ClientMessage::TogglePrayer => actions::toggle_prayer(work, player_id),
                     ClientMessage::Join { .. }
                     | ClientMessage::Compare { .. }

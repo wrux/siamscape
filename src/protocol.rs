@@ -77,6 +77,9 @@ pub enum ClientMessage {
         skill: Option<String>,
         level: u8,
     },
+    Combat {
+        input: CombatInput,
+    },
     TogglePrayer,
     Rally {
         point: [f32; 2],
@@ -228,6 +231,10 @@ pub struct TimeTrial {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct PlayerGameState {
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub combat_styles: HashMap<String, String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub manual_combat: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trial: Option<TimeTrial>,
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
@@ -294,6 +301,10 @@ pub struct Work {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Bout {
+    pub manual: bool,
+    pub queued: bool,
+    pub special: u16,
+    pub charged: bool,
     pub health: u16,
     pub maximum: u16,
     pub opponent: u16,
@@ -356,4 +367,13 @@ impl Work {
     pub fn gathering_for(&self, player: u64) -> bool {
         self.gathering.as_ref().is_some_and(|g| g.player == player)
     }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum CombatInput {
+    Style { category: String, style: String },
+    Auto { enabled: bool },
+    Strike,
+    Special,
 }

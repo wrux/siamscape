@@ -176,6 +176,17 @@ fn execute(
                         .push(format!("You receive {} x{}.", item.name, amount));
                 }
             }
+            GameAction::GrantStyleExperience { amount } => {
+                let (_, style) = state.combat(game).ok_or("No fighting style available")?;
+                execute(
+                    state,
+                    game,
+                    &[GameAction::GrantExperience {
+                        skill_id: style.skill.clone(),
+                        amount: *amount,
+                    }],
+                )?;
+            }
             GameAction::GrantExperience { skill_id, amount } => {
                 let skill = game
                     .skills
@@ -303,12 +314,108 @@ fn execute(
 
 use crate::protocol::{Bout, Work};
 
+impl PlayerGameState {
+    #[cfg(any(feature = "client", test))]
+    pub fn combat_level(&self) -> u32 {
+        let lv = |id: &str| {
+            u32::from(level_progress(self.skill_xp.get(id).copied().unwrap_or_default()).0)
+        };
+        let base = lv("defence") + lv("vitality") + lv("prayer") / 2;
+        let offence = (lv("muay_thai") + lv("strength"))
+            .max(3 * lv("archery") / 2)
+            .max(3 * lv("sak_yant") / 2);
+        (10 * base + 13 * offence) / 40
+    }
+
+    pub fn combat<'a>(
+        &self,
+        game: &'a GameDefinitions,
+    ) -> Option<(
+        &'a crate::content::CombatCategory,
+        &'a crate::content::Style,
+    )> {
+        let category = self
+            .worn
+            .iter()
+            .filter_map(|id| game.equipment(id)?.combat.as_deref())
+            .next()
+            .unwrap_or("unarmed");
+        let kit = game.combat.iter().find(|c| c.id == category)?;
+        let active = self
+            .combat_styles
+            .get(category)
+            .and_then(|id| kit.styles.iter().find(|s| &s.id == id))
+            .or_else(|| kit.styles.first())?;
+        Some((kit, active))
+    }
+}
+
+// Return true only when the saved character changed. Turn inputs travel in snapshots.
+pub fn combat_input(
+    game: &GameDefinitions,
+    state: &mut PlayerGameState,
+    work: &mut [Work],
+    actor: u64,
+    input: crate::protocol::CombatInput,
+) -> bool {
+    use crate::protocol::CombatInput::*;
+    let bout = work
+        .iter_mut()
+        .find(|w| w.owner == Some(actor))
+        .and_then(|w| w.bout.as_mut());
+    match input {
+        Style { category, style } => {
+            let Some((kit, current)) = state.combat(game) else {
+                return false;
+            };
+            if kit.id != category
+                || current.id == style
+                || !kit.styles.iter().any(|s| s.id == style)
+            {
+                return false;
+            }
+            state.combat_styles.insert(category, style);
+            true
+        }
+        Auto { enabled } => {
+            if state.manual_combat != enabled {
+                return false;
+            }
+            state.manual_combat = !enabled;
+            if let Some(b) = bout {
+                b.manual = !enabled;
+            }
+            true
+        }
+        Strike => {
+            if let Some(b) = bout
+                && b.manual
+            {
+                b.queued = true;
+            }
+            false
+        }
+        Special => {
+            if let Some(b) = bout
+                && b.special > 0
+            {
+                b.charged = !b.charged;
+            }
+            false
+        }
+    }
+}
+
 impl Bout {
     fn new(state: &PlayerGameState, game: &GameDefinitions, health: u16) -> Self {
         let level =
             |id: &str| u16::from(level_progress(state.skill_xp.get(id).copied().unwrap_or(0)).0);
         let maximum = 11 + level("vitality");
         Self {
+            manual: state.manual_combat,
+            queued: false,
+            special: state.combat(game).map_or(0, |(kit, _)| kit.special),
+            charged: false,
             health: maximum,
             maximum,
             opponent: health,
@@ -337,7 +444,20 @@ impl Bout {
 
     fn exchange(&mut self, def: &crate::content::BoutDefinition) {
         if self.turn % 2 == 0 {
-            self.last_hit = self.power.min(self.opponent);
+            // Starting a bout is itself a request for the first strike.
+            let strike = self.turn == 0 || !self.manual || self.queued || self.charged;
+            let bonus = if self.charged {
+                std::mem::take(&mut self.special)
+            } else {
+                0
+            };
+            self.queued = false;
+            self.charged = false;
+            self.last_hit = if strike {
+                self.power.saturating_add(bonus).min(self.opponent)
+            } else {
+                0
+            };
             self.opponent -= self.last_hit;
         } else {
             let mut damage = self.incoming(def);
@@ -1047,7 +1167,7 @@ mod skill_tests {
         }
         assert!(!state.inventory.contains_key(meal));
         assert_eq!(state.inventory["baht"], 10);
-        assert_eq!(state.skill_xp["muay_thai"], 143);
+        assert_eq!(state.skill_xp["muay_thai"], 178);
         assert!(matches!(
             begin(&game, &mut jobs, 2, "kru_dao", def("spar_red"), &state),
             Start::Unavailable(_)
@@ -1082,7 +1202,7 @@ mod skill_tests {
                 assert!(state.skill_xp.is_empty());
             }
         }
-        assert_eq!(state.skill_xp["muay_thai"], 36);
+        assert_eq!(state.skill_xp["muay_thai"], 60);
     }
 
     #[test]
@@ -1181,5 +1301,105 @@ mod skill_tests {
         assert_eq!(state.inventory["baht"], 12);
         assert_eq!(state.skill_xp["crafting"], 84);
         assert!(!state.inventory.contains_key("basket"));
+    }
+}
+
+#[cfg(test)]
+mod combat_tests {
+    use super::*;
+    use crate::protocol::CombatInput::*;
+
+    #[test]
+    fn styles_are_per_category_and_pay_the_correct_skill() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let mut s = PlayerGameState::default();
+        let train = game
+            .interactions
+            .iter()
+            .find(|a| a.id == "practice_bag")
+            .unwrap();
+        let style = |kit: &str, id: &str| Style {
+            category: kit.into(),
+            style: id.into(),
+        };
+        assert!(!combat_input(
+            &game,
+            &mut s,
+            &mut [],
+            1,
+            style("wraps", "hook")
+        ));
+        assert!(!combat_input(
+            &game,
+            &mut s,
+            &mut [],
+            1,
+            style("unarmed", "unknown")
+        ));
+        for (name, id) in [
+            ("punch", "muay_thai"),
+            ("kick", "strength"),
+            ("block", "defence"),
+        ] {
+            combat_input(&game, &mut s, &mut [], 1, style("unarmed", name));
+            assert!(apply_interaction(&mut s, &game, train));
+            assert_eq!(s.skill_xp[id], 12);
+        }
+        assert_eq!(s.skill_xp["vitality"], 15);
+        s.inventory.insert("boxing_wraps".into(), 1);
+        assert!(s.set_worn(&game, "boxing_wraps", true));
+        assert_eq!(s.combat(&game).unwrap().1.id, "jab");
+        assert!(combat_input(
+            &game,
+            &mut s,
+            &mut [],
+            1,
+            style("wraps", "hook")
+        ));
+        assert!(apply_interaction(&mut s, &game, train));
+        assert_eq!(s.skill_xp["strength"], 24);
+        assert!(s.set_worn(&game, "boxing_wraps", false));
+        assert_eq!(s.combat(&game).unwrap().1.id, "block");
+        for skill in &game.skills {
+            s.skill_xp.insert(skill.id.clone(), 13_034_431);
+        }
+        assert_eq!(s.combat_level(), 126);
+    }
+
+    #[test]
+    fn manual_turns_and_once_per_bout_special_are_owner_only() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let def = game
+            .interactions
+            .iter()
+            .find(|a| a.id == "spar_master")
+            .unwrap();
+        let mut state = PlayerGameState::default();
+        state.skill_xp.insert("muay_thai".into(), 83);
+        state.inventory.insert("boxing_wraps".into(), 1);
+        state.set_worn(&game, "boxing_wraps", true);
+        let mut jobs = vec![];
+        combat_input(&game, &mut state, &mut jobs, 1, Auto { enabled: false });
+        begin(&game, &mut jobs, 1, "kru_dao", def, &state);
+        let turn = |jobs: &mut Vec<Work>| {
+            advance(jobs, 0.95, &game, |_, _, _, _| panic!("early result"));
+            jobs[0].bout.as_ref().unwrap().opponent
+        };
+        assert_eq!(turn(&mut jobs), 18);
+        turn(&mut jobs);
+        combat_input(&game, &mut state, &mut jobs, 2, Special);
+        assert_eq!(turn(&mut jobs), 18);
+        combat_input(&game, &mut state, &mut jobs, 1, Special);
+        turn(&mut jobs);
+        assert_eq!(turn(&mut jobs), 11);
+        combat_input(&game, &mut state, &mut jobs, 1, Special);
+        combat_input(&game, &mut state, &mut jobs, 1, Strike);
+        turn(&mut jobs);
+        assert_eq!(turn(&mut jobs), 8);
+        combat_input(&game, &mut state, &mut jobs, 1, Auto { enabled: true });
+        turn(&mut jobs);
+        assert_eq!(turn(&mut jobs), 5);
     }
 }

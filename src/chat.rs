@@ -1,3 +1,4 @@
+mod history;
 use crate::{
     game::{FollowCamera, GameSession, Player},
     network::{NetworkClient, RemotePlayer},
@@ -9,7 +10,8 @@ use bevy::{
     prelude::*,
     ui::RelativeCursorPosition,
 };
-use std::collections::{HashMap, VecDeque};
+use history::{Channel, History};
+use std::collections::HashMap;
 
 pub fn install(app: &mut App) {
     app.init_resource::<Chat>()
@@ -20,13 +22,11 @@ pub fn install(app: &mut App) {
 
 #[derive(Default, Resource)]
 pub struct Chat {
-    history: VecDeque<String>,
+    history: History,
     bubbles: HashMap<u64, Entity>,
-    nearby: bool,
-    unread: u32,
+
     draft: Option<String>,
     next_send: f64,
-    offset: usize,
 }
 
 #[derive(Component)]
@@ -36,17 +36,23 @@ struct Speech {
 }
 
 impl Chat {
+    pub fn welcome(&mut self, journal: &[String]) {
+        self.history.sync(journal);
+        self.history
+            .push(Channel::Game, "Welcome to Siamscape.".into());
+    }
+    fn begin(&mut self) {
+        let channel = if self.history.filter == Channel::Game {
+            Channel::Nearby
+        } else {
+            self.history.filter
+        };
+        self.history.show(channel);
+        self.draft.get_or_insert_with(String::new);
+    }
     pub fn receive(&mut self, commands: &mut Commands, owner: u64, name: &str, text: &str) {
-        if self.history.len() >= 32 {
-            self.history.pop_front();
-        }
-        self.history.push_back(format!("{name}  >  {text}"));
-        if self.nearby && self.offset > 0 {
-            self.offset += 1;
-        }
-        if !self.nearby {
-            self.unread = self.unread.saturating_add(1);
-        }
+        self.history
+            .push(Channel::Nearby, format!("{name}  >  {text}"));
         let bubble = commands
             .spawn((
                 Speech {
@@ -107,10 +113,7 @@ fn compose(
                         }
                     }
                 } else {
-                    chat.offset = 0;
-                    chat.nearby = true;
-                    chat.unread = 0;
-                    chat.draft = Some(String::new());
+                    chat.begin();
                 }
             }
             KeyCode::Escape if chat.draft.is_some() => {
@@ -140,96 +143,182 @@ fn compose(
 #[derive(Component, Clone, Copy)]
 enum Part {
     Gesture(Emote),
-    Log,
-    Nearby,
-    Body,
-    Input,
-}
-const INK: Color = Color::srgb(0.18, 0.1, 0.065);
-const RUST: Color = Color::srgb(0.5, 0.16, 0.07);
-const TEAL: Color = Color::srgb(0.035, 0.26, 0.26);
-
-fn tab(part: Part) -> impl Bundle {
-    (
-        part,
-        RelativeCursorPosition::default(),
-        Node {
-            padding: UiRect::axes(px(9), px(3)),
-            ..default()
-        },
-        BackgroundColor(Color::NONE),
-        label("", 14., RUST),
-    )
+    Filter(Channel),
 }
 
 #[derive(Component)]
 pub struct LogPanel;
+#[derive(Component)]
+struct Line(usize);
+#[derive(Component)]
+struct Input;
+#[derive(Component)]
+struct Track;
+#[derive(Component)]
+struct Thumb;
+#[derive(Component)]
+struct NearbyCaption;
+const INK: Color = Color::srgb(0.17, 0.094, 0.065);
+const TEAL: Color = Color::srgb(0.015, 0.26, 0.28);
+const ROWS: usize = 5;
 
-pub fn panel() -> impl Bundle {
+fn tab(assets: &AssetServer, part: Part, title: &str, width: f32) -> impl Bundle {
+    (
+        part,
+        RelativeCursorPosition::default(),
+        Node {
+            width: px(width),
+            height: px(32),
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::Center,
+            ..default()
+        },
+        ImageNode::new(assets.load("ui/hud-tab.png"))
+            .with_mode(bevy::ui::widget::NodeImageMode::Stretch),
+        children![crate::ui::lettering(
+            assets,
+            title,
+            16.,
+            crate::ui::CREAM,
+            true
+        )],
+    )
+}
+fn line(assets: &AssetServer, index: usize) -> impl Bundle {
+    (
+        Line(index),
+        Node {
+            width: percent(100),
+            flex_shrink: 0.,
+            ..default()
+        },
+        bevy::text::LineHeight::Px(18.),
+        crate::ui::lettering(assets, "", 16., INK, true),
+    )
+}
+
+pub fn panel(assets: &AssetServer) -> impl Bundle {
     (
         LogPanel,
         RelativeCursorPosition::default(),
         Node {
-            flex_direction: FlexDirection::Column,
-            height: px(148),
-            row_gap: px(4),
+            height: px(162),
+            width: px(516),
             ..default()
         },
         children![
             (
                 Node {
-                    column_gap: px(6),
+                    position_type: PositionType::Absolute,
+                    left: px(6),
+                    top: px(1),
+                    width: px(484),
+                    height: px(90),
+                    overflow: Overflow::clip(),
+                    flex_direction: FlexDirection::Column,
+                    justify_content: JustifyContent::FlexEnd,
                     ..default()
                 },
                 children![
-                    tab(Part::Log),
-                    tab(Part::Nearby),
-                    Node {
-                        flex_grow: 1.,
-                        ..default()
-                    },
-                    tab(Part::Gesture(Emote::Wai)),
-                    tab(Part::Gesture(Emote::Wave)),
-                    tab(Part::Gesture(Emote::Cheer))
+                    line(assets, 0),
+                    line(assets, 1),
+                    line(assets, 2),
+                    line(assets, 3),
+                    line(assets, 4)
                 ]
             ),
             (
-                Node {
-                    position_type: PositionType::Absolute,
-                    // Exactly five complete rows, including wrapped journal messages.
-                    height: px(85),
-                    bottom: px(29),
-                    width: percent(100),
-                    overflow: Overflow::clip(),
-                    ..default()
-                },
-                children![(
-                    Part::Body,
-                    Node {
-                        position_type: PositionType::Absolute,
-                        bottom: px(0),
-                        width: percent(100),
-                        ..default()
-                    },
-                    bevy::text::LineHeight::Px(17.),
-                    label("", 14., INK)
-                )]
-            ),
-            (
-                Part::Input,
+                Track,
                 RelativeCursorPosition::default(),
                 Node {
                     position_type: PositionType::Absolute,
-                    bottom: px(0),
-                    width: percent(100),
-                    padding: UiRect::axes(px(8), px(4)),
+                    right: px(1),
+                    top: px(1),
+                    width: px(17),
+                    height: px(90),
+                    border: UiRect::all(px(1)),
                     ..default()
                 },
-                label("", 14., TEAL),
+                BorderColor::all(INK),
+                BackgroundColor(Color::srgb(0.33, 0.22, 0.14)),
+                children![(
+                    Thumb,
+                    ImageNode::new(assets.load("ui/hud-grip.png")),
+                    Node {
+                        position_type: PositionType::Absolute,
+                        width: px(15),
+                        height: px(24),
+                        ..default()
+                    }
+                )]
+            ),
+            (
+                Input,
+                RelativeCursorPosition::default(),
+                Node {
+                    position_type: PositionType::Absolute,
+                    top: px(97),
+                    width: percent(100),
+                    height: px(27),
+                    padding: UiRect::axes(px(6), px(3)),
+                    overflow: Overflow::clip(),
+                    ..default()
+                },
+                TextLayout::no_wrap(),
+                crate::ui::lettering(assets, "", 16., TEAL, true),
                 BackgroundColor(Color::NONE)
+            ),
+            (
+                Node {
+                    position_type: PositionType::Absolute,
+                    bottom: px(0),
+                    column_gap: px(2),
+                    ..default()
+                },
+                children![
+                    tab(assets, Part::Filter(Channel::All), "All", 76.),
+                    tab(assets, Part::Filter(Channel::Game), "Game", 87.),
+                    (
+                        Part::Filter(Channel::Nearby),
+                        RelativeCursorPosition::default(),
+                        Node {
+                            width: px(107),
+                            height: px(32),
+                            align_items: AlignItems::Center,
+                            justify_content: JustifyContent::Center,
+                            ..default()
+                        },
+                        ImageNode::new(assets.load("ui/hud-tab.png"))
+                            .with_mode(bevy::ui::widget::NodeImageMode::Stretch),
+                        children![(
+                            NearbyCaption,
+                            crate::ui::lettering(assets, "Nearby", 16., crate::ui::CREAM, true)
+                        )]
+                    ),
+                    Node {
+                        width: px(10),
+                        ..default()
+                    },
+                    tab(assets, Part::Gesture(Emote::Wai), "Wai", 70.),
+                    tab(assets, Part::Gesture(Emote::Wave), "Wave", 77.),
+                    tab(assets, Part::Gesture(Emote::Cheer), "Cheer", 77.)
+                ]
             )
         ],
     )
+}
+
+fn ink(channel: Channel, text: &str) -> Color {
+    if channel == Channel::Nearby {
+        return Color::srgb(0.065, 0.19, 0.53);
+    }
+    if text.starts_with('+') || text.starts_with("Unlocked") || text.contains("level is now") {
+        return Color::srgb(0.03, 0.31, 0.17);
+    }
+    if text.starts_with("Next:") || text.starts_with("Quest") || text.starts_with("Welcome") {
+        return Color::srgb(0.52, 0.13, 0.05);
+    }
+    INK
 }
 
 fn update_panel(
@@ -243,139 +332,135 @@ fn update_panel(
     time: Res<Time<Real>>,
     mut wheel: MessageReader<bevy::input::mouse::MouseWheel>,
     panel: Single<&RelativeCursorPosition, With<LogPanel>>,
-    mut parts: Query<(
-        &Part,
-        &mut Text,
-        &mut TextColor,
-        Option<&RelativeCursorPosition>,
-        Option<&mut BackgroundColor>,
-    )>,
+    track: Single<&RelativeCursorPosition, With<Track>>,
+    mut thumb: Single<&mut Node, With<Thumb>>,
+    trim: Res<crate::ui::Trim>,
+    mut tabs: Query<(&Part, &RelativeCursorPosition, &mut ImageNode)>,
+    mut lines: Query<(&Line, &mut Text, &mut TextColor)>,
+    (entry, mut nearby): (
+        Single<
+            (&RelativeCursorPosition, &mut Text, &mut BackgroundColor),
+            (With<Input>, Without<Line>),
+        >,
+        Single<&mut Text, (With<NearbyCaption>, Without<Line>, Without<Input>)>,
+    ),
 ) {
-    if buttons.just_pressed(MouseButton::Left) && !menu.consumed {
-        for (part, _, _, cursor, _) in &parts {
-            if !cursor.is_some_and(|c| c.cursor_over()) {
-                continue;
-            }
-            if let Part::Gesture(kind) = part {
-                if target.point().is_none()
-                    && network.following.is_none()
-                    && !session.work.iter().any(|job| {
-                        job.owner == Some(session.actor) || job.gathering_for(session.actor)
-                    })
-                {
-                    network.emote(*kind, None, orbit.yaw);
+    chat.history.sync(&session.state.journal);
+    let (cursor, mut input, mut bg) = entry.into_inner();
+    let click = buttons.just_pressed(MouseButton::Left) && !menu.consumed;
+    if click && cursor.cursor_over() && network.connected {
+        chat.begin();
+    }
+    for (part, cursor, _) in &tabs {
+        let over = cursor.cursor_over();
+        if click && over {
+            match part {
+                Part::Gesture(kind) => {
+                    if target.point().is_none()
+                        && network.following.is_none()
+                        && !session.work.iter().any(|job| {
+                            job.owner == Some(session.actor) || job.gathering_for(session.actor)
+                        })
+                    {
+                        network.emote(*kind, None, orbit.yaw);
+                    }
                 }
-                continue;
-            }
-            chat.offset = 0;
-            chat.draft = None;
-            chat.nearby = !matches!(part, Part::Log);
-            if chat.nearby {
-                chat.unread = 0;
-            }
-            if matches!(part, Part::Input) && network.connected {
-                chat.draft = Some(String::new());
+                Part::Filter(filter) => {
+                    chat.history.show(*filter);
+                    chat.draft = None;
+                }
             }
         }
     }
-    let lines = if chat.nearby {
-        chat.history.len()
-    } else {
-        session.state.journal.len()
-    };
-    let max_offset = lines.saturating_sub(1);
-    chat.offset = chat.offset.min(max_offset);
-    for event in wheel.read() {
-        if panel.cursor_over() && !menu.consumed {
-            if event.y > 0. {
-                chat.offset = (chat.offset + 1).min(max_offset);
-            }
-            if event.y < 0. {
-                chat.offset = chat.offset.saturating_sub(1);
-            }
-        }
-    }
-    let end = lines - chat.offset;
-    let start = end.saturating_sub(5);
-    for (part, mut text, mut tint, cursor, bg) in &mut parts {
+    for (part, cursor, mut art) in &mut tabs {
+        let over = cursor.cursor_over();
         let active = match part {
             Part::Gesture(kind) => network
                 .gestures
                 .get(&session.actor)
                 .is_some_and(|g| g.kind == *kind),
-            Part::Log => !chat.nearby,
-            Part::Nearby => chat.nearby,
-            Part::Input => chat.draft.is_some(),
-            _ => false,
+            Part::Filter(channel) => chat.history.filter == *channel,
         };
-        if let Some(mut fill) = bg {
-            fill.set_if_neq(BackgroundColor(if active {
-                Color::srgb(0.33, 0.155, 0.085)
-            } else if cursor.is_some_and(|c| c.cursor_over()) {
-                Color::srgba(0.54, 0.27, 0.09, 0.24)
-            } else {
-                Color::srgba(0.35, 0.15, 0.05, 0.09)
-            }));
+        trim.paint(&mut art, active, over);
+    }
+    let h = &mut chat.history;
+    let max_offset = h.visible().count().saturating_sub(1);
+    h.offset = h.offset.min(max_offset);
+    for event in wheel.read() {
+        if panel.cursor_over() && !menu.consumed {
+            if event.y > 0. {
+                h.offset = (h.offset + 1).min(max_offset);
+            } else if event.y < 0. {
+                h.offset = h.offset.saturating_sub(1);
+            }
         }
-        let color = if active {
-            Color::srgb(1., 0.91, 0.66)
+    }
+    if buttons.pressed(MouseButton::Left)
+        && !menu.consumed
+        && track.cursor_over()
+        && let Some(pos) = track.normalized
+    {
+        h.offset = ((0.5 - pos.y * 90. / 64.).clamp(0., 1.) * max_offset as f32).round() as usize;
+    }
+    let top = px(64. * (1. - h.offset as f32 / max_offset.max(1) as f32));
+    if thumb.top != top {
+        thumb.top = top;
+    }
+    let caption = if h.unread > 0 {
+        format!("Nearby ({})", h.unread.min(99))
+    } else {
+        "Nearby".into()
+    };
+    if nearby.0 != caption {
+        nearby.0 = caption;
+    }
+    let shown: [Option<_>; ROWS] = {
+        let mut messages = h.visible().rev().skip(h.offset);
+        std::array::from_fn(|_| messages.next())
+    };
+    for (idx, mut text, mut color) in &mut lines {
+        let (channel, body) = match shown[ROWS - 1 - idx.0] {
+            Some((c, s)) => (*c, s.as_str()),
+            None if idx.0 == ROWS - 1 && h.filter == Channel::Nearby => (
+                Channel::Nearby,
+                "No messages yet. Press Enter to talk to nearby players.",
+            ),
+            None if idx.0 == ROWS - 1 => (Channel::Game, "Welcome to Siamscape."),
+            _ => (Channel::Game, ""),
+        };
+        if text.0 != body {
+            text.0 = body.into();
+        }
+        color.set_if_neq(TextColor(ink(channel, body)));
+    }
+    bg.set_if_neq(BackgroundColor(
+        if chat.draft.is_some() || cursor.cursor_over() {
+            Color::srgba(1., 0.96, 0.73, 0.43)
         } else {
-            match part {
-                Part::Body if !chat.nearby => INK,
-                Part::Input | Part::Body => TEAL,
-                _ => RUST,
-            }
+            Color::NONE
+        },
+    ));
+    let name = network.character_name.as_str();
+    let value = if network.reconnecting {
+        "Reconnecting to the world…".into()
+    } else if !network.connected {
+        "Nearby chat is available when connected.".into()
+    } else if let Some(draft) = &chat.draft {
+        let tail = draft
+            .chars()
+            .skip(draft.chars().count().saturating_sub(31))
+            .collect::<String>();
+        let prompt = if time.elapsed_secs_f64() < chat.next_send {
+            "Wait"
+        } else {
+            "Say"
         };
-        tint.set_if_neq(TextColor(color));
-        let value = match part {
-            Part::Gesture(Emote::Wai) => "Wai".into(),
-            Part::Gesture(Emote::Wave) => "Wave".into(),
-            Part::Gesture(Emote::Cheer) => "Cheer".into(),
-            Part::Log if !chat.nearby && chat.offset > 0 => format!("Market log  -{}", chat.offset),
-            Part::Log => "Market log".into(),
-            Part::Nearby if chat.nearby && chat.offset > 0 => format!("Nearby  -{}", chat.offset),
-            Part::Nearby if chat.unread > 0 => format!("Nearby ({})", chat.unread),
-            Part::Nearby => "Nearby".into(),
-            Part::Input if network.reconnecting => "Reconnecting to the world…".into(),
-            Part::Input if !network.connected => "Nearby chat is available when connected.".into(),
-            Part::Input => match &chat.draft {
-                None => "Press Enter to talk nearby".into(),
-                Some(draft) => {
-                    let tail = draft
-                        .chars()
-                        .skip(draft.chars().count().saturating_sub(44))
-                        .collect::<String>();
-                    let prompt = if time.elapsed_secs_f64() < chat.next_send {
-                        "Wait"
-                    } else {
-                        "Say"
-                    };
-                    format!("{prompt} > {tail}|")
-                }
-            },
-            Part::Body if chat.nearby && chat.history.is_empty() => {
-                format!(
-                    "Players within {} tiles can hear you.\nEnter sends your message. Escape cancels.",
-                    crate::protocol::CHAT_RANGE
-                )
-            }
-            Part::Body if chat.nearby => chat
-                .history
-                .iter()
-                .take(end)
-                .skip(start)
-                .cloned()
-                .collect::<Vec<_>>()
-                .join("\n"),
-            Part::Body if session.state.journal.is_empty() => {
-                "Welcome to Krung Thep.\nClick to walk or interact. Use arrows to turn the camera."
-                    .into()
-            }
-            Part::Body => session.state.journal[start..end].join("\n"),
-        };
-        if text.0 != value {
-            text.0 = value;
-        }
+        format!("{prompt}  >  {tail}|")
+    } else {
+        format!("{name}    /    Press Enter to talk nearby")
+    };
+    if input.0 != value {
+        input.0 = value;
     }
 }
 

@@ -58,22 +58,27 @@ pub(super) fn number(xp: u64) -> String {
     s
 }
 
+pub(super) fn percent_complete(xp: u64) -> f32 {
+    let (level, Some(left)) = level_progress(xp) else {
+        return 100.;
+    };
+    let start = LEVEL_XP[level as usize - 1];
+    ((xp - start) * 1000 / (xp + left - start)) as f32 / 10.
+}
 pub(super) fn progress(xp: u64) -> (String, f32) {
     let (level, left) = level_progress(xp);
     let Some(left) = left else {
         return ("Maximum level reached".into(), 100.);
     };
-    let start = LEVEL_XP[level as usize - 1];
-    let percent = (xp - start) * 1000 / (xp + left - start);
+    let percent = percent_complete(xp);
     (
         format!(
-            "{} XP to level {}   ({}.{}%)",
+            "{} XP to level {}   ({:.1}%)",
             number(left),
             level + 1,
-            percent / 10,
-            percent % 10
+            percent
         ),
-        percent as f32 / 10.,
+        percent,
     )
 }
 fn row() -> Node {
@@ -152,13 +157,31 @@ fn activities(
                         quest_id,
                         ..
                     } => sources.push((on_advance, Some(quest_id))),
-                    GameAction::GrantExperience { skill_id, amount } if skill_id == id => {
+                    GameAction::GrantExperience { amount, .. }
+                    | GameAction::GrantStyleExperience { amount } => {
+                        let style = match action {
+                            GameAction::GrantExperience { skill_id, .. } if skill_id == id => None,
+                            GameAction::GrantStyleExperience { .. } => {
+                                let Some((kit, _)) = session.state.combat(&db.game) else {
+                                    continue;
+                                };
+                                let Some(style) = kit.styles.iter().find(|style| style.skill == id)
+                                else {
+                                    continue;
+                                };
+                                Some(style)
+                            }
+                            _ => continue,
+                        };
                         let mut info = format!("{}  /  {}", obj.name, area);
                         if obj.alternatives.contains(&def.id) {
                             info = format!("Right-click {} / {}", obj.name, area);
                         }
                         if def.bout.is_some() {
                             info.push_str("  /  Win bout");
+                        }
+                        if let Some(style) = style {
+                            info.push_str(&format!("  /  {}", style.name));
                         }
                         let mut costs = Vec::new();
                         let mut products = Vec::new();
@@ -235,11 +258,23 @@ fn draw(
             },
         ));
         if view.dialog {
-            h.spawn(label(&format!("{} guide", skill.name), 25., GOLD));
+            h.spawn(lettering(
+                assets,
+                &format!("{} guide", skill.name),
+                27.,
+                GOLD,
+                true,
+            ));
         } else {
-            h.spawn(label(&skill.name, 19., GOLD));
+            h.spawn(lettering(assets, &skill.name, 22., GOLD, true));
         }
-        h.spawn(label(&format!("Level {level}"), 17., CREAM));
+        h.spawn(lettering(
+            assets,
+            &format!("Level {level}"),
+            18.,
+            CREAM,
+            true,
+        ));
         if view.dialog {
             button(h, "X", Control::Close, false);
         }
@@ -247,11 +282,19 @@ fn draw(
     p.spawn((
         row(),
         children![
-            label(&format!("XP   {}", number(view.xp)), 16., CREAM),
-            label(
+            lettering(
+                assets,
+                &format!("XP   {}", number(view.xp)),
+                17.,
+                CREAM,
+                false
+            ),
+            lettering(
+                assets,
                 &remaining.map_or(String::new(), |n| format!("Next   {}", number(view.xp + n))),
-                16.,
-                CREAM
+                17.,
+                CREAM,
+                false
             )
         ],
     ));
@@ -266,10 +309,10 @@ fn draw(
                 width: Val::Percent(percent),
                 ..default()
             },
-            BackgroundColor(Color::srgb(0.43, 0.69, 0.24))
+            BackgroundColor(Color::srgb(0.41, 0.82, 0.67))
         )],
     ));
-    p.spawn(label(&caption, 16., GREEN));
+    p.spawn(lettering(assets, &caption, 17., GREEN, true));
     if !view.dialog {
         return;
     }

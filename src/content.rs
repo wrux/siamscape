@@ -14,6 +14,8 @@ pub struct ContentDatabase {
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct GameDefinitions {
     #[serde(default)]
+    pub combat: Vec<CombatCategory>,
+    #[serde(default)]
     pub skills: Vec<SkillDefinition>,
     #[serde(default)]
     pub items: Vec<ItemDefinition>,
@@ -38,7 +40,24 @@ pub struct SkillDefinition {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+pub struct CombatCategory {
+    pub id: String,
+    pub name: String,
+    pub styles: Vec<Style>,
+    #[serde(default)]
+    pub special: u16,
+}
+#[derive(Clone, Debug, Deserialize)]
+pub struct Style {
+    pub id: String,
+    pub name: String,
+    pub skill: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
 pub struct Equipment {
+    #[serde(default)]
+    pub combat: Option<String>,
     pub slot: EquipmentSlot,
     pub model: String,
     #[serde(default)]
@@ -348,6 +367,9 @@ pub enum GameAction {
     GiveItem {
         item_id: String,
         amount: u32,
+    },
+    GrantStyleExperience {
+        amount: u64,
     },
     GrantExperience {
         skill_id: String,

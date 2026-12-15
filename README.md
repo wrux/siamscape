@@ -24,7 +24,7 @@ At zoom levels 2–5, hover a dot for its name. Gold dots mark interactions and 
 
 The corner map stays centred on the player and rotates with the camera. Click it to travel in the direction shown. Click **N** above the minimap to face north. The map shows nearby players, residents, interactions, bridges and the next stretch of your route.
 
-Press **R** or click the energy gauge next to the minimap to switch between walking and running. Running doubles travel speed for up to 20 seconds at full energy. At zero you keep walking along the same route. Walking and standing still restore energy, faster at higher Footwork levels. You need at least 5% to start running again. Logging back in starts you walking with your saved energy plus normal recovery for the time spent offline. New characters and older saves without an energy record start full. Teleporting keeps your current energy.
+Press **R** or click the energy gauge next to the minimap to switch between walking and running. Running doubles travel speed for up to 20 seconds at full energy. At zero you keep walking along the same route. Walking and standing still restore energy, faster at higher Agility levels. You need at least 5% to start running again. Logging back in starts you walking with your saved energy plus normal recovery for the time spent offline. New characters and older saves without an energy record start full. Teleporting keeps your current energy.
 
 For a boost on the road, prepare **Basil Balm** at the herbal mortar west of Chatuchak. Open the pack with **2**, right-click the jar and choose **Apply**. Each jar restores up to 30 percentage points of run energy. At full energy the jar stays in your pack. Left-click still selects it for delivery to Bua. Items opt in with `run_energy: Some(30)` in `gameplay.ron` (1–100).
 
@@ -40,7 +40,7 @@ These links put your character at a city entrance on login. Use a separate chara
 | --- | --- |
 | [Bangkok](http://127.0.0.1:4173/?start=bangkok&name=Explorer) | Chatuchak, Wat Saphan, canal and orchard |
 | [Ayutthaya](http://127.0.0.1:4173/?start=ayutthaya&name=Explorer) | Island brick towers, four crossings and the silk workshop |
-| [Sukhothai](http://127.0.0.1:4173/?start=sukhothai&name=Explorer) | Join Lin on a repeatable Spirit Warden patrol between the ponds |
+| [Sukhothai](http://127.0.0.1:4173/?start=sukhothai&name=Explorer) | Join Lin on a repeatable Slayer patrol between the ponds |
 | [Lamphun](http://127.0.0.1:4173/?start=lamphun&name=Explorer) | Temple, flowering trees and riverside houses |
 | [Chiang Mai](http://127.0.0.1:4173/?start=chiang-mai&name=Explorer) | Walk north through the south gate to the parasol workshop and temple square |
 | [Chiang Rai](http://127.0.0.1:4173/?start=chiang-rai&name=Explorer) | Festival plaza and the timed Drum Run |
@@ -69,13 +69,13 @@ Edit `tools/region.py` for city layout, roads and landmarks. `tools/terrain.py` 
 
 In [Chiang Rai](http://127.0.0.1:4173/?start=chiang-rai), strike the festival drum near the arrival point. You have 60 seconds to touch Ruby (west), Sun (north), Jade (east) and Indigo (south) in order. Click each standard directly or click the timer once per checkpoint to travel there on foot. Press **R** to toggle running.
 
-Each lap awards 72 Footwork XP and 9 baht. The journal records your best time and lap count. Teleporting, disconnecting or running out of time cancels the current lap and preserves past results.
+Each lap awards 72 Agility XP and 9 baht. The journal records your best time and lap count. Teleporting, disconnecting or running out of time cancels the current lap and preserves past results.
 
 To add a course in `assets/definitions/gameplay.ron`, set `repeatable: true`, `time_limit_ms: Some(60000)` and `start_at` on a quest. Give each step an `at` target and an ordered `AdvanceQuest` interaction with a `required_message`. Put rewards in the final step's `on_advance`. The server measures time in 50 ms ticks. Run `python3 tools/region.py` to regenerate the course models and placements from `tools/drum_run.py`.
 
 ### The Owl Watch
 
-Meet Lin at the [Sukhothai ponds](http://127.0.0.1:4173/?start=sukhothai) and take a watch. Wake the blue owl on the west bank, then the red owl across the path. A vacant perch means another player has just visited. The owl returns after about six seconds. Report to Lin for 48 Spirit Warden XP, 22 Prayer XP and 12 baht. Speak to Lin again to repeat the patrol. The journal remembers your count and the skill guide estimates runs to a training goal.
+Meet Lin at the [Sukhothai ponds](http://127.0.0.1:4173/?start=sukhothai) and take a watch. Wake the blue owl on the west bank, then the red owl across the path. A vacant perch means another player has just visited. The owl returns after about six seconds. Report to Lin for 48 Slayer XP, 22 Prayer XP and 12 baht. Speak to Lin again to repeat the patrol. The journal remembers your count and the skill guide estimates runs to a training goal.
 
 In `gameplay.ron`, set `repeatable: true` on a quest and offer its start action again through a dialogue choice for the completed state. Set `required_message` on a top-level `AdvanceQuest` action to reject a visit outside the listed step before work begins. Omit it for activities that can also be performed outside a quest. The models and layout come from `tools/pond_watch.py` via `tools/region.py`.
 
@@ -88,7 +88,7 @@ Enter [Ayutthaya](http://127.0.0.1:4173/?start=ayutthaya) and talk to Sai, the w
 3. Select Blue Silk and Raw Silk in the pack. Choose **Weave a river sash** to use the loom across the lane. Extra supplies support batches of up to ten.
 4. Bring the sash to Sai. She fits a cream coat with a blue shoulder cloth and a matching headband. Return to Sai after changing outfits to wear it again for free.
 
-Making your own sash and completing the quest awards 83 Crafting XP and 21 Herbal Lore XP. The two threads and the finished sash can also be traded at Chatuchak. Buying a sash skips the gathering and workshop XP. The 40 Crafting XP reward is paid once.
+Making your own sash and completing the quest awards 83 Crafting XP and 21 Herblore XP. The two threads and the finished sash can also be traded at Chatuchak. Buying a sash skips the gathering and workshop XP. The 40 Crafting XP reward is paid once.
 
 Run `python3 tools/region.py` to regenerate the workshop models, map markers, silk icons, and river outfit from `tools/silk_landing.py` and `tools/characters.py`.
 
@@ -107,17 +107,17 @@ An open parasol stays in the shared square for 45 seconds. Its lantern lights up
 
 In [Hatyai](http://127.0.0.1:4173/?start=hatyai&name=Explorer), speak to Naree in green beside the fan bench. Press **3** and turn to the third journal page to track **Borrowed Colours**. Study the prints across the road and follow them west between the market stalls to the canal. Gather shed plumes, bind them at the bench and give Naree a fan.
 
-Doing every step yourself earns 38 Tracking XP, 83 Featherwork XP and 20 baht. The peacock stays on the bank while the fallen feathers replenish for everyone after 9.5 seconds. Feather gathering and fan making remain available after the quest. Both items can be traded at Chatuchak. The models and pack icons come from `tools/peacock.py` via `tools/region.py`.
+Doing every step yourself earns 38 Hunter XP, 83 Fletching XP and 20 baht. The peacock stays on the bank while the fallen feathers replenish for everyone after 9.5 seconds. Feather gathering and fan making remain available after the quest. Both items can be traded at Chatuchak. The models and pack icons come from `tools/peacock.py` via `tools/region.py`.
 
 ### A Light for the Boats
 
 Teleport to [Luang Prabang](http://127.0.0.1:4173/?start=luang-prabang&name=Explorer) and speak to Kham in pink at the foot of the stairs. Follow the garlands east to the river, take mulberry paper from a screen, cut bamboo and fold a boat lantern at the bench by the turquoise roof. Climb the south stairs and light the brass stand on your right. Return to Kham for 18 baht and 47 Crafting XP. Making the paper and lantern yourself brings the total to 83 Crafting XP.
 
-The lamp shines for everyone for 30 seconds. You can make more offerings for Firekeeping and Prayer XP, or trade paper and lanterns in Chatuchak. Press **L** to preview the lane after dark. The workshop and models are generated by `tools/lantern_lane.py` through `tools/region.py`. A prefab with a depleted model can attach `recovery_lamps` to that model. These lights appear during shared recovery and disappear when the resource is ready again.
+The lamp shines for everyone for 30 seconds. You can make more offerings for Firemaking and Prayer XP, or trade paper and lanterns in Chatuchak. Press **L** to preview the lane after dark. The workshop and models are generated by `tools/lantern_lane.py` through `tools/region.py`. A prefab with a depleted model can attach `recovery_lamps` to that model. These lights appear during shared recovery and disappear when the resource is ready again.
 
 ### The First Load
 
-Teleport to **Chiang Mai** and walk south from the moat, or [start on Rice Road](http://127.0.0.1:4173/?start=rice_lane&name=Explorer). Talk to Nim in the straw hat, next to the cart. Take sticky rice from the woven bins on the west side, cut bamboo to the east and roast both at the brick hearth. Bring the first tube back to Nim for 16 baht and 36 Street Wok XP. Additional tubes heal 5 HP each during a bout and can be sold at Chatuchak.
+Teleport to **Chiang Mai** and walk south from the moat, or [start on Rice Road](http://127.0.0.1:4173/?start=rice_lane&name=Explorer). Talk to Nim in the straw hat, next to the cart. Take sticky rice from the woven bins on the west side, cut bamboo to the east and roast both at the brick hearth. Bring the first tube back to Nim for 16 baht and 36 Cooking XP. Additional tubes heal 5 HP each during a bout and can be sold at Chatuchak.
 
 The bins and bamboo regrow for everyone. Follow the dry paths between the rice paddies. The village layout and models come from `tools/rice_lane.py`, called by `python3 tools/region.py`. The quest, recipe and rewards live in `assets/definitions/gameplay.ron`.
 
@@ -168,7 +168,7 @@ Start at [Wat Saphan](http://127.0.0.1:4173/?start=temple). Read the plaque at t
 3. Right-click the writing desk west of the gym and choose **Engrave a lotus**.
 4. Right-click the bell pavilion and choose **Hang a lotus bell**.
 
-Each offering pays 12 baht and 26 Prayer XP. Completing the quest also grants 30 Metalwork, 55 Inscription and 57 Prayer XP once. At level 2 in the corresponding skill, the outcrop offers a deep seam, the kiln can smelt two ingots and the desk can engrave two bells at once. Both bell types can be traded through the exchange.
+Each offering pays 12 baht and 26 Prayer XP. Completing the quest also grants 30 Smithing, 55 Runecraft and 57 Prayer XP once. At level 2 in the corresponding skill, the outcrop offers a deep seam, the kiln can smelt two ingots and the desk can engrave two bells at once. Both bell types can be traded through the exchange.
 
 ### Supper for the Pickers
 
@@ -177,7 +177,7 @@ Visit [Coconut Court](http://127.0.0.1:4173/?start=orchard) or walk south from t
 1. Take a coconut from a full basket. Each basket refills after 11 seconds for everyone.
 2. Click the wooden press to the right of the kitchen to make coconut milk for 16 Crafting XP.
 3. Follow the lanterns east and turn north at the canal to catch a river prawn. A prawn from another trap or the exchange also works.
-4. Return to the curry pot and simmer the milk and prawn for 36 Street Wok XP. Talk to Ploy and give her the bowl for 24 baht and 55 bonus Street Wok XP.
+4. Return to the curry pot and simmer the milk and prawn for 36 Cooking XP. Talk to Ploy and give her the bowl for 24 baht and 55 bonus Cooking XP.
 
 The quest pays once. Make more bowls to trade at the exchange or eat during a bout for up to 9 HP. Pressing and cooking are available outside the quest too. Run `python3 tools/orchard.py` with Pillow to regenerate the court, cook, stations and inventory icons. Run `python3 tools/landscape.py` to rebuild the surrounding ground cover.
 
@@ -250,7 +250,7 @@ To test with two characters, open [the south gate](http://127.0.0.1:4173/?start=
 
 ## Gestures
 
-Stand still and click **Wai**, **Wave** or **Cheer** above the chat log to face the camera and perform a gesture. Right-click another player within 24 units and choose **Wai to** to turn towards them and bow. Nearby players see the same gesture. Walking, teleporting, following or starting work ends it. Gestures are unavailable during work or travel and are never saved.
+Stand still and click **Wai**, **Wave** or **Cheer** below the chat log to face the camera and perform a gesture. Right-click another player within 24 units and choose **Wai to** to turn towards them and bow. Nearby players see the same gesture. Walking, teleporting, following or starting work ends it. Gestures are unavailable during work or travel and are never saved.
 
 ## Meeting points
 
@@ -258,11 +258,17 @@ While online, right-click walkable ground within 18 units and choose **Mark for 
 
 Only the latest marker appears. It lasts 12 seconds and clears when you disconnect or move more than 36 units from the point. The server accepts one mark every three seconds per player.
 
+## HUD
+
+Open **Skills** with **1**. Read the current value above the slash and your base level below it. During a bout, Hitpoints and Prayer show current and maximum resources. Hover for XP details or click for the training guide. The footer shows your total level and XP. Use **2** for the pack, **3** for quests, **4** for Combat and **5** for worn equipment. See the [HUD reference and design notes](docs/hud.md).
+
+The interface uses [Alegreya Sans](https://github.com/google/fonts/tree/main/ofl/alegreyasans) under the [SIL Open Font License](assets/fonts/OFL.txt). Run `python3 tools/lacquer.py` with Pillow to regenerate the wood, parchment, brass trim and buttons.
+
 ## Nearby chat
 
 Open the [temple gym](http://127.0.0.1:4173/?start=yard&name=Anan) and [temple courtyard](http://127.0.0.1:4173/?start=temple&name=Dao) in separate tabs. Cyan dots on the ward map show other players.
 
-Press **Enter** or click the chat bar to start typing. **Enter** sends and **Escape** cancels. Other players within 18 world units see your message above your character for five seconds and in their **Nearby** tab. **Market log** keeps personal quest, XP and item updates separate. Scroll over either tab's panel to review earlier entries, or click the tab to return to the latest entry.
+Press **Enter** or click the chat bar to start typing. **Enter** sends and **Escape** cancels. Other players within 18 world units see your message above your character for five seconds and in their **Nearby** tab. **All** shows activity and local chat together. **Game** filters out nearby conversations and **Nearby** shows only player messages. Scroll the log or drag its brass handle to review older entries. Select the channel again to return to the latest message.
 
 The server accepts up to 80 characters per message, with 900 ms between messages. Chat stays out of character saves. Each client keeps up to 32 nearby messages until disconnect. Display names can be shared by separate guest profiles.
 
@@ -290,24 +296,28 @@ The server listens on `127.0.0.1:7777` by default. Set `SIAMSCAPE_BIND` to expos
 
 ## Skills and assignments
 
-Press **1** and hover a skill to see total XP, the next threshold, XP remaining and progress within the level. Click a skill for its training guide and XP table. Select a future level in the table to track a goal and see how many successful actions each available method would take. Use **Clear goal** in the guide to remove it. Close with **Esc** or **X**. The shared level curve reaches 99 at 13,034,431 XP. A brief notification groups recent XP gains for each skill. Level-ups stay visible for six seconds and show newly unlocked actions. Right-click training stations for alternate actions. At level 2 (83 XP) Woodcutting yields two bundles from mature bamboo, Crafting lets you weave two baskets together, Fishing lets you trade a basket for four prawns at a trap, and Street Wok lets you fry one prawn with basil for two servings.
+Press **1** and hover a skill to see total XP, the next threshold, XP remaining and progress within the level. Click a skill for its training guide and XP table. Select a future level in the table to track a goal and see how many successful actions each available method would take. Use **Clear goal** in the guide to remove it. Close with **Esc** or **X**. The shared level curve reaches 99 at 13,034,431 XP. A brief notification groups recent XP gains for each skill. Level-ups stay visible for six seconds and show newly unlocked actions. Right-click training stations for alternate actions. At level 2 (83 XP) Woodcutting yields two bundles from mature bamboo, Crafting lets you weave two baskets together, Fishing lets you trade a basket for four prawns at a trap, and Cooking lets you fry one prawn with basil for two servings.
 
 Set `requirement: Some(("fishing", 2))` on an interaction in gameplay.ron to gate it by skill level. The guide reads its XP, ingredients and rewards from the action list. Set the same `resource: Some("catch")` on alternative methods that should share a reservation and cooldown on one object.
 
 | Location | Training |
 | --- | --- |
-| South market | The heavy bag trains Muay Thai and Vitality. Choose Power, Guard or Footwork from its menu. The straw target trains Archery. |
-| Market stalls | Swipe basil for Streetwise, then cook it at the Street Wok or take it to the temple mortar for Herbal Lore. |
-| Canal | Gather bamboo for Woodcutting, weave it for Crafting, check traps for Fishing or look for tracks for Tracking. |
-| Temple grounds | Use the lotus shrine for Prayer. The writing desk offers Sak Yant, Inscription and Featherwork. |
-| Temple workshops | Prospect for copper, smelt it for Metalwork or tend the kiln for Firekeeping. |
-| Spirit Warden | Right-click the temple notice to take an assignment. Pacify the blue river spirit north of the board. Each assignment pays once and can be repeated. |
+| South market | The heavy bag trains your chosen melee skill and Hitpoints. Right-click for Strength, Defence or Agility drills. The straw target trains Ranged. |
+| Market stalls | Swipe basil for Thieving, then cook it at the Street Wok or take it to the temple mortar for Herblore. |
+| Canal | Gather bamboo for Woodcutting, weave it for Crafting, check traps for Fishing or look for tracks for Hunter. |
+| Temple grounds | Use the lotus shrine for Prayer. The writing desk offers Magic, Runecraft and Fletching. |
+| Temple workshops | Prospect for copper, smelt it for Smithing or tend the kiln for Firemaking. |
+| Slayer | Right-click the temple notice to take an assignment. Pacify the blue river spirit north of the board. Each assignment pays once and can be repeated. |
 
-These activities award XP. Try a practice bout with Somchai at `?start=gym` or Kru Dao at `?start=yard`. Press **E** near the coach and **P** to toggle Lotus Ward. Health and charges reset each bout. Walking away cancels it. Only wins award XP.
+Press **4** to choose which skill to train. Punch, Kick and Block train Attack, Strength and Defence respectively. Equip Muay Thai Wraps from the pack to switch to Jab, Hook and Guard. Press **5** to take the wraps off. Each category remembers its last selection.
+
+Auto retaliate starts on. With it off, click Strike for each turn after the opener. The green special bar on the wraps arms an extra four points of damage for one turn per bout. Click it again before your turn to cancel. Winning grants melee XP to the style selected at the finish and separate Hitpoints XP.
+
+Try a practice bout with Somchai at `?start=gym` or Kru Dao at `?start=yard`. Press **E** near the coach and **P** to toggle Lotus Ward. Health and charges reset each bout. Walking away cancels it. Only wins award XP.
 
 Cook Pad Kra Pao at the market wok before heading to the gym. During a bout, press **2** to open the Pack and click the meal to recover up to 6 HP. You can eat again after four turns. The server checks your health and inventory, and a meal stays spent if you walk away. Outside a bout you can still select the dish for quest deliveries.
 
-At Muay Thai level 2, right-click Kru Dao and choose **Take the endurance test**. Both challenges share the same trainer and recovery time slot. Winning the endurance test earns 10 baht and XP in Muay Thai, Guard and Vitality.
+At Attack level 2, right-click Kru Dao and choose **Take the endurance test**. Both challenges share the same trainer and recovery time slot. Winning the endurance test earns 10 baht and 95 XP in your chosen melee skill plus 30 Hitpoints XP.
 
 To try a delivery, talk to Niran on the bridge, weave a basket and find Mali in red in the market.
 
@@ -315,7 +325,7 @@ To try a delivery, talk to Niran on the bridge, weave a basket and find Mali in 
 
 Open [Chatuchak Exchange](http://127.0.0.1:4173/?start=exchange) and click the orange Woven Shawls stall on the east side of the lane to speak to Bua. Choose a reply by clicking it or pressing its number. Space returns from a follow-up answer. Esc, Goodbye or moving with WASD closes the conversation. On green stalls, right-click and select **Talk** to buy basil instead of taking it.
 
-In **Silk and Basil**, accept Bua’s request, prepare one jar of balm at the herbal mortar west of the market, then return to Bua. The Herbal Lore skill guide has Walk buttons for both destinations. Bua pays 18 baht and 55 Herbal Lore XP once. Press **3** outside a conversation to select a quest and read its current step. Gold marks active quests and green marks completed ones.
+In **Silk and Basil**, accept Bua’s request, prepare one jar of balm at the herbal mortar west of the market, then return to Bua. The Herblore skill guide has Walk buttons for both destinations. Bua pays 18 baht and 55 Herblore XP once. Press **3** outside a conversation to select a quest and read its current step. Gold marks active quests and green marks completed ones.
 
 ## Controls
 
@@ -382,7 +392,7 @@ Run the content checker without opening a graphics window:
 cargo run --no-default-features --bin validate-content
 ```
 
-Run `python3 tools/market_lane.py` to rebuild the lantern garlands and inlaid stone paving. Run `python3 tools/market.py` to rebuild the four 3D market stalls and exchange counter. The exported GLB files are loaded directly by Bevy. Set `model` on a prefab to select a GLB scene and `pick_size` to define its local clickable width, height and depth. The herb stalls offer basil and Streetwise XP. To test the starter quest, speak to Mae Som, collect basil, cook at the street wok and return to Mae Som. Silk and fruit stalls offer browsing.
+Run `python3 tools/market_lane.py` to rebuild the lantern garlands and inlaid stone paving. Run `python3 tools/market.py` to rebuild the four 3D market stalls and exchange counter. The exported GLB files are loaded directly by Bevy. Set `model` on a prefab to select a GLB scene and `pick_size` to define its local clickable width, height and depth. The herb stalls offer basil and Thieving XP. To test the starter quest, speak to Mae Som, collect basil, cook at the street wok and return to Mae Som. Silk and fruit stalls offer browsing.
 
 Run `python3 tools/characters.py` for the player and vendor, and `python3 tools/ward.py` for houses and palms. The generators share `tools/geometry.py`, which indexes the geometry and smooths normals across shallow angles. Python 3.9+ and rustc are required to regenerate the models. The exporter compiles `tools/shade.rs` in target to bake ambient occlusion into the vertex colours. The game loads the supplied GLBs directly. Character prefabs supply body, arm, thigh and shin meshes. Optional `head`, `forearm` and `foot` meshes rotate about the neck, elbow and ankle. Export these meshes relative to their pivots using `save_joint` in the character generator. Walking uses distance travelled, with independent knee and ankle motion. Other players interpolate between position snapshots.
 

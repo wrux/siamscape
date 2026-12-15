@@ -147,10 +147,12 @@ pub(super) fn render(
                                         width: px(80),
                                         ..default()
                                     })
-                                    .with_child(label(
-                                        skill.short.as_deref().unwrap_or(&skill.name),
-                                        13.,
+                                    .with_child(lettering(
+                                        &assets,
+                                        &skill.name,
+                                        14.,
                                         CREAM,
+                                        true,
                                     ));
                                     scores(cell, *mine, *theirs, 16.);
                                 });

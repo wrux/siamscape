@@ -142,6 +142,19 @@ try {
   assert.equal(finalState.state.worn,undefined);
   assert.deepEqual(finalState.state.inventory,{boxing_wraps:1});
   assert.equal(finalState.state.storage.basket,5);
+  const combat = async (actor,input) => (await actor.request({type:'combat',input},'player_state')).state;
+  const choose = (actor,category,style)=>combat(actor,{kind:'style',category,style});
+  again.socket.send(JSON.stringify({type:'combat',input:{kind:'style',category:'wraps',style:'hook'}}));
+  assert.deepEqual((await choose(again,'unarmed','block')).combat_styles,{unarmed:'block'});
+  await wear(again,'boxing_wraps');
+  await choose(again,'wraps','hook');
+  await combat(again,{kind:'auto',enabled:false});
+  await closeActor(again);
+  const fighter=await enter(again.browser,'yard');
+  assert.deepEqual(fighter.state.combat_styles,{unarmed:'block',wraps:'hook'});
+  assert.equal(fighter.state.manual_combat,true);
+  assert.deepEqual(fighter.state.worn,['boxing_wraps']);
+  console.log('Equipment-specific style validation, saved choices and auto retaliate passed.');
   console.log('City storage, distance, private stacks, bulk deposit, equipment and saved totals passed.');
   console.log('Test login, inventory, XP, exchange isolation, independent players and saved progress passed.');
 } finally {

@@ -162,7 +162,7 @@ async function checkBell(student,observer) {
   assert.deepEqual(empty.inventory,started.inventory);
   await walk(student,observer,[-21,0,5],1.85);
   const locked=await interact(student,'kiln','smelt_pair');
-  assert.match(locked.journal.at(-1),/level 2 Metalwork/);
+  assert.match(locked.journal.at(-1),/level 2 Smithing/);
   const cast=await interact(student,'kiln','cast_bell');
   assert.equal(cast.quest_steps.evening_bell,1);
   assert.equal(cast.inventory.ingot,undefined);
@@ -240,7 +240,7 @@ async function checkMeals(player,observer) {
   await wait(observer,p=>p.type==='snapshot' && p.players.some(a=>a.id===player.player &&
     Math.hypot(a.position[0]+25,a.position[2]-6)<1.85));
   const locked=await interact(player,'kru_dao','spar_master');
-  assert.match(locked.journal.at(-1),/level 2 Muay Thai/);
+  assert.match(locked.journal.at(-1),/level 2 Attack/);
   assert.equal(locked.inventory.pad_kra_pao,1);
   const bout = test => wait(observer,p=>p.type==='snapshot' &&
     p.work.some(w=>w.owner===player.player && w.bout && test(w.bout)));
@@ -256,7 +256,7 @@ async function checkMeals(player,observer) {
   assert.match(healed.state.journal.at(-1),/recover 6 HP/);
   await bout(b=>b.health===12 && b.food_wait>0);
   const win = await wait(player,p=>p.type==='player_state' && p.player_id===player.player);
-  assert.equal(win.state.skill_xp.muay_thai,36);
+  assert.equal(win.state.skill_xp.muay_thai,60);
   assert.deepEqual(win.state.inventory,{baht:15,boxing_wraps:1});
   console.log('Cooking, eating during a bout, shared health and victory rewards passed.');
 }
@@ -295,7 +295,7 @@ try {
   assert.ok(!repeat.journal.some(line=>line.includes("Market check")));
   await walk(player,observer,[-3.8,0,-3.8],1.7);
   const locked = await interact(player,'wok_station','prawn_wok');
-  assert.match(locked.journal.at(-1),/level 2 Street Wok/);
+  assert.match(locked.journal.at(-1),/level 2 Cooking/);
   assert.deepEqual(locked.skill_xp,{});
   const empty = await interact(player,'wok_station','cook_wok');
   assert.deepEqual(empty.inventory,{});

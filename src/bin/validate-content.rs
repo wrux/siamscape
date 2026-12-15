@@ -36,6 +36,21 @@ fn main() -> ExitCode {
         .map(|item| item.id.as_str())
         .collect();
 
+    if !game.combat.iter().any(|c| c.id == "unarmed")
+        || has_duplicate(game.combat.iter().map(|c| c.id.as_str()))
+    {
+        return fail("Combat categories require unique IDs and an unarmed default.".into());
+    }
+    for c in &game.combat {
+        if !(1..=4).contains(&c.styles.len())
+            || has_duplicate(c.styles.iter().map(|s| s.id.as_str()))
+            || c.styles
+                .iter()
+                .any(|s| !skill_ids.contains(s.skill.as_str()))
+        {
+            return fail(format!("Invalid fighting styles for {}", c.id));
+        }
+    }
     if has_duplicate(game.skills.iter().map(|item| item.id.as_str())) {
         return fail("Duplicate skill ID.".into());
     }
@@ -210,6 +225,12 @@ fn main() -> ExitCode {
     }
     for item in &game.items {
         if let Some(gear) = &item.equipment {
+            if let Some(id) = &gear.combat
+                && (gear.slot != content::EquipmentSlot::Hands
+                    || !game.combat.iter().any(|c| &c.id == id))
+            {
+                return fail(format!("Invalid combat category for {}", item.id));
+            }
             let model = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
                 .join("assets")
                 .join(&gear.model);

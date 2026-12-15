@@ -83,6 +83,7 @@ pub struct Rally {
 
 #[derive(Resource, Default)]
 pub struct NetworkClient {
+    pub character_name: String,
     pub rally: Option<Rally>,
     last_mark: Option<Instant>,
     pub run: crate::protocol::Run,
@@ -239,6 +240,11 @@ impl NetworkClient {
     pub fn eat(&self, item_id: String) {
         if let Some(tx) = &self.outbound {
             let _ = tx.send(ClientMessage::Eat { item_id });
+        }
+    }
+    pub fn combat(&self, input: crate::protocol::CombatInput) {
+        if let Some(tx) = &self.outbound {
+            let _ = tx.send(ClientMessage::Combat { input });
         }
     }
     pub fn toggle_prayer(&self) {
@@ -601,10 +607,7 @@ fn apply_server_messages(
                 client.last_input_sent = None;
                 apply_game_state(&mut session, state);
                 info!("Connected to world server as player {player_id}");
-                session
-                    .state
-                    .journal
-                    .push(format!("Connected to world server as player {player_id}."));
+                chat.welcome(&session.state.journal);
             }
             NetworkEvent::Message(ServerMessage::PlayerState { player_id, state }) => {
                 if Some(player_id) == client.local_player_id {
@@ -726,6 +729,9 @@ fn sync_players(
             client.gestures.insert(snapshot.id, g);
         }
         if Some(snapshot.id) == local_id {
+            if client.character_name != snapshot.name {
+                client.character_name.clone_from(&snapshot.name);
+            }
             client.run = snapshot.run;
             if let Ok(mut local) = player.single_mut() {
                 let authoritative = Vec3::from_array(snapshot.position);

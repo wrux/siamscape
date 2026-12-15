@@ -446,7 +446,7 @@ pub(super) fn update(
         } else if worn {
             Color::srgb(0.27, 0.86, 0.84)
         } else {
-            Color::srgb(0.42, 0.30, 0.19)
+            Color::NONE
         }));
         bg.set_if_neq(BackgroundColor(if chosen {
             Color::srgb(0.47, 0.24, 0.08)
@@ -457,7 +457,7 @@ pub(super) fn update(
         } else if worn {
             Color::srgb(0.06, 0.24, 0.22)
         } else {
-            Color::srgba(0.11, 0.06, 0.04, 0.6)
+            Color::NONE
         }));
     }
 }

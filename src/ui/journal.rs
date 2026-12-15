@@ -89,7 +89,7 @@ pub(super) enum Entry {
     Walk,
 }
 
-fn button(p: &mut ChildSpawnerCommands, entry: Entry, title: &str) {
+fn button(p: &mut ChildSpawnerCommands, entry: Entry, title: &str, assets: &AssetServer) {
     p.spawn((
         entry,
         RelativeCursorPosition::default(),
@@ -100,18 +100,20 @@ fn button(p: &mut ChildSpawnerCommands, entry: Entry, title: &str) {
         },
         BorderColor::all(Color::srgb(0.53, 0.36, 0.18)),
         BackgroundColor(INK),
-        label(
+        lettering(
+            assets,
             title,
             if matches!(entry, Entry::Track | Entry::Walk) {
-                13.
-            } else {
                 15.
+            } else {
+                17.
             },
             CREAM,
+            true,
         ),
     ));
 }
-pub(super) fn setup(commands: &mut Commands, pane: Entity, count: usize) {
+pub(super) fn setup(commands: &mut Commands, pane: Entity, count: usize, assets: &AssetServer) {
     commands.entity(pane).with_children(|p| {
         p.spawn(Node {
             align_items: AlignItems::Center,
@@ -119,24 +121,24 @@ pub(super) fn setup(commands: &mut Commands, pane: Entity, count: usize) {
             ..default()
         })
         .with_children(|p| {
-            p.spawn(label("Quest journal", 17., GOLD));
+            p.spawn(lettering(assets, "Quest journal", 20., GOLD, true));
             if count > SIZE {
-                button(p, Entry::Previous, "<");
-                button(p, Entry::Next, ">");
+                button(p, Entry::Previous, "<", assets);
+                button(p, Entry::Next, ">", assets);
             }
         });
         for i in 0..count.min(SIZE) {
-            button(p, Entry::Title(i), "");
+            button(p, Entry::Title(i), "", assets);
         }
         p.spawn(Node {
             column_gap: px(5),
             ..default()
         })
         .with_children(|row| {
-            button(row, Entry::Track, "Track");
-            button(row, Entry::Walk, "Walk");
+            button(row, Entry::Track, "Track", assets);
+            button(row, Entry::Walk, "Walk", assets);
         });
-        p.spawn((Entry::Detail, label("", 13., CREAM)));
+        p.spawn((Entry::Detail, lettering(assets, "", 16., CREAM, false)));
     });
 }
 pub(super) fn update(
