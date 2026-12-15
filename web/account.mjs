@@ -1,0 +1,133 @@
+const cover = document.querySelector('#loading');
+const panel = document.querySelector('#account');
+const menu = document.querySelector('#leave');
+const params = new URLSearchParams(location.search);
+
+async function request(path, data = {}) {
+  const response = await fetch('/api/' + path, {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data),
+    signal:AbortSignal.timeout(10000), cache:'no-store',
+  });
+  if (response.status >= 500) throw Error('Account service unavailable. Please try again.');
+  const result = await response.json();
+  if (!response.ok) throw Error(result.message || 'Please check your details and try again.');
+  return result;
+}
+
+export async function chooseCharacter() {
+  const session = await request('session');
+  if (session.local) return {name:params.get('name') || 'Wayfarer', local:true};
+  cover.classList.add('gate');
+  panel.hidden = false;
+  return new Promise((resolve,reject) => {
+    function show(title, content) {
+      // Only static templates go into the panel. All account data uses textContent.
+      panel.innerHTML = '<h2></h2>'+content+'<p role="alert"></p>';
+      panel.querySelector('h2').textContent=title;
+      panel.scrollTop=0;
+      panel.querySelector('input:not([type=hidden]),button')?.focus({preventScroll:true});
+    }
+    function bind(selector, action) {
+      const node=panel.querySelector(selector);
+      if(!node) return;
+      node.addEventListener(node.tagName==='FORM'?'submit':'click',async event=>{
+        event.preventDefault();
+        if(panel.inert) return;
+        panel.inert=true;
+        try { await action(node); }
+        catch(e) { panel.querySelector('[role=alert]').textContent=e.message; }
+        finally { panel.inert=false; }
+      });
+    }
+    const link=(id,text)=>'<button type="button" class="link" id="'+id+'">'+text+'</button>';
+    function credentials(mode) {
+      const register=mode==='register', recover=mode==='recover', change=mode==='password', login=mode==='login';
+      const title={login:'Sign in',register:'Create account',recover:'Reset password',password:'Change password'}[mode];
+      const guest=register && session.characters.length>0;
+      show(title,`<form>
+        ${change?'':'<label>Account name<input required autocomplete="username" name="username" minlength="3" maxlength="24" pattern="[a-zA-Z0-9_\\-]{3,24}" autocapitalize="none" spellcheck="false"></label>'}
+        ${register?'<small>Use 3–24 letters, numbers, underscores or hyphens. Your character name is separate.</small>':''}
+        ${recover?'<label>Recovery code<input name="recovery" required autocomplete="off" spellcheck="false"></label>':''}
+        ${change?'<label>Current password<input name="current_password" type="password" required autocomplete="current-password"></label>':''}
+        <label>${login || register?'Password':'New password'}<input name="password" type="password" minlength="15" maxlength="128" autocomplete="${login?'current-password':'new-password'}" required></label>
+        ${login?'':'<small>Use at least 15 characters.</small><label>Confirm password<input type="password" name="confirm" required autocomplete="new-password"></label>'}
+        ${guest?'<label><input type="checkbox" name="import">Bring my guest characters into this account</label><small id="legacy"></small>':''}
+        <button class="primary">${title}</button>
+      </form><div class="links">${login?link('create','Create account')+link('recover','Forgot password?'):link('back',change?'Back to characters':'Back to sign in')}</div>`);
+      if(guest) panel.querySelector('#legacy').textContent=session.characters.map(c=>c.name).join(', ');
+      bind('#create',()=>credentials('register'));
+      bind('#recover',()=>credentials('recover'));
+      bind('#back',()=>change?roster():credentials('login'));
+      bind('form',async form=>{
+        const data=Object.fromEntries(new FormData(form));
+        if(!login && data.password!==data.confirm) throw Error('Passwords do not match.');
+        delete data.confirm;
+        if(register) data.import=!!data.import;
+        const result=await request(mode,data);
+        form.reset();
+        if(!result.recovery) return roster();
+        show('Save your recovery code',`<p>Keep this code in a safe place. It is shown only once and lets you reset your password. Any previous code has expired.</p>
+          <code></code><button id="saved" class="primary">I’ve saved my code</button>`);
+        panel.querySelector('code').textContent=result.recovery;
+        bind('#saved',()=>roster());
+      });
+    }
+    async function roster(profile) {
+      profile ??= await request('session');
+      if (!profile.username) return credentials('login');
+      const play=name=>{
+        panel.replaceChildren();
+        panel.hidden=true;
+        cover.classList.remove('gate');
+        resolve({name,username:profile.username});
+      };
+      show('Choose a character',`<small id="identity"></small>
+        <div class="roster"></div>
+        <form><label>New character name<input name="hero" required maxlength="24" autocomplete="off" spellcheck="false"></label>
+          <button class="primary">Create and play</button></form>
+        <div class="links">${link('change','Change password')}${link('signout','Sign out')}</div>`);
+      panel.querySelector('#identity').textContent='Signed in as '+profile.username;
+      const list=panel.querySelector('.roster');
+      for(const hero of profile.characters) {
+        const button=document.createElement('button');
+        button.className='hero';
+        button.innerHTML='<div><span></span><small></small></div>Play ›';
+        button.querySelector('span').textContent=hero.name;
+        button.querySelector('small').textContent=hero.last_x==null?'New journey':'Saved '+hero.updated_at+' UTC';
+        button.onclick=()=>play(hero.name);
+        list.append(button);
+      }
+      const input=panel.querySelector('[name=hero]');
+      if(input) input.value=params.get('name') || (profile.characters.length?'':'Wayfarer');
+      bind('form',form=>{
+        const name=form.elements.hero.value.trim();
+        if (!/^[\p{L}\p{M}0-9 _-]{1,24}$/u.test(name)) throw Error('Use letters, numbers, spaces, underscores or hyphens.');
+        if (profile.characters.some(c=>c.name.toLowerCase()===name.toLowerCase())) throw Error('Choose Play above to resume that character.');
+        play(name);
+      });
+      bind('#change',()=>credentials('password'));
+      bind('#signout',async()=>{await request('logout');location.replace('/');});
+    }
+    if(session.username) roster(session).catch(reject);
+    else credentials('login');
+  });
+}
+
+export function inGame(stop) {
+  menu.hidden=false;
+  const toggle=menu.querySelector('button'), actions=menu.querySelector('div');
+  for(const event of ['pointerdown','pointerup','mousedown','mouseup','keydown','keyup','wheel']) {
+    menu.addEventListener(event,e=>e.stopPropagation());
+  }
+  toggle.onclick=()=>{
+    actions.hidden=!actions.hidden;
+    toggle.setAttribute('aria-expanded',String(!actions.hidden));
+    if(actions.hidden) document.querySelector('canvas').focus();
+  };
+  menu.querySelector('#switch').onclick=()=>{stop();location.replace('/');};
+  menu.querySelector('#logout').onclick=async()=>{
+    stop();
+    try {await request('logout'); location.replace('/');}
+    catch {menu.querySelector('span').textContent='Sign out failed. Retry.';}
+  };
+}

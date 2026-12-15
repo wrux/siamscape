@@ -1,3 +1,4 @@
+import { ticketFor } from './test-login.mjs';
 // Use the isolated preview as described in README.md.
 import { WebSocket } from 'ws';
 import assert from 'node:assert/strict';
@@ -29,14 +30,13 @@ function read(socket,kind) {
   });
 }
 async function join(start,cookie='',name='Walk'+Date.now()) {
-  const ticket=await fetch(origin+'/api/ticket',{method:'POST',headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify({name})});
-  assert.equal(ticket.status,200);
+  const ticket=await ticketFor(origin,name,cookie);
   const socket=new WebSocket('ws://'+host+'/world',{origin});
   sockets.push(socket);
   await once(socket,'open');
-  socket.send(JSON.stringify({type:'join',ticket:(await ticket.json()).ticket,start}));
+  socket.send(JSON.stringify({type:'join',ticket:ticket.ticket,start}));
   const welcome=await read(socket,'welcome');
-  const actor={socket,id:welcome.player_id,state:welcome.state,name,cookie:ticket.headers.get('set-cookie').split(';')[0]};
+  const actor={socket,id:welcome.player_id,state:welcome.state,name,cookie:ticket.cookie};
   const [x,,z]=await position(actor);
   if(start) assert.deepEqual([x,z],cities[start],start);
   return actor;

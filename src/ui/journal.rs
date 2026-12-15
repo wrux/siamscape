@@ -326,3 +326,53 @@ pub(super) fn update(
         }
     }
 }
+
+// Save stable content IDs. Resolve the current quest step and free training
+// station again on login, even when the world definitions have been reordered.
+pub(super) fn sync_pin(
+    mut previous: Local<(u64, Option<Source>)>,
+    mut tracking: ResMut<Tracking>,
+    network: Res<crate::network::NetworkClient>,
+    session: Res<GameSession>,
+    content: Res<ContentDatabase>,
+) {
+    use crate::protocol::MapPin;
+    if !network.connected {
+        previous.0 = 0;
+        return;
+    }
+    if previous.0 != session.actor {
+        let source =
+            session.state.map_pin.as_ref().and_then(|pin| match pin {
+                MapPin::Quest(id) => content
+                    .game
+                    .quests
+                    .iter()
+                    .position(|q| q.id == *id)
+                    .map(Source::Quest),
+                MapPin::Training { object, action } => Some(Source::Training(
+                    content.world.objects.iter().position(|o| {
+                        o.id == *object && content.game.offers(o, action, |_| true)
+                    })?,
+                    content
+                        .game
+                        .interactions
+                        .iter()
+                        .position(|a| a.id == *action)?,
+                )),
+            });
+        *tracking = Tracking {
+            source,
+            ..default()
+        };
+    } else if tracking.source != previous.1 {
+        network.set_pin(tracking.source.map(|source| match source {
+            Source::Quest(i) => MapPin::Quest(content.game.quests[i].id.clone()),
+            Source::Training(o, a) => MapPin::Training {
+                object: content.world.objects[o].id.clone(),
+                action: content.game.interactions[a].id.clone(),
+            },
+        }));
+    }
+    *previous = (session.actor, tracking.source);
+}

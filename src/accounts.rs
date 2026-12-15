@@ -22,7 +22,7 @@ struct Rest {
 impl Rest {
     fn resume(self, state: &PlayerGameState, now: i64) -> Run {
         let mut run = Run {
-            enabled: false,
+            enabled: state.run_enabled && self.energy > 0.,
             energy: self.energy.clamp(0., 100.),
         };
         let elapsed = now.saturating_sub(self.saved_ms).max(0) as f32 / 1000.;
@@ -55,6 +55,7 @@ pub enum Store {
 }
 
 pub struct Character {
+    pub session: Option<String>,
     pub id: String,
     pub name: String,
     pub state: PlayerGameState,
@@ -68,7 +69,7 @@ impl Store {
             let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
             db.busy_timeout(Duration::from_millis(1500))?;
             db.prepare("SELECT id, name, progress, last_x, last_z, run_energy, energy_saved_ms FROM characters LIMIT 0")?;
-            db.prepare("SELECT digest FROM world_tickets LIMIT 0")?;
+            db.prepare("SELECT session_digest FROM world_tickets LIMIT 0")?;
             Ok(Self::Accounts(db))
         } else {
             let states = if file.exists() {
@@ -88,6 +89,7 @@ impl Store {
     ) -> Result<Option<Character>> {
         match self {
             Self::Local(_, states) => Ok(Some(Character {
+                session: None,
                 state: states.get(&id).map(|v| v.state.clone()).unwrap_or_default(),
                 run: states
                     .get(&id)
@@ -108,12 +110,16 @@ impl Store {
                     .map(|b| format!("{b:02x}"))
                     .collect::<String>();
                 // The DELETE claims a ticket once even across simultaneous connections.
-                let id: Option<i64> = db.query_row(
-                    "DELETE FROM world_tickets WHERE digest=? AND expires_at>unixepoch() RETURNING character_id",
+                let claim: Option<(i64,Option<String>)> = db.query_row(
+                    "DELETE FROM world_tickets WHERE digest=? AND expires_at>unixepoch()
+                    AND (session_digest IS NULL OR session_digest IN (SELECT digest FROM game_sessions WHERE expires_at>unixepoch()))
+                    RETURNING character_id,session_digest",
                     [digest],
-                    |row| row.get(0),
+                    |row| Ok((row.get(0)?,row.get(1)?)),
                 ).optional()?;
-                let Some(id) = id else { return Ok(None) };
+                let Some((id, session)) = claim else {
+                    return Ok(None);
+                };
                 let (name, progress, position, rest) = db.query_row(
                     "SELECT name, progress, last_x, last_z, run_energy, energy_saved_ms
                          FROM characters WHERE id=?",
@@ -139,6 +145,7 @@ impl Store {
                     .transpose()?
                     .unwrap_or_default();
                 Ok(Some(Character {
+                    session,
                     id: id.to_string(),
                     position,
                     run: rest.map(|r| r.resume(&state, now_ms())).unwrap_or_default(),
@@ -148,13 +155,30 @@ impl Store {
             }
         }
     }
-    pub fn save(&mut self, id: &str, state: &PlayerGameState, energy: f32) -> Result<()> {
+    pub fn session_valid(&self, digest: &str) -> Result<bool> {
+        let Self::Accounts(db) = self else {
+            return Ok(false);
+        };
+        Ok(db.prepare_cached("SELECT EXISTS(SELECT 1 FROM game_sessions WHERE digest=? AND expires_at>unixepoch())")?
+            .query_row([digest], |row| row.get(0))?)
+    }
+
+    pub fn save(
+        &mut self,
+        id: &str,
+        state: &PlayerGameState,
+        checkpoint: Checkpoint,
+    ) -> Result<()> {
+        let Checkpoint {
+            energy,
+            position: [x, z],
+        } = checkpoint;
         let saved_ms = now_ms();
         match self {
             Self::Accounts(db) => {
                 let rows = db.execute(
-                    "UPDATE characters SET progress=?,run_energy=?,energy_saved_ms=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
-                    params![serde_json::to_string(state)?, energy, saved_ms, id],
+                    "UPDATE characters SET progress=?,run_energy=?,energy_saved_ms=?,last_x=?,last_z=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                    params![serde_json::to_string(state)?, energy, saved_ms, x,z,id],
                 )?;
                 if rows != 1 {
                     return Err("Character missing".into());
@@ -163,6 +187,7 @@ impl Store {
             Self::Local(path, states) => {
                 let entry = states.entry(id.to_owned()).or_default();
                 entry.state = state.clone();
+                entry.position = Some([x, z]);
                 entry.rest = Some(Rest { energy, saved_ms });
                 save_local(path, states)?;
             }
@@ -275,7 +300,16 @@ mod tests {
         assert_eq!(player.state.inventory["ingot"], 3);
         player.state.inventory.insert("ingot".into(), 2);
         assert!((23.5..30.).contains(&player.run.energy));
-        store.save("mali", &player.state, 53.5).unwrap();
+        store
+            .save(
+                "mali",
+                &player.state,
+                Checkpoint {
+                    energy: 53.5,
+                    position: [35.25, 0.],
+                },
+            )
+            .unwrap();
         let restored = load(&mut open());
         assert!((53.5..60.).contains(&restored.run.energy));
         assert_eq!(restored.position, Some([35.25, 0.]));
@@ -328,14 +362,14 @@ mod tests {
         let db = Connection::open_in_memory().unwrap();
         db.execute_batch("CREATE TABLE characters (id INTEGER PRIMARY KEY, name TEXT, progress TEXT);
                           INSERT INTO characters VALUES(7,'Dao',NULL);
-                          CREATE TABLE world_tickets(digest TEXT PRIMARY KEY,character_id INTEGER,expires_at INTEGER);").unwrap();
+                          CREATE TABLE game_sessions(digest TEXT PRIMARY KEY,expires_at INTEGER); CREATE TABLE world_tickets(digest TEXT PRIMARY KEY,character_id INTEGER,expires_at INTEGER,session_digest TEXT);").unwrap();
         let ticket = "f".repeat(64);
         let digest = Sha256::digest(ticket.as_bytes())
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect::<String>();
         db.execute(
-            "INSERT INTO world_tickets VALUES(?,7,unixepoch()-1)",
+            "INSERT INTO world_tickets VALUES(?,7,unixepoch()-1,NULL)",
             [digest],
         )
         .unwrap();

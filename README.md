@@ -4,9 +4,11 @@ A Bevy 0.20 starter for a Thai-themed, old-school MMORPG. This baseline focuses 
 
 ## Browser preview
 
-Run `./web/preview.sh` from the project root and open [Chatuchak Market](http://127.0.0.1:4173/) inside Codex. The launcher builds the real Bevy client for WebGL 2 and starts a loopback web server, Laravel guest service, WebSocket bridge and Rust world server. Stop them together with Ctrl+C. Use [a second character](http://127.0.0.1:4173/?name=Dao) to test multiplayer. Browser saves live in `data/world.sqlite`.
+Run `./web/preview.sh` from the project root and open [Chatuchak Market](http://127.0.0.1:4173/) inside Codex. The launcher builds the real Bevy client for WebGL 2 and starts a loopback web server, Laravel account service, WebSocket bridge and Rust world server. Stop them together with Ctrl+C. Use [a second character](http://127.0.0.1:4173/?name=Dao) to test multiplayer. Browser saves live in `data/world.sqlite`.
 
-The loading illustration stays up while Bevy spawns the scenery, loads the HUD and prepares the renderer. If the world is unavailable, the preview can enter solo play after five seconds and retry in the background. If a character is already online or the name is invalid, enter another name on the error screen to keep the same starting district.
+Choose **Create account** on your first visit. Use a separate test password of 15–128 characters. To keep existing guest characters, register on the same browser and hostname and check **Bring my guest characters into this account**. This moves the saves and their market records together. Save the recovery code privately. **Forgot password?** needs that code and the account name. Password changes and resets replace the code and sign out prior sessions. There is no email recovery.
+
+Select **Play** on an existing character or create a new one. Use **Account** in game to switch characters or sign out. Closing the tab keeps the browser signed in for up to seven days. Characters can be played from another browser connected to the same server after signing in. The loading screen waits for the first server snapshot to avoid temporary solo progress.
 
 The preview revalidates files on every request. Unchanged models and WebAssembly can be reused from the browser cache. Run `node --test web/check-assets.mjs web/check-ticket-response.mjs` to check file updates and ticket handling.
 
@@ -155,11 +157,13 @@ To connect a native player to the same world use `SIAMSCAPE_SERVER_ADDR=127.0.0.
 
 ## Browser profiles and saves
 
-The server saves each online character’s position and run energy every two seconds when either changes, and on disconnect. After an abrupt server stop, the last few steps may be lost. Movement and unfinished tasks stop on logout. If the saved spot becomes blocked, the server looks for a safe district entry, starting with the market. Solo play before the first login is temporary. Joining loads the saved character and replaces local progress.
+The server saves each online character’s position and run energy every two seconds when either changes, and on disconnect. After an abrupt server stop, the last few steps may be lost. Movement and unfinished tasks stop on logout. If the saved spot becomes blocked, the server looks for a safe district entry, starting with the market. The server saves the whole character on disconnect and after progression changes. It retries failed writes while running and prevents a stale login while a final write is pending. Permanent storage errors or terminating the server during a failed write can still lose unsaved changes.
+
+Character data includes item counts, pack layout, outfit, skill XP, training goal, quest status and steps, map pin, flags, journal, location, run toggle and energy. Levels are calculated from XP. Market offers and proceeds use the same character ID. Chat, animations, camera position, UI panels, active bouts, follow targets and unfinished actions are temporary.
 
 After an online disconnect, the client pauses gameplay and clears pending commands until the server restores the character. The browser retries every two seconds and reconnects after 12 seconds without a world snapshot. The initial district override only applies to the first successful join in that page. The server may still finish an action before detecting a lost connection.
 
-The default preview starts Laravel and applies migrations automatically. For a manually managed SQLite world, set `SIAMSCAPE_ACCOUNTS_DB` and run `php accounts/artisan migrate --force` before starting the updated server. A one-year HTTP-only guest cookie identifies this browser on this host. A character name selects a separate save within that guest profile. Another browser can use the same display name with independent progress. Keep the cookie and use the same hostname to retain access. This local prototype has no password login or account recovery.
+The default preview starts Laravel and applies migrations automatically. For a manually managed SQLite world, set `SIAMSCAPE_ACCOUNTS_DB` and run `php accounts/artisan migrate --force` before starting the updated server. Account names are case-insensitive. Display names are unique within each account. Laravel stores Argon2id password hashes, recovery code digests and session digests. A strict HTTP-only cookie holds the browser session. The Rust server checks revocation and expiry every two seconds. The preview runs on loopback HTTP. Before hosting publicly, configure HTTPS, secure cookies, a trusted gateway with per-client limits, and database backups.
 
 Laravel issues a single-use world ticket lasting 30 seconds. Rust consumes it in SQLite before sending character state and rejects a second live session for the same character. The loopback native client can request a ticket with Artisan for a separate native profile. To override the database path set `SIAMSCAPE_ACCOUNTS_DB` to the same absolute path for every component. The standalone JSON server and an external server started without this setting use the original development login.
 
@@ -172,6 +176,7 @@ SIAMSCAPE_ACCOUNTS_DB="$PWD/target/accounts-test.sqlite" SIAMSCAPE_WEB_PORT=4174
 ```
 
 ```sh
+SIAMSCAPE_ACCOUNTS_DB="$PWD/target/accounts-test.sqlite" SIAMSCAPE_WEB_PORT=4174 node web/check-auth.mjs
 SIAMSCAPE_ACCOUNTS_DB="$PWD/target/accounts-test.sqlite" SIAMSCAPE_WEB_PORT=4174 node web/check-accounts.mjs
 SIAMSCAPE_WEB_PORT=4174 node web/check-market.mjs
 node --test web/check-world-link.mjs
@@ -223,7 +228,7 @@ The server listens on `127.0.0.1:7777` by default. Set `SIAMSCAPE_BIND` to expos
 
 ## Skills and assignments
 
-Press **1** and hover a skill to see total XP, the next threshold, XP remaining and progress within the level. Click a skill for its training guide and XP table. Close with **Esc** or **X**. The shared level curve reaches 99 at 13,034,431 XP. A brief notification groups recent XP gains for each skill. Level-ups stay visible for six seconds and show newly unlocked actions. Right-click training stations for alternate actions. At level 2 (83 XP) Woodcutting yields two bundles from mature bamboo, Crafting lets you weave two baskets together, Fishing lets you trade a basket for four prawns at a trap, and Street Wok lets you fry one prawn with basil for two servings.
+Press **1** and hover a skill to see total XP, the next threshold, XP remaining and progress within the level. Click a skill for its training guide and XP table. Select a future level in the table to track a goal and see how many successful actions each available method would take. Use **Clear goal** in the guide to remove it. Close with **Esc** or **X**. The shared level curve reaches 99 at 13,034,431 XP. A brief notification groups recent XP gains for each skill. Level-ups stay visible for six seconds and show newly unlocked actions. Right-click training stations for alternate actions. At level 2 (83 XP) Woodcutting yields two bundles from mature bamboo, Crafting lets you weave two baskets together, Fishing lets you trade a basket for four prawns at a trap, and Street Wok lets you fry one prawn with basil for two servings.
 
 Set `requirement: Some(("fishing", 2))` on an interaction in gameplay.ron to gate it by skill level. The guide reads its XP, ingredients and rewards from the action list. Set the same `resource: Some("catch")` on alternative methods that should share a reservation and cooldown on one object.
 

@@ -103,6 +103,22 @@ impl NetworkClient {
         }
     }
 
+    pub fn set_pin(&self, pin: Option<crate::protocol::MapPin>) {
+        if self.connected
+            && let Some(tx) = &self.outbound
+        {
+            let _ = tx.send(ClientMessage::SetPin { pin });
+        }
+    }
+
+    pub fn set_goal(&self, skill: Option<String>, level: u8) {
+        if self.connected
+            && let Some(tx) = &self.outbound
+        {
+            let _ = tx.send(ClientMessage::SetGoal { skill, level });
+        }
+    }
+
     pub fn toggle_run(&mut self) {
         if self.connected {
             if let Some(tx) = &self.outbound {

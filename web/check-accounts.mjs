@@ -1,3 +1,4 @@
+import { ticketFor } from './test-login.mjs';
 // Run against an isolated Laravel-backed preview. Requires Node 22 or later.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -12,14 +13,7 @@ const sockets=[];
 const timeout=setTimeout(()=>{throw Error('Session test timed out');},30000);
 
 async function issue(cookie='',character=name) {
-  const response=await fetch(origin+'/api/ticket',{method:'POST',headers:{
-    'content-type':'application/json',origin,cookie},body:JSON.stringify({name:character})});
-  assert.equal(response.status,200);
-  const credentials=await response.json();
-  const header=response.headers.get('set-cookie');
-  assert.match(header,/HttpOnly/i);
-  assert.match(header,/SameSite=Strict/i);
-  return {...credentials,cookie:header.split(';')[0]};
+  return ticketFor(origin,character,cookie);
 }
 async function join(ticket, start = "temple") {
   const socket=new WebSocket('ws://'+host+'/world',{origin});

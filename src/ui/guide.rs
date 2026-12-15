@@ -496,7 +496,7 @@ pub(super) fn update(
     keys: Res<ButtonInput<KeyCode>>,
     page: Res<Page>,
     db: Res<ContentDatabase>,
-    (session, player, mut target, mut pending, residents, mut tracking, atlas): (
+    (session, player, mut target, mut pending, residents, mut tracking, atlas, network): (
         Res<GameSession>,
         Query<&Transform, With<Player>>,
         ResMut<crate::game::MoveTarget>,
@@ -504,6 +504,7 @@ pub(super) fn update(
         Query<(&crate::world::WorldInteractable, &Transform), With<crate::navigation::Patrol>>,
         ResMut<Tracking>,
         Single<Entity, With<wayfinding::Atlas>>,
+        Res<crate::network::NetworkClient>,
     ),
     assets: Res<AssetServer>,
     window: Single<&Window>,
@@ -512,6 +513,26 @@ pub(super) fn update(
     mut controls: Query<(&Control, &RelativeCursorPosition, &mut BackgroundColor)>,
     mut nodes: Query<&mut Node>,
 ) {
+    if network.connected {
+        let saved = session
+            .state
+            .training_goal
+            .as_ref()
+            .and_then(|(id, level, start)| {
+                if !(2..=MAX_LEVEL).contains(level) || *start >= LEVEL_XP[*level as usize - 1] {
+                    return None;
+                }
+                let skill = db.game.skills.iter().position(|s| s.id == *id)?;
+                Some(Goal {
+                    skill,
+                    level: *level,
+                    start: *start,
+                })
+            });
+        if saved != guide.goal {
+            guide.goal = saved;
+        }
+    }
     let pos = window.cursor_position().map(|v| v / scale.0);
     let over = (*page == Page::Skills && !menu.consumed && menu.root.is_none() && pos.is_some())
         .then(|| {
@@ -563,7 +584,10 @@ pub(super) fn update(
                             guide.selected = None;
                         }
                         Control::Close => guide.selected = None,
-                        Control::ClearGoal => guide.goal = None,
+                        Control::ClearGoal => {
+                            network.set_goal(None, 0);
+                            guide.goal = None;
+                        }
                         Control::Goal(level) => {
                             if let Some(skill) = guide.selected {
                                 let xp = session
@@ -573,6 +597,7 @@ pub(super) fn update(
                                     .copied()
                                     .unwrap_or_default();
                                 if xp < LEVEL_XP[level as usize - 1] {
+                                    network.set_goal(Some(db.game.skills[skill].id.clone()), level);
                                     guide.goal = Some(Goal {
                                         skill,
                                         level,

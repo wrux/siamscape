@@ -1,3 +1,4 @@
+import { ticketFor } from './test-login.mjs';
 // Run on an isolated preview with an empty exchange.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -11,16 +12,12 @@ const sockets = [];
 const timeout = setTimeout(() => { throw Error('Market test timed out'); }, 25000);
 
 async function connect(name, cookie = '', start = 'exchange') {
-  const response = await fetch(origin + '/api/ticket', {
-    method: 'POST', headers: { 'content-type': 'application/json', origin, cookie },
-    body: JSON.stringify({ name })
-  });
-  assert.equal(response.status, 200);
-  const { ticket } = await response.json();
+  const response = await ticketFor(origin,name,cookie);
+  const {ticket}=response;
   const socket = new WebSocket('ws://' + host + '/world', { origin });
   sockets.push(socket);
   await once(socket, 'open');
-  const player = { socket, cookie: response.headers.get('set-cookie').split(';')[0] };
+  const player = { socket, cookie: response.cookie };
   socket.on('message', data => {
     const packet = JSON.parse(data);
     if (packet.state) player.pack = packet.state.inventory;

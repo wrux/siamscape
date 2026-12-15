@@ -23,7 +23,7 @@ if (accounts) {
   execFileSync('php',['accounts/artisan','migrate','--force','--no-interaction'],{stdio:'inherit',env});
 }
 
-async function ticket(req,res) {
+async function accountRequest(req,res,path) {
   if (req.method !== 'POST' || req.headers.origin !== 'http://' + req.headers.host ||
       req.headers['content-type'] !== 'application/json') return res.writeHead(403).end();
   if (!accounts) return res.writeHead(200,{'Content-Type':'application/json'}).end('{"local":true}');
@@ -31,11 +31,11 @@ async function ticket(req,res) {
   req.setEncoding('utf8');
   for await (const chunk of req) {
     body += chunk;
-    if (body.length > 512) return res.writeHead(413).end();
+    if (body.length > 2048) return res.writeHead(413).end();
   }
-  return forwardTicket(res, fetch(`http://127.0.0.1:${apiPort}/api/ticket`, {
+  return forwardTicket(res, fetch(`http://127.0.0.1:${apiPort}${path}`, {
     method:'POST',headers:{'content-type':'application/json',accept:'application/json',
-      cookie:req.headers.cookie || ''},body,signal:AbortSignal.timeout(4000)
+      'x-siam-gateway':'1',cookie:req.headers.cookie || ''},body,signal:AbortSignal.timeout(4000)
   }));
 }
 const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
@@ -45,6 +45,7 @@ const types = {
 };
 const assets = resolve('assets');
 const pages = new Map([
+  ['/account.mjs','web/account.mjs'],
   ['/world-link.mjs', 'web/world-link.mjs'],
   ['/', 'web/index.html'], ['/client.js', 'web/client.js'],
   ['/game.js', 'target/browser/game.js'], ['/game_bg.wasm', 'target/browser/game_bg.wasm']
@@ -53,7 +54,7 @@ const server = createServer(async (req, res) => {
   if (!hosts.has(req.headers.host)) return res.writeHead(403).end();
   try {
     const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
-    if (path==='/api/ticket') return await ticket(req,res);
+    if (/^\/api\/(session|login|register|logout|password|recover|ticket)$/.test(path)) return await accountRequest(req,res,path);
     let file = pages.get(path);
     if (!file && path.startsWith('/assets/')) {
       file = resolve('.' + path);

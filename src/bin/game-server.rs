@@ -45,12 +45,15 @@ use bevy_math::{Vec2, Vec3, Vec3Swizzles};
 
 #[derive(Default)]
 struct SharedState {
+    pending_saves: HashMap<String, (PlayerGameState, accounts::Checkpoint)>,
     patrols: HashMap<String, navigation::Patrol>,
     work: Vec<protocol::Work>,
     players: HashMap<u64, ServerPlayer>,
 }
 
 struct ServerPlayer {
+    session: Option<String>,
+    unsaved: bool,
     gesture: Option<protocol::Gesture>,
     run: protocol::Run,
     route: navigation::Route,
@@ -149,6 +152,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 state.lock().unwrap().players.insert(
                     player_id,
                     ServerPlayer {
+                        session: None,
+                        unsaved: false,
                         gesture: None,
                         run: Default::default(),
                         route: Default::default(),
@@ -206,15 +211,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         return false;
                     };
                     let success = actions::finish(&mut player.state, &game, definition, won);
-                    if success {
-                        if let Err(error) = store.lock().unwrap().save(
-                            &player.account_id,
-                            &player.state,
-                            player.run.energy,
-                        ) {
-                            eprintln!("Could not save player {id}: {error}");
-                        }
-                    }
+                    player.persist(&mut store.lock().unwrap());
                     player.queue_state(id);
                     success
                 },
@@ -269,6 +266,7 @@ fn read_client(
                     work,
                     players,
                     patrols,
+                    pending_saves,
                     ..
                 } = &mut *shared;
                 if let ClientMessage::Join {
@@ -297,6 +295,9 @@ fn read_client(
                     }
                     let character = store.lock().unwrap().join(ticket, name, id);
                     let result = match character {
+                        Ok(Some(c)) if pending_saves.contains_key(&c.id) => {
+                            Err("Your last save is still pending. Please try again shortly.")
+                        }
                         Ok(Some(c)) if players.values().any(|p| p.account_id == c.id) => {
                             Err("That character is already online. Use a different character name.")
                         }
@@ -327,6 +328,7 @@ fn read_client(
                         break;
                     };
                     player.position = [x, world.height(Vec2::new(x, z)), z];
+                    player.session = character.session;
                     player.account_id = character.id;
                     player.name = character.name;
                     player.state = character.state;
@@ -523,7 +525,50 @@ fn read_client(
                     ClientMessage::MoveItem(request) => {
                         changed_state = player.state.move_item(&request);
                     }
-                    ClientMessage::ToggleRun => player.run.toggle(),
+                    ClientMessage::ToggleRun => {
+                        player.run.toggle();
+                        player.state.run_enabled = player.run.enabled;
+                        player.persist(&mut store.lock().unwrap());
+                    }
+                    ClientMessage::SetPin { pin } => {
+                        let valid = match &pin {
+                            None => true,
+                            Some(protocol::MapPin::Quest(id)) => {
+                                game.quests.iter().any(|q| q.id == *id)
+                            }
+                            Some(protocol::MapPin::Training { object, action }) => world
+                                .objects
+                                .iter()
+                                .any(|o| o.id == *object && game.offers(o, action, |_| true)),
+                        };
+                        if valid && player.state.map_pin != pin {
+                            player.state.map_pin = pin;
+                            changed_state = true;
+                        }
+                    }
+                    ClientMessage::SetGoal { skill, level } => {
+                        let goal = if let Some(skill) = skill {
+                            if !(2..=actions::MAX_LEVEL).contains(&level)
+                                || !game.skills.iter().any(|s| s.id == skill)
+                            {
+                                continue;
+                            }
+                            let xp = player
+                                .state
+                                .skill_xp
+                                .get(&skill)
+                                .copied()
+                                .unwrap_or_default();
+                            if xp >= actions::LEVEL_XP[level as usize - 1] {
+                                continue;
+                            }
+                            Some((skill, level, xp))
+                        } else {
+                            None
+                        };
+                        changed_state = player.state.training_goal != goal;
+                        player.state.training_goal = goal;
+                    }
                     ClientMessage::MoveInput { direction } => {
                         let mut direction = [direction[0], direction[1]];
                         let length =
@@ -598,6 +643,7 @@ fn read_client(
                                             let excess =
                                                 player.state.journal.len().saturating_sub(32);
                                             player.state.journal.drain(..excess);
+                                            player.persist(&mut store.lock().unwrap());
                                             player.queue_state(player_id);
                                             continue;
                                         }
@@ -615,13 +661,7 @@ fn read_client(
                     }
                 }
                 if changed_state {
-                    if let Err(error) = store.lock().unwrap().save(
-                        &player.account_id,
-                        &player.state,
-                        player.run.energy,
-                    ) {
-                        eprintln!("Could not save player {player_id}: {error}");
-                    }
+                    player.persist(&mut store.lock().unwrap());
                     player.queue_state(player_id);
                 }
             }
@@ -658,18 +698,17 @@ fn spawn_point(
 
 fn disconnect(shared: &mut SharedState, store: &Mutex<accounts::Store>, id: u64) {
     actions::cancel(&mut shared.work, id);
-    let Some(player) = shared.players.remove(&id) else {
+    let Some(mut player) = shared.players.remove(&id) else {
         return;
     };
     if !player.account_id.is_empty() {
-        let checkpoint = player.checkpoint();
-        // Keep the join path serialized with this final save, even on queue overflow.
-        if let Err(err) = store
-            .lock()
-            .unwrap()
-            .save_checkpoints(&[(player.account_id, checkpoint)])
-        {
-            eprintln!("Could not save final position for {id}: {err}");
+        // Keep the final full save serialized with the next join.
+        player.persist(&mut store.lock().unwrap());
+        if player.unsaved {
+            let checkpoint = player.checkpoint();
+            shared
+                .pending_saves
+                .insert(player.account_id, (player.state, checkpoint));
         }
     }
     println!("Player {id} disconnected");
@@ -681,7 +720,32 @@ fn checkpoint_loop(state: Arc<Mutex<SharedState>>, store: Arc<Mutex<accounts::St
     let mut previous = HashMap::new();
     loop {
         thread::sleep(Duration::from_secs(2));
-        let shared = state.lock().unwrap();
+        let mut shared = state.lock().unwrap();
+        let mut expired = vec![];
+        {
+            let mut storage = store.lock().unwrap();
+            shared
+                .pending_saves
+                .retain(|id, (state, checkpoint)| storage.save(id, state, *checkpoint).is_err());
+            for (&id, player) in &mut shared.players {
+                if player.unsaved {
+                    player.persist(&mut storage);
+                }
+                if let Some(session) = &player.session {
+                    match storage.session_valid(session) {
+                        Ok(true) => {}
+                        Ok(false) => expired.push(id),
+                        Err(err) => {
+                            eprintln!("Session check failed: {err}");
+                            expired.push(id);
+                        }
+                    }
+                }
+            }
+        }
+        for id in expired {
+            disconnect(&mut shared, &store, id);
+        }
         previous.retain(|id, _| shared.players.contains_key(id));
         let mut changed = vec![];
         let mut batch = vec![];
@@ -863,11 +927,25 @@ fn step_world(state: &mut SharedState, world: &WorldDefinition) {
             next
         };
         player.run.update(dt, next != here, &player.state);
+        if player.state.run_enabled != player.run.enabled {
+            player.state.run_enabled = player.run.enabled;
+            player.unsaved = true;
+        }
         player.position = [next.x, world.height(next), next.y];
     }
 }
 
 impl ServerPlayer {
+    fn persist(&mut self, storage: &mut accounts::Store) {
+        self.unsaved = match storage.save(&self.account_id, &self.state, self.checkpoint()) {
+            Ok(()) => false,
+            Err(err) => {
+                eprintln!("Could not save character {}: {err}", self.account_id);
+                true
+            }
+        };
+    }
+
     fn checkpoint(&self) -> accounts::Checkpoint {
         let [x, _, z] = self.position;
         accounts::Checkpoint {

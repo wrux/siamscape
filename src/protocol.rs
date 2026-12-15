@@ -63,6 +63,13 @@ pub enum ClientMessage {
     Eat {
         item_id: String,
     },
+    SetPin {
+        pin: Option<MapPin>,
+    },
+    SetGoal {
+        skill: Option<String>,
+        level: u8,
+    },
     TogglePrayer,
     Say {
         text: String,
@@ -174,8 +181,21 @@ pub struct SlotMove {
     pub swap: Option<String>,
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MapPin {
+    Quest(String),
+    Training { object: String, action: String },
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct PlayerGameState {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub map_pin: Option<MapPin>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub training_goal: Option<(String, u8, u64)>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub run_enabled: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pack_slots: Vec<Option<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -19,7 +19,6 @@ extern "C" {
 struct Boot {
     pipelines_ready: bool,
     stable_frames: u8,
-    elapsed: f64,
 }
 
 pub fn install(app: &mut App) {
@@ -56,14 +55,13 @@ fn loaded<T: Asset>(assets: &AssetServer, handle: &Handle<T>) -> Result<bool, St
 fn check_scene(
     mut commands: Commands,
     mut boot: ResMut<Boot>,
-    time: Res<Time<Real>>,
+
     client: Res<NetworkClient>,
     server: Res<AssetServer>,
     instances: Res<WorldInstanceSpawner>,
     models: Query<(&WorldAssetRoot, Option<&WorldInstance>)>,
     images: Query<&ImageNode>,
 ) {
-    boot.elapsed += time.delta_secs_f64();
     let mut ready = 0;
     let mut total = 0;
     let models = models.iter().map(|(root, instance)| {
@@ -86,9 +84,8 @@ fn check_scene(
             }
         }
     }
-    // An unavailable server must not prevent solo play. Online, wait for
-    // the first position snapshot so alternate starts open in the right ward.
-    let waiting = client.tick.is_none() && boot.elapsed < 5.;
+    // Never let a signed-in character accumulate unsaved local progress.
+    let waiting = client.tick.is_none();
     siamLoading(ready, total, waiting);
     if total == 0 || ready != total || waiting || !boot.pipelines_ready {
         boot.stable_frames = 0;

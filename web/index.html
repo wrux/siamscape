@@ -32,6 +32,42 @@
   button {background:#723521;border:1px solid #e2a858;color:#fff0c7;font:inherit;padding:6px 24px;cursor:pointer}
   #loading.failed .foot {background:#1a1623ef;border:1px solid #98714f;padding:1em;max-height:49vh;overflow:auto;user-select:text}
   @media(max-height:500px){.heading{margin-top:5vh}.foot{bottom:3vh}#hint{display:none}}
+  #loading.gate .foot {display:none}
+  #loading.gate .heading {position:absolute;left:8vw;top:10vh;margin:0}
+  #loading.gate h1 {font-size:min(6vw,80px)}
+  #account,#leave {box-sizing:border-box;color:#fff0d1;background:linear-gradient(155deg,#382132f7,#1c1726fa 65%);
+    border:1px solid #e4b469;box-shadow:0 18px 72px #110f2380,inset 0 0 0 4px #271b28,inset 0 0 0 5px #966444;
+    font:16px/1.35 Georgia,serif;text-align:left;border-radius:9px}
+  #account {position:absolute;right:8vw;width:min(400px,88vw);padding:30px 32px;max-height:94vh;overflow:auto;user-select:text}
+  #account h2 {margin:0 0 14px;font-weight:400;font-size:27px;color:#ffdc91}
+  #account label,#account small,#account button,#account p,#leave button {font:14px/1.5 system-ui,sans-serif}
+  #account label {display:block;margin-top:10px}
+  #account input:not([type=checkbox]) {box-sizing:border-box;width:100%;margin:5px 0 0;padding:10px 12px;background:#140f1b;border:1px solid #936749;border-radius:4px;font-size:16px}
+  #account input[type=checkbox] {width:auto;accent-color:#e5a34b}
+  #account small {display:block;color:#d5c1ac;margin-top:6px}
+  #account button,#leave button {border-radius:4px;padding:8px 12px;color:#ffdd9b;background:#412832;border-color:#855c47}
+  #account .primary {width:100%;margin:18px 0 4px;padding:11px;background:linear-gradient(#b9502d,#883021);border-color:#ffc770;font:bold 18px Georgia,serif;color:#ffedc3}
+  #account .links {display:flex;justify-content:space-between;gap:6px;margin-top:12px;flex-wrap:wrap}
+  #account .link {border:0;background:none;padding:4px 0;text-decoration:underline;text-underline-offset:4px}
+  #account .roster {display:grid;gap:6px;max-height:32vh;overflow:auto;margin:14px 0}
+  #account .hero {text-align:left;display:flex;align-items:center;justify-content:space-between;gap:6px;overflow-wrap:anywhere}
+  #account .hero span {font:18px Georgia,serif;color:#fff1ce}
+  #account .hero small {font-size:12px;margin:2px 0 0}
+  #account code {background:#120f19;padding:14px;display:block;overflow-wrap:anywhere;user-select:all;letter-spacing:1px}
+  #account [role=alert] {margin:10px 0 0;color:#ffba9e}
+  #account [role=alert]:empty {display:none}
+  #account button:hover,#leave button:hover,#account button:focus-visible {filter:brightness(1.35);text-decoration:underline}
+  #account button:disabled {opacity:.6;cursor:wait}
+  #leave {position:fixed;left:min(32vw,245px);top:15px;padding:6px;z-index:5}
+  #leave button {padding:5px 9px;font-size:13px}
+  #leave div {margin-top:6px;display:grid;gap:6px}
+  @media(max-width:860px){
+    #loading.gate .heading {position:static;margin-top:3vh}
+    #loading.gate .emblem,#loading.gate .detail {display:none}
+    #loading.gate h1 {font-size:clamp(30px,7vw,46px)}
+    #account {right:auto;top:14vh;max-height:82vh;padding:22px}
+  }
+  @media(max-height:500px){#loading.gate .heading {display:none}#account {top:3vh;max-height:94vh}}
 </style>
 <canvas id="game" tabindex="0" inert aria-label="Siamscape game world"></canvas>
 <div id="loading">
@@ -106,15 +142,24 @@
     <h1>Siamscape</h1>
     <div class="detail">Krung Thep</div>
   </header>
+  <section id="account" hidden aria-label="Game account"></section>
   <footer class="foot">
     <progress aria-label="World loading progress"></progress>
     <p role="status">Opening the world…</p>
     <div id="hint">Click to walk · Arrow keys to look around · Scroll to zoom</div>
     <form hidden>
-      <input hidden required name="name" aria-label="Character name" autocomplete="off" spellcheck="false">
+
       <button>Try again</button>
     </form>
   </footer>
 </div>
+<aside id="leave" hidden>
+  <button aria-expanded="false" aria-controls="leave-actions">Account</button>
+  <div id="leave-actions" hidden>
+    <button id="switch">Characters</button>
+    <button id="logout">Sign out</button>
+    <span role="alert"></span>
+  </div>
+</aside>
 <script type="module" src="/client.js"></script>
 </html>

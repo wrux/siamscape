@@ -41,6 +41,7 @@ impl Plugin for UiPlugin {
                     guide::update,
                     guide::render_goal,
                     journal::update,
+                    journal::sync_pin,
                     wayfinding::update,
                     market::update,
                     dialogue::update,

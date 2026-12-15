@@ -1,3 +1,4 @@
+import { ticketFor } from './test-login.mjs';
 // Run against a preview served by serve.mjs. Uses a fresh save key per run.
 import assert from 'node:assert/strict';
 import { WebSocket } from 'ws';
@@ -7,10 +8,7 @@ const timeout = setTimeout(() => { throw Error('Timed out waiting for world upda
 const clients = [];
 const send = (client, msg) => client.send(JSON.stringify(msg));
 async function join(name,start) {
-  const response=await fetch('http://'+host+'/api/ticket',{method:'POST',headers:{
-    'content-type':'application/json',origin:'http://'+host},body:JSON.stringify({name})});
-  assert.equal(response.status,200);
-  const {ticket}=await response.json();
+  const {ticket}=await ticketFor('http://'+host,name);
   const socket = new WebSocket('ws://' + host + '/world', {origin:'http://' + host});
   clients.push(socket);
   const greeted = wait(socket, msg => msg.type === 'welcome');
