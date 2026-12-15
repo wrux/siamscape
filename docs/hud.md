@@ -219,6 +219,8 @@ Other details from the same wiki guide help distinguish actions in a crowded mar
 
 ### Walking and the destination flag
 
+Clear ground supports a straight walk to the exact click. Around obstacles, the client and server use the same grid search and remove intermediate steps where the whole shortcut is clear. Minimap dots sit three world units apart along the route. The chart samples back from the destination with wider spacing on long trips.
+
 The red minimap flag follows the route endpoint. Its tooltip sums the remaining path segments, then estimates how long the walk will take at current run energy. The estimate changes when you toggle running, exhaust energy or take another route. It excludes time spent interacting on arrival.
 
 Right-click the flag to stop, or press Escape with no menu, chat draft or item selection active. This clears the queued action and tells the server to stop the route. A tracked quest or training pin stays visible so you can resume later.

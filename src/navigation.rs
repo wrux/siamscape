@@ -285,6 +285,11 @@ impl Route {
                 })
                 .unwrap();
         }
+        // Preserve sub-tile clicks, even in a gap with no reachable grid vertex.
+        if clear(world, start, goal) {
+            self.points.push(goal);
+            return;
+        }
         let tolerance = world
             .index()
             .0
@@ -377,9 +382,24 @@ impl Route {
             self.points.push(i.as_vec2());
             end = nodes[&i].1;
         }
-        if self.points.len() >= 2 && clear(world, start, self.points[self.points.len() - 2]) {
-            self.points.pop();
+        // Pull the path taut around corners. Only skip waypoints when the
+        // whole shortcut is clear. Bound the spatial query on long roads.
+        self.points.reverse();
+        let mut from = start;
+        let mut read = 0;
+        let mut write = 0;
+        while read < self.points.len() {
+            let limit = (read + 32).min(self.points.len());
+            read += 1;
+            while read < limit && clear(world, from, self.points[read]) {
+                read += 1;
+            }
+            from = self.points[read - 1];
+            self.points[write] = from;
+            write += 1;
         }
+        self.points.truncate(write);
+        self.points.reverse();
     }
 
     pub fn advance(
@@ -442,6 +462,44 @@ impl Route {
                 distance
             })
             .sum()
+    }
+
+    /// Sample a trail in world units, carrying the distance to the next
+    /// dot across corners. The chart starts at the flag, the minimap at
+    /// the player. Neither needs one waypoint per tile.
+    #[cfg(any(feature = "client", test))]
+    pub fn trail<const N: usize>(&self, here: Vec2, chart: bool) -> [Option<Vec2>; N] {
+        let mut dots = [None; N];
+        if self.points.is_empty() || N == 0 {
+            return dots;
+        }
+        let spacing = if chart {
+            (self.remaining_distance(here) / N as f32).ceil().max(8.)
+        } else {
+            3.
+        };
+        let mut until = if chart { 0. } else { spacing };
+        let mut from = if chart { self.points[0] } else { here };
+        let mut count = 0;
+        for i in 0..self.points.len() {
+            let to = if chart {
+                self.points.get(i + 1).copied().unwrap_or(here)
+            } else {
+                self.points[self.points.len() - 1 - i]
+            };
+            let length = from.distance(to);
+            while until < length {
+                dots[count] = Some(from.lerp(to, until / length));
+                count += 1;
+                if count == N {
+                    return dots;
+                }
+                until += spacing;
+            }
+            until -= length;
+            from = to;
+        }
+        dots
     }
 
     pub fn finished(&self) -> bool {
@@ -563,6 +621,61 @@ mod region_tests {
     fn region() -> WorldDefinition {
         ron::from_str(include_str!("../assets/definitions/world.ron")).unwrap()
     }
+    #[test]
+    fn direct_walk_preserves_fractional_clicks_and_regular_trail_spacing() {
+        let mut world = region();
+        world.objects.clear();
+        world.blocked.clear();
+        let mut route = Route::default();
+        let start = Vec2::new(0.34, -0.21);
+        let goal = start + Vec2::new(12., 16.);
+        route.plan(&world, start, goal);
+        assert_eq!(route.points, [goal]);
+        let dots = route.trail::<8>(start, false);
+        for (i, dot) in dots.iter().take(6).enumerate() {
+            assert!(
+                dot.unwrap()
+                    .distance(start.lerp(goal, (i + 1) as f32 * 0.15))
+                    < 0.001
+            );
+        }
+        assert_eq!(dots[6], None);
+        let chart = route.trail::<4>(start, true);
+        assert_eq!(chart[0], Some(goal));
+        assert!(chart[2].unwrap().distance(start.lerp(goal, 0.2)) < 0.001);
+        assert_eq!(chart[3], None);
+    }
+
+    #[test]
+    fn shortcuts_avoid_walls_and_trail_spacing_survives_corners() {
+        let mut world = region();
+        world.objects.clear();
+        world.blocked = vec![[4., -1.5, 6., 1.5]];
+        let mut route = Route::default();
+        let goal = Vec2::new(10., 0.);
+        route.plan(&world, Vec2::ZERO, goal);
+        assert_eq!(route.points.first(), Some(&goal));
+        assert!((3..=5).contains(&route.points.len()), "{:?}", route.points);
+        let mut here = Vec2::ZERO;
+        while !route.finished() {
+            let next = route.advance(&world, here, Vec2::ZERO, Some(goal), 0.05);
+            assert!(clear(&world, here, next));
+            assert!(next.distance(here) <= SPEED * 0.05 + 0.00001);
+            here = next;
+        }
+        assert_eq!(here, goal);
+        route.points = vec![Vec2::new(4., 8.), Vec2::new(4., 0.)];
+        assert_eq!(
+            route.trail::<4>(Vec2::ZERO, false),
+            [
+                Some(Vec2::new(3., 0.)),
+                Some(Vec2::new(4., 2.)),
+                Some(Vec2::new(4., 5.)),
+                None
+            ]
+        );
+    }
+
     #[test]
     fn city_pairs_are_connected_without_skipping_collisions() {
         let world = region();

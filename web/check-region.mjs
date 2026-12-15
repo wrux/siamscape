@@ -365,7 +365,14 @@ async function checkRun(actor) {
     actor.socket.send(JSON.stringify({type:'interact',object_id,interaction_id}));
     return (await read(actor.socket,'player_state')).state;
   };
-  await walk(actor,-3.65,10);
+  // Open ground between the Bangkok arrival and the basil stall.
+  // Check each authoritative snapshot, not just the fractional endpoint.
+  let between=false;
+  await walk(actor,-3.65,10,([x,,z])=>{
+    if(x < -0.1 && x > -3.55) between=true;
+    assert.ok(Math.abs(2*x - 3.65*(z-12)) < 0.001, 'off-line market step '+[x,z]);
+  });
+  assert.ok(between, 'expected intermediate market steps');
   assert.equal((await act('stall_07','lift_basil')).inventory.holy_basil,1);
   await walk(actor,-18.2,-5);
   assert.equal((await act('medicine','brew')).inventory.balm,1);

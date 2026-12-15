@@ -754,8 +754,8 @@ pub(super) fn update(
     }
     let forward = Vec2::new(-orbit.yaw.sin(), -orbit.yaw.cos());
     // Sample the next local stretch of even the longest intercity routes.
-    let stride = 3;
-    let chart_stride = route.points.len().div_ceil(DOTS).max(8);
+    let local = route.trail::<DOTS>(here, false);
+    let chart = route.trail::<DOTS>(here, true);
     for (mark, mut node) in &mut marks {
         let point = match mark {
             Mark::PinButtons => {
@@ -771,10 +771,7 @@ pub(super) fn update(
             }
             Mark::LongTrail(_) | Mark::ChartPin => {
                 let sample = match mark {
-                    Mark::LongTrail(i) => target
-                        .point()
-                        .and_then(|_| route.points.get(i * chart_stride))
-                        .copied(),
+                    Mark::LongTrail(i) => target.point().and(chart[*i]),
                     _ => tracking.point,
                 };
                 if let Some(p) = sample.filter(|p| area.contains(*p)) {
@@ -795,9 +792,7 @@ pub(super) fn update(
                 .point()
                 .and_then(|_| route.points.first())
                 .map(|&p| on_rim(p, here, 20.)),
-            Mark::Trail(i) => target
-                .point()
-                .and_then(|_| route.points.iter().rev().nth(i * stride).copied()),
+            Mark::Trail(i) => target.point().and(local[*i]),
         };
         if let Some(p) = point {
             place(&mut node, p, here, orbit.yaw);
