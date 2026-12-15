@@ -29,6 +29,62 @@ impl GameDefinitions {
 }
 
 impl PlayerGameState {
+    pub fn trade(
+        &self,
+        game: &GameDefinitions,
+        shop: &[crate::content::ShopItem],
+        order: &crate::protocol::ShopOrder,
+    ) -> Result<(Self, String), &'static str> {
+        let id = order.item.as_str();
+        let price = shop
+            .iter()
+            .find(|row| row.item == id && id != "baht")
+            .ok_or("This shop doesn't trade that item.")?;
+        let item = game
+            .items
+            .iter()
+            .find(|i| i.id == id)
+            .ok_or("Unknown item.")?;
+        let unit = if order.buy { price.buy } else { price.sell };
+        if unit == 0 || unit != order.unit_price {
+            return Err("Price changed. Reopen the shop.");
+        }
+        let n = order.quantity;
+        if !(1..=crate::protocol::MAX_LOT).contains(&n) {
+            return Err("Choose between 1 and 99 items.");
+        }
+        let total = unit.checked_mul(n).ok_or("Order too large.")?;
+        let (pay, cost, receive, amount, verb) = if order.buy {
+            ("baht", total, id, n, "Bought")
+        } else {
+            (id, n, "baht", total, "Sold")
+        };
+        let count = |id: &str| self.inventory.get(id).copied().unwrap_or_default();
+        let left = count(pay).checked_sub(cost).ok_or(if order.buy {
+            "Not enough baht."
+        } else {
+            "Not enough items."
+        })?;
+        if left == 0 && self.worn.iter().any(|w| w == pay) {
+            return Err("Take off worn gear before selling it.");
+        }
+        let new_count = count(receive)
+            .checked_add(amount)
+            .ok_or("That stack is full.")?;
+        let mut next = self.clone();
+        if left == 0 {
+            next.inventory.remove(pay);
+        } else {
+            next.inventory.insert(pay.into(), left);
+        }
+        next.inventory.insert(receive.into(), new_count);
+        next.sync_pack(game);
+        Ok((
+            next,
+            format!("{verb} {n} x {} for {total} baht.", item.name),
+        ))
+    }
+
     // Prepare one whole character update so bulk transfers can never partially apply.
     pub fn transfer(
         &self,
@@ -191,6 +247,38 @@ mod tests {
     fn game() -> GameDefinitions {
         ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap()
     }
+    #[test]
+    fn shop_trades_preserve_equipment_and_reject_overflow() {
+        let g = game();
+        let stock = &g
+            .interactions
+            .iter()
+            .find(|d| d.id == "market_supplies")
+            .unwrap()
+            .shop;
+        let mut state = PlayerGameState::default();
+        state.inventory.insert("basket".into(), 2);
+        state.inventory.insert("baht".into(), u32::MAX);
+        state.sync_pack(&g);
+        assert!(state.set_worn(&g, "basket", true));
+        let mut order = crate::protocol::ShopOrder {
+            item: "basket".into(),
+            quantity: 1,
+            buy: false,
+            unit_price: 5,
+        };
+        assert!(state.trade(&g, stock, &order).is_err());
+        assert_eq!(state.inventory["basket"], 2);
+        state.inventory.remove("baht");
+        let (after, _) = state.trade(&g, stock, &order).unwrap();
+        assert_eq!(after.inventory["baht"], 5);
+        assert_eq!(after.inventory["basket"], 1);
+        assert!(after.worn.contains(&order.item));
+        assert!(after.trade(&g, stock, &order).is_err());
+        order.quantity = 0;
+        assert!(state.trade(&g, stock, &order).is_err());
+    }
+
     #[test]
     fn storage_transfers_are_checked_and_atomic() {
         use crate::protocol::StorageOrder::*;

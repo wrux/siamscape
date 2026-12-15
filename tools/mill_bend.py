@@ -122,7 +122,8 @@ def build(prefabs,objects,districts,place,blocked_rect,rect,dot,tup):
     for x,z in [(-5,250),(-7,259),(6,246),(19,245),(27,246),(31,256),(30,266),(13,267),(-1,271),(-6,264)]:
         place('palm',x,z,.8,x*.36)
         dot(x,z,3,'365d34')
-    place('rice-cart',-4,253,1.45,.3)
+    objects.append('(id: "mill_cart", name: "Mill Bend Supplies", prefab: "rice-cart", position: (-4.,0.,253.), yaw: 0.3, collision_radius: 1.45, interaction: Some("road_supplies"), examine: Some("A roadside cart selling provisions and buying fresh prawns.")),')
+    dot(-4,253,1.35,'ffce44')
     place('rice-granary',-5,265,3.12,.36)
     rect(-8,262,-2,268,'b26c39')
     for x,z in [(-3,248),(4,250),(1,263),(-3,259)]:

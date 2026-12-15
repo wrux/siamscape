@@ -584,11 +584,12 @@ pub fn interact(
     }) {
         return;
     }
-    let Some(definition) = content
+    let Some((index, definition)) = content
         .game
         .interactions
         .iter()
-        .find(|entry| entry.id == target.interaction_id)
+        .enumerate()
+        .find(|(_, entry)| entry.id == target.interaction_id)
     else {
         session
             .state
@@ -596,6 +597,11 @@ pub fn interact(
             .push(format!("{} is not available yet.", target.name));
         return;
     };
+    if !definition.shop.is_empty() {
+        crate::actions::cancel(&mut session.work, 0);
+        market.open_shop(target.object_id, index, false);
+        return;
+    }
     if definition.storage {
         crate::actions::cancel(&mut session.work, 0);
         market.open_chest(target.object_id, false);

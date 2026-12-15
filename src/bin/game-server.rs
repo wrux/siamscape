@@ -103,7 +103,7 @@ struct ServerPlayer {
     recent: RecentSpeakers,
     speech: VecDeque<ServerMessage>,
     market: Option<ServerMessage>,
-    storage_reply: Option<ServerMessage>,
+    counter_reply: Option<ServerMessage>,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -214,7 +214,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         recent: RecentSpeakers::default(),
                         speech: VecDeque::new(),
                         market: None,
-                        storage_reply: None,
+                        counter_reply: None,
                     },
                 );
                 let state_for_client = Arc::clone(&state);
@@ -281,7 +281,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let mut private = std::mem::take(&mut player.updates);
                 private.extend(player.speech.drain(..));
                 private.extend(player.market.take());
-                private.extend(player.storage_reply.take());
+                private.extend(player.counter_reply.take());
                 private.extend(player.follow_update.take());
                 let packet = &packets[&interest::cell(player.position)];
                 if !player.outbox.publish(packet, private) {
@@ -569,8 +569,50 @@ fn read_client(
                 let mut changed_state = false;
 
                 match message {
+                    ClientMessage::Shop { object_id, order } => {
+                        if player.counter_reply.is_some() {
+                            continue;
+                        }
+                        let shop = world
+                            .objects
+                            .iter()
+                            .find(|o| o.id == object_id && o.patrol.is_none())
+                            .and_then(|o| {
+                                let id = o.interaction.as_ref()?;
+                                game.interactions.iter().find(|d| {
+                                    d.id == *id
+                                        && !d.shop.is_empty()
+                                        && Vec3::from_array(o.position)
+                                            .xz()
+                                            .distance(Vec3::from_array(player.position).xz())
+                                            <= d.range(o.collision_radius)
+                                })
+                            });
+                        let notice = if let Some(def) = shop {
+                            player.gesture = None;
+                            player.stop_following();
+                            player.destination = None;
+                            player.input = [0., 0.];
+                            actions::cancel(work, player_id);
+                            if let Some(order) = order {
+                                match player.state.trade(&game, &def.shop, &order) {
+                                    Ok((next, notice)) => {
+                                        player.state = next;
+                                        changed_state = true;
+                                        notice
+                                    }
+                                    Err(reason) => reason.into(),
+                                }
+                            } else {
+                                String::new()
+                            }
+                        } else {
+                            "Walk closer to the shop.".into()
+                        };
+                        player.counter_reply = Some(ServerMessage::Shop { object_id, notice });
+                    }
                     ClientMessage::Storage { object_id, order } => {
-                        if player.storage_reply.is_some() {
+                        if player.counter_reply.is_some() {
                             continue;
                         }
                         let near = world.objects.iter().any(|o| {
@@ -607,7 +649,7 @@ fn read_client(
                                 }
                             }
                         };
-                        player.storage_reply = Some(ServerMessage::Storage { object_id, notice });
+                        player.counter_reply = Some(ServerMessage::Storage { object_id, notice });
                     }
                     ClientMessage::Market { object_id, order } => {
                         if player.market.is_some() {

@@ -400,6 +400,7 @@ fn main() -> ExitCode {
                                 && d.dialogue.is_none()
                                 && !d.market
                                 && !d.storage
+                                && d.shop.is_empty()
                                 && d.bout.is_none()
                         }) =>
                     {
@@ -441,6 +442,33 @@ fn main() -> ExitCode {
             s.is_empty() || (interaction.duration_ms == 0 && interaction.bout.is_none())
         }) {
             return fail(format!("Invalid shared resource for {}", interaction.id));
+        }
+        if !interaction.shop.is_empty() {
+            let mut seen = HashSet::new();
+            if interaction.market
+                || interaction.storage
+                || interaction.dialogue.is_some()
+                || interaction.bout.is_some()
+                || interaction.duration_ms != 0
+                || !interaction.actions.is_empty()
+                || interaction.requirement.is_some()
+                || interaction.requires_active.is_some()
+                || !item_ids.contains("baht")
+                || world.objects.iter().any(|o| {
+                    game.offers(o, &interaction.id, |_| true)
+                        && (o.patrol.is_some() || o.interaction.as_ref() != Some(&interaction.id))
+                })
+                || interaction.shop.iter().any(|row| {
+                    !seen.insert(&row.item)
+                        || row.item == "baht"
+                        || !item_ids.contains(row.item.as_str())
+                        || !(1..=9999).contains(&row.buy)
+                        || row.sell == 0
+                        || row.sell >= row.buy
+                })
+            {
+                return fail(format!("Invalid shop {}", interaction.id));
+            }
         }
         if interaction.storage
             && (interaction.market

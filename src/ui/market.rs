@@ -1,3 +1,4 @@
+mod shop;
 pub(crate) mod storage;
 use super::*;
 use crate::protocol::StorageOrder;
@@ -19,6 +20,8 @@ pub(crate) enum Action {
     Page(usize),
     Request(Order),
     Transfer(StorageOrder),
+    Quote(Option<crate::protocol::ShopOrder>),
+    Trade,
     Quantity(Option<u32>),
     ChestPage(usize, usize),
     SearchItems,
@@ -32,6 +35,7 @@ pub(crate) enum Action {
 pub(crate) struct Market {
     counter: Option<String>,
     chest: Option<storage::Chest>,
+    shop: Option<shop::WindowState>,
     root: Option<Entity>,
     pending: bool,
     dirty: bool,
@@ -53,6 +57,18 @@ impl Market {
             ..default()
         };
     }
+    pub fn open_shop(&mut self, id: String, index: usize, online: bool) {
+        self.start(id);
+        self.pending = online;
+        self.shop = Some(shop::WindowState { index, order: None });
+    }
+    pub fn shop_response(&mut self, id: String, notice: String) {
+        if self.shop.is_some() && self.counter.as_ref() == Some(&id) {
+            self.pending = false;
+            self.dirty = true;
+            self.notice = notice;
+        }
+    }
     pub fn open_chest(&mut self, id: String, online: bool) {
         self.start(id);
         self.pending = online;
@@ -70,7 +86,7 @@ impl Market {
         self.dirty = true;
     }
     pub fn receive(&mut self, offers: Vec<Offer>, notice: String) {
-        if self.chest.is_some() {
+        if self.chest.is_some() || self.shop.is_some() {
             return;
         }
         self.offers = offers;
@@ -110,6 +126,10 @@ fn draw(
     session: &GameSession,
     assets: &AssetServer,
 ) {
+    if let Some(shop) = &m.shop {
+        shop::draw(p, m, shop, db, session, assets);
+        return;
+    }
     if let Some(chest) = &m.chest {
         storage::draw(p, m, chest, db, &session.state, assets);
         return;
@@ -370,6 +390,33 @@ pub(crate) fn update(
             m.notice.clear();
             match action.clone() {
                 Action::Close => m.close(),
+                Action::Quote(order) => {
+                    if let Some(shop) = &mut m.shop {
+                        shop.order = order;
+                    }
+                }
+                Action::Trade => {
+                    let Some(shop) = &mut m.shop else { continue };
+                    let Some(order) = shop.order.take() else {
+                        continue;
+                    };
+                    if client.connected {
+                        m.pending = true;
+                        client.shop(m.counter.clone().unwrap(), Some(order));
+                    } else {
+                        match session.state.trade(
+                            &db.game,
+                            &db.game.interactions[shop.index].shop,
+                            &order,
+                        ) {
+                            Ok((next, notice)) => {
+                                session.state = next;
+                                m.notice = notice;
+                            }
+                            Err(reason) => m.notice = reason.into(),
+                        }
+                    }
+                }
                 Action::Quantity(q) => {
                     if let Some(chest) = &mut m.chest {
                         chest.quantity = q;
@@ -446,7 +493,11 @@ pub(crate) fn update(
             .with_children(|p| {
                 p.spawn((
                     Node {
-                        width: px(if m.chest.is_some() { 662 } else { 548 }),
+                        width: px(if m.chest.is_some() || m.shop.is_some() {
+                            662
+                        } else {
+                            548
+                        }),
                         min_height: px(438),
                         max_width: percent(98),
                         flex_direction: FlexDirection::Column,

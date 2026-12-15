@@ -65,6 +65,10 @@ pub enum GroupAction {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ClientMessage {
+    Shop {
+        object_id: String,
+        order: Option<ShopOrder>,
+    },
     SetTabHud {
         settings: TabHud,
     },
@@ -186,6 +190,10 @@ pub enum ClientMessage {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ServerMessage {
+    Shop {
+        object_id: String,
+        notice: String,
+    },
     GroupState {
         revision: u64,
         members: Vec<(u64, String)>,
@@ -607,4 +615,12 @@ pub enum CombatInput {
     Auto { enabled: bool },
     Strike,
     Special,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ShopOrder {
+    pub item: String,
+    pub quantity: u32,
+    pub buy: bool,
+    pub unit_price: u32,
 }

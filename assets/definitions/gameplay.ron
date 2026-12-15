@@ -274,6 +274,21 @@
         ),
     ],
     interactions: [
+        (id: "market_supplies", prompt: "Trade supplies", shop: [
+            (item: "holy_basil", buy: 2, sell: 1),
+            (item: "river_prawn", buy: 5, sell: 3),
+            (item: "coconut_milk", buy: 6, sell: 3),
+            (item: "pad_kra_pao", buy: 8, sell: 4),
+            (item: "balm", buy: 9, sell: 4),
+            (item: "basket", buy: 12, sell: 5),
+        ]),
+        (id: "road_supplies", prompt: "Trade at cart", shop: [
+            (item: "river_prawn", buy: 5, sell: 3),
+            (item: "sticky_rice", buy: 3, sell: 1),
+            (item: "bamboo", buy: 4, sell: 2),
+            (item: "river_tea", buy: 6, sell: 2),
+            (item: "khao_lam", buy: 9, sell: 4),
+        ]),
         (id: "talk_miller", prompt: "Talk to Lek", dialogue: Some((speaker: "Lek", text: "See the wheel stirring up the pond? The prawns slip into our nets to hide. I need one for the millers' soup.", choices: [
             (label: "I'll raise a net.", reply: Act("accept_catch"), when: Some(("mill_catch","new"))),
             (label: "Here's your prawn.", reply: Act("deliver_catch"), when: Some(("mill_catch","started"))),

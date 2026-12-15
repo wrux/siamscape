@@ -40,6 +40,11 @@ async function connect(name, cookie = '', start = 'exchange') {
   player.trade = (kind, fields = {}) => request({
     type: 'market', object_id: counter, order: { kind, ...fields }
   }, 'market');
+  player.shop = async (object_id, order) => {
+    const response = await request({type:'shop',object_id,order}, 'shop');
+    assert.equal(response.object_id,object_id);
+    return response.notice;
+  };
   player.sort = () => request({
     type: 'interact', object_id: counter, interaction_id: 'sort_goods'
   }, 'player_state');
@@ -89,6 +94,27 @@ try {
   assert.equal(buyer.pack.holy_basil, 2);
   assert.equal(buyer.pack.baht, undefined);
   console.log('Market passed distance, stock, price, ownership, cancellation, offline sale, duplicate orders and reconnect.');
+  const da='da_supplies', cart='mill_cart';
+  const basil={item:'holy_basil',quantity:2,buy:false,unit_price:1};
+  assert.match(await visitor.shop(da,basil),/closer/);
+  assert.match(await buyer.shop(cart,basil),/closer/);
+  assert.match(await buyer.shop(counter,basil),/closer/);
+  assert.equal(await buyer.shop(da), '');
+  assert.match(await buyer.shop(da,{...basil,unit_price:25}),/Price changed/);
+  assert.match(await buyer.shop(da,{...basil,item:'baht'}),/doesn't trade/);
+  assert.match(await buyer.shop(da,{...basil,quantity:100}),/between/);
+  assert.match(await buyer.shop(da,{...basil,quantity:3}),/Not enough items/);
+  assert.deepEqual(buyer.pack,{holy_basil:2});
+  assert.match(await buyer.shop(da,basil),/Sold 2/);
+  assert.deepEqual(buyer.pack,{baht:2});
+  assert.match(await buyer.shop(da,{...basil,buy:true,unit_price:2}),/Not enough baht/);
+  assert.match(await buyer.shop(da,{...basil,buy:true,unit_price:2,quantity:1}),/Bought 1/);
+  assert.deepEqual(buyer.pack,{holy_basil:1});
+  buyer.socket.close();
+  await once(buyer.socket,'close');
+  buyer=await connect('Merchant',buyer.cookie);
+  assert.deepEqual(buyer.pack,{holy_basil:1});
+  console.log('Fixed-price shops passed location, catalogue, quantity, quote, balance and saved purchase checks.');
 } finally {
   clearTimeout(timeout);
   for (const socket of sockets) socket.close();

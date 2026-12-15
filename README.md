@@ -233,6 +233,14 @@ Right-click **Woven Shawls** just east of the [exchange](http://127.0.0.1:4173/?
 
 To add another style, define a character rig in `assets/definitions/prefabs.ron`, then add a fitting choice and an action such as `WearOutfit(prefab: Some("outfit-jade"))` in `gameplay.ron`. Use `None` to restore the default player rig. Run `python3 tools/characters.py` to regenerate the character models.
 
+### Buying and selling supplies
+
+At [Chatuchak](http://localhost:4174/?start=market), click **Da’s Provisions** just southeast of the exchange. At [Mill Bend](http://localhost:4174/?start=mill_bend), try the **Mill Bend Supplies** cart across the road from Lek. Both shops buy prawns for 3 baht each. The cart also sells River Tea for 6 baht, enough to spend part of your first fishing reward on the trip south.
+
+Prices are per item. **Buy** and **Sell** open a preview showing your pack count, the total and your balance after the trade. Use **Max** for up to 99 items at once. A worn item stays equipped. Only **Confirm purchase** or **Confirm sale** moves items. Shops have unlimited supplies at fixed prices and work without another player online.
+
+To author a shop, give a stationary object's primary interaction a `shop` list in `gameplay.ron`. For example, `(item: "river_prawn", buy: 5, sell: 3)` lets a player pay 5 baht or receive 3. The server checks range, catalogue, price, quantity and available stacks on each order. Player listings at the exchange remain separate.
+
 ### Trading at Chatuchak
 
 Open the [exchange counter](http://127.0.0.1:4173/?start=exchange) and a [second character](http://127.0.0.1:4173/?start=exchange&name=Dao) in separate tabs. Right-click the counter and choose **Sort herbs** to earn basil and 2 baht. Wait for the work to finish. Click the counter or press **E** to open the market.

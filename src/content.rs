@@ -270,7 +270,17 @@ pub struct ActiveRequirement {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+pub struct ShopItem {
+    pub item: String,
+    /// Unit prices from the player's perspective.
+    pub buy: u32,
+    pub sell: u32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
 pub struct InteractionDefinition {
+    #[serde(default)]
+    pub shop: Vec<ShopItem>,
     #[serde(default)]
     pub requires_active: Option<ActiveRequirement>,
     // A spell is a timed interaction attached to its caster instead of a station.

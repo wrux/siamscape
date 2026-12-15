@@ -92,6 +92,14 @@ try {
   assert.equal(repeat.completions.mill_catch,2);
   assert.equal(repeat.skill_xp.fishing,88);
   assert.equal(repeat.inventory.baht,14);
+  await back.walk(-2,253);
+  const order={item:'river_tea',quantity:2,buy:true,unit_price:6};
+  const receipt=read(back.socket,'shop');
+  back.socket.send(JSON.stringify({type:'shop',object_id:'mill_cart',order}));
+  const supplies=(await read(back.socket,'player_state')).state;
+  assert.match((await receipt).notice,/Bought 2/);
+  assert.equal(supplies.inventory.baht,2);
+  assert.equal(supplies.inventory.river_tea,2);
   console.log('Mill Bend shared recovery, independent nets, repeat rewards and reconnect passed.');
 } finally {
   clearTimeout(timer);

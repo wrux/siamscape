@@ -218,6 +218,11 @@ impl NetworkClient {
         }
     }
 
+    pub fn shop(&self, object_id: String, order: Option<crate::protocol::ShopOrder>) {
+        if let Some(tx) = &self.outbound {
+            let _ = tx.send(ClientMessage::Shop { object_id, order });
+        }
+    }
     pub fn storage(&self, object_id: String, order: crate::protocol::StorageOrder) {
         if let Some(tx) = &self.outbound {
             let _ = tx.send(ClientMessage::Storage { object_id, order });
@@ -532,6 +537,16 @@ fn send_interactions(
         return;
     };
     if let Some(target) = command.0.take() {
+        if let Some(index) = content
+            .game
+            .interactions
+            .iter()
+            .position(|d| d.id == target.interaction_id && !d.shop.is_empty())
+        {
+            market.open_shop(target.object_id.clone(), index, true);
+            client.shop(target.object_id, None);
+            return;
+        }
         if content
             .game
             .interactions
@@ -583,6 +598,9 @@ fn apply_server_messages(
     };
     for event in messages {
         match event {
+            NetworkEvent::Message(ServerMessage::Shop { object_id, notice }) => {
+                market.shop_response(object_id, notice)
+            }
             NetworkEvent::Message(ServerMessage::Storage { object_id, notice }) => {
                 market.storage_response(object_id, notice)
             }
