@@ -1,4 +1,6 @@
 mod actions;
+#[cfg(target_arch = "wasm32")]
+mod browser;
 mod character;
 mod chat;
 mod content;
@@ -61,7 +63,7 @@ fn main() {
     app.add_systems(Update, capture);
     #[cfg(target_arch = "wasm32")]
     app.add_systems(Update, fit_hud)
-        .add_systems(PostStartup, browser_ready);
+        .add_plugins(browser::install);
     app.run();
 }
 
@@ -99,14 +101,4 @@ fn capture(
             .spawn(Screenshot::primary_window())
             .observe(save_to_disk(path));
     }
-}
-
-#[cfg(target_arch = "wasm32")]
-fn browser_ready() {
-    use wasm_bindgen::prelude::*;
-    #[wasm_bindgen]
-    extern "C" {
-        fn siamReady();
-    }
-    siamReady();
 }

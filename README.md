@@ -6,6 +6,10 @@ A Bevy 0.20 starter for a Thai-themed, old-school MMORPG. This baseline focuses 
 
 Run `./web/preview.sh` from the project root and open [Chatuchak Market](http://127.0.0.1:4173/) inside Codex. The launcher builds the real Bevy client for WebGL 2 and starts a loopback web server, Laravel guest service, WebSocket bridge and Rust world server. Stop them together with Ctrl+C. Use [a second character](http://127.0.0.1:4173/?name=Dao) to test multiplayer. Browser saves live in `data/world.sqlite`.
 
+The loading illustration stays up while Bevy spawns the scenery, loads the HUD and prepares the renderer. If the world is unavailable, the preview can enter solo play after five seconds and retry in the background. If a character is already online or the name is invalid, enter another name on the error screen to keep the same starting district.
+
+The preview revalidates files on every request. Unchanged models and WebAssembly can be reused from the browser cache. Run `node --test web/check-assets.mjs web/check-ticket-response.mjs` to check file updates and ticket handling.
+
 ### Trading at Chatuchak
 
 Open the [exchange counter](http://127.0.0.1:4173/?start=exchange) and a [second character](http://127.0.0.1:4173/?start=exchange&name=Dao) in separate tabs. Right-click the counter and choose **Sort herbs** to earn basil and 2 baht. Wait for the work to finish. Click the counter or press **E** to open the market.

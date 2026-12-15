@@ -229,6 +229,7 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
             "bamboo" => (3., 3., 0x527732),
             "tree" | "palm" | "small_palm" => (6., 6., 0x315638),
             "chedi" => (5., 5., 0xe6b447),
+            "bell_pavilion" => (4., 3., 0xf7c762),
             "temple" => (14., 12., 0xe6b447),
             "canal_stilt_house" | "teak_home" => (10., 9., 0x754833),
             "market_stall" | "silk_stall" | "saffron_stall" | "herb_stall" => (6., 5., 0x844431),
@@ -624,7 +625,7 @@ fn refresh_hud(
                 if network.connected {
                     format!("Online   {}  [L]", sky.label())
                 } else {
-                    format!("Solo • retrying  {}", sky.label())
+                    format!("Solo / retrying  {}", sky.label())
                 }
             }
             Field::Details => {

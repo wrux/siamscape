@@ -179,7 +179,8 @@ pub fn panel() -> impl Bundle {
             (
                 Node {
                     position_type: PositionType::Absolute,
-                    top: px(28),
+                    // Exactly five complete rows, including wrapped journal messages.
+                    height: px(85),
                     bottom: px(29),
                     width: percent(100),
                     overflow: Overflow::clip(),
@@ -193,6 +194,7 @@ pub fn panel() -> impl Bundle {
                         width: percent(100),
                         ..default()
                     },
+                    bevy::text::LineHeight::Px(17.),
                     label("", 14., INK)
                 )]
             ),

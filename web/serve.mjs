@@ -1,8 +1,8 @@
 import { forwardTicket } from './ticket-response.mjs';
 import { createServer } from 'node:http';
 import { connect } from 'node:net';
-import { createReadStream } from 'node:fs';
-import { stat, mkdir, open } from 'node:fs/promises';
+import { serveAsset } from './asset-response.mjs';
+import { mkdir, open } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { spawn, execFileSync } from 'node:child_process';
 import { extname, resolve, sep } from 'node:path';
@@ -58,9 +58,8 @@ const server = createServer(async (req, res) => {
       file = resolve('.' + path);
       if (!file.startsWith(assets + sep)) throw Error();
     }
-    if (!file || !(await stat(file)).isFile()) throw Error();
-    res.writeHead(200, {'Content-Type': types[extname(file)] || 'application/octet-stream', 'Cache-Control':'no-store'});
-    createReadStream(file).on('error', () => res.destroy()).pipe(res);
+    if (!file) throw Error();
+    await serveAsset(req,res,file,types[extname(file)] || 'application/octet-stream');
   } catch {
     if (res.destroyed || res.writableEnded) return;
     if (res.headersSent) res.destroy();

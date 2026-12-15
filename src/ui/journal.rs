@@ -56,6 +56,7 @@ pub(super) fn update(
         &Entry,
         &mut Text,
         &mut TextColor,
+        &mut Node,
         Option<(&RelativeCursorPosition, &mut BackgroundColor)>,
     )>,
 ) {
@@ -66,7 +67,7 @@ pub(super) fn update(
     let pages = quests.len().div_ceil(SIZE);
     let current = *selected / SIZE;
     if !menu.consumed && menu.root.is_none() {
-        for (entry, _, _, button) in &entries {
+        for (entry, _, _, _, button) in &entries {
             if !button.is_some_and(|(cursor, _)| cursor.cursor_over()) {
                 continue;
             }
@@ -82,16 +83,21 @@ pub(super) fn update(
             }
         }
     }
-    for (entry, mut text, mut color, button) in &mut entries {
+    for (entry, mut text, mut color, mut node, button) in &mut entries {
         let index = match entry {
             Entry::Title(i) => *selected / SIZE * SIZE + i,
             Entry::Detail => *selected,
             _ => continue,
         };
         let Some(q) = quests.get(index) else {
-            text.0.clear();
+            if node.display != Display::None {
+                node.display = Display::None;
+            }
             continue;
         };
+        if node.display == Display::None {
+            node.display = Display::Flex;
+        }
         let status = session.state.quests.get(&q.id).map(String::as_str);
         let value = if let Some((cursor, mut bg)) = button {
             bg.set_if_neq(BackgroundColor(
