@@ -1,3 +1,4 @@
+pub(crate) mod batch;
 mod combat;
 mod compare;
 pub(crate) mod dialogue;
@@ -26,6 +27,8 @@ pub struct UiPlugin;
 impl Plugin for UiPlugin {
     fn build(&self, app: &mut App) {
         portrait::install(app);
+        app.add_systems(Startup, batch::setup)
+            .add_systems(Update, batch::update.after(crate::game::work_feedback));
         app.add_systems(Update, tabs::layout.after(switch_page));
         app.add_systems(Update, combat::update.after(switch_page))
             .init_resource::<wayfinding::ChartState>()

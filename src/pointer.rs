@@ -418,6 +418,7 @@ pub fn point(
         chat_tabs,
         chat_lines,
         speakers,
+        stop_batch,
         mut graphics,
     ): (
         Res<crate::ui::guide::Guide>,
@@ -436,6 +437,7 @@ pub fn point(
             &RelativeCursorPosition,
             &Visibility,
         )>,
+        Query<&RelativeCursorPosition, With<crate::ui::batch::Stop>>,
         ResMut<crate::lighting::Graphics>,
     ),
     mut commands: Commands,
@@ -607,7 +609,14 @@ pub fn point(
         }
         return;
     }
-    if keys.just_pressed(KeyCode::Escape)
+    let over_stop = menu.root.is_none()
+        && stop_batch.iter().any(|c| c.cursor_over())
+        && session.work.iter().any(|w| w.gathering_for(session.actor));
+    if over_stop {
+        feedback.interactive = true;
+        feedback.hint = Some("Stop now and keep completed rounds  [Esc]".into());
+    }
+    if (keys.just_pressed(KeyCode::Escape) || (left && over_stop))
         && menu.root.is_none()
         && session
             .work
@@ -619,6 +628,10 @@ pub fn point(
         } else {
             crate::actions::cancel(&mut session.work, 0);
         }
+    }
+    if over_stop {
+        menu.consumed = left || right;
+        return;
     }
     if network.following.is_some()
         && menu.root.is_none()

@@ -918,6 +918,35 @@ pub fn begin_action(
     Start::Waiting
 }
 
+const HANDOFF_SECONDS: f32 = 1.0;
+
+impl Work {
+    // Time to the final payout if no one else takes the resource. No recovery
+    // follows the final round from this player's perspective.
+    pub fn batch_time(&self, def: &InteractionDefinition) -> Option<(f32, f32)> {
+        let series = self.gathering.as_ref()?;
+        let duration = def.duration_ms as f32 / 1000.;
+        let recovery = def.recovery_ms as f32 / 1000.;
+        let gap = if recovery > 0. {
+            recovery + HANDOFF_SECONDS
+        } else {
+            0.
+        };
+        let cycle = duration + gap;
+        let total = duration + cycle * f32::from(series.total.saturating_sub(1));
+        let after_next = series.total.saturating_sub(series.completed + 1);
+        let until_next = self.remaining
+            + if self.owner.is_some() {
+                0.
+            } else if series.yielding {
+                duration
+            } else {
+                duration + HANDOFF_SECONDS
+            };
+        Some((until_next + cycle * f32::from(after_next), total))
+    }
+}
+
 #[cfg(test)]
 pub fn advance(
     work: &mut Vec<Work>,
@@ -963,7 +992,7 @@ pub fn advance_with_hits(
                 job.remaining = def.duration_ms as f32 / 1000.;
             } else {
                 series.yielding = true;
-                job.remaining = 1.0;
+                job.remaining = HANDOFF_SECONDS;
             }
             return true;
         };
@@ -1460,6 +1489,9 @@ mod tests {
         assert_eq!(state.inventory["saa_paper"], 2);
         assert_eq!(state.inventory["bamboo"], 4);
         assert_eq!(jobs[0].gathering.as_ref().unwrap().completed, 1);
+        let (left, total) = jobs[0].batch_time(recipe).unwrap();
+        let duration = recipe.duration_ms as f32 / 1000.;
+        assert_eq!((left, total), (2. * duration, 3. * duration));
         // A change to the pack during work must not leave a partial charge.
         state.inventory.remove("bamboo");
         advance(&mut jobs, 2.5, &game, |_, _, def, won| {
@@ -1483,6 +1515,12 @@ mod tests {
         let mut jobs = Vec::new();
         let mut state = PlayerGameState::default();
         begin_action(&game, &mut jobs, 1, "trap", trap, &state, true);
+        let timing = |job: &Work, expected: f32| {
+            let (left, total) = job.batch_time(trap).unwrap();
+            assert!((left - expected).abs() < 0.001);
+            assert!((total - 23.6).abs() < 0.001);
+        };
+        timing(&jobs[0], 23.6);
         for round in 1u32..=3 {
             assert_eq!(jobs[0].owner, Some(1));
             advance(&mut jobs, 2.4, &game, |_, _, def, won| {
@@ -1491,11 +1529,18 @@ mod tests {
             assert_eq!(state.inventory["river_prawn"], round);
             assert_eq!(state.skill_xp["fishing"], u64::from(round) * 15);
             assert_eq!(jobs[0].owner, None);
+            if round == 1 {
+                timing(&jobs[0], 21.2);
+            }
+            if round == 3 {
+                assert!(jobs[0].batch_time(trap).is_none());
+            }
             advance(&mut jobs, 7.2, &game, |_, _, _, _| {
                 panic!("paid during recovery")
             });
             if round < 3 {
                 assert!(jobs[0].yielding());
+                timing(&jobs[0], if round == 1 { 14. } else { 3.4 });
                 advance(&mut jobs, 1., &game, |_, _, _, _| {
                     panic!("paid during handoff")
                 });

@@ -463,20 +463,9 @@ pub fn work_feedback(mut session: ResMut<GameSession>, content: Res<ContentDatab
             session.nearby = Some("Walk away to end the bout".into());
             return;
         }
-        if let Some(series) = &work.gathering {
-            let title = if work.yielding() {
-                "Resuming"
-            } else if work.owner.is_none() {
-                "Recovering"
-            } else {
-                def.working.as_deref().unwrap_or(&def.prompt)
-            };
-            session.nearby = Some(format!(
-                "{title}  {}/{}  {:.1}s  [Esc] Stop",
-                series.completed + 1,
-                series.total,
-                work.remaining
-            ));
+        if work.gathering.is_some() {
+            // The batch panel owns progress and cancellation during all phases.
+            session.nearby = None;
             return;
         }
         session.nearby = Some(format!(
