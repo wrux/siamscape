@@ -74,6 +74,10 @@ The prayers list in gameplay.ron controls IDs, names, icons, unlock levels, cost
 
 ## Spellbook
 
+The top row combines one category (**All**, **Combat**, **Utility**) with an independent **Ready** toggle. A spell qualifies when the character meets the Magic level and has ingredients for at least one cast. While a character is busy the list stays visible and the action prompt explains the delay. Filtering leaves active autocast and queued casts alone.
+
+Each page holds up to nine spells. With six or fewer matches on a page the icons grow. When the last ingredient is spent, the Ready view removes that recipe and closes any empty trailing page. Turn off Ready to inspect the requirements. Changing a filter returns to the first page. Signing in restores the two filters, and resetting keyboard shortcuts leaves them intact.
+
 ### Combat magic
 
 Press **7** and select a gold-labelled spell before challenging a trainer. Press **4** to check the active spell or queue a manual Cast. The character keeps its selection after reconnecting. Click the selected spell again to restore the previous melee style or click a different melee style directly. In a bout the server locks the choice between Magic and melee. Prayers and manual turns work with either choice.
@@ -287,7 +291,7 @@ For content authors, top-level GrantStyleExperience and GrantExperience in a bou
 
 | Intent | OSRS behaviour | Siamscape comparison |
 | --- | --- | --- |
-| Show only useful spells | The [spellbook](https://oldschool.runescape.wiki/w/Spellbook) has separate filters for spell type, level, supplies and other requirements. The tab menu enables filtering and a button inside the book edits it. | Dim tiles and hover text explain missing requirements. There is no castable-only filter. Keep a visible way to restore all spells if a filter hides every tile. |
+| Show only useful spells | The [spellbook](https://oldschool.runescape.wiki/w/Spellbook) has separate filters for spell type, level, supplies and other requirements. The tab menu enables filtering and a button inside the book edits it. | Choose **Ready** to check both Magic level and ingredients. Toggle it off to inspect missing requirements. The category buttons and Ready stay visible when no spells match. |
 | Prepare an action while safe | Right-click the [Prayer orb](https://oldschool.runescape.wiki/w/Prayer) to configure a set and left-click to activate it. | Siamscape saves one quick prayer. Opening setup and spending charges are separate actions. |
 | Resume unfinished quests | [Settings](https://oldschool.runescape.wiki/w/Settings) can hide completed quests or change their colour. | The Character view opens filtered quest lists. An active replay can also count toward lifetime completion. |
 | Find a past reward | [Character Summary](https://oldschool.runescape.wiki/w/Character_Summary) links counts to detailed records. [Collection log](https://oldschool.runescape.wiki/w/Collection_log) search results link back to categories. | Quest counts already open the journal. A future collection record would need acquisition history since trading away an item changes the pack. |

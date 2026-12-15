@@ -63,7 +63,7 @@ try {
   assert.equal(player.position[0],43);
   assert.ok(player.run.energy>=54 && player.run.energy<100);
   assert.equal(initial.state.tab_hud,undefined);
-  const tab_hud={digits:[2,1,3,4,5,6,0],bottom:true};
+  const tab_hud={digits:[2,1,3,4,5,6,0],bottom:true,spells:'utility',ready_only:true};
   const setTabs=settings=>initial.socket.send(JSON.stringify({type:'set_tab_hud',settings}));
   setTabs(tab_hud);
   assert.deepEqual((await read(initial.socket,'player_state')).state.tab_hud,tab_hud);

@@ -217,7 +217,9 @@ Press **2**, right-click an item and choose **Wear** or **Remove**. A teal slot 
 
 During sparring, watch the green health bars above both characters. Red numbers show damage taken and a blue zero means you blocked the hit. Nearby players can watch the exchange too.
 
-Press **7** for the spellbook. The gold names in the first row are combat spells. Select one before challenging a trainer and open **4** to check your spell power. Each damaging cast earns Magic and Hitpoints XP. Click the selected spell again or choose a melee style between bouts to return to melee. The heavy bag always trains the saved melee style.
+Press **7** for the spellbook. Choose **All**, **Combat** or **Utility**. Toggle **Ready** to show only spells that meet your Magic level and current ingredient counts. Turn it off to inspect missing requirements. Filters stay with your character across sessions. They leave your active autocast selection alone.
+
+Gold names indicate combat spells. Select one before challenging a trainer and open **4** to check your spell power. Each damaging cast earns Magic and Hitpoints XP. Click the selected spell again or choose a melee style between bouts to return to melee. The heavy bag always trains the saved melee style.
 
 Hover over a utility spell to check its level, ingredients, result and XP. Click to cast once or right-click to cast up to ten times. Walk away or press Escape to stop. Only finished casts consume materials. Try **Lotus Dew** with two Holy Basil from the Bangkok market to make one Basil Balm and earn 9 Magic XP.
 

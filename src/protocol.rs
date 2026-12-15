@@ -363,18 +363,39 @@ impl XpHud {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SpellKind {
+    #[default]
+    All,
+    Combat,
+    Utility,
+}
+
+impl SpellKind {
+    fn is_all(&self) -> bool {
+        *self == Self::All
+    }
+}
+
 /// Digits in Skills, Pack, Quests, Combat, Gear, Prayer, Spells order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct TabHud {
     pub digits: [u8; 7],
     pub bottom: bool,
+    #[serde(skip_serializing_if = "SpellKind::is_all")]
+    pub spells: SpellKind,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub ready_only: bool,
 }
 impl Default for TabHud {
     fn default() -> Self {
         Self {
             digits: [1, 2, 3, 4, 5, 6, 7],
             bottom: false,
+            spells: SpellKind::All,
+            ready_only: false,
         }
     }
 }

@@ -6,19 +6,22 @@ use crate::{
     pointer::{Choice, Menu},
 };
 
-const PER_PAGE: usize = 9;
+mod list;
+use crate::protocol::SpellKind;
+use list::{Book, Method};
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub(super) enum Method {
-    Battle(usize),
-    Utility(usize),
+#[derive(Component, Clone, Copy)]
+pub(super) enum Filter {
+    Kind(SpellKind),
+    Ready,
 }
 
 #[derive(Component)]
 pub(super) struct Spell {
     method: Method,
-    page: usize,
 }
+#[derive(Component)]
+pub(super) struct SpellIcon;
 #[derive(Component)]
 pub(super) struct Heading;
 #[derive(Component)]
@@ -40,7 +43,7 @@ pub(super) fn setup(
             Heading,
             RelativeCursorPosition::default(),
             Node {
-                height: px(25),
+                height: px(21),
                 align_items: AlignItems::Center,
                 justify_content: JustifyContent::Center,
                 ..default()
@@ -49,9 +52,38 @@ pub(super) fn setup(
             TextLayout::justify(Justify::Center),
         ));
         p.spawn(Node {
+            height: px(28),
+            column_gap: px(4),
+            ..default()
+        })
+        .with_children(|row| {
+            for (filter, name, width) in [
+                (Filter::Kind(SpellKind::All), "All", 45.),
+                (Filter::Kind(SpellKind::Combat), "Combat", 76.),
+                (Filter::Kind(SpellKind::Utility), "Utility", 69.),
+                (Filter::Ready, "Ready", 76.),
+            ] {
+                row.spawn((
+                    filter,
+                    RelativeCursorPosition::default(),
+                    ImageNode::new(assets.load("ui/hud-tab.png"))
+                        .with_mode(bevy::ui::widget::NodeImageMode::Stretch),
+                    Node {
+                        width: px(width),
+                        height: px(28),
+                        align_items: AlignItems::Center,
+                        justify_content: JustifyContent::Center,
+                        ..default()
+                    },
+                    children![lettering(assets, name, 16., GOLD, true)],
+                ));
+            }
+        });
+        p.spawn(Node {
             display: Display::Grid,
+            height: px(164),
             grid_template_columns: RepeatedGridTrack::px(3, 90.),
-            grid_auto_rows: vec![GridTrack::px(58.)],
+            align_content: AlignContent::Center,
             row_gap: px(4),
             column_gap: px(4),
             ..default()
@@ -76,12 +108,9 @@ pub(super) fn setup(
                         d.requirement.as_ref()?.1,
                     ))
                 });
-            for (n, (method, name, path, level)) in combat.chain(utility).enumerate() {
+            for (method, name, path, level) in combat.chain(utility) {
                 grid.spawn((
-                    Spell {
-                        method,
-                        page: n / PER_PAGE,
-                    },
+                    Spell { method },
                     RelativeCursorPosition::default(),
                     ImageNode::new(assets.load("ui/hud-tab.png"))
                         .with_mode(bevy::ui::widget::NodeImageMode::Stretch),
@@ -93,6 +122,7 @@ pub(super) fn setup(
                     },
                     children![
                         (
+                            SpellIcon,
                             ImageNode::new(assets.load(path.clone())),
                             Node {
                                 width: px(30),
@@ -129,7 +159,7 @@ pub(super) fn setup(
         });
         p.spawn((
             Node {
-                height: px(25),
+                height: px(21),
                 align_items: AlignItems::Center,
                 justify_content: JustifyContent::Center,
                 ..default()
@@ -188,15 +218,45 @@ pub(super) fn update(
     mut feedback: ResMut<crate::cursor::Feedback>,
     (mut commands, window, scale): (Commands, Single<&Window>, Res<UiScale>),
     (mut target, mut pending): (ResMut<MoveTarget>, ResMut<PendingInteraction>),
-    (mut book, mut last): (Local<usize>, Local<Option<Method>>),
+    mut book: Local<Book>,
+    mut filters: Query<(&Filter, &RelativeCursorPosition, &mut ImageNode), Without<Spell>>,
     heading: Single<(&mut Text, &RelativeCursorPosition), With<Heading>>,
     mut tiles: Query<(&Spell, &RelativeCursorPosition, &mut Node, &mut ImageNode)>,
+    mut icons: Query<&mut Node, (With<SpellIcon>, Without<Spell>)>,
     mut lines: Query<(&Line, &mut Text), Without<Heading>>,
 ) {
     if *page != Page::Spells {
         return;
     }
+    let mut interactive = menu.root.is_none() && !menu.consumed;
+    let hud = session.state.tab_hud;
+    for (filter, cursor, mut image) in &mut filters {
+        let active = match filter {
+            Filter::Kind(kind) => hud.spells == *kind,
+            Filter::Ready => hud.ready_only,
+        };
+        let over = interactive && cursor.cursor_over();
+        trim.paint(&mut image, active, over);
+        if over {
+            feedback.interactive = true;
+            if mouse.just_pressed(MouseButton::Left) {
+                let mut next = hud;
+                match filter {
+                    Filter::Kind(kind) => next.spells = *kind,
+                    Filter::Ready => next.ready_only = !next.ready_only,
+                }
+                if next != hud {
+                    client.set_tab_hud(&mut session.state, next);
+                }
+                interactive = false;
+            }
+        }
+    }
     let state = &session.state;
+    // Cursor rectangles still describe the old grid until the next layout pass.
+    if book.refresh(&db.game, state) {
+        interactive = false;
+    }
     let level = state.magic_level();
     let selected = state.autocast(&db.game);
     let mut autocast = None;
@@ -204,27 +264,41 @@ pub(super) fn update(
         .work
         .iter()
         .find(|w| w.owner == Some(session.actor) || w.gathering_for(session.actor));
-    let pages = tiles.iter().count().div_ceil(PER_PAGE);
+    let pages = book.pages();
     let (mut title, header) = heading.into_inner();
-    let interactive = menu.root.is_none() && !menu.consumed;
-    let mut heading = format!("Spellbook    /    Magic {level}");
+    let count = book.visible.len();
+    let mut heading = format!(
+        "Magic {level}    /    {count} {}",
+        if count == 1 { "spell" } else { "spells" }
+    );
     if pages > 1 {
         if interactive && header.cursor_over() {
             feedback.interactive = true;
             if mouse.just_pressed(MouseButton::Left) {
-                *book = (*book + 1) % pages;
-                *last = None;
+                book.next();
+                interactive = false;
             }
         }
-        heading.push_str(&format!("     {} / {pages}  >", *book + 1));
+        heading.push_str(&format!("     {} / {pages}  >", book.page + 1));
     }
     if title.0 != heading {
         title.0 = heading;
     }
+    let (height, icon_size) = match book.current().len() {
+        0..=3 => (112, 60),
+        4..=6 => (80, 46),
+        _ => (52, 30),
+    };
+    for mut icon in &mut icons {
+        if icon.width != px(icon_size) {
+            icon.width = px(icon_size);
+            icon.height = px(icon_size);
+        }
+    }
     let mut clicked = None;
     let mut hover = None;
     for (tile, cursor, mut node, mut image) in &mut tiles {
-        let display = if tile.page == *book {
+        let display = if book.current().contains(&tile.method) {
             Display::Flex
         } else {
             Display::None
@@ -235,19 +309,15 @@ pub(super) fn update(
         if display == Display::None {
             continue;
         }
+        if node.height != px(height) {
+            node.height = px(height);
+        }
         let over = interactive && cursor.cursor_over();
-        let (ready, active) = match tile.method {
-            Method::Battle(i) => {
-                let s = &db.game.combat_spells[i];
-                (level >= s.level, selected.is_some_and(|a| a.id == s.id))
-            }
+        let ready = tile.method.ready(&db.game, state);
+        let active = match tile.method {
+            Method::Battle(i) => selected.is_some_and(|a| a.id == db.game.combat_spells[i].id),
             Method::Utility(i) => {
-                let d = &db.game.interactions[i];
-                (
-                    d.repeat_count(&state.inventory) > 0
-                        && d.requirement.as_ref().is_none_or(|(_, n)| level >= *n),
-                    busy.is_some_and(|w| w.interaction_id == d.id),
-                )
+                busy.is_some_and(|w| w.interaction_id == db.game.interactions[i].id)
             }
         };
         trim.paint(&mut image, active, over);
@@ -298,32 +368,38 @@ pub(super) fn update(
         }
     }
     if hover.is_some() {
-        *last = hover;
+        book.last = hover;
     }
+    let current = book.current();
+    let active = current.iter().copied().find(|method| match *method {
+        Method::Utility(i) => busy.is_some_and(|w| w.interaction_id == db.game.interactions[i].id),
+        Method::Battle(i) => {
+            busy.is_none_or(|w| !w.casting_for(session.actor))
+                && selected.is_some_and(|a| a.id == db.game.combat_spells[i].id)
+        }
+    });
     let Some(method) = hover
-        .or_else(|| {
-            busy.and_then(|w| {
-                db.game
-                    .interactions
-                    .iter()
-                    .position(|d| d.id == w.interaction_id && d.spell_icon.is_some())
-                    .map(Method::Utility)
-            })
-        })
-        .or_else(|| {
-            selected
-                .and_then(|a| db.game.combat_spells.iter().position(|s| s.id == a.id))
-                .map(Method::Battle)
-        })
-        .or(*last)
-        .or_else(|| {
-            tiles
-                .iter()
-                .filter(|(t, ..)| t.page == *book)
-                .map(|(t, ..)| t.method)
-                .min()
-        })
+        .or(active)
+        .or(book.last)
+        .or_else(|| current.first().copied())
     else {
+        for (line, mut text) in &mut lines {
+            let value = match line {
+                Line::Title => "No matching spells",
+                Line::Result => "Check your Magic level and supplies.",
+                Line::Cost => "",
+                Line::Status => {
+                    if hud.ready_only {
+                        "Turn off Ready to see requirements."
+                    } else {
+                        "Choose All to see every spell."
+                    }
+                }
+            };
+            if text.0 != value {
+                text.0 = value.into();
+            }
+        }
         return;
     };
     let index = match method {
@@ -351,7 +427,7 @@ pub(super) fn update(
                         spell.power_at(level),
                         spell.guard
                     ),
-                    Line::Cost => "Win to train Magic and Hitpoints".into(),
+                    Line::Cost => "Each hit trains Magic and Hitpoints".into(),
                     Line::Status => status.clone(),
                 };
                 if text.0 != value {

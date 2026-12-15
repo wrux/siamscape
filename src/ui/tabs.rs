@@ -224,7 +224,11 @@ pub(super) fn settings(
                     "Reset tab settings",
                     None,
                     false,
-                    Choice::Tabs(TabHud::default()),
+                    Choice::Tabs(TabHud {
+                        spells: hud.spells,
+                        ready_only: hud.ready_only,
+                        ..TabHud::default()
+                    }),
                 );
                 button(r, assets, "Close", None, false, Choice::Cancel);
             });

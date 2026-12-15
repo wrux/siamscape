@@ -48,6 +48,9 @@ mod journal_book;
 mod protocol;
 #[path = "../social.rs"]
 mod social;
+#[cfg(test)]
+#[path = "../ui/spellbook/list.rs"]
+mod spell_list;
 use social::{
     RecentSpeakers, accept_speech, broadcast_nearby, clean_text, forget_contacts, ignore_player,
     whisper, within_range,
