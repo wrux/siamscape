@@ -35,7 +35,7 @@ pub(super) fn draw(
         16.,
         GOLD,
     ));
-    for &entry in entries.iter().skip(start).take(size) {
+    for (row_index, &entry) in entries.iter().skip(start).take(size).enumerate() {
         let required = entry.level();
         let locked = required > level;
         let selected = view
@@ -143,6 +143,9 @@ pub(super) fn draw(
                 ..default()
             })
             .with_children(|right| {
+                if view.new_rows & (1 << row_index) != 0 {
+                    right.spawn(label("NEW", 14., GOLD));
+                }
                 if locked {
                     let difference = LEVEL_XP[required as usize - 1] - view.xp;
                     right.spawn(label(&format!("{} XP left", number(difference)), 14., GOLD));

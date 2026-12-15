@@ -2,6 +2,8 @@
 
 The reference screenshots show a compact side panel and a fixed set of controls around the world view. These notes distinguish reference behaviour from features available in the prototype.
 
+Start with the [fourteen desktop controls](#desktop-hud-reading-guide), then follow [a click](#how-a-click-becomes-an-action), [a private reply](#chat-and-privacy), [a training reward](#what-happens-when-the-player-is-busy) or [a keyboard shortcut](#which-control-receives-the-input). The examples below distinguish the standard desktop interface from optional client features.
+
 | Area | Reference behaviour | Siamscape implementation |
 | --- | --- | --- |
 | [Interface](https://oldschool.runescape.wiki/w/Interface) | Inventory, skills, quests, equipment and combat share the side area. Other panels include prayer, magic, social controls and settings. | Seven icon tabs share one cabinet. Hover for names and shortcuts. The bout panel and the Prayer orb both control the saved prayer. |
@@ -13,6 +15,39 @@ The reference screenshots show a compact side panel and a fixed set of controls 
 | [Inventory](https://oldschool.runescape.wiki/w/Inventory_slot) | A 28-slot inventory limits what can be carried. | Four columns of seven stacks per page. Hover for a description and exact count. Additional pages keep larger inventories accessible. Preserves existing item storage, drag, swap, combinations and equipment. |
 | [Minimap](https://oldschool.runescape.wiki/w/Minimap) and [XP drops](https://oldschool.runescape.wiki/w/Update%3AXP_Drops%2C_Jad_Pet_%26_Slayer) | Compass, world map, XP control and status orbs share a corner. The orbs show health, Prayer, run energy and special energy. | Circular local map, rotating compass with four camera directions, globe for region travel, four status orbs, configurable XP tracker and optional XP drops. |
 | [Quick prayers](https://oldschool.runescape.wiki/w/Quick_prayers) | Choose a prayer set through a context menu and toggle it with a click. | Pick one quick prayer from the Prayer tab. The character remembers it between sessions. |
+
+## What happens when the player is busy
+
+Imagine finishing a practice bout with the pack open. A single reward can change several skills, unlock an activity and advance a goal. The player has a few seconds to read the XP drop, but might only check the new activity after the next bout.
+
+### From a reward to an unread unlock
+
+1. **Show the gain immediately.** The [XP display controls](https://oldschool.runescape.wiki/w/Update%3AXP_Drops%2C_Jad_Pet_%26_Slayer) let players combine simultaneous gains into one number with several skill icons. The counter can stay on a chosen skill, follow the most recently trained skill or show the total. A combined reward can therefore exceed the change on a pinned counter.
+2. **Leave a way back.** The [Skills change log for 4 March 2026](https://oldschool.runescape.wiki/w/Skills#Changes) describes a chat prompt, a glow on the Skills tab and a highlight on the affected skill. The guide groups unlocks by level and indicates whether the player meets other requirements. Reaching the level alone may leave another requirement outstanding.
+3. **Let the player choose interruptions.** The same change log records a later option to show unlock details in a pop-up. [Settings](https://oldschool.runescape.wiki/w/Settings) also documents how to suppress the interrupting interface while keeping other feedback. Older screenshots can show a different level-up flow.
+
+In Siamscape the [XP tracker](../src/xp.rs) gives a normal gain three seconds and a level gain six. Muting drops still counts session XP. A steady gold diamond on Skills and the affected tile marks new unlocks even when drops are hidden. A level without new content leaves the grid unchanged.
+
+Click a marked tile to open the [guide](../src/ui/guide.rs) at the first unread page. The **NEW** labels remain while the page is open. Only the visible entries count as read. Right-click **View guide** to go straight to training instead. Markers last for the current connection. Signing back in starts from saved XP without marking earlier unlocks.
+
+**Acceptance check.** With drops hidden and the pack open, earn unlocks in two skills. Wait ten seconds. Open one guide, return to the grid and verify the second marker remains. A restored character's existing XP should never generate fresh markers.
+
+### Which information survives a filter?
+
+| Situation | Wiki behaviour | Proposed Siamscape check |
+| --- | --- | --- |
+| Repeating a gathering action | The [Game filter](https://oldschool.runescape.wiki/w/Chat_Interface#Filters) can suppress routine reports while retaining important alerts and levels. All respects active filters. | Filter repeated catches in both Game and All. Keep the final batch result, missing supplies and level messages. Reopening full history should recover the routine lines. |
+| Looking for a particular speaker or topic | The [public chat filter](https://oldschool.runescape.wiki/w/Chat_Interface) can restrict incoming lines to a phrase. | Keep live filtering distinct from Siamscape's existing **Search history**, which navigates past messages. Test with a new message arriving while reading an old one. |
+| Waiting for a sale away from the counter | The [Grand Exchange](https://oldschool.runescape.wiki/w/Grand_exchange) reports offer changes through chat. Offer history and collection remain available separately. | Sell a lot from a second character while the seller is fishing. A sale alert should survive the routine filter. **My offers** should still show the baht to collect after clearing chat or reconnecting. |
+| Reviewing valuable finds | [Settings](https://oldschool.runescape.wiki/w/Settings) separates a value threshold for chat alerts, collection log notices and optional loot tracking. | Keep reward history independent of chat preferences. A player who spends or sells a reward should still be able to see where it came from. |
+
+### When a visible panel lets input through
+
+The [display settings](https://oldschool.runescape.wiki/w/Settings) separate transparency from permission to click through chat. They also provide separate chat colours for opaque and transparent backgrounds. Only certain windows support moving or resizing, including the newer skill guide. These options matter when comparing the same HUD at different window sizes.
+
+For a browser layout, test an empty patch of chat over walkable ground, then a player name, the scrollbar and the text input at the same camera angle. Only the empty patch should allow walking when click-through is enabled. Test light paving and dark water behind the same message before choosing text and shadow colours.
+
+The wiki labels several [overlay controls](https://oldschool.runescape.wiki/w/Settings) as mobile or Steam features. Examples include minimap zoom under the pointer, loot history and ground-item labels. An item's remaining lifetime and the time until other players can see it are separate timers. If Siamscape adds shared ground items, the server should determine visibility and expiry before the client draws either timer.
 
 ## Desktop HUD reading guide
 

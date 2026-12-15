@@ -72,6 +72,7 @@ impl Guide {
         i: usize,
         db: &ContentDatabase,
         session: &GameSession,
+        unread: Option<usize>,
     ) -> Vec<(String, crate::pointer::Choice)> {
         use crate::{pointer::Choice, protocol::XpSource};
         let skill = &db.game.skills[i];
@@ -88,9 +89,16 @@ impl Guide {
         )];
         let entries = db.game.unlocks(&skill.id);
         if !entries.is_empty() {
-            let next = entries.iter().position(|u| u.level() > level).unwrap_or(0);
+            let next = unread
+                .or_else(|| entries.iter().position(|u| u.level() > level))
+                .unwrap_or(0);
             choices.push((
-                "View unlocks".into(),
+                if unread.is_some() {
+                    "View new unlocks"
+                } else {
+                    "View unlocks"
+                }
+                .into(),
                 Choice::SkillGuide(
                     i,
                     GuideTab::Unlocks(next / unlocks::page_size(entries.len())),
@@ -149,6 +157,8 @@ impl Guide {
 }
 #[derive(Clone, Copy, PartialEq)]
 struct View {
+    new_rows: u8,
+    unread: Option<usize>,
     skill: usize,
     xp: u64,
     dialog: bool,
@@ -500,7 +510,11 @@ fn draw(
         }
         p.spawn(lettering(
             assets,
-            "Click for guide   /   Right-click for options",
+            if view.unread.is_some() {
+                "Click to see new unlocks"
+            } else {
+                "Click for guide   /   Right-click for options"
+            },
             14.,
             CREAM,
             false,
@@ -529,7 +543,9 @@ fn draw(
             button(
                 tabs,
                 "Unlocks",
-                Control::Unlocks(next.unwrap_or(0) / unlocks::page_size(entries.len())),
+                Control::Unlocks(
+                    view.unread.or(next).unwrap_or(0) / unlocks::page_size(entries.len()),
+                ),
                 matches!(view.tab, GuideTab::Unlocks(_)),
             );
         }
@@ -786,6 +802,7 @@ fn draw(
 pub(super) fn update(
     mut commands: Commands,
     mut guide: ResMut<Guide>,
+    mut gains: ResMut<gains::Tracking>,
     mut menu: ResMut<crate::pointer::Menu>,
     mut feedback: ResMut<crate::cursor::Feedback>,
     mouse: Res<ButtonInput<MouseButton>>,
@@ -918,7 +935,10 @@ pub(super) fn update(
         if click {
             guide.inspect_skill(
                 i,
-                GuideTab::Training,
+                gains.0.first_unread(i).map_or(GuideTab::Training, |index| {
+                    let count = db.game.unlocks(&db.game.skills[i].id).len();
+                    GuideTab::Unlocks(index / unlocks::page_size(count))
+                }),
                 player.single().map_or(Vec2::ZERO, |t| t.translation.xz()),
             );
         } else if mouse.just_pressed(MouseButton::Right)
@@ -930,13 +950,15 @@ pub(super) fn update(
                 window.size() / scale.0,
                 point,
                 &skill.name,
-                guide.options(i, &db, &session),
+                guide.options(i, &db, &session, gains.0.first_unread(i)),
             );
             menu.consumed = true;
         }
     }
     let over = over.filter(|_| menu.root.is_none());
-    let view = guide.selected.or(over).map(|i| View {
+    let mut view = guide.selected.or(over).map(|i| View {
+        new_rows: 0,
+        unread: gains.0.first_unread(i),
         skill: i,
         xp: session
             .state
@@ -951,6 +973,24 @@ pub(super) fn update(
         station: guide.station,
         origin: guide.origin,
     });
+    // Retain the labels until the player leaves this page, even on a redraw.
+    if let Some(current) = &mut view
+        && current.dialog
+        && let GuideTab::Unlocks(page) = current.tab
+    {
+        if let Some((_, old)) = guide.overlay
+            && old.dialog
+            && old.skill == current.skill
+            && old.tab == current.tab
+        {
+            current.new_rows = old.new_rows;
+        }
+        if current.unread.is_some() {
+            let size = unlocks::page_size(db.game.unlocks(&db.game.skills[current.skill].id).len());
+            current.new_rows |= gains.0.read_page(current.skill, page * size, size);
+            current.unread = gains.0.first_unread(current.skill);
+        }
+    }
     let locate = |node: &mut Node| {
         if let Some(point) = pos {
             node.left = px((point.x - 344.).max(0.));

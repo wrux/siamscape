@@ -9,10 +9,10 @@ impl Tracking {
         &mut self,
         actor: u64,
         state: &crate::protocol::PlayerGameState,
-        skills: &[crate::content::SkillDefinition],
+        game: &crate::content::GameDefinitions,
     ) {
         self.0 = default();
-        self.receive(actor, state, skills);
+        self.receive(actor, state, game);
         self.1 = true;
     }
 
@@ -20,9 +20,9 @@ impl Tracking {
         &mut self,
         actor: u64,
         state: &crate::protocol::PlayerGameState,
-        skills: &[crate::content::SkillDefinition],
+        game: &crate::content::GameDefinitions,
     ) {
-        self.1 |= self.0.observe(actor, state, skills, 0.);
+        self.1 |= self.0.observe(actor, state, game, 0.);
     }
 }
 
@@ -43,12 +43,8 @@ pub(super) fn update(
     let top = xp_panel::Layout::new(settings, fighting).drops_top(settings, fighting);
     let layout = (top, settings.detailed_drops);
     let moved = std::mem::replace(&mut *last_layout, layout) != layout;
-    if !tracker.observe(
-        session.actor,
-        &session.state,
-        &db.game.skills,
-        time.delta_secs(),
-    ) && !moved
+    if !tracker.observe(session.actor, &session.state, &db.game, time.delta_secs())
+        && !moved
         && !dirty
     {
         return;

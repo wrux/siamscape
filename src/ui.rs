@@ -35,6 +35,7 @@ impl Plugin for UiPlugin {
         app.add_systems(Startup, batch::setup)
             .add_systems(Update, batch::update.after(crate::game::work_feedback));
         app.add_systems(Update, tabs::layout.after(switch_page));
+        app.add_systems(Update, show_unlocks.after(guide::update));
         app.add_systems(Update, combat::update.after(switch_page))
             .init_resource::<wayfinding::ChartState>()
             .add_systems(
@@ -191,6 +192,55 @@ impl Trim {
         }
     }
 }
+#[derive(Component)]
+struct UnlockMark(Option<usize>);
+
+fn unlock_mark(skill: Option<usize>) -> impl Bundle {
+    (
+        UnlockMark(skill),
+        Visibility::Hidden,
+        Pickable::IGNORE,
+        Node {
+            position_type: PositionType::Absolute,
+            right: px(4),
+            top: px(4),
+            width: px(11),
+            height: px(11),
+            border: UiRect::all(px(1)),
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::Center,
+            ..default()
+        },
+        UiTransform::from_rotation(Rot2::degrees(45.)),
+        BorderColor::all(Color::srgb(0.19, 0.08, 0.02)),
+        BackgroundColor(Color::srgb(1., 0.68, 0.09)),
+        children![(
+            Pickable::IGNORE,
+            Node {
+                width: px(6),
+                height: px(6),
+                ..default()
+            },
+            UiTransform::from_rotation(Rot2::degrees(45.)),
+            BackgroundColor(Color::srgb(1., 0.98, 0.65)),
+        )],
+    )
+}
+
+fn show_unlocks(tracker: Res<gains::Tracking>, mut marks: Query<(&UnlockMark, &mut Visibility)>) {
+    for (mark, mut visibility) in &mut marks {
+        let shown = match mark.0 {
+            Some(skill) => tracker.0.first_unread(skill).is_some(),
+            None => tracker.0.has_unread(),
+        };
+        visibility.set_if_neq(if shown {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        });
+    }
+}
+
 fn decorate_skills(
     trim: Res<Trim>,
     mut tiles: Query<(&RelativeCursorPosition, &mut ImageNode), With<SkillTile>>,
@@ -523,7 +573,7 @@ fn setup_ui(
         (Page::Prayer, "prayer"),
         (Page::Spells, "magic"),
     ] {
-        commands.entity(tabs).with_child((
+        let mut tab = commands.spawn((
             RelativeCursorPosition::default(),
             Tab(page),
             art("hud-tab").with_mode(bevy::ui::widget::NodeImageMode::Stretch),
@@ -543,6 +593,11 @@ fn setup_ui(
                 }
             )],
         ));
+        if page == Page::Skills {
+            tab.with_child(unlock_mark(None));
+        }
+        let id = tab.id();
+        commands.entity(tabs).add_child(id);
     }
     let mut pane = |page| {
         let id = commands
@@ -622,7 +677,8 @@ fn setup_ui(
                     }
                 ),
                 number(true),
-                number(false)
+                number(false),
+                unlock_mark(Some(i))
             ],
         ));
     }

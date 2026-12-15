@@ -5,6 +5,9 @@ pub struct Tracker {
     previous: Vec<u64>,
     pub recent: Vec<Reward>,
     pub earned: u64,
+    // The guide and tracker use the same stable, level-sorted content order.
+    // Entries at the same level can fall on different pages.
+    unread: std::collections::BTreeSet<(usize, usize)>,
 }
 
 pub struct Gain {
@@ -27,13 +30,35 @@ impl Reward {
 }
 
 impl Tracker {
+    pub fn has_unread(&self) -> bool {
+        !self.unread.is_empty()
+    }
+
+    pub fn first_unread(&self, skill: usize) -> Option<usize> {
+        self.unread
+            .range((skill, 0)..=(skill, usize::MAX))
+            .next()
+            .map(|&(_, index)| index)
+    }
+
+    pub fn read_page(&mut self, skill: usize, start: usize, size: usize) -> u8 {
+        let mut marked = 0;
+        for row in 0..size {
+            if self.unread.remove(&(skill, start + row)) {
+                marked |= 1 << row;
+            }
+        }
+        marked
+    }
+
     pub fn observe(
         &mut self,
         actor: u64,
         state: &crate::protocol::PlayerGameState,
-        skills: &[crate::content::SkillDefinition],
+        game: &crate::content::GameDefinitions,
         dt: f32,
     ) -> bool {
+        let skills = &game.skills;
         let old_len = self.recent.len();
         for gain in &mut self.recent {
             gain.seconds -= dt;
@@ -45,6 +70,7 @@ impl Tracker {
             self.previous.resize(skills.len(), 0);
             self.recent.clear();
             self.earned = 0;
+            self.unread.clear();
         }
         let mut changed = old_len != self.recent.len();
         let mut gains = Vec::new();
@@ -55,6 +81,15 @@ impl Tracker {
                 continue;
             }
             self.earned = self.earned.saturating_add(to - from);
+            let old = level_progress(from).0;
+            let new = level_progress(to).0;
+            if old < new {
+                for (index, entry) in game.unlocks(&skill.id).into_iter().enumerate() {
+                    if old < entry.level() && entry.level() <= new {
+                        self.unread.insert((i, index));
+                    }
+                }
+            }
             if !state.xp_hud.mute_drops {
                 gains.push(Gain { skill: i, from, to });
             }
@@ -90,23 +125,23 @@ mod tests {
             s.skill_xp.insert("fishing".into(), xp);
         };
         set(&mut session, 60);
-        assert!(!tracker.observe(1, &session, &game.skills, 0.));
+        assert!(!tracker.observe(1, &session, &game, 0.));
         for xp in [75, 90] {
             set(&mut session, xp);
-            assert!(tracker.observe(1, &session, &game.skills, 1.));
+            assert!(tracker.observe(1, &session, &game, 1.));
         }
         assert_eq!(tracker.recent.len(), 2);
         let gain = &tracker.recent[1].gains[0];
         assert_eq!((gain.from, gain.to), (75, 90));
-        assert!(tracker.observe(1, &session, &game.skills, 4.));
+        assert!(tracker.observe(1, &session, &game, 4.));
         assert_eq!(tracker.recent.len(), 1);
-        assert!(tracker.observe(1, &session, &game.skills, 2.));
+        assert!(tracker.observe(1, &session, &game, 2.));
         assert!(tracker.recent.is_empty());
         set(&mut session, 105);
-        tracker.observe(1, &session, &game.skills, 0.);
+        tracker.observe(1, &session, &game, 0.);
         assert_eq!(tracker.earned, 45);
         set(&mut session, 500);
-        assert!(tracker.observe(9, &session, &game.skills, 0.));
+        assert!(tracker.observe(9, &session, &game, 0.));
         assert_eq!(tracker.earned, 0);
         assert!(tracker.recent.is_empty());
     }
@@ -127,11 +162,11 @@ mod tests {
             .iter()
             .find(|i| i.id == "spar_green")
             .unwrap();
-        tracker.observe(8, &state, &game.skills, 0.);
+        tracker.observe(8, &state, &game, 0.);
         for _ in 0..2 {
             assert!(crate::actions::apply_interaction(&mut state, &game, bout));
-            assert!(tracker.observe(8, &state, &game.skills, 0.));
-            assert!(!tracker.observe(8, &state, &game.skills, 0.));
+            assert!(tracker.observe(8, &state, &game, 0.));
+            assert!(!tracker.observe(8, &state, &game, 0.));
         }
         assert_eq!(tracker.recent.len(), 2);
         for reward in &tracker.recent {
@@ -149,22 +184,54 @@ mod tests {
         let mut state = crate::protocol::PlayerGameState::default();
         for xp in [100, 110, 130] {
             state.skill_xp.insert("strength".into(), xp);
-            tracker.observe(1, &state, &game.skills, 0.);
+            tracker.observe(1, &state, &game, 0.);
         }
         assert_eq!(tracker.earned, 30);
         state.xp_hud.mute_drops = true;
-        assert!(tracker.observe(1, &state, &game.skills, 0.));
+        assert!(tracker.observe(1, &state, &game, 0.));
         assert!(tracker.recent.is_empty());
         state.skill_xp.insert("strength".into(), 170);
         state.skill_xp.insert("fishing".into(), 10);
-        tracker.observe(1, &state, &game.skills, 0.);
+        tracker.observe(1, &state, &game, 0.);
         assert_eq!(tracker.earned, 80);
         state.xp_hud.mute_drops = false;
-        assert!(!tracker.observe(1, &state, &game.skills, 0.));
+        assert!(!tracker.observe(1, &state, &game, 0.));
         assert!(tracker.recent.is_empty());
         state.skill_xp.insert("strength".into(), 171);
-        tracker.observe(1, &state, &game.skills, 0.);
+        tracker.observe(1, &state, &game, 0.);
         assert_eq!(tracker.recent[0].gains[0].from, 170);
         assert_eq!(tracker.earned, 81);
+    }
+
+    #[test]
+    fn unread_unlocks_survive_muted_drops_and_clear_only_on_the_viewed_page() {
+        let game: crate::content::GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let mut tracker = Tracker::default();
+        let mut state = crate::protocol::PlayerGameState::default();
+        let index = |id: &str| game.skills.iter().position(|s| s.id == id).unwrap();
+        let magic = index("sak_yant");
+        let fishing = index("fishing");
+        state.xp_hud.mute_drops = true;
+        state.skill_xp.insert("sak_yant".into(), 83);
+        tracker.observe(1, &state, &game, 0.);
+        assert!(!tracker.has_unread());
+        state.skill_xp.insert("sak_yant".into(), 13_034_431);
+        state.skill_xp.insert("fishing".into(), 83);
+        tracker.observe(1, &state, &game, 0.);
+        tracker.observe(1, &state, &game, 10.);
+        assert!(tracker.recent.is_empty());
+        let first = game
+            .unlocks("sak_yant")
+            .iter()
+            .position(|u| u.level() > 2)
+            .unwrap();
+        assert_eq!(tracker.first_unread(magic), Some(first));
+        assert_eq!(tracker.read_page(magic, first, 3), 0b111);
+        assert_eq!(tracker.read_page(magic, first, 3), 0);
+        assert_eq!(tracker.first_unread(magic), Some(first + 3));
+        assert_eq!(tracker.first_unread(fishing), Some(0));
+        tracker.observe(2, &state, &game, 0.);
+        assert!(!tracker.has_unread());
     }
 }

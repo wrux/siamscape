@@ -699,7 +699,7 @@ fn apply_server_messages(
                 session.work.clear();
                 session.hits.clear();
                 // A reconnect may reuse the old actor ID after a world restart.
-                tracking.welcome(player_id, &state, &content.game.skills);
+                tracking.welcome(player_id, &state, &content.game);
                 session.actor = player_id;
                 client.local_player_id = Some(player_id);
                 client.connected = true;
@@ -713,7 +713,7 @@ fn apply_server_messages(
             NetworkEvent::Message(ServerMessage::PlayerState { player_id, state }) => {
                 if Some(player_id) == client.local_player_id {
                     // Keep reward boundaries even when several updates arrive in one frame.
-                    tracking.receive(player_id, &state, &content.game.skills);
+                    tracking.receive(player_id, &state, &content.game);
                     apply_game_state(&mut session, state);
                 }
             }
