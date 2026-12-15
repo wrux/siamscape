@@ -33,7 +33,7 @@ const GOLD: Color = Color::srgb(1., 0.81, 0.43);
 const HOVER: Color = Color::srgb(0.47, 0.19, 0.09);
 
 impl Menu {
-    fn close(&mut self, commands: &mut Commands) {
+    pub(crate) fn close(&mut self, commands: &mut Commands) {
         if let Some(root) = self.root.take() {
             commands.entity(root).despawn();
         }
@@ -182,7 +182,7 @@ pub fn point(
     {
         selection.0 = None;
     }
-    menu.consumed = guide.open() || market.open() || talk.open();
+    menu.consumed = network.paused() || guide.open() || market.open() || talk.open();
     if menu.consumed {
         return;
     }

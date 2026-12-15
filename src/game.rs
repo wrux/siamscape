@@ -27,17 +27,21 @@ impl Plugin for GamePlugin {
                 Update,
                 (
                     handle_camera,
-                    move_residents,
+                    move_residents.run_if(gameplay_active),
                     crate::pointer::point,
                     refresh_visit,
-                    advance_solo,
-                    move_player,
-                    interact,
+                    advance_solo.run_if(gameplay_active),
+                    move_player.run_if(gameplay_active),
+                    interact.run_if(gameplay_active),
                     work_feedback,
                 )
                     .chain(),
             );
     }
+}
+
+fn gameplay_active(client: Res<NetworkClient>) -> bool {
+    !client.paused()
 }
 
 #[derive(Component)]

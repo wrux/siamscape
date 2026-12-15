@@ -40,11 +40,12 @@ async function ticket(req,res) {
 }
 const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
 const types = {
-  '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.wasm':'application/wasm',
+  '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.mjs':'text/javascript', '.wasm':'application/wasm',
   '.ron':'text/plain', '.glb':'model/gltf-binary', '.png':'image/png', '.ttf':'font/ttf'
 };
 const assets = resolve('assets');
 const pages = new Map([
+  ['/world-link.mjs', 'web/world-link.mjs'],
   ['/', 'web/index.html'], ['/client.js', 'web/client.js'],
   ['/game.js', 'target/browser/game.js'], ['/game_bg.wasm', 'target/browser/game_bg.wasm']
 ]);
@@ -70,7 +71,23 @@ const server = createServer(async (req, res) => {
 const bridge = new WebSocketServer({ server, path: '/world', maxPayload: 4096,
   verifyClient: ({ origin, req }) => hosts.has(req.headers.host) && origin === 'http://' + req.headers.host
 });
+// Release the character even when a lost network never delivers a close event.
+// WebSocket pongs are handled by the browser even when rendering is suspended.
+const waitingForPong = new WeakSet();
+const heartbeat = setInterval(() => {
+  for (const socket of bridge.clients) {
+    if (socket.readyState !== WebSocket.OPEN) continue;
+    if (waitingForPong.has(socket)) socket.terminate();
+    else {
+      waitingForPong.add(socket);
+      socket.ping();
+    }
+  }
+}, 6000);
+heartbeat.unref();
+bridge.on('close', () => clearInterval(heartbeat));
 bridge.on('connection', socket => {
+  socket.on('pong', () => waitingForPong.delete(socket));
   const tcp = connect(gamePort, '127.0.0.1');
   tcp.setNoDelay(true);
   createInterface({ input:tcp }).on('error', () => socket.close()).on('line', packet => {

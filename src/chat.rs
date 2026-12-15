@@ -81,7 +81,13 @@ fn compose(
     menu: Res<crate::pointer::Menu>,
     time: Res<Time<Real>>,
 ) {
-    if !network.connected || guide.open() || market.open() || talk.open() || menu.root.is_some() {
+    if !network.connected
+        || network.paused()
+        || guide.open()
+        || market.open()
+        || talk.open()
+        || menu.root.is_some()
+    {
         chat.draft = None;
         events.clear();
         return;
@@ -330,6 +336,7 @@ fn update_panel(
             Part::Nearby if chat.nearby && chat.offset > 0 => format!("Nearby  -{}", chat.offset),
             Part::Nearby if chat.unread > 0 => format!("Nearby ({})", chat.unread),
             Part::Nearby => "Nearby".into(),
+            Part::Input if network.reconnecting => "Reconnecting to the world…".into(),
             Part::Input if !network.connected => "Nearby chat is available when connected.".into(),
             Part::Input => match &chat.draft {
                 None => "Press Enter to talk nearby".into(),

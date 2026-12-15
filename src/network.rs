@@ -33,7 +33,7 @@ impl Plugin for NetworkPlugin {
             .add_systems(
                 Update,
                 (
-                    (apply_server_messages, move_remotes)
+                    (apply_server_messages, reset_controls, move_remotes)
                         .chain()
                         .before(crate::game::handle_camera),
                     (send_movement, send_interactions)
@@ -77,12 +77,20 @@ pub struct NetworkClient {
     last_input_sent: Option<Instant>,
     pub tick: Option<u64>,
     pub connected: bool,
+    // Before the first login solo play remains available. Once online, keep
+    // the saved character frozen until a fresh authoritative snapshot arrives.
+    pub reconnecting: bool,
+    reset_controls: bool,
     pub following: Option<(u64, String)>,
     pub position: Option<Vec3>,
     pub npcs: HashMap<String, [f32; 2]>,
 }
 
 impl NetworkClient {
+    pub fn paused(&self) -> bool {
+        self.reconnecting || (self.connected && self.position.is_none())
+    }
+
     pub fn emote(&mut self, kind: crate::protocol::Emote, toward: Option<u64>, yaw: f32) {
         if self.connected {
             if let Some(tx) = &self.outbound {
@@ -170,6 +178,8 @@ impl NetworkClient {
 }
 
 enum NetworkEvent {
+    #[cfg(not(target_arch = "wasm32"))]
+    Transport(Sender<ClientMessage>),
     Message(ServerMessage),
     Disconnected,
 }
@@ -200,9 +210,7 @@ fn start_network(mut client: ResMut<NetworkClient>) {
         env::var("SIAMSCAPE_SERVER_ADDR").unwrap_or_else(|_| "127.0.0.1:7777".into());
     let name = env::var("SIAMSCAPE_PLAYER_NAME").unwrap_or_else(|_| "Wayfarer".into());
     let account_id = env::var("SIAMSCAPE_ACCOUNT_ID").unwrap_or_else(|_| name.clone());
-    let (out_tx, out_rx) = mpsc::channel();
     let (event_tx, event_rx) = mpsc::channel();
-    client.outbound = Some(out_tx);
     client.inbound = Some(Mutex::new(event_rx));
 
     thread::Builder::new()
@@ -239,6 +247,10 @@ fn start_network(mut client: ResMut<NetworkClient>) {
                 Ok(reader_stream) => reader_stream,
                 Err(_) => { thread::sleep(Duration::from_secs(1)); continue; }
             };
+            // Every TCP stream owns its command queue. A command left on the
+            // previous stream must never reach a newly authenticated character.
+            let (out_tx, out_rx) = mpsc::channel();
+            if event_tx.send(NetworkEvent::Transport(out_tx)).is_err() {return;}
             let reader_events = event_tx.clone();
             let Ok(reader_thread) = thread::Builder::new()
                 .name("siamscape-network-reader".into())
@@ -272,6 +284,13 @@ fn start_network(mut client: ResMut<NetworkClient>) {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn read_server_messages(stream: TcpStream, events: Sender<NetworkEvent>) -> bool {
+    // An idle character still receives a snapshot every server tick.
+    if stream
+        .set_read_timeout(Some(Duration::from_secs(12)))
+        .is_err()
+    {
+        return false;
+    }
     let mut joined = false;
     let mut reader = BufReader::new(stream);
     let mut line = String::new();
@@ -422,15 +441,24 @@ fn apply_server_messages(
             NetworkEvent::Message(ServerMessage::Following { leader }) => {
                 client.following = leader;
             }
+            #[cfg(not(target_arch = "wasm32"))]
+            NetworkEvent::Transport(sender) => client.outbound = Some(sender),
             NetworkEvent::Disconnected => {
+                #[cfg(not(target_arch = "wasm32"))]
+                {
+                    client.outbound = None;
+                }
+                if !client.connected {
+                    continue;
+                }
+                client.reconnecting = true;
+                client.reset_controls = true;
                 client.following = None;
                 market.close();
                 talk.close();
                 *chat = default();
-                if client.connected {
-                    session.work.clear();
-                    session.actor = 0;
-                }
+                session.work.clear();
+                session.actor = 0;
                 client.tick = None;
                 client.connected = false;
                 client.position = None;
@@ -451,6 +479,12 @@ fn apply_server_messages(
                 }
             }
             NetworkEvent::Message(ServerMessage::Welcome { player_id, state }) => {
+                client.reset_controls = true;
+                client.position = None;
+                client.tick = None;
+                client.gestures.clear();
+                talk.close();
+                market.close();
                 session.work.clear();
                 session.actor = player_id;
                 client.local_player_id = Some(player_id);
@@ -502,6 +536,41 @@ fn apply_server_messages(
     }
 }
 
+// Run between network delivery and gameplay, including when a background tab
+// receives disconnect, welcome and the first snapshot in a single frame.
+fn reset_controls(
+    mut client: ResMut<NetworkClient>,
+    mut commands: Commands,
+    mut target: ResMut<MoveTarget>,
+    mut pending: ResMut<crate::game::PendingInteraction>,
+    mut interaction: ResMut<InteractionCommand>,
+    mut route: ResMut<crate::navigation::Route>,
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut mouse: ResMut<ButtonInput<MouseButton>>,
+    mut menu: ResMut<crate::pointer::Menu>,
+    mut selection: ResMut<crate::ui::pack::Selection>,
+    mut pack: ResMut<crate::ui::pack::View>,
+    mut feedback: ResMut<crate::cursor::Feedback>,
+) {
+    if !client.reset_controls && !client.paused() {
+        return;
+    }
+    keys.reset_all();
+    mouse.reset_all();
+    if !client.reset_controls {
+        return;
+    }
+    client.reset_controls = false;
+    target.set(None);
+    pending.0 = None;
+    interaction.0 = None;
+    *route = default();
+    menu.close(&mut commands);
+    selection.0 = None;
+    pack.cancel_drag();
+    *feedback = default();
+}
+
 fn apply_game_state(session: &mut GameSession, state: PlayerGameState) {
     session.state = state;
 }
@@ -535,6 +604,10 @@ fn sync_players(
                     .is_none_or(|last| last.distance_squared(authoritative) > 2.25)
                 {
                     local.translation = authoritative;
+                }
+                if client.position.is_none() {
+                    client.reconnecting = false;
+                    client.reset_controls = true;
                 }
                 client.position = Some(authoritative);
                 local.translation.x = local.translation.x * 0.72 + authoritative.x * 0.28;
@@ -691,11 +764,7 @@ fn pump_browser(transport: Res<BrowserTransport>) {
         fn siamRead() -> Option<String>;
         fn siamSend(packet: &str);
     }
-    for msg in transport.outgoing.lock().unwrap().try_iter() {
-        if let Ok(packet) = serde_json::to_string(&msg) {
-            siamSend(&packet);
-        }
-    }
+    let mut changed_session = false;
     while let Some(packet) = siamRead() {
         let event = if packet.is_empty() {
             NetworkEvent::Disconnected
@@ -704,7 +773,17 @@ fn pump_browser(transport: Res<BrowserTransport>) {
         } else {
             continue;
         };
+        changed_session |= matches!(
+            event,
+            NetworkEvent::Disconnected | NetworkEvent::Message(ServerMessage::Welcome { .. })
+        );
         let _ = transport.incoming.send(event);
+    }
+    // Rust may have queued messages before the socket was replaced while the tab slept.
+    for msg in transport.outgoing.lock().unwrap().try_iter() {
+        if !changed_session && let Ok(packet) = serde_json::to_string(&msg) {
+            siamSend(&packet);
+        }
     }
 }
 

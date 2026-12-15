@@ -5,6 +5,9 @@ import { once } from 'node:events';
 
 const host='127.0.0.1:'+(process.env.SIAMSCAPE_WEB_PORT || 4174);
 const origin='http://'+host;
+const moduleResponse = await fetch(origin + '/world-link.mjs');
+assert.equal(moduleResponse.status, 200);
+assert.match(moduleResponse.headers.get('content-type'), /javascript/);
 const cities={
   bangkok:[0,12], ayutthaya:[0,-114], sukhothai:[-128,-245], lamphun:[-256,-371],
   'chiang-mai':[-256,-466], 'chiang-rai':[-128,-627], bagan:[-512,-628],

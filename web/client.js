@@ -7,11 +7,9 @@ const character = retry.querySelector('input');
 let failed = false;
 let joining = false;
 const definitions = new Map();
-const inbox = [];
-let socket;
 const params = new URLSearchParams(location.search);
 const name = params.get('name') || 'Wayfarer';
-let start = params.get('start');
+let world;
 
 retry.onsubmit = event => {
   event.preventDefault();
@@ -43,40 +41,11 @@ async function connect() {
     return;
   }
   if (failed) return;
-  let rejected=false;
-  socket = new WebSocket('ws://' + location.host + '/world');
-  socket.onopen = () => socket.send(JSON.stringify({type:'join',start,
-    ...(session.local ? {name,account_id:name} : {ticket:session.ticket})}));
-  socket.onclose = () => {
-    if (failed || rejected) return;
-    inbox.push('');
-    setTimeout(connect, 2000);
-  };
-  socket.onmessage = ({data}) => {
-    if (data.startsWith('{"type":"join_rejected",')) {
-      rejected=true;
-      fail(JSON.parse(data).reason,true);
-      return;
-    }
-    // A district link applies only to the first successful connection.
-    if (data.startsWith('{"type":"welcome",')) start = null;
-    // Background tabs suspend animation frames. Only the newest position snapshot
-    // matters, while welcomes, journal changes and disconnects must stay ordered.
-    const snapshot = '{"type":"snapshot",';
-    if (data.startsWith(snapshot) && inbox.at(-1)?.startsWith(snapshot)) {
-      inbox[inbox.length - 1] = data;
-    } else if (inbox.length < 256) inbox.push(data);
-    else {
-      inbox.length = 0;
-      socket.close();
-    }
-  };
+  const url = new URL('/world',location.href);
+  url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  world.attach(new WebSocket(url), session.local ? {name,account_id:name} : {ticket:session.ticket});
 }
 window.siamDefinition = key => definitions.get(key);
-window.siamRead = () => inbox.shift();
-window.siamSend = packet => {
-  if (socket?.readyState === WebSocket.OPEN) socket.send(packet);
-};
 window.siamBegin = () => {
   if (joining || failed) return;
   joining = true;
@@ -104,7 +73,7 @@ canvas.onpointerdown = () => canvas.focus();
 function fail(error, chooseName = false) {
   if (failed) return;
   failed = true;
-  socket?.close();
+  world?.stop();
   if (!chooseName) console.error(error);
   canvas.inert = true;
   loading.hidden = false;
@@ -125,6 +94,14 @@ window.addEventListener('error', event => fail(event.message));
 window.addEventListener('unhandledrejection', event => fail(event.reason));
 try {
   if (!document.createElement('canvas').getContext('webgl2')) throw Error('WebGL 2 is unavailable in this browser.');
+  const { worldLink } = await import('./world-link.mjs');
+  world = worldLink({
+    start: params.get('start'),
+    retry: () => setTimeout(connect, 2000),
+    reject: reason => fail(reason, true),
+  });
+  window.siamRead = world.read;
+  window.siamSend = world.send;
   await Promise.all(['gameplay.ron','prefabs.ron','world.ron'].map(async key => {
     const response = await fetch('/assets/definitions/' + key);
     if (!response.ok) throw Error('Missing ' + key);

@@ -155,7 +155,9 @@ To connect a native player to the same world use `SIAMSCAPE_SERVER_ADDR=127.0.0.
 
 ## Browser profiles and saves
 
-The server saves each online character’s position and run energy every two seconds when either changes, and on disconnect. After an abrupt server stop, the last few steps may be lost. Movement and unfinished tasks stop on logout. If the saved spot becomes blocked, the server looks for a safe district entry, starting with the market. Offline solo movement stays local.
+The server saves each online character’s position and run energy every two seconds when either changes, and on disconnect. After an abrupt server stop, the last few steps may be lost. Movement and unfinished tasks stop on logout. If the saved spot becomes blocked, the server looks for a safe district entry, starting with the market. Solo play before the first login is temporary. Joining loads the saved character and replaces local progress.
+
+After an online disconnect, the client pauses gameplay and clears pending commands until the server restores the character. The browser retries every two seconds and reconnects after 12 seconds without a world snapshot. The initial district override only applies to the first successful join in that page. The server may still finish an action before detecting a lost connection.
 
 The default preview starts Laravel and applies migrations automatically. For a manually managed SQLite world, set `SIAMSCAPE_ACCOUNTS_DB` and run `php accounts/artisan migrate --force` before starting the updated server. A one-year HTTP-only guest cookie identifies this browser on this host. A character name selects a separate save within that guest profile. Another browser can use the same display name with independent progress. Keep the cookie and use the same hostname to retain access. This local prototype has no password login or account recovery.
 
@@ -172,6 +174,7 @@ SIAMSCAPE_ACCOUNTS_DB="$PWD/target/accounts-test.sqlite" SIAMSCAPE_WEB_PORT=4174
 ```sh
 SIAMSCAPE_ACCOUNTS_DB="$PWD/target/accounts-test.sqlite" SIAMSCAPE_WEB_PORT=4174 node web/check-accounts.mjs
 SIAMSCAPE_WEB_PORT=4174 node web/check-market.mjs
+node --test web/check-world-link.mjs
 SIAMSCAPE_WEB_PORT=4174 node web/check-region.mjs
 SIAMSCAPE_WEB_PORT=4174 node web/check.mjs
 ```

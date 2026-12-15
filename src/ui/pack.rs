@@ -8,7 +8,7 @@ use crate::{
 pub(crate) struct Selection(pub Option<String>);
 
 #[derive(Resource, Default)]
-pub(super) struct View {
+pub(crate) struct View {
     page: usize,
     drag: Option<Drag>,
 }
@@ -22,6 +22,10 @@ struct Drag {
 }
 
 impl View {
+    pub(crate) fn cancel_drag(&mut self) {
+        self.drag = None;
+    }
+
     pub(super) fn index(&self, slot: usize) -> usize {
         self.page * crate::inventory::PAGE_SIZE + slot
     }

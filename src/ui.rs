@@ -35,6 +35,7 @@ impl Plugin for UiPlugin {
                     pack::update,
                     pack::render_drag,
                     refresh_hud,
+                    reconnect_notice,
                     update_run,
                     gains::update,
                     guide::update,
@@ -148,7 +149,55 @@ fn update_run(
     }
 }
 
+#[derive(Component)]
+struct ReconnectNotice;
+
+fn reconnect_notice(
+    client: Res<NetworkClient>,
+    mut panel: Single<&mut Visibility, With<ReconnectNotice>>,
+) {
+    panel.set_if_neq(if client.reconnecting {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    });
+}
+
 fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<AssetServer>) {
+    commands.spawn((
+        ReconnectNotice,
+        Visibility::Hidden,
+        GlobalZIndex(260),
+        Node {
+            position_type: PositionType::Absolute,
+            width: percent(100),
+            height: percent(100),
+            justify_content: JustifyContent::Center,
+            align_items: AlignItems::Center,
+            ..default()
+        },
+        BackgroundColor(Color::srgba(0.05, 0.03, 0.02, 0.42)),
+        children![(
+            Node {
+                flex_direction: FlexDirection::Column,
+                align_items: AlignItems::Center,
+                border: UiRect::all(px(2)),
+                padding: UiRect::axes(px(32), px(22)),
+                row_gap: px(9),
+                ..default()
+            },
+            BorderColor::all(GOLD),
+            BackgroundColor(INK),
+            children![
+                label("Reconnecting to the world", 21., GOLD),
+                label(
+                    "Actions are paused while we restore your character.",
+                    15.,
+                    CREAM
+                )
+            ]
+        )],
+    ));
     let art = |path: &str| ImageNode::new(assets.load(format!("ui/{path}.png")));
     let frame = |name: &str| {
         (
@@ -654,7 +703,9 @@ fn refresh_hud(
                 .map(|d| d.name.clone())
                 .unwrap_or_else(|| content.world.name.clone()),
             Field::Connection => {
-                if network.connected {
+                if network.reconnecting {
+                    "Reconnecting...".into()
+                } else if network.connected {
                     format!("Online   {}  [L]", sky.label())
                 } else {
                     format!("Solo / retrying  {}", sky.label())
