@@ -17,7 +17,7 @@ impl GameDefinitions {
                     matches!(action, GameAction::ConsumeItem { item_id, amount: 1.. } if item_id == item)
                 })
             };
-            (a != b && def.batch_recipe() && consumes(a) && consumes(b)).then_some(index)
+            (a != b && def.spell_icon.is_none() && def.batch_recipe() && consumes(a) && consumes(b)).then_some(index)
         })
     }
 }

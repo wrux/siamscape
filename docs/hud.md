@@ -4,7 +4,7 @@ The reference screenshots show a compact side panel and a fixed set of controls 
 
 | Area | Reference behaviour | Siamscape implementation |
 | --- | --- | --- |
-| [Interface](https://oldschool.runescape.wiki/w/Interface) | Inventory, skills, quests, equipment and combat share the side area. Other panels include prayer, magic, social controls and settings. | Six icon tabs share one cabinet. Hover for names and shortcuts. The bout panel and the Prayer orb both control the saved prayer. |
+| [Interface](https://oldschool.runescape.wiki/w/Interface) | Inventory, skills, quests, equipment and combat share the side area. Other panels include prayer, magic, social controls and settings. | Seven icon tabs share one cabinet. Hover for names and shortcuts. The bout panel and the Prayer orb both control the saved prayer. |
 | [Skills](https://oldschool.runescape.wiki/w/Skill) and [total level](https://oldschool.runescape.wiki/w/Stats) | The upper number shows the current value, the lower the underlying level. XP details are available on hover. | Three columns of seven. Hitpoints and Prayer show remaining and maximum resources in a bout. Elsewhere both numbers show skill level. Hover for the exact threshold, click for activities, travel and goals. The footer includes total XP. |
 | [Combat options](https://oldschool.runescape.wiki/w/Attack_style) | Gear category determines available styles and which skill gains XP. The last choice is remembered per category. | Unarmed and hand wraps each have three styles. The server validates the active category and uses the selected style when awarding the melee portion of training XP. Existing skill IDs remain stable. |
 | [Combat level](https://oldschool.runescape.wiki/w/Combat_level) | Combine the defensive base with the strongest contribution from melee, Ranged or Magic. Round down at the end. | Calculated from saved skill XP. New characters start at level 1 in Hitpoints. The gym grants additional health for a bout. |
@@ -31,6 +31,21 @@ The server checks the skill level, remaining charges and active bout. Healing co
 
 The prayers list in gameplay.ron controls IDs, names, icons, unlock levels, costs and effect amounts. The first entry is the fallback for old saves and removed prayers. Keep it at level 1 with a cost of one charge.
 
+## Spellbook
+
+These utility spells work anywhere while standing still outside a bout. The cost line shows the quantity in your pack followed by the amount needed for one cast. Right-click to choose a quantity. The maximum batch is the smaller of the available materials and the authored limit.
+
+| Level | Spell | Ingredients | Result | Magic XP |
+| --- | --- | --- | --- | --- |
+| 1 | Lotus Dew | 2 Holy Basil | Basil Balm | 9 |
+| 5 | Hearth Glow | Sticky Rice and Bamboo Bundle | Khao Lam | 13 |
+| 10 | Sun Smelt | 2 Copper Ore | Copper Ingot | 18 |
+| 16 | Golden Leaf | Copper Ingot and Mulberry Paper | 12 Baht | 25 |
+| 24 | River Dye | Raw Silk and Holy Basil | Blue Silk | 31 |
+| 32 | Moon Chime | Copper Bell and Mulberry Paper | Lotus Bell | 40 |
+
+Add a timed interaction in gameplay.ron with a spell_icon, a sak_yant requirement, rounds between 2 and 10, ingredient costs, one output and a Magic XP award. Keep it separate from station actions. The spellbook paginates after six entries. Click the heading to turn pages. Each completed cast uses the same inventory transaction as crafting. Nearby players see the caster's animation. Movement or Escape stops unfinished work.
+
 ## Adding combat equipment
 
 Add a category in the combat list in gameplay.ron. Give it a stable ID, a display name, styles with unique IDs and valid skill IDs, and an optional special damage value. Attach the category ID to a Hands equipment definition through its combat field. Categories share a saved selection across items. The unarmed category is the fallback. Use GrantStyleExperience for the variable part of a reward and GrantExperience for fixed rewards such as Hitpoints. Both are applied through the same transaction.
@@ -42,7 +57,7 @@ The [interface overview](https://oldschool.runescape.wiki/w/Interface) and [sett
 - **Layout and controls.** Fixed and resizable layouts arrange the side controls differently. The modern resizable arrangement attaches controls to the lower edge. Background transparency, key bindings, audio and chat settings belong to player preferences. Siamscape currently scales the HUD with the window and uses fixed numeric shortcuts.
 - **Character and quests.** Account statistics, quest status and area achievements are separate views. Quest colours progress from red to yellow to green. The prototype has a paged journal with quest details, destination tracking and walking. Area achievements and an account statistics page are still absent.
 - **Equipment.** The reference separates eleven worn slots from carried inventory. This game supports Hands, Back and Waist. A worn item stays in the pack and has a coloured marker. Removing gear keeps it in inventory. Press **5** for the live character preview. Click the model to rotate it and right-click a slot to change gear. The preview and the world share a character rig. Power and Guard use the same calculation as a fresh bout. During a bout the footer shows the values fixed at its start.
-- **Magic.** A spellbook communicates availability before the player acts. A spell with a level requirement above the player's level appears disabled. Siamscape currently has Magic training and a skill guide but no spellbook.
+- **Magic.** A spellbook communicates availability before the player acts. A spell with a level requirement above the player's level appears disabled. Open the spellbook with **7**. Dim tiles indicate a level or ingredient requirement. Hover for the exact quantities and click an available spell to cast.
 - **Social controls.** Friends, ignored players, clan membership, guest channels and activity groups have distinct controls. Private message permissions are separate from the current chat filter. Grouping can lead to an activity entrance and its chat channel. Siamscape offers nearby speech, direct messages with a saved privacy toggle, per-character ignores, skill comparison, follow, gestures and temporary meeting markers.
 - **Emotes and music.** Emotes select character animations. Music tracks are associated with locations. Siamscape places three gestures directly under the chat box and has no music browser.
 - **Temporary interfaces.** A dialogue or guide uses input while open. In Siamscape, Escape backs out of the active panel. Typing in chat suppresses gameplay shortcuts. The wheel over the chat log reviews history while the wheel over the world changes camera distance.

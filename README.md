@@ -139,6 +139,8 @@ Press **2**, right-click an item and choose **Wear** or **Remove**. A teal slot 
 | Back | Woven Basket | Weave bamboo at the canal. The basket is cosmetic. |
 | Waist | River Sash | Weave blue and raw silk at Silk Landing. The sash is cosmetic. |
 
+Press **7** for the spellbook. Hover over a spell to check its level, ingredients, result and XP. Click to cast once or right-click to cast up to ten times. Walk away or press Escape to stop. Only finished casts consume materials. Try **Lotus Dew** with two Holy Basil from the Bangkok market to make one Basil Balm and earn 9 Magic XP.
+
 Press **5** for worn equipment. Click the character to turn the preview a quarter turn or right-click to turn back. Click an occupied slot to remove its item. Click an empty slot to wear a matching item from inventory. If several match, choose one from the menu. Right-click an occupied slot to examine the item or switch directly to another. Power, Guard and maximum HP show the next bout's starting stats. The training line follows your selected style.
 
 The test account starts with wraps and baskets. You can wear one item per slot. Changes persist through outfit fittings, logout and travel. Practice bouts use the equipment bonus at the start of the bout.
@@ -263,7 +265,7 @@ Only the latest marker appears. It lasts 12 seconds and clears when you disconne
 
 ## HUD
 
-Open **Skills** with **1**. Read the current value above the slash and your base level below it. During a bout, Hitpoints and Prayer show current and maximum resources. Hover for XP details or click for the training guide. The footer shows your total level and XP. Use **2** for the pack, **3** for quests, **4** for Combat, **5** for worn equipment and **6** for Prayer. See the [HUD reference and design notes](docs/hud.md).
+Open **Skills** with **1**. Read the current value above the slash and your base level below it. During a bout, Hitpoints and Prayer show current and maximum resources. Hover for XP details or click for the training guide. The footer shows your total level and XP. Use **2** for the pack, **3** for quests, **4** for Combat, **5** for worn equipment, **6** for Prayer and **7** for the spellbook. See the [HUD reference and design notes](docs/hud.md).
 
 The interface uses [Alegreya Sans](https://github.com/google/fonts/tree/main/ofl/alegreyasans) under the [SIL Open Font License](assets/fonts/OFL.txt). Run `python3 tools/lacquer.py` with Pillow to regenerate the wood, parchment, brass trim and buttons.
 

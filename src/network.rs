@@ -162,6 +162,12 @@ impl NetworkClient {
         }
     }
 
+    pub fn cast(&self, spell: String, repeat: bool) {
+        if let Some(tx) = &self.outbound {
+            let _ = tx.send(ClientMessage::Cast { spell, repeat });
+        }
+    }
+
     pub fn stop_gathering(&self) {
         if let Some(tx) = &self.outbound {
             let _ = tx.send(ClientMessage::StopGathering);

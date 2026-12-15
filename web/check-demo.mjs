@@ -159,6 +159,37 @@ try {
   assert.equal(fighter.state.quick_prayer,'tiger');
   console.log('Locked and unknown prayers rejected, saved quick prayer restored.');
   assert.deepEqual(fighter.state.worn,['boxing_wraps']);
+  const caster=await enter();
+  const visibleCast=async active=>{
+    for(let i=0;i<35;i++){
+      const [raw]=await once(second.socket,'message');
+      const packet=JSON.parse(raw);
+      if(packet.type!=='snapshot')continue;
+      const job=packet.work.find(w=>w.owner===caster.player_id);
+      if(active && job){
+        assert.equal(job.interaction_id,'spell_dew');
+        assert.equal(job.object_id,'');
+        return;
+      }
+      if(!active && !job)return;
+    }
+    assert.fail('Missing shared casting update');
+  };
+  for(const spell of ['sort_goods','spell_moon','spell_silk','spell_dew']){
+    caster.socket.send(JSON.stringify({type:'cast',spell,repeat:true}));
+  }
+  await visibleCast(true);
+  caster.socket.send(JSON.stringify({type:'stop_gathering'}));
+  await visibleCast(false);
+  const cast=(await caster.request({type:'cast',spell:'spell_dew'},'player_state')).state;
+  assert.equal(cast.inventory.holy_basil,28);
+  assert.equal(cast.inventory.balm,6);
+  assert.equal(cast.skill_xp.sak_yant,9209);
+  await closeActor(caster);
+  const savedCast=await enter(caster.browser);
+  assert.deepEqual(savedCast.state,cast);
+  assert.equal(second.state.inventory.holy_basil,30);
+  console.log('Visible casts, cancellation, reagent costs, Magic XP and reconnect passed.');
   console.log('Equipment-specific style validation, saved choices and auto retaliate passed.');
   console.log('City storage, distance, private stacks, bulk deposit, equipment and saved totals passed.');
   console.log('Test login, inventory, XP, exchange isolation, independent players and saved progress passed.');

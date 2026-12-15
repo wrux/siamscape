@@ -144,6 +144,11 @@ pub enum ClientMessage {
         direction: [f32; 2],
     },
     StopGathering,
+    Cast {
+        spell: String,
+        #[serde(default)]
+        repeat: bool,
+    },
     Interact {
         #[serde(default)]
         repeat: bool,
@@ -433,6 +438,11 @@ pub struct Offer {
 }
 
 impl Work {
+    // Station IDs are nonempty. A spell travels with the caster in snapshots.
+    pub fn casting_for(&self, actor: u64) -> bool {
+        self.object_id.is_empty() && self.owner == Some(actor)
+    }
+
     pub fn yielding(&self) -> bool {
         self.gathering.as_ref().is_some_and(|g| g.yielding)
     }

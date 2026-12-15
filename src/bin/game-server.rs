@@ -776,8 +776,27 @@ fn read_client(
                             player.destination = None;
                         }
                     }
+                    ClientMessage::Cast { spell, repeat } => {
+                        if player.input == [0., 0.]
+                            && actions::begin_spell(
+                                &game,
+                                work,
+                                player_id,
+                                &player.state,
+                                &spell,
+                                repeat,
+                            )
+                        {
+                            player.gesture = None;
+                            player.stop_following();
+                            player.destination = None;
+                        }
+                    }
                     ClientMessage::StopGathering => {
-                        if work.iter().any(|job| job.gathering_for(player_id)) {
+                        if work
+                            .iter()
+                            .any(|job| job.gathering_for(player_id) || job.casting_for(player_id))
+                        {
                             actions::cancel(work, player_id);
                         }
                     }

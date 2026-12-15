@@ -1,3 +1,5 @@
+#[path = "character_cast.rs"]
+mod cast;
 use crate::content::{CharacterRig, Motion};
 use bevy::prelude::*;
 
@@ -38,6 +40,7 @@ enum Part {
 }
 
 pub fn install(app: &mut App) {
+    cast::install(app);
     app.add_systems(
         PostUpdate,
         (change_outfits, update_equipment, track_motion, pose)
@@ -378,7 +381,8 @@ fn track_motion(
             let elapsed = (def.duration_ms as f32 * 0.001 - job.remaining).max(0.);
             gait.action_time = (gait.action_time + dt).clamp(elapsed, elapsed + 0.05);
         }
-        let working = if target.is_some() && bout.is_none() {
+        let casting = job.is_some_and(|j| actor.is_some_and(|id| j.casting_for(id)));
+        let working = if (target.is_some() || casting) && bout.is_none() {
             1.
         } else {
             0.

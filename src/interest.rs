@@ -101,6 +101,15 @@ pub fn packets(
         grid.insert(patrol.position, Update::Patrol(id));
     }
     for job in &state.work {
+        if let Some(actor) = job.owner.filter(|&id| job.casting_for(id)) {
+            if let Some(player) = state.players.get(&actor) {
+                grid.insert(
+                    Vec3::from_array(player.position).xz(),
+                    Update::Activity(job),
+                );
+            }
+            continue;
+        }
         // A depleted resource remains at its location even after its owner leaves.
         if let Some(point) = state
             .patrols

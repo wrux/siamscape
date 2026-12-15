@@ -136,6 +136,11 @@ fn main() -> ExitCode {
         .filter_map(|s| s.icon.as_ref())
         .chain(game.items.iter().filter_map(|i| i.icon.as_ref()))
         .chain(game.prayers.iter().map(|p| &p.icon))
+        .chain(
+            game.interactions
+                .iter()
+                .filter_map(|d| d.spell_icon.as_ref()),
+        )
     {
         if !PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("assets")
@@ -272,7 +277,18 @@ fn main() -> ExitCode {
             return fail(format!("Invalid market price for {}", item.id));
         }
     }
+    if world.objects.iter().any(|o| o.id.is_empty()) {
+        return fail("Empty object IDs are reserved for player spells.".into());
+    }
     for interaction in &game.interactions {
+        if interaction.spell_icon.is_some() && (
+            !interaction.batch_recipe() || !interaction.repeatable()
+            || !matches!(&interaction.requirement, Some((id,1..=99)) if id == "sak_yant")
+            || world.objects.iter().any(|o| game.offers(o,&interaction.id, |_|true))
+            || !interaction.actions.iter().any(|a|matches!(a, GameAction::GrantExperience{skill_id,amount:1..} if skill_id=="sak_yant"))
+        ) {
+            return fail(format!("Invalid spell {}",interaction.id));
+        }
         if interaction.motion != content::Motion::Reach && interaction.duration_ms == 0 {
             return fail(format!(
                 "Work motion requires a timed action for {}",
@@ -320,7 +336,15 @@ fn main() -> ExitCode {
             }
         }
         if let Some((id, level)) = &interaction.requirement {
-            if interaction.market || !skill_ids.contains(id.as_str()) || !(2..=99).contains(level) {
+            let minimum = if interaction.spell_icon.is_some() {
+                1
+            } else {
+                2
+            };
+            if interaction.market
+                || !skill_ids.contains(id.as_str())
+                || !(minimum..=99).contains(level)
+            {
                 return fail(format!("Invalid skill requirement for {}", interaction.id));
             }
         }

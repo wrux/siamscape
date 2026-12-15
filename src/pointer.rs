@@ -22,6 +22,7 @@ pub enum Choice {
     MapRecipe(crate::navigation::Stop),
     SetWorn(String, bool),
     RestoreEnergy(String),
+    Cast(String, bool),
     Examine(String),
     Walk(Vec3),
     Rally(Vec2),
@@ -309,7 +310,10 @@ pub fn point(
     }
     if keys.just_pressed(KeyCode::Escape)
         && menu.root.is_none()
-        && session.work.iter().any(|w| w.gathering_for(session.actor))
+        && session
+            .work
+            .iter()
+            .any(|w| w.gathering_for(session.actor) || w.casting_for(session.actor))
     {
         if network.connected {
             network.stop_gathering();
@@ -386,6 +390,17 @@ pub fn point(
                     } else {
                         session.state.set_worn(&content.game, id, *worn);
                     }
+                }
+                Choice::Cast(id, repeat) => {
+                    crate::ui::spellbook::cast(
+                        &mut session,
+                        &content,
+                        &network,
+                        &mut target,
+                        &mut pending,
+                        id,
+                        *repeat,
+                    );
                 }
                 Choice::RestoreEnergy(item_id) => {
                     feedback.mark(menu.origin, Intent::Use);

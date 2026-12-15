@@ -741,6 +741,35 @@ pub fn blocking_job<'a>(
         .find(|w| !w.yielding() && w.object_id == object && occupies(game, w, def, player))
 }
 
+/// Resolve only authored spells. A client may not cast an arbitrary station action.
+pub fn begin_spell(
+    game: &GameDefinitions,
+    work: &mut Vec<Work>,
+    actor: u64,
+    state: &PlayerGameState,
+    spell: &str,
+    repeat: bool,
+) -> bool {
+    let Some(def) = game
+        .interactions
+        .iter()
+        .find(|d| d.id == spell && d.spell_icon.is_some())
+    else {
+        return false;
+    };
+    if work
+        .iter()
+        .any(|w| w.owner == Some(actor) || w.gathering_for(actor))
+        || def.repeat_count(&state.inventory) == 0
+    {
+        return false;
+    }
+    matches!(
+        begin_action(game, work, actor, "", def, state, repeat),
+        Start::Waiting
+    )
+}
+
 pub fn begin_action(
     game: &GameDefinitions,
     work: &mut Vec<Work>,
@@ -965,6 +994,62 @@ mod tests {
             choose("lotus")
         ));
         assert_eq!(state.quick_prayer.as_deref(), Some("river"));
+    }
+
+    #[test]
+    fn spells_are_personal_timed_transactions() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let mut state = PlayerGameState::default();
+        let mut work = Vec::new();
+        state.inventory.insert("copper".into(), 6);
+        for id in ["smelt", "spell_dew", "spell_sun", "unknown"] {
+            assert!(!begin_spell(&game, &mut work, 1, &state, id, false));
+        }
+        assert!(work.is_empty());
+        state.skill_xp.insert("sak_yant".into(), LEVEL_XP[9]);
+        assert!(begin_spell(&game, &mut work, 1, &state, "spell_sun", true));
+        assert!(!begin_spell(
+            &game,
+            &mut work,
+            1,
+            &state,
+            "spell_sun",
+            false
+        ));
+        assert!(begin_spell(&game, &mut work, 2, &state, "spell_sun", false));
+        assert_eq!(work.len(), 2);
+        assert_eq!(work[0].gathering.as_ref().unwrap().total, 3);
+        advance(&mut work, 1., &game, |_, _, _, _| panic!("early reward"));
+        cancel(&mut work, 2);
+        advance(&mut work, 1.3, &game, |owner, _, def, won| {
+            assert_eq!(owner, 1);
+            finish(&mut state, &game, def, won)
+        });
+        assert_eq!(state.inventory["copper"], 4);
+        assert_eq!(state.inventory["ingot"], 1);
+        assert_eq!(state.skill_xp["sak_yant"], LEVEL_XP[9] + 18);
+        assert_eq!(state.pack_slots.iter().flatten().count(), 2);
+        // Another transaction consumes one reagent before the cast completes.
+        cancel(&mut work, 1);
+        state.skill_xp.insert("sak_yant".into(), LEVEL_XP[16]);
+        state.inventory.insert("saa_paper".into(), 1);
+        assert!(begin_spell(
+            &game,
+            &mut work,
+            1,
+            &state,
+            "spell_gold",
+            false
+        ));
+        state.inventory.remove("saa_paper");
+        advance(&mut work, 3., &game, |_, _, d, won| {
+            finish(&mut state, &game, d, won)
+        });
+        assert!(work.is_empty());
+        assert_eq!(state.inventory["ingot"], 1);
+        assert!(!state.inventory.contains_key("baht"));
+        assert_eq!(state.skill_xp["sak_yant"], LEVEL_XP[16]);
     }
 
     #[test]

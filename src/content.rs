@@ -198,6 +198,9 @@ pub enum Motion {
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct InteractionDefinition {
+    // A spell is a timed interaction attached to its caster instead of a station.
+    #[serde(default)]
+    pub spell_icon: Option<String>,
     #[serde(default)]
     pub motion: Motion,
     #[serde(default)]
