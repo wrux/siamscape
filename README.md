@@ -542,6 +542,10 @@ Use `cargo build --locked --no-default-features --bins` to build the server and 
 
 The simulation advances in 50 ms steps. After a stall of a full step or more it drops the missed time so new activities cannot get credit for time before they began. Long stalls can therefore stretch an activity in real time. Each tick shares one encoded snapshot per occupied viewing cell. Inventory, quest and market updates still go to individual connections. Each connection has a separate writer with space for ten queued updates. If a connection falls further behind, the server disconnects it and the browser retries with a new ticket. Reconnecting restores saved progress and cancels unfinished work.
 
+Completed actions and expired trials share one progress transaction per simulation step. The server still queues the individual state changes for each player. If that transaction fails, the server keeps the live state and retries each affected character individually at the next two-second checkpoint. A process crash before a successful retry can lose unsaved changes.
+
+Run `node web/check-crowd.mjs` against a fresh test preview with `SIAMSCAPE_WEB_PORT` and `SIAMSCAPE_ACCOUNTS_DB` set to the preview’s port and test database. Twenty disposable demo characters cast Lotus Dew ten times each. The check verifies uninterrupted snapshot sequences, private rewards and saved balances while connected. It prints the intervals between received snapshots on reward ticks, including gateway and client scheduling time.
+
 ## Native client
 
 Start the world server in one terminal:

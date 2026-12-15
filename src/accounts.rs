@@ -169,26 +169,53 @@ impl Store {
         state: &PlayerGameState,
         checkpoint: Checkpoint,
     ) -> Result<()> {
-        let Checkpoint {
-            energy,
-            position: [x, z],
-        } = checkpoint;
+        self.save_progress(&[(id, state, checkpoint)])
+    }
+
+    // One transaction or file replacement per simulation step. Each entry
+    // borrows the final character state, including any earlier rewards this tick.
+    pub fn save_progress(
+        &mut self,
+        changes: &[(&str, &PlayerGameState, Checkpoint)],
+    ) -> Result<()> {
+        if changes.is_empty() {
+            return Ok(());
+        }
         let saved_ms = now_ms();
         match self {
             Self::Accounts(db) => {
-                let rows = db.execute(
-                    "UPDATE characters SET progress=?,run_energy=?,energy_saved_ms=?,last_x=?,last_z=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
-                    params![serde_json::to_string(state)?, energy, saved_ms, x,z,id],
-                )?;
-                if rows != 1 {
-                    return Err("Character missing".into());
+                let tx = db.transaction()?;
+                {
+                    let mut write = tx.prepare_cached(
+                        "UPDATE characters SET progress=?,run_energy=?,energy_saved_ms=?,last_x=?,last_z=?,updated_at=CURRENT_TIMESTAMP WHERE id=?"
+                    )?;
+                    for &(id, state, checkpoint) in changes {
+                        let [x, z] = checkpoint.position;
+                        if write.execute(params![
+                            serde_json::to_string(state)?,
+                            checkpoint.energy,
+                            saved_ms,
+                            x,
+                            z,
+                            id
+                        ])? != 1
+                        {
+                            return Err("Character missing".into());
+                        }
+                    }
                 }
+                tx.commit()?;
             }
             Self::Local(path, states) => {
-                let entry = states.entry(id.to_owned()).or_default();
-                entry.state = state.clone();
-                entry.position = Some([x, z]);
-                entry.rest = Some(Rest { energy, saved_ms });
+                for &(id, state, checkpoint) in changes {
+                    let entry = states.entry(id.to_owned()).or_default();
+                    entry.state = state.clone();
+                    entry.position = Some(checkpoint.position);
+                    entry.rest = Some(Rest {
+                        energy: checkpoint.energy,
+                        saved_ms,
+                    });
+                }
                 save_local(path, states)?;
             }
         }
@@ -315,6 +342,75 @@ mod tests {
         assert_eq!(restored.position, Some([35.25, 0.]));
         assert_eq!(restored.state.inventory["ingot"], 2);
         fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn simultaneous_rewards_roll_back_together_and_retry_with_latest_state() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch("CREATE TABLE characters (id INTEGER PRIMARY KEY, progress TEXT, last_x REAL, last_z REAL, run_energy REAL, energy_saved_ms INTEGER, updated_at TEXT);
+            INSERT INTO characters(id) VALUES(1),(2);
+            CREATE TRIGGER reject_second BEFORE UPDATE ON characters WHEN OLD.id=2
+            BEGIN SELECT RAISE(ABORT,'storage unavailable'); END;").unwrap();
+        let mut store = Store::Accounts(db);
+        let mut a = PlayerGameState::default();
+        a.inventory.insert("balm".into(), 1);
+        let mut b = PlayerGameState::default();
+        b.skill_xp.insert("crafting".into(), 24);
+        let first = checkpoint([1., 2.]);
+        let second = checkpoint([3., 4.]);
+        assert!(
+            store
+                .save_progress(&[("1", &a, first), ("2", &b, second)])
+                .is_err()
+        );
+        let Store::Accounts(db) = &store else {
+            unreachable!()
+        };
+        assert_eq!(
+            db.query_row(
+                "SELECT count(*) FROM characters WHERE progress IS NOT NULL OR last_x IS NOT NULL",
+                [],
+                |r| r.get::<_, i64>(0)
+            )
+            .unwrap(),
+            0
+        );
+        db.execute_batch("DROP TRIGGER reject_second").unwrap();
+        a.inventory.insert("balm".into(), 2);
+        store
+            .save_progress(&[("1", &a, first), ("2", &b, second)])
+            .unwrap();
+        let Store::Accounts(db) = &store else {
+            unreachable!()
+        };
+        let load = |id| {
+            let (text, x, z, energy) = db
+                .query_row(
+                    "SELECT progress,last_x,last_z,run_energy FROM characters WHERE id=?",
+                    [id],
+                    |r| {
+                        Ok((
+                            r.get::<_, String>(0)?,
+                            r.get::<_, f32>(1)?,
+                            r.get::<_, f32>(2)?,
+                            r.get::<_, f32>(3)?,
+                        ))
+                    },
+                )
+                .unwrap();
+            (
+                serde_json::from_str::<PlayerGameState>(&text).unwrap(),
+                [x, z],
+                energy,
+            )
+        };
+        for (id, expected, point) in [(1, a, first), (2, b, second)] {
+            let (actual, position, energy) = load(id);
+            assert_eq!(actual.inventory, expected.inventory);
+            assert_eq!(actual.skill_xp, expected.skill_xp);
+            assert_eq!(point.position, position);
+            assert_eq!(point.energy, energy);
+        }
     }
 
     #[test]

@@ -200,6 +200,7 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
         .spawn(move || checkpoint_loop(checkpoints, checkpoint_store))?;
     let ids = Arc::new(AtomicU64::new(1));
     let mut tick = 0_u64;
+    let mut tick_saves = HashSet::new();
     let mut next_tick = Instant::now();
 
     while !stopping.load(Ordering::Relaxed) {
@@ -313,7 +314,7 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
             groups::expire(players);
             for (&id, player) in players.iter_mut() {
                 if player.state.advance_trial(TICK_RATE.as_millis() as u32) {
-                    player.persist(&mut store.lock().unwrap());
+                    tick_saves.insert(id);
                     player.queue_state(id);
                 }
             }
@@ -336,11 +337,33 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
                         return false;
                     };
                     let success = actions::finish(&mut player.state, &game, definition, outcome);
-                    player.persist(&mut store.lock().unwrap());
+                    tick_saves.insert(id);
                     player.queue_state(id);
                     success
                 },
             );
+            // Retain every private update in order, but commit each final state once.
+            if !tick_saves.is_empty() {
+                let changes: Vec<_> = tick_saves
+                    .iter()
+                    .map(|id| {
+                        let p = &players[id];
+                        (p.account_id.as_str(), &p.state, p.checkpoint())
+                    })
+                    .collect();
+                let result = store.lock().unwrap().save_progress(&changes);
+                if let Err(err) = &result {
+                    eprintln!(
+                        "Could not commit {} tick saves, retrying individually at checkpoint: {err}",
+                        tick_saves.len()
+                    );
+                }
+                // The world lock prevents disconnects or swaps between the
+                // final state read and updating the checkpoint retry flags.
+                for id in tick_saves.drain() {
+                    players.get_mut(&id).unwrap().unsaved = result.is_err();
+                }
+            }
             let packets = interest::packets(&shared, tick, &locations)?;
             let mut disconnected = Vec::new();
             for (id, player) in &mut shared.players {

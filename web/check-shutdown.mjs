@@ -124,7 +124,28 @@ try {
   // must remain authoritative, including commands sent after the failed save.
   const sql=statement=>execFileSync('php',['-r',
     "$db=new PDO('sqlite:'.getenv('SIAMSCAPE_ACCOUNTS_DB')); $db->exec($argv[1]);",statement],{env});
-  sql("CREATE TRIGGER stall BEFORE UPDATE OF progress ON characters WHEN OLD.name='Miner' BEGIN SELECT RAISE(ABORT,'test save failure'); END");
+  // Reject a completed action independently of the restart path. A running
+  // character must be retried from memory without requiring a new command.
+  const clayOnDisk=()=>Number(execFileSync('php',['-r',`
+    $db=new PDO('sqlite:'.getenv('SIAMSCAPE_ACCOUNTS_DB'));
+    echo json_decode($db->query("SELECT progress FROM characters WHERE name='Miner'")->fetchColumn())->inventory->red_clay;
+  `],{env,encoding:'utf8'}));
+  const rejectMiner=()=>sql("CREATE TRIGGER stall BEFORE UPDATE OF progress ON characters WHEN OLD.name='Miner' BEGIN SELECT RAISE(ABORT,'test save failure'); END");
+  rejectMiner();
+  try {
+    resumed.send({type:'interact',object_id:'clay_south',interaction_id:'dig_clay'});
+    const reward=(await read(resumed.socket,'player_state')).state;
+    assert.equal(reward.inventory.red_clay,2);
+    assert.equal(reward.skill_xp.mining,32);
+    assert.equal(clayOnDisk(),1);
+  } finally { sql('DROP TRIGGER stall'); }
+  const deadline=performance.now()+6000;
+  while(clayOnDisk()===1 && performance.now()<deadline) {
+    await read(arrived.socket,'snapshot',frame=>frame.tick%5===0);
+  }
+  assert.equal(clayOnDisk(),2,'Checkpoint failed to retry the completed reward');
+  console.log('Failed action save recovered at checkpoint without another command.');
+  rejectMiner();
   try {
     await restart('Restart cancelled: character save failed');
     arrived.send({type:'teleport_to',point:[-517,-631]});
@@ -135,6 +156,7 @@ try {
   resumed.send({type:'set_pin',pin:recipe});
   const pinned=(await read(resumed.socket,'player_state')).state;
   assert.deepEqual(pinned.map_pin,recipe);
+  assert.equal(pinned.inventory.red_clay,2);
   const closes=Promise.all([resumed,arrived].map(p=>once(p.socket,'close')));
   const restartLog=await restart('world server listening');
   await closes;
