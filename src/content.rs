@@ -178,8 +178,43 @@ pub struct ItemDefinition {
     pub stackable: bool,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, serde::Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Emote {
+    Wai,
+    Wave,
+    Cheer,
+    Lotus,
+    Reel,
+    Drum,
+}
+
+impl Emote {
+    pub const ALL: [Self; 6] = [
+        Self::Wai,
+        Self::Wave,
+        Self::Cheer,
+        Self::Lotus,
+        Self::Reel,
+        Self::Drum,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Wai => "Wai",
+            Self::Wave => "Wave",
+            Self::Cheer => "Cheer",
+            Self::Lotus => "Lotus dance",
+            Self::Reel => "Big catch",
+            Self::Drum => "Drum roll",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize)]
 pub struct QuestDefinition {
+    #[serde(default)]
+    pub emote: Option<Emote>,
     pub id: String,
     pub name: String,
     pub summary: String,

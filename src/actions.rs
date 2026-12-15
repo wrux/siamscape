@@ -66,6 +66,18 @@ impl crate::protocol::Run {
 }
 
 impl PlayerGameState {
+    pub fn locked_emote(
+        &self,
+        game: &GameDefinitions,
+        kind: crate::content::Emote,
+    ) -> Option<usize> {
+        game.quests.iter().position(|q| {
+            q.emote == Some(kind)
+                && !self.quests.get(&q.id).is_some_and(|s| s == "completed")
+                && self.completions.get(&q.id).copied().unwrap_or_default() == 0
+        })
+    }
+
     pub fn cancel_trial(&mut self, reason: &str) -> bool {
         let Some(trial) = self.trial.take() else {
             return false;
@@ -351,6 +363,13 @@ fn execute(
                     state
                         .journal
                         .push(format!("Quest complete: {}", quest.name));
+                    if let Some(kind) = quest.emote
+                        && state.completions.get(quest_id).copied().unwrap_or_default() <= 1
+                    {
+                        state
+                            .journal
+                            .push(format!("Unlocked gesture: {}", kind.name()));
+                    }
                     if quest.time_limit_ms.is_some()
                         && let Some(trial) = state.trial.take()
                     {
@@ -2071,6 +2090,27 @@ mod skill_tests {
         assert_eq!(state.completions["drum_run"], 3);
         assert_eq!(state.skill_xp["agility"], 216);
         assert_eq!(state.best_ms["drum_run"], 9100);
+    }
+
+    #[test]
+    fn gestures_use_saved_quest_progress_and_survive_replays() {
+        use crate::content::Emote;
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let mut s = PlayerGameState::default();
+        for kind in [Emote::Wai, Emote::Wave, Emote::Cheer] {
+            assert!(s.locked_emote(&game, kind).is_none());
+        }
+        for kind in [Emote::Lotus, Emote::Reel, Emote::Drum] {
+            let quest = &game.quests[s.locked_emote(&game, kind).unwrap()];
+            s.quests.insert(quest.id.clone(), "completed".into());
+            assert_eq!(s.locked_emote(&game, kind), None);
+            if quest.repeatable {
+                s.quests.insert(quest.id.clone(), "started".into());
+                s.completions.insert(quest.id.clone(), 1);
+                assert_eq!(s.locked_emote(&game, kind), None);
+            }
+        }
     }
 
     #[test]

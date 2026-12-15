@@ -63,6 +63,7 @@ pub enum Choice {
     Ignore(u64),
     Unignore(u8),
     Greet(u64),
+    Gesture(crate::protocol::Emote),
     Graphics(crate::lighting::Graphics),
     Tabs(crate::protocol::TabHud),
     Xp(crate::protocol::XpHud),
@@ -501,6 +502,7 @@ pub fn point(
         speakers,
         stop_batch,
         mut graphics,
+        assets,
     ): (
         ResMut<crate::ui::guide::Guide>,
         Res<crate::ui::market::Market>,
@@ -520,6 +522,7 @@ pub fn point(
         )>,
         Query<&RelativeCursorPosition, With<crate::ui::batch::Stop>>,
         ResMut<crate::lighting::Graphics>,
+        Res<AssetServer>,
     ),
     mut commands: Commands,
     buttons: Res<ButtonInput<MouseButton>>,
@@ -752,6 +755,19 @@ pub fn point(
             }));
             if cursor.cursor_over() {
                 feedback.interactive = true;
+                if let Choice::Gesture(kind) = choice {
+                    feedback.hint = Some(
+                        if let Some(index) = session.state.locked_emote(&content.game, *kind) {
+                            format!(
+                                "Unlock {}\nComplete {}",
+                                kind.name(),
+                                content.game.quests[index].name
+                            )
+                        } else {
+                            format!("Perform {} while standing still", kind.name())
+                        },
+                    );
+                }
                 if let Choice::Friend(slot) = choice {
                     feedback.hint = Some(
                         if chat.online_friends.contains_key(slot) {
@@ -946,6 +962,19 @@ pub fn point(
                 Choice::Compare(id) => {
                     feedback.mark(menu.origin, Intent::Use);
                     network.compare(*id);
+                }
+                Choice::Gesture(kind) => {
+                    if let Some(index) = session.state.locked_emote(&content.game, *kind) {
+                        request.0 = Some(index);
+                        *page = crate::ui::Page::Quests;
+                    } else if target.point().is_none()
+                        && network.following.is_none()
+                        && !session.work.iter().any(|job| {
+                            job.owner == Some(session.actor) || job.gathering_for(session.actor)
+                        })
+                    {
+                        network.emote(*kind, None, orbit.yaw);
+                    }
                 }
                 Choice::Greet(id) => {
                     feedback.mark(menu.origin, Intent::Use);
@@ -1157,6 +1186,33 @@ pub fn point(
                 name,
                 options,
             );
+            menu.consumed = true;
+        }
+        return;
+    }
+    if let Some((part, _)) = chat_tabs.iter().find(|(part, pos)| {
+        matches!(part, ChatPart::Gallery | ChatPart::Gesture(_)) && pos.cursor_over()
+    }) {
+        feedback.interactive = true;
+        let more = matches!(part, ChatPart::Gallery);
+        feedback.hint = Some(
+            if more {
+                "Browse gestures and quest rewards"
+            } else {
+                "Right-click for all gestures"
+            }
+            .into(),
+        );
+        if right || (more && left) {
+            menu.close(&mut commands);
+            menu.root = Some(crate::chat::gallery(
+                &mut commands,
+                &assets,
+                &content,
+                &session,
+                window.size() / scale.0,
+                pointer / scale.0,
+            ));
             menu.consumed = true;
         }
         return;

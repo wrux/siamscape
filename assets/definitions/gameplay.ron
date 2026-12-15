@@ -93,7 +93,7 @@
                 (id: "bring_balm", at: Some("stall_08"), needs: ["balm"], name: "Bring Bua one balm", description: "Grind basil at the temple mortar."),
             ],
         ),
-        (id: "petals", name: "A Basket for Mali", summary: "Find Niran in teal on the canal bridge.",
+        (id: "petals", emote: Some(lotus), name: "A Basket for Mali", summary: "Find Niran in teal on the canal bridge.",
             start_at: Some("niran"),
             supplies: [
                 (item: "bamboo", at: "bamboo_0"),
@@ -221,7 +221,7 @@
                 (id: "jade", at: Some("lotus_jade"), name: "Jade", description: "Finish southeast at the green post with three bands."),
             ],
         ),
-        (id: "drum_run", name: "The Drum Run", repeatable: true, time_limit_ms: Some(60000),
+        (id: "drum_run", emote: Some(drum), name: "The Drum Run", repeatable: true, time_limit_ms: Some(60000),
             summary: "Strike the festival drum in Chiang Rai. Finish on foot in 60 seconds.",
             start_at: Some("run_drum"),
             steps: [
@@ -265,7 +265,7 @@
                 (id: "return", at: Some("mya"), name: "Return to Mya", description: "Tell Mya the sun has returned to the gate."),
             ],
         ),
-        (id: "mill_catch", name: "The Mill Catch", repeatable: true,
+        (id: "mill_catch", emote: Some(reel), name: "The Mill Catch", repeatable: true,
             summary: "Find Lek at Mill Bend on the road from Bangkok to Hatyai.",
             start_at: Some("lek_mill"),
             supplies: [(item: "river_prawn", at: "mill_north")],

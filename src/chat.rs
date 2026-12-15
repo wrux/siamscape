@@ -1,3 +1,5 @@
+mod gestures;
+pub(crate) use gestures::gallery;
 mod history;
 mod layout;
 mod overhead;
@@ -344,6 +346,7 @@ fn compose(
 
 #[derive(Component, Clone, Copy)]
 pub(crate) enum Part {
+    Gallery,
     Gesture(Emote),
     Filter(Channel),
 }
@@ -398,7 +401,7 @@ fn channel_tab(assets: &AssetServer, channel: Channel) -> impl Bundle {
         RelativeCursorPosition::default(),
         Node {
             width: px(match channel {
-                Channel::Group => 82,
+                Channel::Group => 73,
                 Channel::Private => 96,
                 _ => 85,
             }),
@@ -508,14 +511,15 @@ pub fn panel(assets: &AssetServer) -> impl Bundle {
                     ..default()
                 },
                 children![
-                    tab(assets, Part::Filter(Channel::All), "All", 43.),
-                    tab(assets, Part::Filter(Channel::Game), "Game", 55.),
+                    tab(assets, Part::Filter(Channel::All), "All", 36.),
+                    tab(assets, Part::Filter(Channel::Game), "Game", 46.),
                     channel_tab(assets, Channel::Nearby),
                     channel_tab(assets, Channel::Private),
                     channel_tab(assets, Channel::Group),
-                    tab(assets, Part::Gesture(Emote::Wai), "Wai", 43.),
-                    tab(assets, Part::Gesture(Emote::Wave), "Wave", 49.),
-                    tab(assets, Part::Gesture(Emote::Cheer), "Cheer", 49.)
+                    tab(assets, Part::Gesture(Emote::Wai), "Wai", 35.),
+                    tab(assets, Part::Gesture(Emote::Wave), "Wave", 43.),
+                    tab(assets, Part::Gesture(Emote::Cheer), "Cheer", 46.),
+                    tab(assets, Part::Gallery, "More", 40.)
                 ]
             )
         ],
@@ -580,6 +584,7 @@ fn update_panel(
         let over = cursor.cursor_over();
         if click && over {
             match part {
+                Part::Gallery => (),
                 Part::Gesture(kind) => {
                     if target.point().is_none()
                         && network.following.is_none()
@@ -599,6 +604,7 @@ fn update_panel(
     for (part, cursor, mut art) in &mut tabs {
         let over = cursor.cursor_over();
         let active = match part {
+            Part::Gallery => false,
             Part::Gesture(kind) => network
                 .gestures
                 .get(&session.actor)

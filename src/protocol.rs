@@ -10,13 +10,7 @@ pub const RALLY_DELAY_MS: u64 = 3000;
 pub const RALLY_DURATION_MS: u64 = 12000;
 pub const CHAT_RANGE: f32 = 18.;
 
-#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Emote {
-    Wai,
-    Wave,
-    Cheer,
-}
+pub use crate::content::Emote;
 
 impl Emote {
     pub fn duration(self) -> f32 {
@@ -24,6 +18,9 @@ impl Emote {
             Self::Wai => 2.6,
             Self::Wave => 2.25,
             Self::Cheer => 2.4,
+            Self::Lotus => 4.2,
+            Self::Reel => 3.4,
+            Self::Drum => 3.2,
         }
     }
 }

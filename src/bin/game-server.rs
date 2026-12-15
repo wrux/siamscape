@@ -459,6 +459,7 @@ fn read_client(
                     };
                     if actor.account_id.is_empty()
                         || actor.gesture.is_some()
+                        || actor.state.locked_emote(&game, kind).is_some()
                         || !yaw.is_finite()
                         || actor.destination.is_some()
                         || actor.input != [0.; 2]

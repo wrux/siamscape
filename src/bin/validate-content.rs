@@ -91,6 +91,19 @@ fn main() -> ExitCode {
     if has_duplicate(game.quests.iter().map(|item| item.id.as_str())) {
         return fail("Duplicate quest ID.".into());
     }
+    let mut rewards = HashSet::new();
+    for kind in game.quests.iter().filter_map(|q| q.emote) {
+        if matches!(
+            kind,
+            content::Emote::Wai | content::Emote::Wave | content::Emote::Cheer
+        ) || !rewards.insert(kind)
+        {
+            return fail(format!(
+                "Invalid or duplicate quest gesture: {}",
+                kind.name()
+            ));
+        }
+    }
     if has_duplicate(game.interactions.iter().map(|item| item.id.as_str())) {
         return fail("Duplicate interaction ID.".into());
     }

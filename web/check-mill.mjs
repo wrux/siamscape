@@ -44,11 +44,25 @@ async function join(name,cookie,start='mill_bend') {
     send({type:'interact',object_id,interaction_id});
     return (await read(socket,'player_state')).state;
   }
-  return {socket,state,walk,act,cookie:ticket.cookie};
+  return {socket,state,walk,act,send,id:player_id,cookie:ticket.cookie};
 }
 const name='Wheel'+Date.now();
 try {
   const a=await join(name), b=await join('Net'+Date.now());
+  async function checkCatchGesture(actor, unlocked) {
+    actor.send({type:'emote',kind:'reel',yaw:0.5});
+    let observed=false;
+    for(let n=0;n<6;n++){
+      const snapshot=await read(b.socket,'snapshot');
+      const player=snapshot.players.find(p=>p.id===actor.id);
+      if(!player)continue;
+      observed=true;
+      if(!unlocked)assert.equal(player.gesture,undefined);
+      if(unlocked && player.gesture?.kind==='reel')return;
+    }
+    assert.ok(observed && !unlocked,'Unexpected gesture visibility for Big catch');
+  }
+  await checkCatchGesture(a,false);
   const keeper=(who,action)=>who.act('lek_mill',action);
   const raise=(who,bank)=>who.act('mill_'+bank,'raise_net');
   await read(a.socket,'snapshot',p=>!p.work.some(w=>w.interaction_id==='raise_net'));
@@ -70,6 +84,8 @@ try {
   await a.walk(2,254);
   const paid=await keeper(a,'deliver_catch');
   assert.equal(paid.completions.mill_catch,1);
+  assert.ok(paid.journal.includes('Unlocked gesture: Big catch'));
+  await checkCatchGesture(a,true);
   assert.equal(paid.inventory.baht,7);
   assert.ok(!paid.inventory.river_prawn);
   assert.equal(paid.skill_xp.fishing,44);
@@ -84,12 +100,15 @@ try {
   assert.equal(back.state.inventory.baht,7);
   await back.walk(2,254);
   assert.equal((await keeper(back,'accept_catch')).quest_steps.mill_catch,0);
+  await checkCatchGesture(back,true);
+  console.log('Quest gesture lock, nearby playback and saved unlock during replay passed.');
   await back.walk(4,252);
   await read(back.socket,'snapshot',p=>!p.work.some(w=>w.object_id==='mill_north'));
   assert.equal((await raise(back,'north')).quest_steps.mill_catch,1);
   await back.walk(2,254);
   const repeat=await keeper(back,'deliver_catch');
   assert.equal(repeat.completions.mill_catch,2);
+  assert.equal(repeat.journal.filter(line=>line==='Unlocked gesture: Big catch').length,1);
   assert.equal(repeat.skill_xp.fishing,88);
   assert.equal(repeat.inventory.baht,14);
   await back.walk(-2,253);

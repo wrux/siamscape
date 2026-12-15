@@ -556,7 +556,24 @@ impl Stance {
         let end = gesture.kind.duration() - t;
         let weight = ease(t / 0.38) * ease(end / 0.38);
         let beat = (t * 8.).sin();
+        let sway = (t * 3.).sin();
+        let pull = ease((t - 0.85) / 0.72) * ease((end - 0.45) / 0.42);
         match gesture.kind {
+            Emote::Lotus => {
+                self.pelvis.y -= 0.04 * weight;
+                self.spine *= Quat::from_rotation_y(0.35 * sway * weight);
+                self.neck *= Quat::from_rotation_z(-0.2 * sway * weight);
+            }
+            Emote::Reel => {
+                self.pelvis.y -= 0.12 * weight * (1. - pull);
+                self.spine *= Quat::from_rotation_x((0.46 - 0.68 * pull) * weight);
+                self.neck *= Quat::from_rotation_x(-0.19 * weight);
+            }
+            Emote::Drum => {
+                self.spine *= Quat::from_rotation_y(0.16 * beat * weight);
+                self.neck *= Quat::from_rotation_x(0.12 * weight * (t * 16.).cos());
+                self.pelvis.y -= 0.024 * (1. - beat) * weight;
+            }
             Emote::Wai => {
                 // Bring palms together before bowing, then straighten before releasing.
                 let bow = ease((t - 0.34) / 0.58) * ease((end - 0.34) / 0.58);
@@ -571,7 +588,28 @@ impl Stance {
         }
         for (limb, side) in self.sides.iter_mut().zip([-1., 1.]) {
             // Specify both directions relative to the torso, then solve the elbow locally.
+            if matches!(gesture.kind, Emote::Lotus | Emote::Reel | Emote::Drum) {
+                limb.leg = Leg::solve(0., self.pelvis.y - 0.165);
+            }
             let (arm, forearm) = match gesture.kind {
+                Emote::Lotus => (
+                    Quat::from_rotation_z(side * (1.46 + side * 0.48 * sway))
+                        * Quat::from_rotation_x(-0.25),
+                    Quat::from_rotation_z(side * (2.46 + side * 0.45 * sway))
+                        * Quat::from_rotation_x(-0.55),
+                ),
+                Emote::Reel => (
+                    Quat::from_rotation_x(-1.1 - pull * 0.97)
+                        * Quat::from_rotation_z(side * (0.15 + pull * 0.64)),
+                    Quat::from_rotation_x(-1.45 - pull * 1.13)
+                        * Quat::from_rotation_z(-side * 0.28),
+                ),
+                Emote::Drum => (
+                    Quat::from_rotation_x(-0.48 + side * beat * 0.21)
+                        * Quat::from_rotation_z(side * 0.32),
+                    Quat::from_rotation_x(-1.65 + side * beat * 0.78)
+                        * Quat::from_rotation_z(-side * 0.22),
+                ),
                 Emote::Wai => (
                     Quat::from_rotation_arc(
                         Vec3::NEG_Y,
