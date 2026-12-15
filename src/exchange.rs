@@ -7,7 +7,7 @@ use crate::{
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
-fn take(state: &mut PlayerGameState, item: &str, count: u32) -> Result<()> {
+pub(crate) fn take(state: &mut PlayerGameState, item: &str, count: u32) -> Result<()> {
     let missing = if item == "baht" {
         "Not enough baht."
     } else {
@@ -21,7 +21,7 @@ fn take(state: &mut PlayerGameState, item: &str, count: u32) -> Result<()> {
     Ok(())
 }
 
-fn give(state: &mut PlayerGameState, item: String, count: u32) -> Result<()> {
+pub(crate) fn give(state: &mut PlayerGameState, item: String, count: u32) -> Result<()> {
     let amount = state.inventory.entry(item).or_default();
     *amount = amount.checked_add(count).ok_or("Your pack is full.")?;
     Ok(())

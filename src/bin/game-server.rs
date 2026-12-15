@@ -51,6 +51,8 @@ mod social;
 #[cfg(test)]
 #[path = "../ui/spellbook/list.rs"]
 mod spell_list;
+#[path = "../swaps.rs"]
+mod swaps;
 use social::{
     RecentSpeakers, accept_speech, broadcast_nearby, clean_text, forget_contacts, ignore_player,
     whisper, within_range,
@@ -71,6 +73,7 @@ use bevy_math::{Vec2, Vec3, Vec3Swizzles};
 
 #[derive(Default)]
 struct SharedState {
+    swaps: swaps::Book,
     pending_saves: HashMap<String, (PlayerGameState, accounts::Checkpoint)>,
     patrols: HashMap<String, navigation::Patrol>,
     work: Vec<protocol::Work>,
@@ -88,6 +91,7 @@ struct ServerPlayer {
     arrival: u64,
     follow_update: Option<ServerMessage>,
     last_follow: Option<Instant>,
+    last_trade: Option<Instant>,
     last_compare: Option<Instant>,
     name: String,
     account_id: String,
@@ -199,6 +203,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         arrival: 0,
                         follow_update: None,
                         last_follow: None,
+                        last_trade: None,
                         last_compare: None,
                         name: format!("Wayfarer{player_id}"),
                         account_id: String::new(),
@@ -247,6 +252,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let mut shared = state.lock().unwrap();
             next_tick = next_deadline(next_tick, Instant::now());
             step_world(&mut shared, &world);
+            swaps::expire(&mut shared);
             let SharedState {
                 players,
                 work,
@@ -511,6 +517,10 @@ fn read_client(
                         actor.state.facing = gesture.yaw.to_degrees().round() as i16 % 360;
                         actor.gesture = Some(gesture);
                     }
+                    continue;
+                }
+                if let ClientMessage::Swap { action } = message {
+                    swaps::handle(&mut shared, player_id, action, &game, &store);
                     continue;
                 }
                 if let ClientMessage::Compare { player_id: id } = message {
@@ -845,6 +855,7 @@ fn read_client(
                     }
                     ClientMessage::TogglePrayer => actions::toggle_prayer(work, player_id, &game),
                     ClientMessage::Join { .. }
+                    | ClientMessage::Swap { .. }
                     | ClientMessage::Compare { .. }
                     | ClientMessage::Follow { .. }
                     | ClientMessage::Emote { .. } => unreachable!(),
@@ -1148,6 +1159,7 @@ fn spawn_point(
 
 fn disconnect(shared: &mut SharedState, store: &Mutex<accounts::Store>, id: u64) {
     actions::cancel(&mut shared.work, id);
+    swaps::leave(shared, id);
     groups::leave(&mut shared.players, id);
     let Some(mut player) = shared.players.remove(&id) else {
         return;

@@ -10,6 +10,7 @@ mod portrait;
 mod prayer;
 pub(crate) mod quest_marks;
 pub(crate) mod spellbook;
+mod swap;
 mod tabs;
 mod xp_panel;
 pub(crate) use journal::Tracking;
@@ -28,6 +29,7 @@ pub struct UiPlugin;
 impl Plugin for UiPlugin {
     fn build(&self, app: &mut App) {
         portrait::install(app);
+        app.add_systems(Update, swap::update.after(crate::pointer::point));
         app.init_resource::<quest_marks::OpenQuest>().add_systems(
             PostUpdate,
             quest_marks::update.after(TransformSystems::Propagate),

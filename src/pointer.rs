@@ -46,6 +46,7 @@ pub enum Choice {
     Rally(Vec2),
     Follow(Option<u64>),
     Compare(u64),
+    Swap(crate::protocol::SwapAction),
     Message(u64, String),
     PrivateChat(PrivateMode),
     SearchLog(Channel),
@@ -455,6 +456,26 @@ fn player_actions(
     session: &GameSession,
 ) {
     if !session.state.private_chat_off {
+        use crate::protocol::SwapAction;
+        if let Some(v) = &network.swap {
+            if v.incoming && v.peer == id {
+                choices.push((
+                    format!("Accept trade - {name}"),
+                    Choice::Swap(SwapAction::Accept {
+                        revision: v.revision,
+                    }),
+                ));
+                choices.push((
+                    "Decline trade".into(),
+                    Choice::Swap(SwapAction::Decline { token: v.token }),
+                ));
+            }
+        } else {
+            choices.push((
+                format!("Trade with {name}"),
+                Choice::Swap(SwapAction::Invite { player_id: id }),
+            ));
+        }
         choices.push((format!("Message {name}"), Choice::Message(id, name.into())));
         if chat.can_invite(session.actor, id) {
             choices.push((
@@ -599,7 +620,8 @@ pub fn point(
     {
         selection.0 = None;
     }
-    menu.consumed = network.paused() || guide.open() || market.open() || talk.open();
+    menu.consumed =
+        network.trading() || network.paused() || guide.open() || market.open() || talk.open();
     if network.comparison.is_some() {
         if menu.consumed
             || left
@@ -948,6 +970,7 @@ pub fn point(
                     menu.consumed = true;
                     return;
                 }
+                Choice::Swap(action) => network.swap_action(action.clone()),
                 Choice::Group(action) => network.group(action.clone()),
                 Choice::Prices(id, buy) => {
                     search.compare(id, *buy, here.translation.xz());

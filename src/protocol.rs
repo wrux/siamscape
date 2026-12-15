@@ -60,8 +60,51 @@ pub enum GroupAction {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum SwapAction {
+    Invite {
+        player_id: u64,
+    },
+    Set {
+        revision: u64,
+        item: String,
+        quantity: u32,
+    },
+    Accept {
+        revision: u64,
+    },
+    Confirm {
+        revision: u64,
+    },
+    Decline {
+        token: u64,
+    },
+}
+
+pub type Basket = std::collections::BTreeMap<String, u32>;
+pub const SWAP_SLOTS: usize = 5;
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct SwapView {
+    pub token: u64,
+    pub revision: u64,
+    pub peer: u64,
+    pub name: String,
+    pub incoming: bool,
+    pub waiting: bool,
+    pub review: bool,
+    pub mine: Basket,
+    pub theirs: Basket,
+    pub ready: bool,
+    pub peer_ready: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ClientMessage {
+    Swap {
+        action: SwapAction,
+    },
     Shop {
         object_id: String,
         order: Option<ShopOrder>,
@@ -200,6 +243,10 @@ pub enum ClientMessage {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ServerMessage {
+    Swap {
+        view: Option<SwapView>,
+        notice: String,
+    },
     Shop {
         object_id: String,
         notice: String,

@@ -100,6 +100,7 @@ pub struct NetworkClient {
     pub reconnecting: bool,
     reset_controls: bool,
     pending_compare: Option<(u64, Instant)>,
+    pub swap: Option<crate::protocol::SwapView>,
     pub comparison: Option<Comparison>,
     pub following: Option<(u64, String)>,
     pub(crate) follow_motion: Option<crate::motion::Motion>,
@@ -304,6 +305,14 @@ impl NetworkClient {
     pub fn private_chat(&self, mode: crate::protocol::PrivateMode) {
         if let Some(outbound) = &self.outbound {
             let _ = outbound.send(ClientMessage::SetPrivateAudience { mode });
+        }
+    }
+    pub fn trading(&self) -> bool {
+        self.swap.as_ref().is_some_and(|v| !v.incoming)
+    }
+    pub fn swap_action(&self, action: crate::protocol::SwapAction) {
+        if let Some(tx) = &self.outbound {
+            let _ = tx.send(ClientMessage::Swap { action });
         }
     }
     pub fn group(&self, action: crate::protocol::GroupAction) {
@@ -656,6 +665,20 @@ fn apply_server_messages(
                     }
                 }
             }
+            NetworkEvent::Message(ServerMessage::Swap { view, notice }) => {
+                if !notice.is_empty() {
+                    chat.sale_notice(notice);
+                }
+                let active = client.trading();
+                client.swap = view;
+                if client.trading() && !active {
+                    client.reset_controls = true;
+                    client.comparison = None;
+                    client.pending_compare = None;
+                    market.close();
+                    talk.close();
+                }
+            }
             NetworkEvent::Message(ServerMessage::Market { offers, notice }) => {
                 market.receive(offers, notice)
             }
@@ -698,6 +721,7 @@ fn apply_server_messages(
                 client.last_mark = None;
                 client.following = None;
                 client.follow_motion = None;
+                client.swap = None;
                 client.comparison = None;
                 client.pending_compare = None;
                 market.close();
@@ -727,6 +751,7 @@ fn apply_server_messages(
             }
             NetworkEvent::Message(ServerMessage::Welcome { player_id, state }) => {
                 client.reset_controls = true;
+                client.swap = None;
                 client.comparison = None;
                 client.pending_compare = None;
                 client.position = None;

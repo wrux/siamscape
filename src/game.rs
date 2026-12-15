@@ -73,7 +73,7 @@ fn checkpoint_action(
 }
 
 fn gameplay_active(client: Res<NetworkClient>) -> bool {
-    !client.paused()
+    !client.paused() && !client.trading()
 }
 
 #[derive(Component)]
