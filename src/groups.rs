@@ -27,6 +27,7 @@ struct Invitation {
 
 #[derive(Default)]
 pub(crate) struct Group {
+    joined: u64,
     revision: u64,
     members: Vec<u64>,
     invitation: Option<Invitation>,
@@ -63,6 +64,9 @@ fn roster(players: &mut Players, members: Vec<u64>, text: String) {
     for &id in &members {
         let g = &mut players.get_mut(&id).unwrap().group;
         g.invitation = None;
+        if g.members.is_empty() {
+            g.joined = token();
+        }
         g.revision = revision;
         g.members = if members.len() > 1 {
             members.clone()
@@ -145,6 +149,16 @@ pub(crate) fn handle(
             actor.group.last_invite = Some(Instant::now());
             let revision = actor.group.revision;
             let name = actor.name.clone();
+            if players.values().any(|p| {
+                p.group.invitation.as_ref().is_some_and(|i| {
+                    i.leader == id
+                        && i.revision == revision
+                        && i.sent.elapsed() < Duration::from_secs(30)
+                })
+            }) {
+                update(players, id, "Another group invitation is pending.".into());
+                return;
+            }
             if !eligible(players, id, guest) || players[&guest].group.invitation.is_some() {
                 update(
                     players,
@@ -203,6 +217,49 @@ pub(crate) fn handle(
         GroupAction::Leave { revision } => {
             if revision == actor.group.revision {
                 leave(players, id);
+            }
+        }
+        GroupAction::Transfer {
+            revision,
+            player_id,
+        }
+        | GroupAction::Remove {
+            revision,
+            player_id,
+        } => {
+            let group = &actor.group;
+            if group.revision != revision
+                || group.members.first() != Some(&id)
+                || player_id == id
+                || !group.includes(player_id)
+            {
+                update(
+                    players,
+                    id,
+                    "Group unchanged. Check the roster and your role.".into(),
+                );
+                return;
+            }
+            let mut members = group.members.clone();
+            members.retain(|&m| m != player_id);
+            let name = &players[&player_id].name;
+            if matches!(action, GroupAction::Transfer { .. }) {
+                // Preserve automatic succession by seniority across repeated handoffs.
+                members.sort_by_key(|m| players[m].group.joined);
+                members.insert(0, player_id);
+                roster(players, members, format!("{name} now leads the group."));
+            } else {
+                let text = if members.len() == 1 {
+                    format!("{name} removed. Group closed.")
+                } else {
+                    format!("{name} was removed from the group.")
+                };
+                roster(
+                    players,
+                    vec![player_id],
+                    "You were removed from the group.".into(),
+                );
+                roster(players, members, text);
             }
         }
         GroupAction::SharePlace {

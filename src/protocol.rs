@@ -56,6 +56,8 @@ pub enum GroupAction {
     Invite { player_id: u64 },
     Respond { token: u64, accept: bool },
     Leave { revision: u64 },
+    Transfer { revision: u64, player_id: u64 },
+    Remove { revision: u64, player_id: u64 },
     SharePlace { revision: u64, object_id: String },
     Send { revision: u64, text: String },
 }

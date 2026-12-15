@@ -162,6 +162,8 @@ try{
     return token;
   };
   const token=await offer(guest);
+  await delay(2080);
+  assert.match((await request(host,invite(third),'group_state')).text,/pending/);
   witness.send(respond(token));
   guest.send(respond(token+1));
   const pair=Promise.all([state(host),state(guest)]);
@@ -263,6 +265,51 @@ try{
   await delay(2080);
   assert.match((await request(lead,invite(witness),'group_state')).text,/unavailable/);
   console.log('Group decline, five-member capacity, explicit leave and privacy checks passed.');
+
+  // Only the current leader can manage another member in the displayed roster.
+  const manage=(kind,roster,target)=>group({kind,revision:roster.revision,player_id:target.id});
+  const reject=async (actor,kind,roster,target)=>{
+    const notice=await request(actor,manage(kind,roster,target),'group_state');
+    assert.match(notice.text,/unchanged/);
+    return notice;
+  };
+  const peers=[lead,third,owner];
+  for(const kind of ['transfer','remove']){
+    await reject(third,kind,remainingGroup,owner);
+    await reject(lead,kind,remainingGroup,lead);
+    await reject(lead,kind,remainingGroup,outside);
+    await reject(lead,kind,full,third);
+  }
+  const handoff=async (from,to,current,order)=>{
+    const notices=Promise.all(peers.map(state));
+    from.send(manage('transfer',current,to));
+    const updates=await notices;
+    for(const packet of updates){
+      assert.deepEqual(packet,updates[0]);
+      assert.notEqual(packet.revision,current.revision);
+      assert.deepEqual(packet.members.map(([id])=>id),order.map(p=>p.id));
+    }
+    return updates[0];
+  };
+  const transferred=await handoff(lead,third,remainingGroup,[third,lead,owner]);
+  await reject(lead,'remove',transferred,owner);
+  const last=await handoff(third,owner,transferred,[owner,lead,third]);
+  const removal=Promise.all(peers.map(state));
+  owner.send(manage('remove',last,third));
+  const [survivors,removedMember,leader]=await removal;
+  assert.deepEqual(survivors,leader);
+  assert.deepEqual(leader.members.map(([id])=>id),[owner.id,lead.id]);
+  assert.deepEqual(removedMember.members,[]);
+  assert.match(removedMember.text,/removed/);
+  assert.match((await request(third,send(last.revision,'past member'),'group_state')).text,/not sent/);
+  const privateLine=Promise.all([lead,owner].map(p=>p.wait('group_chat')));
+  owner.send(send(leader.revision,'two remaining'));
+  await privateLine;
+  const closing=Promise.all([state(lead),state(owner)]);
+  owner.send(manage('remove',leader,lead));
+  for(const packet of await closing)assert.deepEqual(packet.members,[]);
+  assert.ok(!third.events.some(e=>e.text==='two remaining'));
+  console.log('Leader handoffs, stale controls, removal, audience isolation and group closure passed.');
 
   const mai=await join('Mai'), lek=await join('Lek'), namesake=await join('', 'bangkok',undefined,lek.name);
   const add=peer=>({type:'add_friend',player_id:peer.id});

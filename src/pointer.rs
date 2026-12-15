@@ -47,6 +47,8 @@ pub enum Choice {
     ClearLog(Channel),
     OverheadOnly(bool),
     Group(GroupAction),
+    ManageGroup(u64),
+    ConfirmGroup(String, GroupAction),
     ShowPlace(u64, usize),
     Friends { manage: bool },
     Friend(u8),
@@ -775,6 +777,78 @@ pub fn point(
                 }
                 Choice::Ignore(id) => network.ignore(*id),
                 Choice::Unignore(slot) => network.unignore(*slot),
+                Choice::ManageGroup(revision) => {
+                    if *revision == chat.revision
+                        && chat.members.first().is_some_and(|m| m.0 == session.actor)
+                    {
+                        let Ok(window) = windows.single() else { return };
+                        let Some(pointer) = window.cursor_position() else {
+                            return;
+                        };
+                        let pages = chat
+                            .members
+                            .iter()
+                            .skip(1)
+                            .map(|(id, name)| TargetPage {
+                                title: name.clone(),
+                                choices: vec![
+                                    (
+                                        "Make group leader".into(),
+                                        Choice::ConfirmGroup(
+                                            name.clone(),
+                                            GroupAction::Transfer {
+                                                revision: *revision,
+                                                player_id: *id,
+                                            },
+                                        ),
+                                    ),
+                                    (
+                                        "Remove from group".into(),
+                                        Choice::ConfirmGroup(
+                                            name.clone(),
+                                            GroupAction::Remove {
+                                                revision: *revision,
+                                                player_id: *id,
+                                            },
+                                        ),
+                                    ),
+                                    ("Cancel".into(), Choice::Cancel),
+                                ],
+                            })
+                            .collect();
+                        menu.open_targets(
+                            &mut commands,
+                            window.size() / scale.0,
+                            pointer / scale.0,
+                            pages,
+                        );
+                        menu.consumed = true;
+                        return;
+                    }
+                }
+                Choice::ConfirmGroup(name, action) => {
+                    let Ok(window) = windows.single() else { return };
+                    let Some(pointer) = window.cursor_position() else {
+                        return;
+                    };
+                    let label = match action {
+                        GroupAction::Transfer { .. } => "Confirm leadership transfer",
+                        _ if chat.members.len() == 2 => "Remove and close group",
+                        _ => "Confirm removal",
+                    };
+                    menu.open(
+                        &mut commands,
+                        window.size() / scale.0,
+                        pointer / scale.0,
+                        name,
+                        vec![
+                            ("Cancel".into(), Choice::Cancel),
+                            (label.into(), Choice::Group(action.clone())),
+                        ],
+                    );
+                    menu.consumed = true;
+                    return;
+                }
                 Choice::Group(action) => network.group(action.clone()),
                 Choice::ShowPlace(revision, index) => {
                     if *revision == chat.revision
@@ -1070,6 +1144,9 @@ pub fn point(
                             Choice::Message(*id, name.clone()),
                         ));
                     }
+                }
+                if chat.members[0].0 == session.actor {
+                    options.push(("Manage members".into(), Choice::ManageGroup(chat.revision)));
                 }
                 options.push((
                     "Leave group".into(),

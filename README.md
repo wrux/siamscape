@@ -405,6 +405,8 @@ Right-click **Group** and select **Map** beside the shared name. The chart opens
 
 Right-click **Group** to view members, select a teammate for a private message or **Leave group**. Disconnecting, turning private chat off or ignoring a teammate takes you out of the group. Leadership passes to the longest-serving remaining member. The group closes when fewer than two members remain. Group membership and history are temporary.
 
+Leaders can right-click **Group** and choose **Manage members**. Use **Next** and **Prev** to select a teammate. Choose **Make group leader** to hand over control and stay in the group, or **Remove from group** to end that player's membership. Check the name before confirming. Both actions cancel pending invitations, clear the shared place and cancel unfinished group drafts. Reopen the menu if the roster changes.
+
 ## Headless server
 
 Use `cargo build --locked --no-default-features --bins` to build the server and validator with Bevy math for navigation. This skips the rendering, windowing and audio dependencies. Run `cargo test --locked --no-default-features --bins` for the headless suite. The browser launcher uses the same headless build before compiling the Bevy client for WebAssembly. Plain `cargo run` still launches the native client.
