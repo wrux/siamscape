@@ -120,6 +120,7 @@ In **Silk and Basil**, accept Bua’s request, prepare one jar of balm at the he
 - **Left click** a person or object to approach and use its default action.
 - **Right click** to see available actions. Left click a choice to select it. **Examine** prints a description in the journal. **Walk here** uses the ground under the pointer. Press **Escape** or click outside to dismiss the menu.
 - **Left / Right** rotate the camera. **Up / Down** raise and lower the viewing angle.
+- **L** cycles through night, daylight and the shared clock. This preview changes only your view. The server starts at 16:45 and a full day lasts 32 real minutes. Solo play uses the time since launch.
 - **WASD**: optional direct movement
 - Drag with the middle mouse button to orbit and tilt. Scroll to zoom.
 - **E** near an interactable: use its configured action
@@ -143,6 +144,8 @@ Run `python3 tools/skills.py` and `python3 tools/pointers.py` to regenerate the 
 - `assets/definitions/world.ron`: placed objects, prefab IDs, and interaction IDs
 
 To add a market stall, NPC, landmark, skill, item, quest, or interaction, edit the definition files and restart the game. World objects can select a prefab, interaction, and collision radius. Interactions compose generic actions such as `ShowMessage`, `GiveItem`, `GrantExperience`, `StartQuest`, `AdvanceQuest`, and `SetFlag`. Their IDs are checked against the catalogs.
+
+For a lantern, add `lamps: [(kind: Paper, position: (0., 2.4, 1.), size: 0.76, lumens: 55000.)]` to the prefab. Positions are relative to the model origin. Use `Window` for a pane facing local +Z, `Flame` for a warm glow or `Spirit` for a blue glow. Omitting `lumens` keeps the glow without adding a point light. The optional `reflection: true` adds a stylized ripple on the canal. Lamps follow the full model when roofs cut away.
 
 For a tall prefab, define `sight_boxes` in local coordinates. Each box uses `(bottom_center_x, bottom_y, bottom_center_z, width, height, depth)`. When a box blocks the view of the player, the client shows the optional `cutaway_model` or hides the scenery until the camera clears it. An optional `cutaway_pick_box` uses the same coordinates for clicking the exposed counter. Collision and server state stay unchanged. Rebuild the model pairs with `python3 tools/ward.py` and `python3 tools/market.py`.
 

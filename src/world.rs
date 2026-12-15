@@ -82,6 +82,7 @@ pub fn setup_world(
         Vec3::new(43.0, -0.18, 0.0),
     );
 
+    let art = crate::lighting::LampArt::new(&mut meshes, &mut materials);
     for object in &content.world.objects {
         let Some(prefab) = content.prefabs.get(&object.prefab) else {
             warn!(
@@ -98,6 +99,7 @@ pub fn setup_world(
                 Name::new(format!("{} [{}]", object.name, object.id)),
             ))
             .id();
+        let mut lamp_parent = root;
         if !prefab.sight_boxes.is_empty() {
             let variants = prefab
                 .model
@@ -118,6 +120,9 @@ pub fn setup_world(
                         child
                     })
                 });
+            if let Some([full, _]) = variants {
+                lamp_parent = full;
+            }
             commands.entity(root).insert((
                 Visibility::Inherited,
                 SightObstacle {
@@ -156,6 +161,7 @@ pub fn setup_world(
                 prefab,
             );
         }
+        art.spawn(&mut commands, lamp_parent, &transform, &prefab.lamps);
         match crate::navigation::Patrol::new(&content.world, object) {
             Ok(Some(path)) => {
                 commands.entity(root).insert(path);
@@ -182,6 +188,7 @@ pub fn setup_world(
         }
     }
 
+    commands.insert_resource(art);
     // Broad daylight with soft fill keeps the palette close to the supplied concept art.
     commands.spawn((
         DirectionalLight {

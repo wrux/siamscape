@@ -295,8 +295,34 @@ pub struct CharacterRig {
     pub shin: String,
 }
 
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+pub enum LampKind {
+    Paper,
+    Window,
+    Flame,
+    Spirit,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct LampDefinition {
+    pub kind: LampKind,
+    pub position: [f32; 3],
+    #[serde(default = "default_size")]
+    pub size: f32,
+    #[serde(default)]
+    pub lumens: f32,
+    #[serde(default)]
+    pub reflection: bool,
+}
+
+fn default_size() -> f32 {
+    1.
+}
+
 #[derive(Clone, Debug, Deserialize)]
 pub struct PrefabDefinition {
+    #[serde(default)]
+    pub lamps: Vec<LampDefinition>,
     #[serde(default)]
     pub floating: bool,
     // Local bottom centre (x,y,z) and size (width,height,depth) of each box.

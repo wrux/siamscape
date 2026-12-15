@@ -73,6 +73,7 @@ pub struct NetworkClient {
     last_destination: Option<Vec3>,
     last_input: [f32; 2],
     last_input_sent: Option<Instant>,
+    pub tick: Option<u64>,
     pub connected: bool,
     pub position: Option<Vec3>,
     pub npcs: HashMap<String, [f32; 2]>,
@@ -347,6 +348,7 @@ fn apply_server_messages(
                     session.work.clear();
                     session.actor = 0;
                 }
+                client.tick = None;
                 client.connected = false;
                 client.position = None;
                 client.npcs.clear();
@@ -388,8 +390,9 @@ fn apply_server_messages(
                 players,
                 work,
                 npcs,
-                ..
+                tick,
             }) => {
+                client.tick = Some(tick);
                 client.npcs = npcs;
                 session.work = work;
                 sync_players(

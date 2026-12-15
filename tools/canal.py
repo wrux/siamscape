@@ -1,7 +1,7 @@
 """Vertex-painted canal scenery. All dimensions are in world units."""
 from math import pi,cos,sin,hypot
 from random import Random
-from geometry import box,lathe,face,painted_face,save,wood,dark,rim,gold
+from geometry import lamp,box,lathe,face,painted_face,save,wood,dark,rim,gold
 
 rng=Random(36)
 boards=['8e603e','a77248','97673d','9c704c','835637']
@@ -56,6 +56,11 @@ def boat(name,shirt,produce):
     for z in [-2.8,-.85,1.74]:
         box(rim,0,.54,z,1.74,.115,.43)
     for i,colors in enumerate(produce): basket(0,.2,-2.03+i*1.23,colors)
+    # Bamboo crook and suspended lamp over the water.
+    rod(wood,(-.86,.48,-1.28),(-.96,2.51,-1.28),.044)
+    rod(rim,(-.84,2.44,-1.28),(-1.59,2.48,-1.28),.039)
+    rod(dark,(-1.48,2.48,-1.28),(-1.48,2.16,-1.28),.017)
+    lamp(-1.48,1.87,-1.28,.79)
     # Seated oarsman with a broad woven hat.
     skin='ac6540'
     lathe(shirt,0,.56,1.7,[(0,.27),(.66,.34),(.83,.19)],8)
@@ -101,6 +106,10 @@ def bank():
     for i in range(14):
         z=i*3.12-20.2
         lathe(dark,1.46,-.25,z,[(0,.119),(1.13,.12)],8)
+        if i%3==1:
+            lathe(dark,1.46,.84,z,[(0,.079),(.33,.079),(.39,.19),(.44,.19)])
+            lamp(1.46,1.53,z,.67)
+            lathe(gold,1.46,1.8,z,[(0,.225),(.057,.23),(.18,.058),(.24,.01)])
         for h in [.58,.67,.76]:
             lathe('be945d',1.46,h,z,[(0,.135),(.065,.135)],8)
     save('quay')

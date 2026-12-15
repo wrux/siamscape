@@ -4,6 +4,7 @@ mod chat;
 mod content;
 mod cursor;
 mod game;
+mod lighting;
 mod navigation;
 mod network;
 mod pointer;
@@ -51,6 +52,7 @@ fn main() {
         .add_plugins(character::install)
         .add_plugins(cursor::install)
         .add_plugins(chat::install)
+        .add_plugins(lighting::install)
         .add_plugins(sparring::install)
         .init_resource::<ContentDatabase>()
         .add_plugins((WorldPlugin, GamePlugin, NetworkPlugin, UiPlugin))

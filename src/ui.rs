@@ -536,6 +536,7 @@ fn level_from_xp(xp: u64) -> u8 {
     level_progress(xp).0
 }
 fn refresh_hud(
+    sky: Res<crate::lighting::Daylight>,
     selection: Res<pack::Selection>,
     talk: Res<dialogue::Conversation>,
     content: Res<ContentDatabase>,
@@ -621,9 +622,9 @@ fn refresh_hud(
                 .unwrap_or_else(|| content.world.name.clone()),
             Field::Connection => {
                 if network.connected {
-                    "World online".into()
+                    format!("Online   {}  [L]", sky.label())
                 } else {
-                    "Solo  /  Reconnecting".into()
+                    format!("Solo • retrying  {}", sky.label())
                 }
             }
             Field::Details => {

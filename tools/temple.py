@@ -1,7 +1,7 @@
 """Generate the Wat Saphan compound, plaza and handcart."""
 from math import sin,cos,pi
 from random import Random
-from geometry import box,face,lathe,save,save_with_cutaway,gold,dark,wood,rim
+from geometry import lamp,box,face,lathe,save,save_with_cutaway,gold,dark,wood,rim
 
 rng=Random(40)
 ivory='f3dfb8'
@@ -76,6 +76,8 @@ for s in [-1,1]:
             box(red,x*s,y,3.86,.57,.47,.57)
             for dy in [-.24,.24]:
                 box(gold,x*s,y+dy,3.86,.62,.09,.62)
+    lathe(brass,s*2.43,3.6,4.3,[(0,.025),(1.43,.025)])
+    lamp(s*2.43,3.29,4.3,.93)
     for z in [4.35,5.04,5.7]:
         spire(s*1.85,.12, z, .47 if z==4.35 else .35)
 for z,c,w,h in [(2.8,brass,2.78,3.81),(2.9,red,2.52,3.57),(3.,gold,2.3,3.4),(3.1,shadow,2.05,3.26)]:

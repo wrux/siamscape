@@ -123,3 +123,15 @@ def save(name):
     blob+=bytes(-len(blob)%4)
     (OUT/(name+'.glb')).write_bytes(struct.pack('<4sIII4s',b'glTF',2,28+len(header)+len(blob),len(header),b'JSON')+header+struct.pack('<I4s',len(blob),b'BIN\0')+blob)
     verts.clear()
+
+
+def lamp(x,y,z,scale):
+    """Lacquered paper shade, tied ribs, brass collars and tassel."""
+    def piece(color,profile):
+        lathe(color,x,y,z,[(h*scale,r*scale) for h,r in profile],14)
+    piece('cc4626',[(-.39,.16),(-.27,.29),(-.1,.35),(.1,.35),(.27,.29),(.39,.16)])
+    for s in [-1,1]:
+        piece(gold,[(s*.39-.044,.204),(s*.39+.044,.204)])
+        piece('832b20',[(s*.221-.013,.321),(s*.221+.013,.321)])
+    piece('ffe198',[(-.041,.355),(.041,.355)])
+    piece('b3341d',[(-.648,.06),(-.46,.021),(-.405,.05)])

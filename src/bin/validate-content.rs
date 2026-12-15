@@ -89,6 +89,14 @@ fn main() -> ExitCode {
         }
     }
     for prefab in &prefabs {
+        for lamp in &prefab.lamps {
+            if !lamp.position.iter().all(|n| n.is_finite())
+                || !(0.01..=4.).contains(&lamp.size)
+                || !(0.0..=500_000.).contains(&lamp.lumens)
+            {
+                return fail(format!("Invalid lamp for {}", prefab.id));
+            }
+        }
         let parts = prefab.character.iter().flat_map(|rig| {
             [&rig.body, &rig.thigh, &rig.shin, &rig.arm]
                 .into_iter()
