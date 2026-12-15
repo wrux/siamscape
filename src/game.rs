@@ -441,7 +441,7 @@ fn advance_solo(
     }
     for job in work.iter_mut() {
         if let Some(bout) = &mut job.bout {
-            bout.sync_motion(state, &content.game);
+            bout.sync_gear(state, &content.game);
         }
     }
     crate::actions::advance_with_hits(
@@ -632,6 +632,7 @@ pub fn interact(
             crate::actions::apply_interaction(&mut session.state, &content.game, definition);
         }
         crate::actions::Start::Unavailable(reason) => session.state.journal.push(reason),
+        crate::actions::Start::OpeningSpecial => state.opening_special = false,
         crate::actions::Start::Waiting => {}
     }
 }
@@ -661,7 +662,12 @@ mod tests {
             let Some(range) = range else { continue };
             let goal = Vec3::from_array(object.position).xz();
             let mut route = Route::default();
-            let end = route.advance(&world, Vec2::new(0., 12.), Vec2::ZERO, Some(goal), 100.);
+            let start = Vec2::new(0., 12.);
+            route.plan(&world, start, goal);
+            // Allow for detours and distant cities, plus a second for rounding.
+            let seconds = route.remaining_distance(start) / crate::navigation::SPEED + 1.;
+            let end = route.advance(&world, start, Vec2::ZERO, Some(goal), seconds);
+            assert!(route.finished(), "Incomplete route to {}", object.id);
             if goal.distance(end) > range {
                 missed.push((&object.id, goal.distance(end), range));
             }

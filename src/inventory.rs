@@ -169,6 +169,9 @@ impl PlayerGameState {
         if worn {
             self.worn.push(id.to_string());
         }
+        if self.opening_special && self.special_bonus(game) == 0 {
+            self.opening_special = false;
+        }
         true
     }
 
@@ -188,6 +191,9 @@ impl PlayerGameState {
             self.inventory.get(id).is_some_and(|n| *n > 0)
                 && game.equipment(id).is_some_and(|e| slots.insert(e.slot))
         });
+        if self.opening_special && self.special_bonus(game) == 0 {
+            self.opening_special = false;
+        }
         let mut missing: HashSet<&str> = game
             .items
             .iter()

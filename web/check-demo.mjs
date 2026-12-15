@@ -162,19 +162,43 @@ try {
   assert.equal(fighter.state.quick_prayer,'tiger');
   console.log('Locked and unknown prayers rejected, saved quick prayer restored.');
   assert.deepEqual(fighter.state.worn,['boxing_wraps']);
-  const balanced=await enter('','gym');
-  await wear(balanced,'boxing_wraps');
+  const armOpener=enabled=>({kind:'opening_special',enabled});
+  const freshFighter=await enter('','gym');
+  freshFighter.socket.send(JSON.stringify({type:'combat',input:armOpener(true)}));
+  assert.equal((await wear(freshFighter,'boxing_wraps')).state.opening_special,undefined);
+  assert.equal((await combat(freshFighter,armOpener(true))).opening_special,true);
+  assert.equal((await combat(freshFighter,armOpener(false))).opening_special,undefined);
+  await combat(freshFighter,armOpener(true));
+  await closeActor(freshFighter);
+  const balanced=await enter(freshFighter.browser,'gym');
+  assert.equal(balanced.state.opening_special,true);
   const chosen=await choose(balanced,'wraps','balanced');
   assert.equal(chosen.combat_styles.wraps,'balanced');
   const seenMotions=new Set();
+  let sawOpener=false;
   function watchStyle(raw) {
     const packet=JSON.parse(raw);
     if(packet.type!=='snapshot')return;
     const job=packet.work.find(w=>w.owner===balanced.player_id);
-    if(job?.bout)seenMotions.add(job.bout.motion);
+    if(job?.bout){
+      seenMotions.add(job.bout.motion);
+      if(job.bout.charged && job.bout.special===4)sawOpener=true;
+    }
   }
   fighter.socket.on('message',watchStyle);
-  const shared=(await balanced.request({type:'interact',object_id:'somchai',interaction_id:'spar_green'},'player_state')).state;
+  const consumed=await balanced.request({type:'interact',object_id:'somchai',interaction_id:'spar_green'},'player_state');
+  assert.equal(consumed.state.opening_special,undefined);
+  assert.deepEqual(consumed.state.skill_xp,balanced.state.skill_xp);
+  const shared=await new Promise(resolve=>{
+    function observe(raw) {
+      const packet=JSON.parse(raw);
+      if(packet.type!=='player_state')return;
+      balanced.socket.off('message',observe);
+      resolve(packet.state);
+    }
+    balanced.socket.on('message',observe);
+  });
+  assert.ok(sawOpener,'A second player should see the charged opener');
   fighter.socket.off('message',watchStyle);
   assert.deepEqual([...seenMotions],['mixed']);
   const expected={...balanced.state.skill_xp};
@@ -186,8 +210,9 @@ try {
   const restored=await enter(balanced.browser);
   assert.deepEqual(restored.state.skill_xp,expected);
   assert.equal(restored.state.combat_styles.wraps,'balanced');
+  assert.equal(restored.state.opening_special,undefined);
   await closeActor(restored);
-  console.log('Shared style, exact XP allocation and restored combat selection passed.');
+  console.log('Shared style, queued opener, exact XP allocation and restored combat selection passed.');
   const caster=await enter();
   const visibleCast=async active=>{
     for(let i=0;i<35;i++){

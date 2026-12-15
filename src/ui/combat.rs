@@ -295,7 +295,7 @@ pub(super) fn update(
     let bout = pack::active_bout(&session);
     let spell = state.autocast(&db.game);
     let special = bout.map_or(kit.special, |b| b.special);
-    let charged = bout.is_some_and(|b| b.charged);
+    let charged = bout.map_or(state.opening_special, |b| b.charged);
     let queued = bout.is_some_and(|b| b.queued);
     let full = kit.styles.len() == 4;
     let show_spell = !db.game.combat_spells.is_empty() && (spell.is_some() || bout.is_none());
@@ -464,13 +464,25 @@ pub(super) fn update(
                 "Queue your next turn".into()
             }
             Control::Special => {
-                if click && bout.is_some() && special > 0 {
-                    input = Some(CombatInput::Special);
+                feedback.interactive = special > 0;
+                if click && special > 0 {
+                    input = Some(if bout.is_some() {
+                        CombatInput::Special
+                    } else {
+                        CombatInput::OpeningSpecial { enabled: !charged }
+                    });
                 }
-                format!(
-                    "+{} damage on your next turn  /  Once per bout",
-                    kit.special
-                )
+                if special == 0 {
+                    "Special spent this bout".into()
+                } else {
+                    let when = if bout.is_some() {
+                        "next turn"
+                    } else {
+                        "next bout's opening turn"
+                    };
+                    let verb = if charged { "Cancel" } else { "Queue" };
+                    format!("{verb} +{special} damage\nOn your {when}")
+                }
             }
             Control::Gear(slot) => {
                 use crate::pointer::Choice;
@@ -721,7 +733,7 @@ pub(super) fn update(
                 Control::Special => format!(
                     "Special attack    {}",
                     if charged {
-                        "Ready!"
+                        "Queued"
                     } else if special > 0 {
                         "100%"
                     } else {

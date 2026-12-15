@@ -405,6 +405,13 @@ fn execute(
 use crate::protocol::{Bout, Work};
 
 impl PlayerGameState {
+    pub fn special_bonus(&self, game: &GameDefinitions) -> u16 {
+        if self.autocast(game).is_some() {
+            return 0;
+        }
+        self.combat(game).map_or(0, |(kit, _)| kit.special)
+    }
+
     pub fn magic_level(&self) -> u8 {
         level_progress(self.skill_xp.get("sak_yant").copied().unwrap_or_default()).0
     }
@@ -499,6 +506,9 @@ pub fn combat_input(
             {
                 return false;
             }
+            if spell.is_some() {
+                state.opening_special = false;
+            }
             state.autocast = spell;
             true
         }
@@ -537,7 +547,7 @@ pub fn combat_input(
             state.autocast = None;
             state.combat_styles.insert(category, style);
             if let Some(b) = bout {
-                b.sync_motion(state, game);
+                b.sync_gear(state, game);
             }
             true
         }
@@ -559,11 +569,23 @@ pub fn combat_input(
             }
             false
         }
-        Special => {
-            if let Some(b) = bout
-                && b.special > 0
+        OpeningSpecial { enabled } => {
+            // A delayed click from a finished bout must never arm the next one.
+            if bout.is_some()
+                || enabled == state.opening_special
+                || (enabled && state.special_bonus(game) == 0)
             {
-                b.charged = !b.charged;
+                return false;
+            }
+            state.opening_special = enabled;
+            true
+        }
+        Special => {
+            if let Some(b) = bout {
+                b.sync_gear(state, game);
+                if b.special > 0 {
+                    b.charged = !b.charged;
+                }
             }
             false
         }
@@ -600,11 +622,18 @@ pub fn bout_stats(state: &PlayerGameState, game: &GameDefinitions) -> (u16, u16)
 }
 
 impl Bout {
-    pub fn sync_motion(&mut self, state: &PlayerGameState, game: &GameDefinitions) {
-        self.motion = state
-            .combat(game)
-            .map(|(_, s)| s.motion)
-            .unwrap_or_default();
+    pub fn sync_gear(&mut self, state: &PlayerGameState, game: &GameDefinitions) {
+        let current = state.combat(game);
+        self.motion = current.map(|(_, s)| s.motion).unwrap_or_default();
+        let bonus = if self.spell.is_some() || self.special_spent {
+            0
+        } else {
+            current.map_or(0, |(kit, _)| kit.special)
+        };
+        if self.special != bonus {
+            self.charged = false;
+            self.special = bonus;
+        }
     }
 
     pub fn will_strike(&self) -> bool {
@@ -623,11 +652,8 @@ impl Bout {
             spell: spell.map(|s| s.id.clone()),
             manual: state.manual_combat,
             queued: false,
-            special: if spell.is_some() {
-                0
-            } else {
-                state.combat(game).map_or(0, |(kit, _)| kit.special)
-            },
+            special: state.special_bonus(game),
+            special_spent: false,
             charged: false,
             health: maximum,
             maximum,
@@ -681,6 +707,7 @@ impl Bout {
             // Starting a bout is itself a request for the first strike.
             let strike = self.will_strike();
             let bonus = if self.charged {
+                self.special_spent = true;
                 std::mem::take(&mut self.special)
             } else {
                 0
@@ -843,6 +870,8 @@ pub fn finish(
 
 pub enum Start {
     Immediate,
+    // The new bout took the queued opener. Clear it on the saved character.
+    OpeningSpecial,
     Waiting,
     Unavailable(String),
 }
@@ -1001,6 +1030,16 @@ pub fn begin_action(
     }
     // An explicit click takes priority over a queued round during the open window.
     work.retain(|j| !(j.yielding() && j.object_id == object && occupies(game, j, def, player)));
+    let mut bout = def.bout.as_ref().map(|b| Bout::new(state, game, b.health));
+    let result = if let Some(b) = &mut bout
+        && state.opening_special
+        && b.special > 0
+    {
+        b.charged = true;
+        Start::OpeningSpecial
+    } else {
+        Start::Waiting
+    };
     work.push(Work {
         gathering: (total > 1).then_some(crate::protocol::Gathering {
             total,
@@ -1008,13 +1047,13 @@ pub fn begin_action(
             completed: 0,
             yielding: false,
         }),
-        bout: def.bout.as_ref().map(|b| Bout::new(state, game, b.health)),
+        bout,
         object_id: object.to_owned(),
         interaction_id: def.id.clone(),
         owner: Some(player),
         remaining: def.bout.as_ref().map_or(def.duration_ms, |b| b.turn_ms) as f32 / 1000.,
     });
-    Start::Waiting
+    result
 }
 
 const HANDOFF_SECONDS: f32 = 1.0;
@@ -2384,6 +2423,80 @@ mod combat_tests {
             ] {
                 assert_eq!(state.skill_xp[id], total, "power {power} skill {id}");
             }
+        }
+    }
+
+    #[test]
+    fn queued_opener_waits_for_a_valid_bout_and_cannot_be_recharged_by_swapping() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let def = game
+            .interactions
+            .iter()
+            .find(|d| d.id == "spar_master")
+            .unwrap();
+        let mut state = PlayerGameState::default();
+        let mut jobs = Vec::new();
+        let arm = OpeningSpecial { enabled: true };
+        assert!(!combat_input(&game, &mut state, &mut jobs, 1, arm.clone()));
+        state.inventory.insert("boxing_wraps".into(), 1);
+        assert!(state.set_worn(&game, "boxing_wraps", true));
+        assert!(combat_input(&game, &mut state, &mut jobs, 1, arm.clone()));
+        assert!(matches!(
+            begin(&game, &mut jobs, 1, "kru_dao", def, &state),
+            Start::Unavailable(_)
+        ));
+        assert!(state.opening_special);
+        state.skill_xp.insert("muay_thai".into(), 83);
+        assert!(matches!(
+            begin(&game, &mut jobs, 1, "kru_dao", def, &state),
+            Start::OpeningSpecial
+        ));
+        state.opening_special = false;
+        assert!(!combat_input(&game, &mut state, &mut jobs, 1, arm.clone()));
+        let b = jobs[0].bout.as_mut().unwrap();
+        assert!(b.charged);
+        b.exchange(def.bout.as_ref().unwrap(), &game);
+        assert_eq!(b.last_hit, 7);
+        for worn in [false, true] {
+            assert!(state.set_worn(&game, "boxing_wraps", worn));
+            b.sync_gear(&state, &game);
+            assert_eq!(b.special, 0);
+            assert!(!b.charged);
+        }
+        cancel(&mut jobs, 1);
+        assert!(combat_input(&game, &mut state, &mut jobs, 1, arm.clone()));
+        state.set_worn(&game, "boxing_wraps", false);
+        assert!(!state.opening_special);
+        state.set_worn(&game, "boxing_wraps", true);
+        assert!(combat_input(&game, &mut state, &mut jobs, 1, arm));
+        assert!(combat_input(
+            &game,
+            &mut state,
+            &mut jobs,
+            1,
+            Autocast {
+                spell: Some("spark".into())
+            }
+        ));
+        assert!(!state.opening_special);
+    }
+
+    #[test]
+    fn swapping_wraps_during_manual_bouts_changes_special_availability() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let mut state = PlayerGameState::default();
+        state.inventory.insert("boxing_wraps".into(), 1);
+        let mut bout = Bout::new(&state, &game, 12);
+        assert_eq!(bout.special, 0);
+        for worn in [true, false, true] {
+            assert!(state.set_worn(&game, "boxing_wraps", worn));
+            bout.sync_gear(&state, &game);
+            assert_eq!(bout.special, if worn { 4 } else { 0 });
+            assert!(!bout.charged);
+            assert_eq!(bout.guard, 0);
+            bout.charged = worn;
         }
     }
 

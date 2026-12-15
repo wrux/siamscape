@@ -266,7 +266,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if let (Some(bout), Some(player)) =
                     (&mut job.bout, job.owner.and_then(|id| players.get(&id)))
                 {
-                    bout.sync_motion(&player.state, &game);
+                    bout.sync_gear(&player.state, &game);
                 }
             }
             actions::advance_with_hits(
@@ -1036,6 +1036,9 @@ fn read_client(
                                         repeat,
                                     ) {
                                         actions::Start::Waiting => continue,
+                                        actions::Start::OpeningSpecial => {
+                                            player.state.opening_special = false
+                                        }
                                         actions::Start::Unavailable(reason) => {
                                             player.state.journal.push(reason);
                                             let excess =
@@ -1045,13 +1048,14 @@ fn read_client(
                                             player.queue_state(player_id);
                                             continue;
                                         }
-                                        actions::Start::Immediate => {}
+                                        actions::Start::Immediate => {
+                                            actions::apply_interaction(
+                                                &mut player.state,
+                                                &game,
+                                                definition,
+                                            );
+                                        }
                                     }
-                                    actions::apply_interaction(
-                                        &mut player.state,
-                                        &game,
-                                        definition,
-                                    );
                                     changed_state = true;
                                 }
                             }

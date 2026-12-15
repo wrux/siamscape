@@ -548,6 +548,8 @@ pub struct PlayerGameState {
     pub combat_styles: HashMap<String, String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub manual_combat: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub opening_special: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trial: Option<TimeTrial>,
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
@@ -638,6 +640,9 @@ pub struct Bout {
     pub manual: bool,
     pub queued: bool,
     pub special: u16,
+    // Only the simulation needs to distinguish spent energy from missing gear.
+    #[serde(skip)]
+    pub special_spent: bool,
     pub charged: bool,
     pub health: u16,
     pub maximum: u16,
@@ -718,6 +723,7 @@ pub enum CombatInput {
     Style { category: String, style: String },
     Auto { enabled: bool },
     Strike,
+    OpeningSpecial { enabled: bool },
     Special,
 }
 

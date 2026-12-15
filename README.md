@@ -235,7 +235,7 @@ Hover over a utility spell to check its level, ingredients, result and XP. Click
 
 Press **5** for worn equipment. Click the character to turn the preview a quarter turn or right-click to turn back. Click an occupied slot to remove its item. Click an empty slot to wear a matching item from inventory. If several match, choose one from the menu. Right-click an occupied slot to examine the item or switch directly to another. Power, Guard and maximum HP show the next bout's starting stats. The training line follows your selected style.
 
-The test account starts with wraps and baskets. You can wear one item per slot. Changes persist through outfit fittings, logout and travel. Practice bouts use the equipment bonus at the start of the bout.
+The test account starts with wraps and baskets. You can wear one item per slot. Changes persist through outfit fittings, logout and travel. Practice bouts use the Guard bonus from equipment worn at the start. Changing gear during a bout updates the available styles and special immediately.
 
 To add another wearable to an item in `gameplay.ron`, use `equipment: Some((slot: Hands, model: "models/crimson-wraps.glb", guard: 1))`. Hand models attach at both elbows. Back and waist models use torso coordinates. Run `python3 tools/accessories.py` to regenerate all three overlays.
 
@@ -504,7 +504,9 @@ The [Market Gym](http://localhost:4174/?start=gym) is a short walk from Chatucha
 
 **Balanced** divides melee XP across Attack, Strength and Defence. The heavy bag gives 4 XP to each, plus 5 Hitpoints XP. A win against Somchai gives 12 Attack, 11 Strength, 11 Defence and 12 Hitpoints XP. Check the Skills guide for each share. With four styles visible, Spellbook and the manual turn button share the row beside Auto retaliate.
 
-Auto retaliate starts on. With it off, click Strike or Cast for each turn after the opener. The green special bar on the wraps arms an extra four points of damage for one turn per bout. Click it again before your turn to cancel. Each hit grants XP to the style selected when it lands, plus separate Hitpoints XP. A style change only affects later hits. The wraps special is unavailable while autocasting.
+Auto retaliate starts on. With it off, click Strike or Cast for each turn after the opener. With Muay Thai Wraps equipped, click the green special bar or the fist orb to queue four extra points of damage for one turn per bout. Click either control again to cancel. You can queue the opening turn before approaching the trainer. That choice survives signing out and stays queued if the trainer is busy. A successful start transfers the charge into the bout. Gold petals mark the charged turn for nearby players.
+
+Removing the wraps or selecting autocast clears a queued opener. Equipping wraps during a melee bout makes an unused special available. Swapping gear cannot restore a spent special. Each hit grants XP to the style selected when it lands, plus separate Hitpoints XP. A style change only affects later hits. The wraps special is unavailable while autocasting.
 
 Try a practice bout with Somchai at `?start=gym` or Kru Dao at `?start=yard`. Press **E** near the coach and **P** to toggle your selected prayer. Press **6** or right-click the lotus orb to choose a prayer. Lotus Ward is the default. Higher Prayer levels unlock stronger wards, bonus damage and healing. Click a prayer during combat to activate it or switch, and click it again to turn it off. Health and charges reset each bout. Walking away cancels the bout. You keep XP earned before a retreat, defeat or disconnect. Only wins grant items and baht.
 

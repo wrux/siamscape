@@ -108,13 +108,7 @@ pub(super) fn update(
     let cost = quick.map_or(1, |p| p.cost);
     let magic = session.state.autocast(&db.game).is_some();
     let special = bout.map_or_else(
-        || {
-            !magic
-                && session
-                    .state
-                    .combat(&db.game)
-                    .is_some_and(|(kit, _)| kit.special > 0)
-        },
+        || session.state.special_bonus(&db.game) > 0,
         |b| b.special > 0,
     );
     let settings = &session.state.xp_hud;
@@ -126,7 +120,7 @@ pub(super) fn update(
         Special => (
             if special { 100 } else { 0 },
             100,
-            bout.is_some_and(|b| b.charged),
+            bout.map_or(session.state.opening_special, |b| b.charged),
         ),
         Experience => (1, 1, settings.visible),
     };
@@ -176,14 +170,14 @@ pub(super) fn update(
             Special if magic => "Special unavailable while autocasting".into(),
             Special if !special && bout.is_none() => "Equip hand wraps for a special".into(),
             Special if !special => "No special available this bout".into(),
-            Special if bout.is_none() => "Special ready for your next bout".into(),
+            Special if bout.is_none() => format!("{verb} special for the opening turn"),
             Special => format!("{verb} special for the next turn"),
             Experience => format!("{verb} XP tracker  /  Right-click to set up"),
         });
         feedback.interactive = match kind {
             Health => false,
             Prayer => true,
-            Special => bout.is_some() && special,
+            Special => special,
             _ => true,
         };
         if matches!(kind, Prayer)
@@ -249,13 +243,20 @@ pub(super) fn update(
             }
         }
         Some(Special) => {
+            let input = if bout.is_some() {
+                CombatInput::Special
+            } else {
+                CombatInput::OpeningSpecial {
+                    enabled: !session.state.opening_special,
+                }
+            };
             if network.connected {
-                network.combat(CombatInput::Special)
+                network.combat(input)
             } else {
                 let GameSession {
                     state, actor, work, ..
                 } = &mut *session;
-                crate::actions::combat_input(&db.game, state, work, *actor, CombatInput::Special);
+                crate::actions::combat_input(&db.game, state, work, *actor, input);
             }
         }
         _ => {}

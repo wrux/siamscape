@@ -1,4 +1,4 @@
-//! A small spiral of lotus petals. Progress follows the same world clock as the cast.
+//! Lotus petals for spells and a gold rosette for charged turns. Both follow shared job time.
 use crate::{
     content::ContentDatabase,
     game::{GameSession, Player},
@@ -43,7 +43,11 @@ fn animate(
 ) {
     if petals.is_empty()
         && !session.work.iter().any(|job| {
-            job.object_id.is_empty() || job.bout.as_ref().is_some_and(|b| b.spell.is_some())
+            job.object_id.is_empty()
+                || job
+                    .bout
+                    .as_ref()
+                    .is_some_and(|b| b.spell.is_some() || b.charged)
         })
     {
         return;
@@ -51,6 +55,7 @@ fn animate(
     for (entity, remote, casting, children, root) in &actors {
         let id = remote.map_or(session.actor, |r| r.id);
         let mut destination = None;
+        let mut charged = false;
         let progress = session
             .work
             .iter()
@@ -59,9 +64,10 @@ fn animate(
                     || w.owner == Some(id)
                         && w.bout
                             .as_ref()
-                            .is_some_and(|b| b.spell.is_some() && b.will_strike())
+                            .is_some_and(|b| (b.spell.is_some() || b.charged) && b.will_strike())
             })
             .and_then(|w| {
+                charged = w.bout.as_ref().is_some_and(|b| b.charged);
                 let d = content
                     .game
                     .interactions
@@ -97,7 +103,7 @@ fn animate(
                     p.spawn((
                         Petal(n),
                         Mesh3d(art.petal.clone()),
-                        MeshMaterial3d(if n % 2 == 0 {
+                        MeshMaterial3d(if charged || n % 2 == 0 {
                             art.amber.clone()
                         } else {
                             art.jade.clone()
@@ -125,6 +131,24 @@ fn animate(
             let a = f32::from(*n) * std::f32::consts::TAU / 12. + t * 5.5;
             let (x, z) = a.sin_cos();
             let bloom = (t * std::f32::consts::PI).sin().max(0.);
+            if charged {
+                // Two staggered six-petal rings unfurl, then contract on the last beat.
+                let outer = *n % 2 == 0;
+                let phase = f32::from(*n) * std::f32::consts::TAU / 12.
+                    + if outer { t * 1.35 } else { -t * 1.35 };
+                let (x, z) = phase.sin_cos();
+                let radius = if outer {
+                    0.56 + 0.25 * bloom
+                } else {
+                    0.38 + 0.18 * bloom
+                };
+                transform.translation =
+                    Vec3::new(x * radius, 0.1 + 1.12 * t * t, z * radius + 0.44 * t);
+                transform.rotation = Quat::from_rotation_y(phase) * Quat::from_rotation_x(1.18 - t);
+                transform.scale =
+                    Vec3::new(0.065, if outer { 0.21 } else { 0.13 }, 0.052) * (t * 5.).min(1.);
+                continue;
+            }
             if let Some(end) = destination {
                 // Gather around the hands, travel in a spiral and bloom on contact.
                 let flight = ((t - 0.48) / 0.46).clamp(0., 1.);

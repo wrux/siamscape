@@ -156,6 +156,13 @@ These utility spells work anywhere while standing still outside a bout. The cost
 
 Add a timed interaction in gameplay.ron with a spell_icon, a sak_yant requirement, rounds between 2 and 10, ingredient costs, one output and a Magic XP award. Keep it separate from station actions. The spellbook paginates after nine entries. Click the heading to turn pages. Each completed cast uses the same inventory transaction as crafting. Nearby players see the caster's animation. Movement or Escape stops unfinished work.
 
+### Checking a queued special
+
+1. Equip Muay Thai Wraps. Use the green bar in Combat and look for **Queued** and the lit fist orb. Cancel with the orb, then use it again to queue.
+2. Reconnect before starting a bout. Both controls should still show the queued opener. Attempting a busy station must preserve it.
+3. Start a practice bout. The server transfers the saved choice to that bout. Nearby players see the gold petals. The effect ends if you cancel before the opening hit.
+4. In a longer bout, remove the wraps and equip them again after the special fires. The orb and bar should stay at zero until the bout ends. Guard continues to use the equipment worn at the start.
+
 ## Adding combat equipment
 
 Add a category in the combat list in gameplay.ron. Give it a stable ID, a display name, styles with unique IDs and valid skill IDs, and an optional special damage value. Attach the category ID to a Hands equipment definition through its combat field. Categories share a saved selection across items. The unarmed category is the fallback. Use GrantStyleExperience for the variable part of a reward and GrantExperience for fixed rewards such as Hitpoints. Both are applied through the same transaction.
@@ -197,7 +204,7 @@ The [world map](https://oldschool.runescape.wiki/w/World_map) supports wheel zoo
 | Hitpoints | The fill and digits reflect health. A status effect can change the background and enable a cure action. | Hover for remaining and maximum bout health. Outside combat this previews the next bout. |
 | Prayer | Left-click toggles the chosen set. Right-click opens setup. | Right-click for the Prayer tab. Left-click during sparring to toggle the selected prayer. The number counts charges. |
 | Run | Toggle movement mode and monitor remaining energy. | Click or press R. A lit rim indicates running. Hover when depleted for recovery guidance. |
-| Special | Show available energy and toggle the special when available. | Wraps supply one use per bout. 100 means ready and 0 means spent or unavailable. Click during a bout to arm or cancel before the next strike. |
+| Special | Show available energy and toggle the special when available. | Wraps supply one use per bout. 100 means ready and 0 means spent or unavailable. Use the fist orb or the special bar to queue or cancel the opening turn before a bout or the next strike during one. |
 | XP | Click for a tracker. Setup controls placement, size, skills and goals. | Click to toggle the tracker. Right-click for lifetime, session or individual skill XP, a session reset, three positions, three sizes and a separate XP drop toggle. Settings are saved per character. |
 
 The [XP tracker update](https://oldschool.runescape.wiki/w/Update%3AXP_Drops%2C_Jad_Pet_%26_Slayer) distinguishes totals, goals and individual gains. A gain is temporary. A goal has an endpoint. A total remains useful when no action is in progress.
@@ -276,13 +283,15 @@ To check the stacking limit in a test world, put six visitors at the same city e
 
 ### Keeping a place in storage
 
-The [bank controls](https://oldschool.runescape.wiki/w/Bank) separate three choices that can look similar in a screenshot.
+The [bank controls](https://oldschool.runescape.wiki/w/Bank_tab) separate quantity, search, empty slots and item order.
 
 | Player intent | OSRS control | Lotus Chest |
 | --- | --- | --- |
 | Move the same amount repeatedly | The quantity selector changes what a left click does. Right-click X to replace the remembered amount. | Use **Set X** and Enter. The number remains a button when another preset is active. |
 | Find an item across pages | The search reports its match count in the chat area. | Press **/** to search both grids. Counts refer to stacks, so 17 baht is one match. Enter keeps results visible while transferring. |
 | Keep a slot in a familiar position | A placeholder holds an empty slot. Withdraw-All but one leaves one real item behind. | Chest order follows the item catalogue. Neither placeholders nor a leave-one withdrawal are available. **Store spare items** only retains worn copies in the pack. |
+| Reorder a row | Drag C over A in a row of A, B, C. Swap gives C, B, A. Inserting C before A gives C, A, B. | The pack supports swaps. Chest search results follow catalogue order. |
+| Organise supplies | Drag an item onto **+** to create a tab. The combined view keeps groups together. Collapsing a tab returns its contents to the main group. | The chest has one collection. Search narrows the view without moving items. |
 
 To check the distinction, search for baht with at least 18 in the pack and none stored. Set X to 17, deposit once, switch to 1 and reselect 17. Withdraw once. The chest should show no matches and the pack should regain its original balance. Clear the search to inspect the original arrangement.
 
@@ -291,6 +300,18 @@ To check the distinction, search for baht with at least 18 in the pack and none 
 The seven tabs default to Skills (1), Inventory (2), Quest journal (3), Combat options (4), Worn equipment (5), Prayer (6) and Spellbook (7). All ten number-row keys are available. Choosing a key already in use swaps the two tabs. The selected key is highlighted in green. The character keeps these choices and the position of the strip across sign-ins.
 
 Changing a key also updates tab hints, Prayer prompts, the combat spell shortcut, the Magic guide and the food reminder while sparring. Chat consumes typed digits and dialogue keeps its numbered responses. Press Escape to dismiss the settings menu.
+
+### Which control receives the input?
+
+The wiki’s [game controls](https://oldschool.runescape.wiki/w/Game_controls) describe shortcuts in context. These checks use the default Siamscape bindings.
+
+| Intent | OSRS desktop | Check in Siamscape |
+| --- | --- | --- |
+| Look around while walking | Arrow keys or a middle drag adjust the view. Alt with a primary drag is another option. | Use left and right to rotate, up and down to tilt, or drag with the middle button. The compass turns with the view. Open the atlas and check that zooming the map leaves the camera distance alone. |
+| Reply quickly | Tab targets the latest private contact. | Press Shift+Enter and check the recipient before typing. Switch the visible chat filter and confirm the draft still names the same person. |
+| Select a response | Digits choose dialogue entries from the top down and enter amounts in quantity prompts. Function keys can select panels. | Press 2 in a dialogue with two choices. The second response should run. Type 2 in **Set X** and check the amount. With both prompts closed, 2 opens Inventory. |
+
+The [minimap change history](https://oldschool.runescape.wiki/w/Minimap) also records that orbs become unavailable when a scene disables the side panels. In Siamscape, try hovering the fist with a context menu open. Selecting a menu entry over the orb should leave the special unchanged. Close the menu and check that the orb hint returns.
 
 ### World actions and recovery
 
