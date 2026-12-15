@@ -314,6 +314,48 @@ async function checkGathering(actor) {
   console.log('Three gathering rounds and cancellation during shared recovery passed.');
 }
 
+async function checkHatyai(){
+  const actor=await join('hatyai');
+  const observer=await join('hatyai');
+  async function act(who,object_id,interaction_id){
+    who.socket.send(JSON.stringify({type:'interact',object_id,interaction_id}));
+    return (await read(who.socket,'player_state')).state;
+  }
+  await walk(actor,-126.5,523);
+  assert.equal((await act(actor,'naree','accept_fan')).quest_steps.borrowed_colours,0);
+  assert.match((await act(actor,'naree','give_fan')).journal.at(-1),/tracks/);
+  await walk(actor,-125.85,522);
+  assert.match((await act(actor,'fan_table','make_fan')).journal.at(-1),/Shed Plumes/);
+  await walk(actor,-131,522);
+  const tracks=await act(actor,'market_prints','read_prints');
+  assert.equal(tracks.quest_steps.borrowed_colours,1);
+  assert.equal(tracks.skill_xp.hunter,14);
+  await Promise.all([actor,observer].map(who=>walk(who,-147.5,521)));
+  const plumes=await act(actor,'canal_bird','find_plumes');
+  assert.deepEqual(plumes.inventory,{shed_plumes:1});
+  assert.equal(plumes.skill_xp.hunter,38);
+  const snapshot=await read(observer.socket,'snapshot');
+  assert.ok(snapshot.work.some(w=>w.object_id==='canal_bird' && w.owner===null && w.remaining>0));
+  assert.match((await act(observer,'canal_bird','find_plumes')).journal.at(-1),/Try again/);
+  await walk(actor,-125.85,522);
+  const fan=await act(actor,'fan_table','make_fan');
+  assert.deepEqual(fan.inventory,{dance_fan:1});
+  assert.equal(fan.skill_xp.fletching,32);
+  await walk(actor,-126.5,523);
+  const reward=await act(actor,'naree','give_fan');
+  assert.equal(reward.quests.borrowed_colours,'completed');
+  assert.equal(reward.skill_xp.fletching,83);
+  assert.deepEqual(reward.inventory,{baht:20});
+  actor.socket.close();
+  await once(actor.socket,'close');
+  const saved=await join(null,actor.cookie,actor.name);
+  assert.equal(saved.state.quests.borrowed_colours,'completed');
+  assert.deepEqual(saved.state.inventory,{baht:20});
+  while((await read(observer.socket,'snapshot')).work.some(w=>w.object_id==='canal_bird')){}
+  assert.deepEqual((await act(observer,'canal_bird','find_plumes')).inventory,{shed_plumes:1});
+  console.log('Hatyai tracks, shared plumes, recovery, fan recipe and saved reward passed.');
+}
+
 async function climb(actor) {
   const viewer=await join('luang-prabang');
   async function act(who,object_id,interaction_id){
@@ -407,7 +449,7 @@ try {
   assert.ok(!capital.players.some(p=>p.id===actors.hatyai.id));
   console.log('Ten simultaneous starts and distant city filtering passed.');
   await checkTravel(actors);
-  await Promise.all([checkRun(actors['chiang-rai']),checkGathering(actors.bagan),checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
+  await Promise.all([checkHatyai(),checkRun(actors['chiang-rai']),checkGathering(actors.bagan),checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
 } finally {
   clearTimeout(timer);
   for(const socket of sockets)socket.close();

@@ -413,6 +413,8 @@ for side in [-1,1]:
             place('wild-verge',-256+side*u,-512+s*v,0,pi/2 if u>v else 0)
 from lantern_lane import build as lantern_lane
 lantern_lane(prefabs, objects, place, dot, rect, blocked_rect, tup)
+from peacock import build as peacock_market
+peacock_market(prefabs, objects, dot, tup)
 
 # A north-up route chart. City names are live UI controls in the game.
 from atlas import draw_atlas

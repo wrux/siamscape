@@ -40,6 +40,9 @@
         (id: "lantern-bench", model: Some("models/lantern-bench.glb"), pick_size: Some((2.62,1.92,1.31)), parts: []),
         (id: "saa-rack", model: Some("models/saa-rack.glb"), pick_size: Some((2.64,2.24,1.1)), depleted_model: Some("models/saa-frame.glb"), parts: []),
         (id: "summit-stand", model: Some("models/summit-stand.glb"), pick_size: Some((1.54,2.46,1.54)), depleted_model: Some("models/summit-lit.glb"), recovery_lamps: [(kind: Paper, position: (0.0,1.78,0.0), size: 1.73, lumens: 148000.0)], parts: []),
+        (id: "bird-trail", model: Some("models/bird-trail.glb"), pick_size: Some((2.1,0.77,1.55)),  parts: []),
+        (id: "fan-table", model: Some("models/fan-table.glb"), pick_size: Some((2.65,2.37,1.38)),  parts: []),
+        (id: "peacock", model: Some("models/peacock.glb"), pick_size: Some((2.75,2.62,1.7)), depleted_model: Some("models/peacock-rest.glb"), parts: []),
     // END REGION
     (id: "ploy", character: Some((
         long_skirt: true,

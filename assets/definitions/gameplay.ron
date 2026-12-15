@@ -16,11 +16,11 @@
         (id: "crafting", name: "Crafting", short: Some("Craft"), icon: Some("ui/basket.png"), hint: "Cut bamboo along the canal, then weave baskets at either end of the bridge.", color: "#7c8c5a"),
         (id: "firemaking", name: "Firekeeping", short: Some("Fire"), icon: Some("ui/fire.png"), hint: "Right-click the copper kiln and choose to tend the fire.", color: "#ac864a"),
         (id: "sak_yant", name: "Sak Yant", short: Some("Magic"), icon: Some("ui/magic.png"), hint: "Study charms at the temple desk or help calm the river spirit.", color: "#b66c3b"),
-        (id: "fletching", name: "Featherwork", short: Some("Quill"), icon: Some("ui/feather.png"), hint: "Right-click the writing desk and choose to sort plumes.", color: "#7c8c5a"),
+        (id: "fletching", name: "Featherwork", short: Some("Quill"), icon: Some("ui/feather.png"), hint: "Bind shed plumes at the fan bench in Hatyai or sort plumes at the temple desk.", color: "#7c8c5a"),
         (id: "woodcraft", name: "Woodcutting", short: Some("Wood"), icon: Some("ui/bamboo.png"), hint: "Harvest bamboo along the canal to supply the weaving tables.", color: "#ac864a"),
         (id: "runecraft", name: "Inscription", short: Some("Seal"), icon: Some("ui/inscription.png"), hint: "Engrave copper bells at the temple writing desk.", color: "#b66c3b"),
         (id: "warden", name: "Spirit Warden", short: Some("Ward"), icon: Some("ui/warden.png"), hint: "Take an assignment at the temple notice board before visiting the blue spirit to the north.", color: "#7c8c5a"),
-        (id: "hunter", name: "Tracking", short: Some("Track"), icon: Some("ui/hunter.png"), hint: "Right-click a canal trap to look for otter tracks.", color: "#ac864a"),
+        (id: "hunter", name: "Tracking", short: Some("Track"), icon: Some("ui/hunter.png"), hint: "Read bird tracks in Hatyai or look for otter tracks at a Bangkok canal trap.", color: "#ac864a"),
     ],
     items: [
         (id: "sticky_rice", market_price: Some(2), icon: Some("ui/sticky-rice.png"), name: "Sticky Rice", description: "Roast with bamboo at a hearth on Rice Road.", color: "#fff2bc", stackable: true),
@@ -42,6 +42,8 @@
         (id: "boxing_wraps", icon: Some("ui/boxing_wraps.png"), name: "Muay Thai Wraps", description: "Cotton hand wraps for training.", color: "#dfd4bd", stackable: false),
         (id: "saa_paper", market_price: Some(3), icon: Some("ui/saa-paper.png"), name: "Mulberry Paper", description: "Fold over bamboo at the lantern bench.", color: "#ffe0ac", stackable: true),
         (id: "boat_lantern", market_price: Some(9), icon: Some("ui/boat-lantern.png"), name: "Boat Lantern", description: "Light on the hill in Luang Prabang.", color: "#dd4736", stackable: true),
+        (id: "shed_plumes", market_price: Some(4), icon: Some("ui/shed-plumes.png"), name: "Shed Plumes", description: "Bind these at the fan bench in Hatyai.", color: "#39beb6", stackable: true),
+        (id: "dance_fan", market_price: Some(10), icon: Some("ui/dance-fan.png"), name: "Dance Fan", description: "A spray of peacock feathers bound in silk.", color: "#ffc652", stackable: true),
     ],
     quests: [
         (id: "silk_balm", name: "Silk and Basil", summary: "Ask Bua at Woven Shawls.",
@@ -131,8 +133,51 @@
                 (id: "return", at: Some("kham"), name: "Return to Kham", description: "Tell Kham the boats can see the light."),
             ],
         ),
+        (id: "borrowed_colours", name: "Borrowed Colours", summary: "Find Naree in the south market of Hatyai.",
+            start_at: Some("naree"),
+            supplies: [
+                (item: "shed_plumes", at: "canal_bird"),
+                (item: "dance_fan", at: "fan_table", needs: ["shed_plumes"]),
+            ],
+            steps: [
+                (id: "prints", at: Some("market_prints"), name: "Read the tracks", description: "Study the bird tracks west of Naree, between the stalls."),
+                (id: "dance", at: Some("naree"), needs: ["dance_fan"], name: "Bring a dance fan", description: "Collect shed plumes by the canal. Bind a fan at the bench for Naree."),
+            ],
+        ),
     ],
     interactions: [
+        (id: "talk_fan", prompt: "Talk to Naree", dialogue: Some((speaker: "Naree", text: "My little sister joins the dance tonight. She knows every step, but we only have one fan between us.", choices: [
+            (label: "I'll find feathers for a second fan.", reply: Act("accept_fan"), when: Some(("borrowed_colours","new"))),
+            (label: "Give Naree a dance fan.", reply: Act("give_fan"), when: Some(("borrowed_colours","started"))),
+            (label: "How did the dance go?", reply: Ask("She opened her fan a beat early. I followed her lead and nobody noticed."), when: Some(("borrowed_colours","completed"))),
+            (label: "Where can I find feathers?", reply: Ask("Look for prints between the stalls across the road. Follow them to the peacock. Take only fallen feathers, then use my bench.")),
+        ]))),
+        (id: "accept_fan", prompt: "Help Naree", actions: [StartQuest(quest_id: "borrowed_colours")]),
+        (id: "read_prints", prompt: "Read bird tracks", motion: Study, duration_ms: 1700, recovery_ms: 4500, working: Some("Reading tracks"), actions: [
+            GrantExperience(skill_id: "hunter", amount: 14),
+            ShowMessage(text: "Three long toes. A tail dragged through the dust towards the palms west by the canal."),
+            AdvanceQuest(quest_id: "borrowed_colours", step_id: "prints", on_advance: [SetFlag(name: "followed_prints", value: true)]),
+        ]),
+        (id: "find_plumes", prompt: "Gather shed plumes", motion: Lift, duration_ms: 2200, recovery_ms: 9500, resource: Some("plumes"), rounds: 3, working: Some("Collecting plumes"), actions: [
+            GiveItem(item_id: "shed_plumes", amount: 1),
+            GrantExperience(skill_id: "hunter", amount: 24),
+            ShowMessage(text: "You gather the fallen feathers without disturbing the bird."),
+        ]),
+        (id: "make_fan", prompt: "Bind a dance fan", motion: Weave, duration_ms: 2400, working: Some("Binding a fan"), actions: [
+            ConsumeItem(item_id: "shed_plumes", amount: 1),
+            GiveItem(item_id: "dance_fan", amount: 1),
+            GrantExperience(skill_id: "fletching", amount: 32),
+            ShowMessage(text: "You wind silk thread around the stems. The plumes open into a perfect arc."),
+        ]),
+        (id: "give_fan", prompt: "Give Naree a fan", actions: [
+            RequireFlag(name: "followed_prints", value: true, message: "Naree: Check those tracks across the road first."),
+            AdvanceQuest(quest_id: "borrowed_colours", step_id: "dance", on_advance: [
+                ConsumeItem(item_id: "dance_fan", amount: 1),
+                GiveItem(item_id: "baht", amount: 20),
+                GrantExperience(skill_id: "fletching", amount: 51),
+                ShowMessage(text: "Naree: Two fans! Now we can do the turn together."),
+            ]),
+        ]),
         (id: "talk_kham", prompt: "Talk to Kham", dialogue: Some((speaker: "Kham", text: "My sister brings the last boat home. From the river she can see the hill, but she cannot see our little workshop.", choices: [
             (label: "I can light the summit lamp.", reply: Act("accept_signal"), when: Some(("boat_light","new"))),
             (label: "The lantern is lit.", reply: Act("report_signal"), when: Some(("boat_light","started"))),

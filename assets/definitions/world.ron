@@ -2214,6 +2214,10 @@
         (id: "saa_south", name: "Paper Screen", prefab: "saa-rack", position: (155.0,0.0,-494.2), yaw: -2.66, collision_radius: 1.19, interaction: Some("lift_paper"), examine: Some("A wet sheet of mulberry paper dries in the sun.")),
         (id: "river_culms", name: "Bamboo", prefab: "bamboo", position: (147.0,0.0,-499.4), yaw: 0.0, collision_radius: 0.79, interaction: Some("cut_bamboo"), examine: Some("The narrow stems bend easily around a paper shade.")),
         (id: "boat_light", name: "Summit Lamp", prefab: "summit-stand", position: (130.5,10.0,-518.65), yaw: 0.0, collision_radius: 0.72, interaction: Some("light_beacon"), examine: Some("An empty brass cup faces the boats below.")),
+        (id: "naree", name: "Naree", prefab: "outfit-jade", position: (-126.0,0.0,524.0), yaw: -2.29, collision_radius: 0.0, interaction: Some("talk_fan"), examine: Some("Gold thread glints on her dancing cuffs.")),
+        (id: "market_prints", name: "Bird Tracks", prefab: "bird-trail", position: (-132.0,0.0,522.0), yaw: 0.0, collision_radius: 0.0, interaction: Some("read_prints"), examine: Some("Three long toes point towards the canal.")),
+        (id: "canal_bird", name: "Peacock", prefab: "peacock", position: (-149.0,0.0,521.0), yaw: 0.58, collision_radius: 0.85, interaction: Some("find_plumes"), examine: Some("A peacock spreads his train in the shade of a palm.")),
+        (id: "fan_table", name: "Fan Bench", prefab: "fan-table", position: (-124.0,0.0,522.0), yaw: -0.55, collision_radius: 1.18, interaction: Some("make_fan"), examine: Some("A silk binding holds the feathers in an arc.")),
     // END REGION
     ],
 )

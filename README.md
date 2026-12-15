@@ -37,7 +37,7 @@ These links put your character at a city entrance on login. Use a separate chara
 | [Bagan](http://127.0.0.1:4173/?start=bagan&name=Explorer) | Dry plain with brick sanctuaries west of the northern crossroads |
 | [Luang Prabang](http://127.0.0.1:4173/?start=luang-prabang&name=Explorer) | Meet Kham, follow the lanterns to the paper screens and light the summit lamp |
 | [Sipsongbana](http://127.0.0.1:4173/?start=sipsongbana&name=Explorer) | Northern hub inspired by Jinghong, with a broad river and stilt houses |
-| [Hatyai](http://127.0.0.1:4173/?start=hatyai&name=Explorer) | Southern palm-lined market and a canal |
+| [Hatyai](http://127.0.0.1:4173/?start=hatyai&name=Explorer) | Follow peacock tracks through the palm market and bind a fan for Naree |
 
 ### Streaming and authoring
 
@@ -52,6 +52,12 @@ Edit `tools/region.py` for city layout, roads and landmarks. `tools/terrain.py` 
 1. Playtest distances and gateways with multiple characters. Refine the terrain between cities, especially the long southern route and river connections.
 2. Detail Chiang Mai and Luang Prabang first, with distinct architecture, local residents and useful destinations.
 3. Expand the other cities in groups, connecting their resources, stories and trading routes to Bangkok.
+
+### Borrowed Colours
+
+In [Hatyai](http://127.0.0.1:4173/?start=hatyai&name=Explorer), speak to Naree in green beside the fan bench. Press **3** and turn to the third journal page to track **Borrowed Colours**. Study the prints across the road and follow them west between the market stalls to the canal. Gather shed plumes, bind them at the bench and give Naree a fan.
+
+Doing every step yourself earns 38 Tracking XP, 83 Featherwork XP and 20 baht. The peacock stays on the bank while the fallen feathers replenish for everyone after 9.5 seconds. Feather gathering and fan making remain available after the quest. Both items can be traded at Chatuchak. The models and pack icons come from `tools/peacock.py` via `tools/region.py`.
 
 ### A Light for the Boats
 
