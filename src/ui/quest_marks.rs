@@ -143,13 +143,25 @@ pub(super) fn update(
             if pos.xz().distance_squared(here) > 18. * 18. {
                 return None;
             }
-            let at = (camera
+            let mut at = (camera
                 .world_to_viewport(transform, pos + Vec3::Y * (height + 0.15))
                 .ok()?
                 / scale.0)
                 .round();
-            (at.x >= 16. && at.x <= viewport.x - 16. && at.y >= 32. && at.y <= viewport.y)
-                .then_some((at, colour))
+            if at.x < 16. || at.x > viewport.x - 16. || at.y < 32. || at.y > viewport.y {
+                return None;
+            }
+            // Stable content order keeps each objective independently clickable.
+            let mut slot = 0;
+            let mut count = 0;
+            for (index, site) in sites.iter().enumerate() {
+                if site.is_some_and(|(other, _, _)| other == pos) {
+                    count += 1;
+                    slot += usize::from(index < mark.0);
+                }
+            }
+            at.x = journal::book_x(at.x, viewport.x, slot, count);
+            Some((at, colour))
         });
         if let Some((at, colour)) = placement {
             if node.left != px(at.x) {

@@ -1316,50 +1316,68 @@ pub fn point(
         menu.consumed = left || right;
         return;
     }
-    if selection.0.is_none()
-        && let Some((mark, _, _)) = books
+    if selection.0.is_none() {
+        let mut hits: Vec<_> = books
             .iter()
             .filter(|(_, cursor, visible)| **visible != Visibility::Hidden && cursor.cursor_over())
-            .min_by_key(|(mark, _, _)| mark.0)
-    {
-        let index = mark.0;
-        let quest = &content.game.quests[index];
-        let kind = match session.state.quests.get(&quest.id).map(String::as_str) {
-            Some("completed") => "Repeat quest",
-            Some("started") => "In progress",
-            _ => "New quest",
-        };
-        feedback.interactive = true;
-        feedback.hint = Some(format!(
-            "{kind}  /  {}\nOpen journal  /  Right-click for options",
-            quest.name
-        ));
-        if left {
-            request.0 = Some(index);
-            *page = crate::ui::Page::Quests;
-        } else if right {
-            menu.open(
-                &mut commands,
-                window.size() / scale.0,
-                pointer / scale.0,
-                &quest.name,
-                vec![
-                    ("Open journal".into(), Choice::QuestEntry(index)),
-                    (
-                        (if tracking.tracks_quest(index) {
-                            "Unpin quest"
-                        } else {
-                            "Track quest"
-                        })
-                        .into(),
-                        Choice::TrackQuest(index),
-                    ),
-                    ("Cancel".into(), Choice::Cancel),
-                ],
-            );
+            .map(|(mark, cursor, _)| {
+                (
+                    cursor.normalized.unwrap_or_default().length_squared(),
+                    mark.0,
+                )
+            })
+            .collect();
+        hits.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        if let Some(&(_, index)) = hits.first() {
+            let quest = &content.game.quests[index];
+            let kind = match session.state.quests.get(&quest.id).map(String::as_str) {
+                Some("completed") => "Repeat quest",
+                Some("started") => "In progress",
+                _ => "New quest",
+            };
+            let more = if hits.len() > 1 {
+                format!(" +{}", hits.len() - 1)
+            } else {
+                String::new()
+            };
+            feedback.interactive = true;
+            feedback.hint = Some(format!(
+                "{kind}  /  {}{more}\nOpen journal  /  Right-click for options",
+                quest.name
+            ));
+            if left {
+                request.0 = Some(index);
+                *page = crate::ui::Page::Quests;
+            } else if right {
+                let pages = hits
+                    .into_iter()
+                    .map(|(_, index)| TargetPage {
+                        title: content.game.quests[index].name.clone(),
+                        choices: vec![
+                            ("Open journal".into(), Choice::QuestEntry(index)),
+                            (
+                                (if tracking.tracks_quest(index) {
+                                    "Unpin quest"
+                                } else {
+                                    "Track quest"
+                                })
+                                .into(),
+                                Choice::TrackQuest(index),
+                            ),
+                            ("Cancel".into(), Choice::Cancel),
+                        ],
+                    })
+                    .collect();
+                menu.open_targets(
+                    &mut commands,
+                    window.size() / scale.0,
+                    pointer / scale.0,
+                    pages,
+                );
+            }
+            menu.consumed = left || right;
+            return;
         }
-        menu.consumed = left || right;
-        return;
     }
     let Ok((camera, view)) = cameras.single() else {
         return;

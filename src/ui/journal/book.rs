@@ -74,9 +74,30 @@ impl Book {
     }
 }
 
+/// Centre books sharing a station, keeping the entire row inside the viewport.
+pub(crate) fn book_x(anchor: f32, width: f32, slot: usize, count: usize) -> f32 {
+    let space = (width - 32.).max(0.);
+    let span = (34. * (count - 1) as f32).min(space);
+    let start = (anchor - span * 0.5).clamp(16., 16. + (space - span));
+    start + span * slot as f32 / (count - 1).max(1) as f32
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn shared_books_fan_out_and_stay_clickable_at_screen_edges() {
+        assert_eq!(book_x(300., 600., 0, 1), 300.);
+        for (anchor, expected) in [
+            (300., [283., 317.]),
+            (16., [16., 50.]),
+            (584., [550., 584.]),
+        ] {
+            assert_eq!([0, 1].map(|slot| book_x(anchor, 600., slot, 2)), expected);
+        }
+        assert_eq!(book_x(40., 80., 3, 4), 64.);
+    }
+
     #[test]
     fn saved_progress_survives_replays_and_filters_keep_content_indices() {
         let quests: Vec<QuestDefinition> = ron::from_str(

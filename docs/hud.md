@@ -151,6 +151,8 @@ Siamscape adds a clickable book above a nearby quest contact or objective. A mat
 
 At Chatuchak Market, click the book over Mae Som to open **Basil for Mae Som**. Right-click the book above the exchange and choose **Track quest**. The pin moves to **The Magpie Run** while the journal stays on Mae Som. This lets you read one quest while travelling toward another. Use **Unpin quest** to clear the pin.
 
+When two quests lead to Fresh Limes, the books sit side by side. Hover either book to read its quest name. If the camera lines up books from different sites, a **+1** indicates another quest under the pointer. Click to open the nearest book or right-click and use **Next** and **Prev** to choose among them.
+
 ### Reading a bout
 
 The [OSRS Wiki on hitsplats](https://oldschool.runescape.wiki/w/Hitsplat) describes numbered icons on the affected character. In Siamscape the green portion of the overhead bar shows remaining bout health. A red badge reports health actually lost, capped at the target’s remaining health. A fully blocked trainer hit shows a blue zero. Skipping a turn produces no badge.
