@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     pointer::Choice,
-    protocol::{XpHud, XpSource},
+    protocol::{XpHud, XpPosition, XpSize, XpSource},
 };
 
 const JADE: Color = Color::srgb(0.42, 0.94, 0.78);
@@ -153,6 +153,53 @@ pub(super) fn setup(
                     }
                 });
             }
+            p.spawn(lettering(
+                assets,
+                "Tracker position and size",
+                16.,
+                GOLD,
+                true,
+            ));
+            p.spawn(row()).with_children(|r| {
+                for (title, position) in [
+                    ("Left", XpPosition::Left),
+                    ("Centre", XpPosition::Center),
+                    ("Right", XpPosition::Right),
+                ] {
+                    option(
+                        r,
+                        assets,
+                        title,
+                        None,
+                        settings.position == position,
+                        Choice::Xp(XpHud {
+                            position,
+                            visible: true,
+                            ..settings.clone()
+                        }),
+                    );
+                }
+            });
+            p.spawn(row()).with_children(|r| {
+                for (title, size) in [
+                    ("Compact", XpSize::Compact),
+                    ("Normal", XpSize::Normal),
+                    ("Large", XpSize::Large),
+                ] {
+                    option(
+                        r,
+                        assets,
+                        title,
+                        None,
+                        settings.size == size,
+                        Choice::Xp(XpHud {
+                            size,
+                            visible: true,
+                            ..settings.clone()
+                        }),
+                    );
+                }
+            });
             p.spawn(Node {
                 margin: UiRect::top(px(6)),
                 ..row()
@@ -201,13 +248,59 @@ pub(super) enum Value {
     Skill(usize, u64),
 }
 
+#[derive(PartialEq, Clone, Copy)]
+pub(super) struct Layout {
+    position: XpPosition,
+    size: XpSize,
+    top: u16,
+}
+
+impl Layout {
+    pub(super) fn new(settings: &XpHud, fighting: bool) -> Self {
+        let top = match settings.position {
+            XpPosition::Left => 202, // below the district, goal and time trial
+            XpPosition::Center => {
+                if fighting {
+                    160
+                } else {
+                    16
+                }
+            }
+            XpPosition::Right => 246, // below the minimap and orbs
+        };
+        Self {
+            position: settings.position,
+            size: settings.size,
+            top,
+        }
+    }
+
+    pub(super) fn drops_top(self, settings: &XpHud, fighting: bool) -> u16 {
+        if settings.visible && self.position == XpPosition::Center {
+            let skill = matches!(settings.source, XpSource::Skill(_));
+            self.top
+                + match (self.size, skill) {
+                    (XpSize::Compact, _) => 48,
+                    (XpSize::Normal, true) => 76,
+                    (XpSize::Large, true) => 86,
+                    (XpSize::Normal, false) => 48,
+                    (XpSize::Large, false) => 56,
+                }
+        } else if fighting {
+            160
+        } else {
+            16
+        }
+    }
+}
+
 pub(super) fn render(
     mut commands: Commands,
     assets: Res<AssetServer>,
     session: Res<GameSession>,
     db: Res<ContentDatabase>,
     tracking: Res<gains::Tracking>,
-    mut shown: Local<Option<(Entity, Value)>>,
+    mut shown: Local<Option<(Entity, Value, Layout)>>,
 ) {
     let settings = &session.state.xp_hud;
     let value = settings.visible.then(|| match &settings.source {
@@ -226,20 +319,42 @@ pub(super) fn render(
             .unwrap_or_else(|| Value::Total(total_xp(&session, &db))),
         _ => Value::Total(total_xp(&session, &db)),
     });
-    if value == shown.map(|(_, v)| v) {
+    let layout = Layout::new(settings, pack::active_bout(&session).is_some());
+    if value.map(|v| (v, layout)) == shown.map(|(_, v, l)| (v, l)) {
         return;
     }
-    if let Some((old, _)) = shown.take() {
+    if let Some((old, _, _)) = shown.take() {
         commands.entity(old).despawn();
     }
     let Some(value) = value else { return };
+    let (font, icon, width, gap) = match layout.size {
+        XpSize::Compact => (14., 22., 188., 4.),
+        XpSize::Normal => (16., 32., 220., 7.),
+        XpSize::Large => (19., 38., 254., 9.),
+    };
+    let root = commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                top: px(layout.top as f32),
+                width: percent(100),
+                padding: UiRect::horizontal(px(12)),
+                justify_content: match layout.position {
+                    XpPosition::Left => JustifyContent::Start,
+                    XpPosition::Center => JustifyContent::Center,
+                    XpPosition::Right => JustifyContent::End,
+                },
+                ..default()
+            },
+            Pickable::IGNORE,
+            bevy::ui::FocusPolicy::Pass,
+        ))
+        .id();
     let mut panel = commands.spawn((
+        ChildOf(root),
         RelativeCursorPosition::default(),
         Node {
-            position_type: PositionType::Absolute,
-            top: px(192),
-            right: px(331),
-            padding: UiRect::axes(px(11), px(7)),
+            padding: UiRect::axes(px(10), px(gap)),
             border: UiRect::all(px(1)),
             border_radius: BorderRadius::all(px(6)),
             column_gap: px(9),
@@ -256,8 +371,14 @@ pub(super) fn render(
             } else {
                 "Total XP"
             };
-            p.spawn(lettering(&assets, title, 16., GOLD, true));
-            p.spawn(lettering(&assets, &guide::number(xp), 18., CREAM, true));
+            p.spawn(lettering(&assets, title, font, GOLD, true));
+            p.spawn(lettering(
+                &assets,
+                &guide::number(xp),
+                font + 2.,
+                CREAM,
+                true,
+            ));
         }
         Value::Skill(index, xp) => {
             let skill = &db.game.skills[index];
@@ -267,13 +388,13 @@ pub(super) fn render(
                     assets.load(skill.icon.clone().unwrap_or_else(|| "ui/skills.png".into())),
                 ),
                 Node {
-                    width: px(32),
-                    height: px(32),
+                    width: px(icon),
+                    height: px(icon),
                     ..default()
                 },
             ));
             p.spawn(Node {
-                width: px(204),
+                width: px(width),
                 flex_direction: FlexDirection::Column,
                 row_gap: px(3),
                 ..default()
@@ -288,14 +409,14 @@ pub(super) fn render(
                         lettering(
                             &assets,
                             &format!("{}  {}", skill.name, level_progress(xp).0),
-                            16.,
+                            font,
                             GOLD,
                             true
                         ),
                         lettering(
                             &assets,
                             &format!("{} XP", guide::number(xp)),
-                            16.,
+                            font,
                             CREAM,
                             true
                         )
@@ -316,9 +437,11 @@ pub(super) fn render(
                         BackgroundColor(JADE)
                     )],
                 ));
-                column.spawn(lettering(&assets, &progress, 15., CREAM, false));
+                if layout.size != XpSize::Compact {
+                    column.spawn(lettering(&assets, &progress, font - 1., CREAM, false));
+                }
             });
         }
     });
-    *shown = Some((panel.id(), value));
+    *shown = Some((root, value, layout));
 }

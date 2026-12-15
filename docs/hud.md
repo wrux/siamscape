@@ -94,7 +94,7 @@ The [world map](https://oldschool.runescape.wiki/w/World_map) supports wheel zoo
 | Prayer | Left-click toggles the chosen set. Right-click opens setup. | Right-click for the Prayer tab. Left-click during sparring to toggle the selected prayer. The number counts charges. |
 | Run | Toggle movement mode and monitor remaining energy. | Click or press R. A lit rim indicates running. Hover when depleted for recovery guidance. |
 | Special | Show available energy and toggle the special when available. | Wraps supply one use per bout. 100 means ready and 0 means spent or unavailable. Click during a bout to arm or cancel before the next strike. |
-| XP | Click for a tracker. Setup controls placement, size, skills and goals. | Click to toggle the tracker. Right-click for lifetime, session or individual skill XP, a session reset and a separate XP drop toggle. Settings are saved per character. |
+| XP | Click for a tracker. Setup controls placement, size, skills and goals. | Click to toggle the tracker. Right-click for lifetime, session or individual skill XP, a session reset, three positions, three sizes and a separate XP drop toggle. Settings are saved per character. |
 
 The [XP tracker update](https://oldschool.runescape.wiki/w/Update%3AXP_Drops%2C_Jad_Pet_%26_Slayer) distinguishes totals, goals and individual gains. A gain is temporary. A goal has an endpoint. A total remains useful when no action is in progress.
 
@@ -139,6 +139,5 @@ Press **2** to open the pack. Hover for the quantity and description, right-clic
 
 ### Priorities for the next HUD pass
 
-1. Add tracker size and position choices. Keep the tracker clear of the combat scoreboard and check narrow screens.
-2. Add support for group conversations. Preserve the recipient of any draft when changing channels.
-3. Add layout and shortcut preferences alongside the saved XP display settings. Check that pressing a bound key while entering text only types that character.
+1. Add support for group conversations. Preserve the recipient of any draft when changing channels.
+2. Add layout and shortcut preferences alongside the saved XP display settings. Check that pressing a bound key while entering text only types that character.

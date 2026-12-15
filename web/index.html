@@ -62,9 +62,13 @@
   #account [role=alert]:empty {display:none}
   #account button:hover,#leave button:hover,#account button:focus-visible {filter:brightness(1.35);text-decoration:underline}
   #account button:disabled {opacity:.6;cursor:wait}
-  #leave {position:fixed;left:min(32vw,245px);top:15px;padding:6px;z-index:5}
+  #leave {position:fixed;left:clamp(112px,21vw,252px);top:min(2vh,15px);padding:6px;z-index:5}
   #leave button {padding:5px 9px;font-size:13px}
   #leave div:not([hidden]) {margin-top:6px;display:grid;gap:6px}
+  @media(max-width:680px){
+    #leave {padding:3px}
+    #leave button {padding:4px;font-size:12px}
+  }
   @media(max-width:860px){
     #loading.gate .heading {position:static;margin-top:3vh}
     #loading.gate .emblem,#loading.gate .detail {display:none}

@@ -274,12 +274,32 @@ pub enum XpSource {
     Skill(String),
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum XpPosition {
+    Left,
+    Center,
+    #[default]
+    Right,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum XpSize {
+    Compact,
+    #[default]
+    Normal,
+    Large,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct XpHud {
     pub visible: bool,
     pub source: XpSource,
     pub mute_drops: bool,
+    pub position: XpPosition,
+    pub size: XpSize,
 }
 
 impl XpHud {

@@ -63,7 +63,11 @@ try {
   assert.equal(player.position[0],43);
   assert.ok(player.run.energy>=54 && player.run.energy<100);
   assert.equal(initial.state.xp_hud,undefined);
-  const xp_hud={visible:true,source:{skill:'fishing'},mute_drops:true};
+  const legacyHud={visible:true,source:{skill:'fishing'},mute_drops:true};
+  initial.socket.send(JSON.stringify({type:'set_xp_hud',settings:legacyHud}));
+  assert.deepEqual((await read(initial.socket,'player_state')).state.xp_hud,
+    {...legacyHud,position:'right',size:'normal'});
+  const xp_hud={...legacyHud,position:'center',size:'large'};
   initial.socket.send(JSON.stringify({type:'set_xp_hud',settings:xp_hud}));
   assert.deepEqual((await read(initial.socket,'player_state')).state.xp_hud,xp_hud);
   initial.socket.send(JSON.stringify({type:'set_xp_hud',settings:{source:{skill:'unknown'}}}));

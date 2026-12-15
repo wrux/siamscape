@@ -8,7 +8,7 @@ pub(super) fn update(
     mut commands: Commands,
     mut tracking: ResMut<Tracking>,
     mut panel: Local<Option<Entity>>,
-    mut in_bout: Local<bool>,
+    mut last_top: Local<u16>,
     time: Res<Time>,
     session: Res<GameSession>,
     db: Res<ContentDatabase>,
@@ -16,7 +16,9 @@ pub(super) fn update(
 ) {
     let tracker = &mut tracking.0;
     let fighting = pack::active_bout(&session).is_some();
-    let moved = std::mem::replace(&mut *in_bout, fighting) != fighting;
+    let settings = &session.state.xp_hud;
+    let top = xp_panel::Layout::new(settings, fighting).drops_top(settings, fighting);
+    let moved = std::mem::replace(&mut *last_top, top) != top;
     if !tracker.observe(
         session.actor,
         &session.state,
@@ -35,7 +37,7 @@ pub(super) fn update(
     let mut root = commands.spawn((
         Node {
             position_type: PositionType::Absolute,
-            top: px(if fighting { 160 } else { 16 }),
+            top: px(top as f32),
             width: percent(100),
             align_items: AlignItems::Center,
             flex_direction: FlexDirection::Column,
