@@ -415,7 +415,7 @@ To test with two characters, open [the south gate](http://127.0.0.1:4173/?start=
 
 ## Music player
 
-Click **Music** under chat. Choose **Canal at Dawn** to repeat it, or **Shuffle** to play from your unlocked tracks. Hover a locked song for its city diary task. Earning the stamp unlocks the song on that character, including stamps from older saves. Playback starts off each session. **Volume** cycles through 30%, 60% and 10%. **Stop** ends playback.
+Click **Music** under chat. Choose **Canal at Dawn** to repeat it, or **Shuffle** to play from your unlocked tracks. Hover a locked song for its city diary task. Earning the stamp unlocks the song on that character, including stamps from older saves. Playback starts off each session. **Volume** cycles through 30%, 60% and 10%. **Stop** ends playback. Click the current track to pause or resume at the displayed time. The clock follows playback from the audio device. **Retry** appears if the file fails to load or the audio player cannot start. Use **Esc** to close the panel and keep listening.
 
 | Track | Diary task |
 | --- | --- |

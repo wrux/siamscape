@@ -1032,12 +1032,16 @@ pub fn point(
                     feedback.mark(menu.origin, Intent::Use);
                     network.compare(*id);
                 }
-                Choice::Music(control) => music.select(
-                    *control,
-                    &content.game,
-                    &session.state,
-                    time.elapsed().as_nanos() as usize,
-                ),
+                Choice::Music(control) => {
+                    music.select(
+                        *control,
+                        &content.game,
+                        &session.state,
+                        time.elapsed().as_nanos() as usize,
+                    );
+                    menu.consumed = true;
+                    return;
+                }
                 Choice::Gesture(kind) => {
                     if let Some(index) = session.state.locked_emote(&content.game, *kind) {
                         request.0 = Some(index);
