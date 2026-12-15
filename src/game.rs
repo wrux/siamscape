@@ -28,6 +28,7 @@ impl Plugin for GamePlugin {
                 (
                     handle_camera,
                     move_residents.run_if(gameplay_active),
+                    checkpoint_action,
                     crate::pointer::point,
                     refresh_visit,
                     advance_solo.run_if(gameplay_active),
@@ -37,6 +38,36 @@ impl Plugin for GamePlugin {
                 )
                     .chain(),
             );
+    }
+}
+
+// Override only the local click target. The server still checks the action,
+// station, skill requirements and quest order against its own definitions.
+fn checkpoint_action(
+    session: Res<GameSession>,
+    db: Res<ContentDatabase>,
+    mut targets: Query<(Entity, &mut WorldInteractable)>,
+    mut previous: Local<Option<(Entity, String)>>,
+) {
+    let next = session
+        .checkpoint(&db)
+        .and_then(|(q, index, id)| Some((id, q.steps[index].action.as_deref()?)));
+    if let Some((entity, original)) = previous.as_ref()
+        && let Ok((_, mut target)) = targets.get_mut(*entity)
+    {
+        if next == Some((target.object_id.as_str(), target.interaction_id.as_str())) {
+            return;
+        }
+        target.interaction_id.clone_from(original);
+    }
+    *previous = None;
+    if let Some((id, action)) = next
+        && let Some((entity, mut target)) = targets.iter_mut().find(|(_, t)| t.object_id == id)
+    {
+        *previous = Some((
+            entity,
+            std::mem::replace(&mut target.interaction_id, action.to_owned()),
+        ));
     }
 }
 

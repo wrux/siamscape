@@ -524,6 +524,33 @@ fn main() -> ExitCode {
             }
         }
         for step in &quest.steps {
+            if let Some(action) = &step.action {
+                let offered = world
+                    .objects
+                    .iter()
+                    .find(|o| Some(&o.id) == step.at.as_ref())
+                    .is_some_and(|o| o.alternatives.contains(action));
+                let advances = game
+                    .interactions
+                    .iter()
+                    .find(|d| &d.id == action)
+                    .is_some_and(|d| {
+                        d.actions.iter().any(|a| {
+                            matches!(
+                                a,
+                                GameAction::AdvanceQuest {
+                                    quest_id, step_id, required_message: Some(_), ..
+                                } if quest_id == &quest.id && step_id == &step.id
+                            )
+                        })
+                    });
+                if quest.time_limit_ms.is_none() || !offered || !advances {
+                    return fail(format!(
+                        "Invalid checkpoint action {action} for {}/{}",
+                        quest.id, step.id
+                    ));
+                }
+            }
             if step
                 .at
                 .as_ref()

@@ -848,26 +848,26 @@ pub fn point(
             .find(|o| o.id == action.object_id)
     {
         title = &object.name;
-        for id in object.interaction.iter().chain(&object.alternatives) {
-            if let Some(def) = content.game.interactions.iter().find(|def| &def.id == id) {
-                let mut selected = action.clone();
-                selected.interaction_id = id.clone();
-                let mut title = def.prompt.clone();
-                if let Some((id, level)) = &def.requirement
-                    && let Some(skill) = content.game.skills.iter().find(|s| s.id == *id)
-                {
-                    title.push_str(&format!(
-                        "  [{} {}]",
-                        skill.short.as_ref().unwrap_or(&skill.name),
-                        level
-                    ));
-                }
-                choices.push((title.clone(), Choice::Use(pos, selected.clone())));
-                let count = def.repeat_count(&session.state.inventory);
-                if count > 1 {
-                    selected.repeat = true;
-                    choices.push((format!("{title} x{count}"), Choice::Use(pos, selected)));
-                }
+        for def in content.game.menu_actions(object, &action.interaction_id) {
+            let mut selected = action.clone();
+            selected.interaction_id.clone_from(&def.id);
+            let mut title = def.prompt.clone();
+            if let Some(work) = session.busy(&content, &object.id, &def.id) {
+                title.push_str(&format!("  [{}]", work.availability()));
+            } else if let Some((id, level)) = &def.requirement
+                && let Some(skill) = content.game.skills.iter().find(|s| s.id == *id)
+            {
+                title.push_str(&format!(
+                    "  [{} {}]",
+                    skill.short.as_ref().unwrap_or(&skill.name),
+                    level
+                ));
+            }
+            choices.push((title.clone(), Choice::Use(pos, selected.clone())));
+            let count = def.repeat_count(&session.state.inventory);
+            if count > 1 {
+                selected.repeat = true;
+                choices.push((format!("{title} x{count}"), Choice::Use(pos, selected)));
             }
         }
         if let Some(text) = &object.examine {

@@ -431,6 +431,60 @@ async function checkGathering(actor) {
   console.log('Batch weaving, partial cancellation, ingredient limits and saved XP passed.');
 }
 
+async function checkMagpieRun(){
+  const runner=await join('bangkok');
+  await walk(runner,2.3,9.65);
+  const act=async (object_id,interaction_id)=>{
+    runner.socket.send(JSON.stringify({type:'interact',object_id,interaction_id}));
+    return (await read(runner.socket,'player_state')).state;
+  };
+  const start=()=>act('exchange_counter','magpie_start');
+  assert.equal((await start()).trial.limit_ms,45000);
+  assert.equal((await act('exchange_counter','magpie_finish')).quest_steps.magpie_run,0);
+  runner.socket.send(JSON.stringify({type:'toggle_run'}));
+  const route=[
+    [-3.75,20,'stall_09','magpie_tail'],
+    [3.75,0,'stall_06','magpie_wing'],
+    [-3.75,-20,'stall_01','magpie_beak'],
+    [2.3,9.65,'exchange_counter','magpie_finish']
+  ];
+  let best=Infinity;
+  for(let lap=1;lap<=2;lap++){
+    if(lap>1)await start();
+    let result;
+    for(const [i,[x,z,object,action]] of route.entries()){
+      await walk(runner,x,z);
+      if(lap===1 && i===0){
+        const locked=await act(object,'lift_coconut_stall');
+        assert.match(locked.journal.at(-1),/level 2 Thieving/);
+        assert.equal(locked.inventory.coconut,undefined);
+      }
+      result=await act(object,action);
+      assert.equal(result.quest_steps.magpie_run,i+1);
+    }
+    assert.equal(result.trial,undefined);
+    assert.equal(result.skill_xp.streetwise,48*lap);
+    assert.equal(result.inventory.baht,6*lap);
+    assert.equal(result.completions.magpie_run,lap);
+    assert.ok(result.best_ms.magpie_run>=3500 && result.best_ms.magpie_run<=best);
+    best=result.best_ms.magpie_run;
+  }
+  await walk(runner,-3.75,20);
+  const loot=await act('stall_09','lift_coconut_stall');
+  assert.equal(loot.inventory.coconut,1);
+  assert.equal(loot.skill_xp.streetwise,110);
+  const busy=await act('stall_09','lift_coconut_stall');
+  assert.match(busy.journal.at(-1),/Try again/);
+  runner.socket.close();
+  await once(runner.socket,'close');
+  const saved=await join(null,runner.cookie,runner.name);
+  assert.equal(saved.state.best_ms.magpie_run,best);
+  assert.equal(saved.state.inventory.coconut,1);
+  assert.equal(saved.state.skill_xp.streetwise,110);
+  saved.socket.close();
+  console.log('Magpie Run order, two laps, level unlock, stall stock and saved loot passed.',best);
+}
+
 async function checkDrumRun(){
   const runner=await join('chiang-rai');
   async function act(who,object_id,interaction_id){
@@ -764,7 +818,7 @@ try {
   assert.ok(!capital.players.some(p=>p.id===actors.hatyai.id));
   console.log('Ten simultaneous starts and distant city filtering passed.');
   await checkTravel(actors);
-  await Promise.all([checkDrumRun(),checkOwlWatch(),checkSilkLanding(),checkParasolLane(),checkGestures(),checkResidentTravel(),checkHatyai(),checkRun(actors['chiang-rai']),checkGathering(actors.bagan),checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
+  await Promise.all([checkMagpieRun(),checkDrumRun(),checkOwlWatch(),checkSilkLanding(),checkParasolLane(),checkGestures(),checkResidentTravel(),checkHatyai(),checkRun(actors['chiang-rai']),checkGathering(actors.bagan),checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
 } finally {
   clearTimeout(timer);
   for(const socket of sockets)socket.close();

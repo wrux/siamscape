@@ -193,6 +193,9 @@ impl QuestDefinition {
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct QuestStepDefinition {
+    // Timed courses can temporarily make a secondary interaction the primary click.
+    #[serde(default)]
+    pub action: Option<String>,
     #[serde(default)]
     pub at: Option<String>,
     #[serde(default)]
@@ -350,6 +353,29 @@ pub enum Reply {
 }
 
 impl GameDefinitions {
+    // A temporary checkpoint action belongs in the menu only while it is
+    // the local primary. Always keep the usual shop or dialogue accessible.
+    pub fn menu_actions<'a>(
+        &'a self,
+        object: &'a WorldObjectDefinition,
+        primary: &'a str,
+    ) -> impl Iterator<Item = &'a InteractionDefinition> {
+        let other = object
+            .interaction
+            .iter()
+            .chain(&object.alternatives)
+            .map(String::as_str)
+            .filter(move |&id| {
+                id != primary
+                    && !self.quests.iter().flat_map(|q| &q.steps).any(|step| {
+                        step.at.as_ref() == Some(&object.id) && step.action.as_deref() == Some(id)
+                    })
+            });
+        std::iter::once(primary)
+            .chain(other)
+            .filter_map(|id| self.interactions.iter().find(|def| def.id == id))
+    }
+
     // An option can invoke only an action offered here in this character's quest state.
     pub fn permits(
         &self,

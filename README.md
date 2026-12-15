@@ -65,6 +65,24 @@ Edit `tools/region.py` for city layout, roads and landmarks. `tools/terrain.py` 
 2. Detail Chiang Mai and Luang Prabang first, with distinct architecture, local residents and useful destinations.
 3. Expand the other cities in groups, connecting their resources, stories and trading routes to Bangkok.
 
+### Thieving at Chatuchak
+
+[Start at the exchange](http://127.0.0.1:4174/?start=exchange) in the isolated preview, or use [the regular preview](http://127.0.0.1:4173/?start=exchange). Right-click the striped exchange counter and choose **Start Magpie Run**. You have 45 seconds to collect the tail feather at Mangoes, the wing at Paper Lanterns and the brass beak at Orchard Fruit, then hand them in at the exchange. Click the timer once for each stop, or click the stall yourself. The token action takes priority only for the current checkpoint. Right-click to access the ordinary stall options.
+
+Each completed lap awards 48 Thieving XP and 6 baht. Two laps take a new character to level 2. The game saves your best time and completion count. Teleporting or disconnecting ends the attempt. You can start again at the counter.
+
+Open the Thieving guide in Skills for directions. Right-click the stalls for the higher-level options. Stock recovers separately at each stall, and both grades at Indigo Textiles draw from the same stock.
+
+| Level | Item | Stalls | XP |
+| --- | --- | --- | --- |
+| 1 | Holy Basil | Herb Stall, Fresh Limes | 8 |
+| 2 | Coconut | Mangoes, Orchard Fruit | 14 |
+| 3 | Mulberry Paper | Paper Lanterns | 20 |
+| 5 | Raw Silk | Silk and Lantern Stall, Indigo Textiles, Cotton and Cloth | 28 |
+| 10 | Blue Silk | Indigo Textiles | 42 |
+
+For a timed quest using an existing shop, add the checkpoint interaction to the object's alternatives and set the step's `action` to its ID in `gameplay.ron`. The validator checks that the action advances that exact step and includes a message for visits out of order. Timed checkpoints without an override use the object's usual action.
+
 ### The Drum Run
 
 In [Chiang Rai](http://127.0.0.1:4173/?start=chiang-rai), strike the festival drum near the arrival point. You have 60 seconds to touch Ruby (west), Sun (north), Jade (east) and Indigo (south) in order. Click each standard directly or click the timer once per checkpoint to travel there on foot. Press **R** to toggle running.

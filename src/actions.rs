@@ -1691,6 +1691,75 @@ mod skill_tests {
     }
 
     #[test]
+    fn checkpoint_menu_preserves_normal_actions_and_hides_inactive_tokens() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let world: crate::content::WorldDefinition =
+            ron::from_str(include_str!("../assets/definitions/world.ron")).unwrap();
+        let course = game.quests.iter().find(|q| q.id == "magpie_run").unwrap();
+        for step in &course.steps {
+            let obj = world
+                .objects
+                .iter()
+                .find(|o| Some(&o.id) == step.at.as_ref())
+                .unwrap();
+            let normal = obj.interaction.as_deref().unwrap();
+            let action = step.action.as_deref().unwrap();
+            let menu = |primary: &str| {
+                game.menu_actions(obj, primary)
+                    .map(|d| d.id.clone())
+                    .collect::<Vec<_>>()
+            };
+            let base = menu(normal);
+            assert_eq!(base[0], normal);
+            assert!(!base.iter().any(|id| id == action));
+            let active = menu(action);
+            assert_eq!(active[0], action);
+            assert_eq!(active[1..], base);
+        }
+    }
+
+    #[test]
+    fn stall_stock_is_shared_across_grades_and_unlocks_at_the_exact_level() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let mut state = PlayerGameState::default();
+        let def = |id: &str| game.interactions.iter().find(|d| d.id == id).unwrap();
+        for (item, level, xp) in [
+            ("coconut", 2, 14),
+            ("saa_paper", 3, 20),
+            ("raw_silk", 5, 28),
+            ("river_silk", 10, 42),
+        ] {
+            let action = def(&format!("lift_{item}_stall"));
+            let threshold = LEVEL_XP[level - 1];
+            state.skill_xp.insert("streetwise".into(), threshold - 1);
+            assert!(!apply_interaction(&mut state, &game, action));
+            assert!(!state.inventory.contains_key(item));
+            state.skill_xp.insert("streetwise".into(), threshold);
+            assert!(apply_interaction(&mut state, &game, action));
+            assert_eq!(state.inventory[item], 1);
+            assert_eq!(state.skill_xp["streetwise"], threshold + xp);
+        }
+        let mut jobs = vec![];
+        let raw = def("lift_raw_silk_stall");
+        let blue = def("lift_river_silk_stall");
+        assert!(matches!(
+            begin(&game, &mut jobs, 1, "stall_04", raw, &state),
+            Start::Waiting
+        ));
+        assert!(matches!(
+            begin(&game, &mut jobs, 2, "stall_04", blue, &state),
+            Start::Unavailable(_)
+        ));
+        advance(&mut jobs, 2., &game, |_, _, _, _| true);
+        assert!(blocking_job(&game, &jobs, 2, "stall_04", blue).is_some());
+        assert!(blocking_job(&game, &jobs, 2, "stall_02", raw).is_none());
+        advance(&mut jobs, 9., &game, |_, _, _, _| true);
+        assert!(blocking_job(&game, &jobs, 2, "stall_04", blue).is_none());
+    }
+
+    #[test]
     fn timed_laps_expire_and_keep_only_the_fastest_finish() {
         let game: GameDefinitions =
             ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();

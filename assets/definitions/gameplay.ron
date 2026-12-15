@@ -10,9 +10,9 @@
         (id: "herblore", name: "Herblore", icon: Some("ui/herblore.png"), hint: "Bring holy basil from a green market stall to the herbal mortar.", color: "#7c8c5a"),
         (id: "fishing", name: "Fishing", icon: Some("ui/fish.png"), hint: "Check the striped traps along the canal. Sell your catch to a prawn trader.", color: "#ac864a"),
         (id: "archery", name: "Ranged", icon: Some("ui/archery.png"), hint: "Look for the straw target south of the market.", color: "#b66c3b"),
-        (id: "streetwise", name: "Thieving", icon: Some("ui/streetwise.png"), hint: "Look for the green stalls that sell holy basil.", color: "#7c8c5a"),
+        (id: "streetwise", name: "Thieving", icon: Some("ui/streetwise.png"), hint: "Swipe basil at green stalls or right-click the Chatuchak Exchange to start the Magpie Run.", color: "#7c8c5a"),
         (id: "street_wok", name: "Cooking", icon: Some("ui/hud-pot.png"), hint: "Take holy basil to the market wok. Mae Som needs a meal for the evening bell.", color: "#ac864a"),
-        (id: "prayer", name: "Prayer", icon: Some("ui/prayer.png"), hint: "Choose a prayer with 6. Press P to toggle it during a bout. Gain a charge at level 3 and every two levels after that.", color: "#b66c3b"),
+        (id: "prayer", name: "Prayer", icon: Some("ui/prayer.png"), hint: "Choose a prayer on the Prayer tab. Press P to toggle it during a bout. Gain a charge at level 3 and every two levels after that.", color: "#b66c3b"),
         (id: "crafting", name: "Crafting", icon: Some("ui/basket.png"), hint: "Weave baskets by the canal or paint paper parasols in Chiang Mai.", color: "#7c8c5a"),
         (id: "firemaking", name: "Firemaking", icon: Some("ui/fire.png"), hint: "Right-click the copper kiln and choose to tend the fire.", color: "#ac864a"),
         (id: "sak_yant", name: "Magic", icon: Some("ui/magic.png"), hint: "Open the Spellbook to choose a combat spell or cast charms. Study at the temple desk or help calm the river spirit.", color: "#b66c3b"),
@@ -214,8 +214,37 @@
                 (id: "indigo", at: Some("post_indigo"), name: "Indigo", description: "Finish at the blue standard south of the drum."),
             ],
         ),
+        (id: "magpie_run", name: "The Magpie Run", repeatable: true, time_limit_ms: Some(45000),
+            summary: "Right-click the Chatuchak Exchange. Collect three festival tokens and return in 45 seconds.",
+            start_at: Some("exchange_counter"),
+            steps: [
+                (id: "tail", at: Some("stall_09"), action: Some("magpie_tail"), name: "Mangoes", description: "Lift the brass tail feather at Mangoes, south of the exchange."),
+                (id: "wing", at: Some("stall_06"), action: Some("magpie_wing"), name: "Paper Lanterns", description: "Take the wing token at Paper Lanterns on the east side."),
+                (id: "beak", at: Some("stall_01"), action: Some("magpie_beak"), name: "Orchard Fruit", description: "Find the brass beak at Orchard Fruit, at the north end."),
+                (id: "return", at: Some("exchange_counter"), action: Some("magpie_finish"), name: "Exchange", description: "Return the three tokens to the Chatuchak Exchange."),
+            ],
+        ),
     ],
     interactions: [
+        (id: "magpie_start", prompt: "Start Magpie Run", actions: [
+            StartQuest(quest_id: "magpie_run"),
+            ShowMessage(text: "Collect three brass tokens! Click the timer for each stop."),
+        ]),
+        (id: "magpie_tail", prompt: "Lift the tail feather", motion: Lift, duration_ms: 850, actions: [
+            AdvanceQuest(quest_id: "magpie_run", step_id: "tail", required_message: Some("Start the Magpie Run at the exchange first.")),
+        ]),
+        (id: "magpie_wing", prompt: "Lift the wing", motion: Lift, duration_ms: 950, actions: [
+            AdvanceQuest(quest_id: "magpie_run", step_id: "wing", required_message: Some("Take the tail feather at Mangoes first.")),
+        ]),
+        (id: "magpie_beak", prompt: "Lift the brass beak", motion: Lift, duration_ms: 1100, actions: [
+            AdvanceQuest(quest_id: "magpie_run", step_id: "beak", required_message: Some("Take the wing at Paper Lanterns first.")),
+        ]),
+        (id: "magpie_finish", prompt: "Return the tokens", duration_ms: 600, actions: [
+            AdvanceQuest(quest_id: "magpie_run", step_id: "return", required_message: Some("Collect all three tokens first."), on_advance: [
+                GrantExperience(skill_id: "streetwise", amount: 48),
+                GiveItem(item_id: "baht", amount: 6),
+            ]),
+        ]),
         (id: "spell_dew", spell_icon: Some("ui/herblore.png"), motion: Study, rounds: 10, requirement: Some(("sak_yant", 1)), prompt: "Lotus Dew", duration_ms: 1800, working: Some("Casting Lotus Dew"), actions: [
             ConsumeItem(item_id: "holy_basil", amount: 2),
             GiveItem(item_id: "balm", amount: 1),
@@ -753,6 +782,22 @@
         ]),
         (id: "ask_weaver", prompt: "Ask about the dye", actions: [
             ShowMessage(text: "Weaver: The cloth turns blue when it comes out of the indigo vat."),
+        ]),
+        (id: "lift_coconut_stall", motion: Lift, requirement: Some(("streetwise", 2)), resource: Some("stall_stock"), duration_ms: 1300, recovery_ms: 5400, working: Some("Taking a coconut"), prompt: "Swipe a coconut", actions: [
+            GiveItem(item_id: "coconut", amount: 1),
+            GrantExperience(skill_id: "streetwise", amount: 14),
+        ]),
+        (id: "lift_saa_paper_stall", motion: Lift, requirement: Some(("streetwise", 3)), resource: Some("stall_stock"), duration_ms: 1600, recovery_ms: 7200, working: Some("Taking mulberry paper"), prompt: "Swipe mulberry paper", actions: [
+            GiveItem(item_id: "saa_paper", amount: 1),
+            GrantExperience(skill_id: "streetwise", amount: 20),
+        ]),
+        (id: "lift_raw_silk_stall", motion: Lift, requirement: Some(("streetwise", 5)), resource: Some("stall_stock"), duration_ms: 1950, recovery_ms: 8800, working: Some("Taking raw silk"), prompt: "Swipe raw silk", actions: [
+            GiveItem(item_id: "raw_silk", amount: 1),
+            GrantExperience(skill_id: "streetwise", amount: 28),
+        ]),
+        (id: "lift_river_silk_stall", motion: Lift, requirement: Some(("streetwise", 10)), resource: Some("stall_stock"), duration_ms: 2400, recovery_ms: 12000, working: Some("Taking blue silk"), prompt: "Swipe blue silk", actions: [
+            GiveItem(item_id: "river_silk", amount: 1),
+            GrantExperience(skill_id: "streetwise", amount: 42),
         ]),
         (id: "lift_basil", duration_ms: 900, recovery_ms: 3600, working: Some("Taking basil"), prompt: "Swipe a sprig of basil", actions: [
             ShowMessage(text: "You slip a sprig of basil into your pack."),

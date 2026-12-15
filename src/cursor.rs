@@ -109,7 +109,7 @@ fn render(
     content: Res<crate::content::ContentDatabase>,
     session: Res<crate::game::GameSession>,
     mut last_inventory: Local<std::collections::HashMap<String, u32>>,
-    targets: Query<&crate::world::WorldInteractable>,
+    targets: Query<Ref<crate::world::WorldInteractable>>,
     hover: Single<(&mut Text, &mut Visibility), (With<HoverLabel>, Without<Cross>)>,
     mut previous: Local<Option<Option<Entity>>>,
     cross: Single<(&mut Node, &mut ImageNode, &mut Visibility), With<Cross>>,
@@ -122,6 +122,9 @@ fn render(
         }
         visibility.set_if_neq(Visibility::Inherited);
     } else if *previous != Some(state.hovered)
+        || state
+            .hovered
+            .is_some_and(|entity| targets.get(entity).is_ok_and(|target| target.is_changed()))
         || (state.hovered.is_some() && *last_inventory != session.state.inventory)
     {
         if *last_inventory != session.state.inventory {
@@ -150,17 +153,12 @@ fn render(
             {
                 description.push_str(&format!("\n{}", obj.name));
             }
-            let extras = obj.alternatives.len()
-                + usize::from(def.repeat_count(&session.state.inventory) > 1)
-                + obj
-                    .alternatives
-                    .iter()
-                    .filter(|id| {
-                        content.game.interactions.iter().any(|alt| {
-                            &alt.id == *id && alt.repeat_count(&session.state.inventory) > 1
-                        })
-                    })
-                    .count()
+            let extras = content
+                .game
+                .menu_actions(obj, &target.interaction_id)
+                .map(|option| 1 + usize::from(option.repeat_count(&session.state.inventory) > 1))
+                .sum::<usize>()
+                .saturating_sub(1)
                 + usize::from(obj.examine.is_some());
             if extras > 0 {
                 description.push_str(&format!("   +{extras} more"));
