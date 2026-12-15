@@ -2,7 +2,7 @@
     skills: [
         (id: "muay_thai", name: "Attack", icon: Some("ui/hud-fist.png"), hint: "Every three levels across Attack and Strength add one point to your sparring hits.", color: "#b66c3b"),
         (id: "vitality", name: "Hitpoints", icon: Some("ui/vitality.png"), hint: "Each level adds one health point at the start of a bout.", color: "#7c8c5a"),
-        (id: "mining", name: "Mining", icon: Some("ui/ore.png"), hint: "Dig red clay in Bagan or find the copper outcrop south of Bangkok's temple kiln.", color: "#ac864a"),
+        (id: "mining", name: "Mining", icon: Some("ui/ore.png"), hint: "Collect sea salt on the Hatyai road, dig red clay in Bagan or work copper at the temple kiln.", color: "#ac864a"),
         (id: "strength", name: "Strength", icon: Some("ui/strength.png"), hint: "Strength and Attack count together towards your sparring damage.", color: "#b66c3b"),
         (id: "agility", name: "Agility", icon: Some("ui/agility.png"), hint: "Try the festival drum circuit in Chiang Rai or practise at Bangkok's training bag.", color: "#7c8c5a"),
         (id: "smithing", name: "Smithing", icon: Some("ui/smithing.png"), hint: "Smelt copper at the kiln. Right-click it to cast a bell.", color: "#ac864a"),
@@ -49,6 +49,8 @@
         ]),
     ],
     items: [
+        (id: "sea_salt", market_price: Some(3), icon: Some("ui/sea-salt.png"), name: "Sea Salt", description: "White crystals from the southern pans. Toast with sticky rice.", color: "#d1ece3", stackable: true),
+        (id: "rice_cracker", healing: Some(4), market_price: Some(7), icon: Some("ui/rice-cracker.png"), name: "Rice Cracker", description: "A crisp round of toasted rice and salt. Restores 4 HP in a bout.", color: "#e59943", stackable: true),
         (id: "sticky_rice", market_price: Some(2), icon: Some("ui/sticky-rice.png"), name: "Sticky Rice", description: "Roast with bamboo at a hearth on Rice Road.", color: "#fff2bc", stackable: true),
         (id: "khao_lam", healing: Some(5), market_price: Some(7), icon: Some("ui/khao-lam.png"), name: "Khao Lam", description: "Rice roasted in bamboo. Restores 5 HP in a bout.", color: "#b7c957", stackable: true),
         (id: "coconut", market_price: Some(2), icon: Some("ui/coconut.png"), name: "Coconut", description: "Squeeze it at the orchard press.", color: "#afba45", stackable: true),
@@ -272,8 +274,52 @@
                 (id: "deliver", at: Some("lek_mill"), needs: ["river_prawn"], name: "Bring the catch to Lek", description: "Give Lek one river prawn for the mill kitchen."),
             ],
         ),
+        (id: "salt_order", name: "Before the Rain", repeatable: true,
+            summary: "Talk to Mook at the Salt Gardens between Mill Bend and Hatyai.",
+            start_at: Some("mook"),
+            supplies: [
+                (item: "sea_salt", at: "salt_east"),
+                (item: "sticky_rice", at: "salt_rice"),
+                (item: "rice_cracker", at: "salt_stove", needs: ["sticky_rice","sea_salt"]),
+            ],
+            steps: [
+                (id: "harvest", at: Some("salt_east"), name: "Gather the salt", description: "Collect dry crystals from either basket beside the boardwalk."),
+                (id: "toast", at: Some("salt_stove"), needs: ["sticky_rice","sea_salt"], name: "Toast a cracker", description: "Scoop sticky rice from the bins, then use the clay griddle near Mook."),
+                (id: "return", at: Some("mook"), needs: ["rice_cracker"], name: "Supply the carters", description: "Give a fresh rice cracker to Mook by the southern road."),
+            ],
+        ),
     ],
     interactions: [
+        (id: "talk_mook", prompt: "Talk to Mook", dialogue: Some((speaker: "Mook", text: "Can you smell the rain? The carters want something crisp for the road. Help me get the last of the dry salt in.", choices: [
+            (label: "I'll help with the order.", reply: Act("accept_salt"), when: Some(("salt_order","new"))),
+            (label: "Here's a cracker.", reply: Act("deliver_cracker"), when: Some(("salt_order","started"))),
+            (label: "Another order?", reply: Act("accept_salt"), when: Some(("salt_order","completed"))),
+            (label: "Where is the salt?", reply: Ask("Look for white heaps in the two baskets beside the boardwalk. Take one scoop of rice from the bins and toast it with the salt on my griddle.")),
+        ]))),
+        (id: "accept_salt", prompt: "Help Mook", actions: [StartQuest(quest_id: "salt_order")]),
+        (id: "collect_salt", prompt: "Collect sea salt", motion: Gather, rounds: 3, duration_ms: 1850, recovery_ms: 9000, resource: Some("salt"), working: Some("Gathering salt"), actions: [
+            GiveItem(item_id: "sea_salt", amount: 1),
+            GrantExperience(skill_id: "mining", amount: 14),
+            AdvanceQuest(quest_id: "salt_order", step_id: "harvest", on_advance: []),
+        ]),
+        (id: "scoop_rice", prompt: "Scoop sticky rice", motion: Lift, duration_ms: 1250, recovery_ms: 4200, resource: Some("grain"), working: Some("Scooping rice"), actions: [
+            GiveItem(item_id: "sticky_rice", amount: 1),
+        ]),
+        (id: "toast_cracker", prompt: "Toast rice cracker", motion: Stir, rounds: 10, duration_ms: 2400, working: Some("Toasting rice"), actions: [
+            ConsumeItem(item_id: "sticky_rice", amount: 1),
+            ConsumeItem(item_id: "sea_salt", amount: 1),
+            GiveItem(item_id: "rice_cracker", amount: 1),
+            GrantExperience(skill_id: "street_wok", amount: 24),
+            AdvanceQuest(quest_id: "salt_order", step_id: "toast", on_advance: []),
+        ]),
+        (id: "deliver_cracker", prompt: "Give Mook a cracker", actions: [
+            AdvanceQuest(quest_id: "salt_order", step_id: "return", required_message: Some("Mook: Gather the salt and toast a cracker for this order first."), on_advance: [
+                ConsumeItem(item_id: "rice_cracker", amount: 1),
+                GiveItem(item_id: "baht", amount: 12),
+                GrantExperience(skill_id: "street_wok", amount: 32),
+                ShowMessage(text: "Mook: Just listen to that crunch! The carters will be pleased."),
+            ]),
+        ]),
         (id: "market_supplies", prompt: "Trade supplies", shop: [
             (item: "holy_basil", buy: 2, sell: 1),
             (item: "river_prawn", buy: 5, sell: 3),

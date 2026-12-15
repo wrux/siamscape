@@ -84,6 +84,16 @@ def draw_atlas(towns,roads):
         a=i*pi/4
         draw.line([(x,y-6),(x+15*cos(a),y-6+15*sin(a))],fill=ink,width=2)
     oval(x,y-6,4,'#ffcb65',ink)
+    # Position the sails above the pans, clear of the live Hatyai label.
+    x,y=xy(-149,376)
+    draw.polygon([(x-22,y-7),(x+19,y-7),(x+10,y+2),(x-30,y+2)],fill='#67baba',outline=ink,width=2)
+    draw.polygon([(x-10,y-4),(x,y-32),(x+10,y-4)],fill='#b47b47',outline=ink,width=3)
+    for i in range(6):
+        a=i*pi/3
+        def sail(d,r): return x+r*cos(a+d),y-29+r*sin(a+d)
+        draw.polygon([sail(0,2),sail(-.21,23),sail(.21,23)],fill='#fff2c3',outline=ink,width=2)
+        draw.line([sail(-.16,20),sail(.16,20)],fill='#ba482b',width=3)
+    oval(x,y-29,5,'#ffcb65',ink)
     # Compass rose in the south-east margin.
     x,y=1032,1018
     for r in (80,75,53):

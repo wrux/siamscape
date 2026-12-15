@@ -7,7 +7,7 @@ assert.ok(process.env.SIAMSCAPE_ACCOUNTS_DB?.includes('test'));
 const host='127.0.0.1:'+(process.env.SIAMSCAPE_WEB_PORT||4174);
 const origin='http://'+host;
 const sockets=[];
-const timer=setTimeout(()=>{throw Error('Mill Bend timeout');},65000);
+const timer=setTimeout(()=>{throw Error('Southern road timeout');},95000);
 
 function read(socket,type,accept=()=>true) {
   return new Promise(resolve=>{
@@ -22,13 +22,13 @@ function read(socket,type,accept=()=>true) {
     socket.on('message',receive);
   });
 }
-async function join(name,cookie) {
+async function join(name,cookie,start='mill_bend') {
   const ticket=await ticketFor(origin,name,cookie);
   const socket=new WebSocket('ws://'+host+'/world',{origin});
   sockets.push(socket);
   await once(socket,'open');
   const send=message=>socket.send(JSON.stringify(message));
-  send({type:'join',start:'mill_bend',ticket:ticket.ticket});
+  send({type:'join',start,ticket:ticket.ticket});
   const {player_id,state}=await read(socket,'welcome');
   async function walk(x,z) {
     send({type:'move_to',destination:[x,0,z]});
@@ -101,6 +101,45 @@ try {
   assert.equal(supplies.inventory.baht,2);
   assert.equal(supplies.inventory.river_tea,2);
   console.log('Mill Bend shared recovery, independent nets, repeat rewards and reconnect passed.');
+
+  const saltName='Salt'+Date.now();
+  const cook=await join(saltName,undefined,'salt_gardens');
+  const visitor=await join('Dike'+Date.now(),undefined,'salt_gardens');
+  await Promise.all([cook.walk(-132,384),visitor.walk(-139,382.5)]);
+  assert.equal((await cook.act('mook','accept_salt')).quest_steps.salt_order,0);
+  assert.match((await cook.act('mook','deliver_cracker')).journal.at(-1),/Gather the salt/);
+  await cook.walk(-139,382.5);
+  const crystals=await cook.act('salt_east','collect_salt');
+  assert.equal(crystals.inventory.sea_salt,1);
+  assert.equal(crystals.skill_xp.mining,14);
+  assert.equal(crystals.quest_steps.salt_order,1);
+  const empty=await visitor.act('salt_east','collect_salt');
+  assert.match(empty.journal.at(-1),/Try again/);
+  assert.ok(!empty.inventory.sea_salt);
+  await Promise.all([visitor.walk(-148,385.5),cook.walk(-138,385.5)]);
+  const [otherBasket,rice]=await Promise.all([
+    visitor.act('salt_west','collect_salt'),cook.act('salt_rice','scoop_rice')
+  ]);
+  assert.equal(otherBasket.inventory.sea_salt,1);
+  assert.equal(rice.inventory.sticky_rice,1);
+  await cook.walk(-134,383);
+  const toasted=await cook.act('salt_stove','toast_cracker');
+  assert.deepEqual(toasted.inventory,{rice_cracker:1});
+  assert.equal(toasted.skill_xp.street_wok,24);
+  assert.equal(toasted.quest_steps.salt_order,2);
+  const closed=once(cook.socket,'close');
+  cook.socket.close();
+  await closed;
+  const resumed=await join(saltName,cook.cookie,'salt_gardens');
+  assert.equal(resumed.state.quest_steps.salt_order,2);
+  assert.deepEqual(resumed.state.inventory,{rice_cracker:1});
+  await resumed.walk(-132,384);
+  const supplied=await resumed.act('mook','deliver_cracker');
+  assert.equal(supplied.completions.salt_order,1);
+  assert.deepEqual(supplied.inventory,{baht:12});
+  assert.equal(supplied.skill_xp.street_wok,56);
+  assert.equal((await resumed.act('mook','accept_salt')).quest_steps.salt_order,0);
+  console.log('Salt Gardens shared harvest, cooking, saved order, delivery and restart passed.');
 } finally {
   clearTimeout(timer);
   for(const socket of sockets) socket.close();

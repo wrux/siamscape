@@ -83,6 +83,14 @@ Each lift takes 2.5 seconds and awards one river prawn and 18 Fishing XP. The fl
 
 The models and placements live in `tools/mill_bend.py` and rebuild with `python3 tools/region.py`. An idle part with a unit `spin_axis` turns once per `period` in seconds around its local pivot. Leave `radians` unset for rotating parts. The frame and collision stay stationary.
 
+### Before the Rain
+
+[Visit the Salt Gardens](http://localhost:4174/?start=salt_gardens) on the west side of the southern road, one chunk north of Hatyai. Search the map for **Mook** or **Before the Rain**. Accept an order, walk along the boardwalk to either salt basket and scoop sticky rice from the woven bins. Use the clay griddle beside Mook, then hand her a cracker. Each order requires a fresh harvest and a fresh batch.
+
+The two baskets refill independently after nine seconds. Each harvest earns 14 Mining XP. Toasting one cracker uses one sea salt and one sticky rice and earns 24 Cooking XP. Mook pays 12 baht and another 32 Cooking XP per delivery. Extra crackers restore 4 HP in a bout. The griddle accepts batches of up to ten.
+
+Run `python3 tools/region.py` to rebuild the windpump, salt beds, boardwalk, griddle, icons and maps from `tools/salt_gardens.py`. Run `node web/check-mill.mjs` on an isolated test preview with SIAMSCAPE_WEB_PORT and SIAMSCAPE_ACCOUNTS_DB set to exercise both southern districts.
+
 ### Thieving at Chatuchak
 
 [Start at the exchange](http://127.0.0.1:4174/?start=exchange) in the isolated preview, or use [the regular preview](http://127.0.0.1:4173/?start=exchange). Right-click the striped exchange counter and choose **Start Magpie Run**. You have 45 seconds to collect the tail feather at Mangoes, the wing at Paper Lanterns and the brass beak at Orchard Fruit, then hand them in at the exchange. Click the timer once for each stop, or click the stall yourself. The token action takes priority only for the current checkpoint. Right-click to access the ordinary stall options.

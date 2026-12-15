@@ -52,20 +52,32 @@ def panel(c,l,t,r,b,y):
 def blocked_rect(x,z,r,b):
     blocked.append(tup(x,z,r,b)+',')
 
-# Each of the four countryside palettes is a shared asset. Keep open road corridors.
-palettes=[('567541','749248'),('648449','86a34a'),('758149','a4a550'),('8f774b','b69252')]
-for i,(grass,light) in enumerate(palettes):
-    terrain.pasture(grass)
+def tufts(rng, light, salt=False):
     for k in range(340):
         x,z=rng.uniform(-63,63),rng.uniform(-63,63)
         if min(abs(x),abs(z))<4: continue
         for j in range(5):
             a=j*pi*.4
             w,h=.12,rng.uniform(.18,.54)
+            if salt and -27<x<-7 and abs(z)<19: continue
             p=[(x-w*sin(a),-.07,z+w*cos(a)),(x+w*sin(a),-.07,z-w*cos(a)),(x+h*cos(a),h,z+h*sin(a))]
             face(light,*p)
             face(light,*reversed(p))
+
+# Each of the four countryside palettes is a shared asset. Keep open road corridors.
+palettes=[('567541','749248'),('648449','86a34a'),('758149','a4a550'),('8f774b','b69252')]
+for i,(grass,light) in enumerate(palettes):
+    if i == 1:
+        # Reuse this field's seed, leaving the salt beds and dikes bare.
+        salt_rng = Random()
+        salt_rng.setstate(rng.getstate())
+    terrain.pasture(grass)
+    tufts(rng,light)
     register('country-'+str(i))
+    if i == 1:
+        terrain.pasture(grass)
+        tufts(salt_rng,light,True)
+        register('country-salt')
 # Half-road assets meet at chunk centres. Roads sit below bridge decks.
 for length in (64,35):
     terrain.trail(length,rng)
@@ -222,7 +234,7 @@ for x in range(-4,3):
         rect(X-64,Z-64,X+64,Z+64,['547445','59804a','717945','a78053'][biome])
         if key and key!='bangkok':
             town_grass[key]=palettes[biome][0]
-        if not key: place('country-'+str(biome),X,Z)
+        if not key: place('country-salt' if (x,z)==(-1,3) else 'country-'+str(biome),X,Z)
         if key: continue
         for j in range(12):
             dx,dz=rng.choice([-1,1])*rng.uniform(10,57),rng.choice([-1,1])*rng.uniform(11,58)
@@ -456,6 +468,9 @@ bagan_plains(prefabs, objects, districts, place, dot, tup)
 
 from mill_bend import build as mill_bend
 mill_bend(prefabs, objects, districts, place, blocked_rect, rect, dot, tup)
+
+from salt_gardens import build as salt_gardens
+salt_gardens(prefabs, objects, districts, place, blocked_rect, rect, dot, tup)
 
 # A north-up route chart. City names are live UI controls in the game.
 from atlas import draw_atlas
