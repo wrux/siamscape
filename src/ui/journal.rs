@@ -7,21 +7,80 @@ use book::{Book, Filter, View};
 pub(super) enum Source {
     Quest(usize),
     Training(usize, usize),
+    Recipe(usize, usize),
 }
 
 impl Source {
+    pub(super) fn recipe(self, db: &ContentDatabase) -> Option<Self> {
+        let Self::Training(object, action) = self else {
+            return None;
+        };
+        db.game.recipe_chain(
+            &db.world.objects[object].id,
+            &db.game.interactions[action].id,
+        )?;
+        Some(Self::Recipe(object, action))
+    }
+
+    // Return the next producer and its exact action, including secondary actions.
+    fn ingredient(
+        db: &ContentDatabase,
+        state: &crate::protocol::PlayerGameState,
+        object: usize,
+        action: usize,
+    ) -> Option<(usize, usize)> {
+        let mut chain = db.game.recipe_chain(
+            &db.world.objects[object].id,
+            &db.game.interactions[action].id,
+        )?;
+        let mut target = (object, action);
+        while let Some((output, earlier)) = chain.split_last() {
+            let method = &db.game.interactions[target.1];
+            let Some(missing) = output.needs.iter().find(|id| {
+                let needed = method.item_cost(id);
+                u64::from(state.inventory.get(*id).copied().unwrap_or_default()) < needed.max(1)
+            }) else {
+                break;
+            };
+            let index = earlier.iter().position(|s| &s.item == missing)?;
+            let station = db
+                .world
+                .objects
+                .iter()
+                .position(|o| o.id == earlier[index].at)?;
+            let obj = &db.world.objects[station];
+            let producer = obj
+                .interaction
+                .iter()
+                .chain(&obj.alternatives)
+                .find_map(|id| {
+                    db.game
+                        .interactions
+                        .iter()
+                        .position(|d| &d.id == id && d.produces(missing))
+                })?;
+            target = (station, producer);
+            chain = &earlier[..=index];
+        }
+        Some(target)
+    }
+
     pub(super) fn stop(
         self,
         db: &ContentDatabase,
         session: &GameSession,
         previous: Option<Stop>,
     ) -> Option<Stop> {
-        let primary = self.object(db, &session.state)?;
-        let action = match self {
-            Self::Training(_, action) => action,
+        let (primary, action) = match self {
+            Self::Training(i, action) => (i, action),
+            Self::Recipe(i, action) => Self::ingredient(db, &session.state, i, action)?,
             Self::Quest(_) => {
+                let primary = self.object(db, &session.state)?;
                 let id = db.world.objects[primary].interaction.as_ref()?;
-                db.game.interactions.iter().position(|a| &a.id == id)?
+                (
+                    primary,
+                    db.game.interactions.iter().position(|a| &a.id == id)?,
+                )
             }
         };
         let stop = previous
@@ -41,6 +100,7 @@ impl Source {
     ) -> Option<usize> {
         match self {
             Self::Training(i, _) => Some(i),
+            Self::Recipe(i, a) => Self::ingredient(db, state, i, a).map(|(object, _)| object),
             Self::Quest(i) => {
                 let q = db.game.quests.get(i)?;
                 let id = q.destination(
@@ -322,7 +382,8 @@ impl Book {
                 return Some(Source::Quest(index));
             }
         }
-        Some(Source::Training(object, action))
+        let training = Source::Training(object, action);
+        Some(training.recipe(db).unwrap_or(training))
     }
 
     fn pagination(&self, count: usize) -> (usize, usize) {
@@ -665,6 +726,13 @@ pub(super) fn update(
                     if earned { "Stamped" } else { "Open" },
                     task.hint
                 );
+                if let Some(Source::Recipe(workshop, _)) = source
+                    && let Some((_, _, stop)) = selected_target
+                    && stop.primary != workshop
+                {
+                    detail.push_str("\nNext  /  ");
+                    detail.push_str(&content.game.interactions[stop.action].prompt);
+                }
                 for song in &content.game.music {
                     if song.stamp.as_ref() == Some(&task.action) {
                         detail.push_str(if earned {
@@ -773,15 +841,19 @@ pub(super) fn sync_pin(
         return;
     }
     if previous.0 != session.actor {
-        let source =
-            session.state.map_pin.as_ref().and_then(|pin| match pin {
-                MapPin::Quest(id) => content
-                    .game
-                    .quests
-                    .iter()
-                    .position(|q| q.id == *id)
-                    .map(Source::Quest),
-                MapPin::Training { object, action } => Some(Source::Training(
+        let source = session.state.map_pin.as_ref().and_then(|pin| match pin {
+            MapPin::Quest(id) => content
+                .game
+                .quests
+                .iter()
+                .position(|q| q.id == *id)
+                .map(Source::Quest),
+            MapPin::Training {
+                object,
+                action,
+                supplies,
+            } => {
+                let training = Source::Training(
                     content.world.objects.iter().position(|o| {
                         o.id == *object && content.game.offers(o, action, |_| true)
                     })?,
@@ -790,8 +862,14 @@ pub(super) fn sync_pin(
                         .interactions
                         .iter()
                         .position(|a| a.id == *action)?,
-                )),
-            });
+                );
+                if *supplies {
+                    training.recipe(&content)
+                } else {
+                    Some(training)
+                }
+            }
+        });
         *tracking = Tracking {
             source,
             ..default()
@@ -799,7 +877,8 @@ pub(super) fn sync_pin(
     } else if tracking.source != previous.1 {
         network.set_pin(tracking.source.map(|source| match source {
             Source::Quest(i) => MapPin::Quest(content.game.quests[i].id.clone()),
-            Source::Training(o, a) => MapPin::Training {
+            Source::Training(o, a) | Source::Recipe(o, a) => MapPin::Training {
+                supplies: matches!(source, Source::Recipe(..)),
                 object: content.world.objects[o].id.clone(),
                 action: content.game.interactions[a].id.clone(),
             },
@@ -818,6 +897,85 @@ mod diary_tests {
             game: ron::from_str(include_str!("../../assets/definitions/gameplay.ron")).unwrap(),
             world: ron::from_str(include_str!("../../assets/definitions/world.ron")).unwrap(),
             ..default()
+        }
+    }
+
+    #[test]
+    fn diary_recipe_tracks_local_materials_and_free_alternate_screens() {
+        let db = definitions();
+        for (id, paper, bamboo, bench) in [
+            ("paint_parasol", "paper_lane", "lane_culms", "shade_bench"),
+            ("fold_lantern", "saa_east", "river_culms", "lantern_table"),
+        ] {
+            let mut session = GameSession::default();
+            let mut book = Book::default();
+            book.open(OpenJournal::Diary(
+                db.game.diary.iter().position(|t| t.action == id).unwrap(),
+            ));
+            let route = book.selected_source(&db).unwrap();
+            let mut stop = route.stop(&db, &session, None).unwrap();
+            assert_eq!(db.world.objects[stop.chosen].id, paper);
+            if paper == "saa_east" {
+                session.work.push(crate::protocol::Work {
+                    object_id: paper.into(),
+                    interaction_id: "lift_paper".into(),
+                    owner: Some(2),
+                    remaining: 1.,
+                    gathering: None,
+                    bout: None,
+                });
+                stop = route.stop(&db, &session, Some(stop)).unwrap();
+                assert_eq!(db.world.objects[stop.chosen].id, "saa_south");
+            }
+            for next in [bamboo, bench] {
+                assert!(apply_interaction(
+                    &mut session.state,
+                    &db.game,
+                    &db.game.interactions[stop.action]
+                ));
+                stop = route.stop(&db, &session, Some(stop)).unwrap();
+                assert_eq!(db.world.objects[stop.chosen].id, next);
+            }
+            assert!(apply_interaction(
+                &mut session.state,
+                &db.game,
+                &db.game.interactions[stop.action]
+            ));
+            assert!(session.state.diary_stamps.contains(id));
+            assert!(session.state.quests.is_empty());
+        }
+    }
+
+    #[test]
+    fn nested_recipes_preserve_the_final_action_and_require_the_full_quantity() {
+        let db = definitions();
+        let direct = |obj: &str, method: &str| {
+            Source::Training(
+                db.world.objects.iter().position(|o| o.id == obj).unwrap(),
+                db.game
+                    .interactions
+                    .iter()
+                    .position(|d| d.id == method)
+                    .unwrap(),
+            )
+        };
+        assert!(direct("wok_station", "prawn_wok").recipe(&db).is_none());
+        let desk = direct("scriptorium", "engrave_pair");
+        let route = desk.recipe(&db).unwrap();
+        let mut session = GameSession::default();
+        assert_eq!(
+            db.world.objects[desk.stop(&db, &session, None).unwrap().chosen].id,
+            "scriptorium"
+        );
+        for (item, next) in [
+            ("bell", "mine"),
+            ("copper", "smelt"),
+            ("ingot", "cast_bell"),
+            ("bell", "engrave_pair"),
+        ] {
+            *session.state.inventory.entry(item.into()).or_default() += 1;
+            let stop = route.stop(&db, &session, None).unwrap();
+            assert_eq!(db.game.interactions[stop.action].id, next);
         }
     }
 

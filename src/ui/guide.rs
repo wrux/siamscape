@@ -721,7 +721,7 @@ fn draw(
                     || "Quest complete".into(),
                     |i| format!("Next stop  /  {}", db.world.objects[i].name),
                 ),
-                Source::Training(_, _) => where_to,
+                Source::Training(_, _) | Source::Recipe(..) => where_to,
             };
             let title = match other_skill {
                 Some(s) => format!("{} {required}    {action}", s.name),
@@ -765,7 +765,7 @@ fn draw(
                         let xp_label = if destination.is_some() {
                             if let Some(goal) = goal
                                 && match source {
-                                    Source::Training(..) => true,
+                                    Source::Training(..) | Source::Recipe(..) => true,
                                     Source::Quest(i) => db.game.quests[i].repeatable,
                                 }
                                 && !locked
@@ -793,6 +793,9 @@ fn draw(
                                 ..default()
                             })
                             .with_children(|buttons| {
+                                if let Some(recipe) = source.recipe(db) {
+                                    button(buttons, "Supplies", Control::Map(recipe), false);
+                                }
                                 button(buttons, "Map", Control::Map(source), false);
                                 button(buttons, "Walk", Control::Walk(source), false);
                             });

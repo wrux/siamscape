@@ -371,7 +371,12 @@ pub struct SlotMove {
 #[serde(rename_all = "snake_case")]
 pub enum MapPin {
     Quest(String),
-    Training { object: String, action: String },
+    Training {
+        object: String,
+        action: String,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        supplies: bool,
+    },
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

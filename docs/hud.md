@@ -275,9 +275,15 @@ At Chatuchak Market, click the book over Mae Som to open **Basil for Mae Som**. 
 
 When two quests lead to Fresh Limes, the books sit side by side. Hover either book to read its quest name. If the camera lines up books from different sites, a **+1** indicates another quest under the pointer. Click to open the nearest book or right-click and use **Next** and **Prev** to choose among them.
 
+### Workshop supplies
+
+The **Supplies** button in a skill guide sets a pin for the full recipe. The current destination depends on the ingredients in your pack. For example, a pin for engraving two bells can lead to the copper outcrop, the kiln for smelting, the same kiln for casting and finally the writing desk. The map shows the action for the current stop. **Map** and **Walk** still target the selected workshop directly.
+
+A recipe needs a matching workshop, output and ingredient list in the quest supply definitions. Each material must come from an earlier entry. The server stores the final object and action with the supplies option so the client can resolve the next stop after login. Ordinary training pins omit the option.
+
 ### City diary
 
-Press **3** and choose **Diary**. The heading counts distinct stamps and shows the current page. City names turn green and gain a **Done** label when the character completes the task. Select a city for a hint. **Track** pins the station for a standalone action. For an action that advances a quest, it pins the quest and follows its current step. For example, **Lotus Bells** leads to the festival ring rack, then Rose, Amber and Jade. Opening a task from Music preserves the current pin until you choose to replace it. **Walk there** also pins the activity. Switching views preserves the selected quest and diary row separately.
+Press **3** and choose **Diary**. The heading counts distinct stamps and shows the current page. City names turn green and gain a **Done** label when the character completes the task. Select a city for a hint. **Track** pins the station for a standalone action. For an action that advances a quest, it pins the quest and follows its current step. For example, **Lotus Bells** leads to the festival ring rack, then Rose, Amber and Jade. Opening a task from Music preserves the current pin until you choose to replace it. The Chiang Mai parasol and Luang Prabang lantern tasks automatically follow workshop supplies. **Walk there** also pins the activity. Switching views preserves the selected quest and diary row separately.
 
 Add tasks to the `diary` list in [gameplay.ron](../assets/definitions/gameplay.ron). Each entry names a city, an interaction ID, a suggested world object and a short hint. The interaction ID is the saved stamp key. Keep it stable when editing text or relocating the station. The content validator checks that the destination offers the interaction and every other source of that interaction is in the same city. Both tea bushes in Sipsongbana count, for example.
 

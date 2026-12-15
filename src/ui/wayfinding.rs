@@ -763,6 +763,10 @@ pub(super) fn update(
     let pin_hovered = controls
         .iter()
         .any(|(control, c)| matches!(control, MapControl::Objective) && c.cursor_over());
+    let recipe_step = tracking
+        .station
+        .filter(|_| matches!(tracking.source, Some(journal::Source::Recipe(..))))
+        .map(|stop| db.game.interactions[stop.action].prompt.as_str());
     let caption = if state.drag.moving {
         if state.view.level == 0 {
             "Scroll to zoom in before dragging the terrain.".into()
@@ -777,7 +781,14 @@ pub(super) fn update(
             db.world.objects[i].name
         )
     } else if pin_hovered {
-        format!("Teleport to {}   |   Right-click to walk", tracking.name)
+        if let Some(step) = recipe_step {
+            format!(
+                "{}  /  {step}  |  Click to teleport or right-click to walk",
+                tracking.name
+            )
+        } else {
+            format!("Teleport to {}   |   Right-click to walk", tracking.name)
+        }
     } else if let Some((i, _)) = state.site {
         if let Some(quote) = search
             .focus
@@ -844,7 +855,9 @@ pub(super) fn update(
             ),
             (None, Some(city)) => format!(
                 "{}  /  {}   |   Near {}   |   Right-click to walk",
-                if matches!(tracking.source, Some(journal::Source::Quest(_))) {
+                if let Some(step) = recipe_step {
+                    step
+                } else if matches!(tracking.source, Some(journal::Source::Quest(_))) {
                     "Quest"
                 } else {
                     "Training"

@@ -931,10 +931,16 @@ fn read_client(
                             Some(protocol::MapPin::Quest(id)) => {
                                 game.quests.iter().any(|q| q.id == *id)
                             }
-                            Some(protocol::MapPin::Training { object, action }) => world
-                                .objects
-                                .iter()
-                                .any(|o| o.id == *object && game.offers(o, action, |_| true)),
+                            Some(protocol::MapPin::Training {
+                                object,
+                                action,
+                                supplies,
+                            }) => {
+                                (!*supplies || game.recipe_chain(object, action).is_some())
+                                    && world.objects.iter().any(|o| {
+                                        o.id == *object && game.offers(o, action, |_| true)
+                                    })
+                            }
                         };
                         if valid && player.state.map_pin != pin {
                             player.state.map_pin = pin;

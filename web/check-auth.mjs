@@ -145,6 +145,10 @@ try {
   const renewed=await join((await call('ticket',{username,name},reset.cookie)).ticket);
   assert.deepEqual(renewed.state.map_pin,map_pin);
   const training={training:{object:'notice_board',action:'read_notice'}};
+  const recipe={training:{object:'shade_bench',action:'paint_parasol',supplies:true}};
+  for(const invalid of [{...training.training,supplies:true},{object:'wok_station',action:'prawn_wok',supplies:true}]){
+    renewed.socket.send(JSON.stringify({type:'set_pin',pin:{training:invalid}}));
+  }
   renewed.socket.send(JSON.stringify({type:'set_pin',pin:training}));
   assert.deepEqual((await read(renewed.socket,'player_state')).state.map_pin,training);
   renewed.socket.send(JSON.stringify({type:'set_pin',pin:null}));
@@ -156,7 +160,7 @@ try {
   runSql(`CREATE TRIGGER ${trigger} BEFORE UPDATE OF progress ON characters WHEN OLD.id=${id}
     BEGIN SELECT RAISE(ABORT,'simulated write failure'); END`);
   try {
-    renewed.socket.send(JSON.stringify({type:'set_pin',pin:training}));
+    renewed.socket.send(JSON.stringify({type:'set_pin',pin:recipe}));
     await read(renewed.socket,'player_state');
     const done=once(renewed.socket,'close');
     renewed.socket.close();
@@ -166,7 +170,7 @@ try {
   } finally { runSql('DROP TRIGGER '+trigger); }
   await new Promise(resolve=>setTimeout(resolve,2400));
   const restored=await join((await call('ticket',{username,name},reset.cookie)).ticket);
-  assert.deepEqual(restored.state.map_pin,training);
+  assert.deepEqual(restored.state.map_pin,recipe);
   console.log('Failed saves block stale joins and retry successfully after storage recovers.');
   await call('logout',{},reset.cookie);
   console.log('Fresh session, complete player state, password change, recovery rotation and session invalidation passed.');

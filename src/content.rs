@@ -433,6 +433,24 @@ impl InteractionDefinition {
                 .any(|a| matches!(a, GameAction::GiveItem { amount: 1.., .. }))
     }
 
+    pub fn produces(&self, item: &str) -> bool {
+        self.actions
+            .iter()
+            .any(|a| matches!(a,GameAction::GiveItem{item_id,amount:1..} if item_id==item))
+    }
+
+    pub fn item_cost(&self, item: &str) -> u64 {
+        self.actions
+            .iter()
+            .filter_map(|a| match a {
+                GameAction::ConsumeItem { item_id, amount } if item_id == item => {
+                    Some(u64::from(*amount))
+                }
+                _ => None,
+            })
+            .sum()
+    }
+
     pub fn repeat_count(&self, inventory: &HashMap<String, u32>) -> u8 {
         if !self.repeatable() {
             return 0;
@@ -444,17 +462,7 @@ impl InteractionDefinition {
         let mut limit = self.rounds;
         for action in &self.actions {
             if let GameAction::ConsumeItem { item_id, .. } = action {
-                let cost: u64 = self
-                    .actions
-                    .iter()
-                    .filter_map(|a| match a {
-                        GameAction::ConsumeItem {
-                            item_id: id,
-                            amount,
-                        } if id == item_id => Some(u64::from(*amount)),
-                        _ => None,
-                    })
-                    .sum();
+                let cost = self.item_cost(item_id);
                 let stock = u64::from(inventory.get(item_id).copied().unwrap_or_default());
                 limit = stock
                     .checked_div(cost)
@@ -545,6 +553,27 @@ impl<'a> Unlock<'a> {
 }
 
 impl GameDefinitions {
+    // Use the production chain authored for this workshop, even outside a quest.
+    // Both the output and station must match. A kiln may offer several recipes.
+    pub fn recipe_chain(&self, object: &str, action: &str) -> Option<&[QuestSupply]> {
+        use GameAction::ConsumeItem;
+        let method = self.interactions.iter().find(|a| a.id == action)?;
+        self.quests.iter().find_map(|q| {
+            let end = q.supplies.iter().position(|s| {
+                s.at == object
+                    && !s.needs.is_empty()
+                    && method.produces(&s.item)
+                    // Alternate recipes for the same output can need different materials.
+                    && s.needs.iter().all(|id| method.item_cost(id) > 0)
+                    && method.actions.iter().all(|a| match a {
+                        ConsumeItem { item_id, amount: 1.. } => s.needs.contains(item_id),
+                        _ => true,
+                    })
+            })?;
+            Some(&q.supplies[..=end])
+        })
+    }
+
     pub fn unlocks(&self, skill: &str) -> Vec<Unlock<'_>> {
         let mut entries = Vec::new();
         for (i, def) in self.interactions.iter().enumerate() {
