@@ -260,8 +260,15 @@ Press **2**, right-click an item and choose **Wear** or **Remove**. A teal slot 
 | Slot | Item | Where to find it |
 | --- | --- | --- |
 | Hands | Muay Thai Wraps | Win a practice bout against Kru Dao. Adds one point of Guard from the start of the next bout. |
+| Hands | Festival Bands | Buy from a gym trainer to practise Ranged. |
 | Back | Woven Basket | Weave bamboo at the canal. The basket is cosmetic. |
+| Back | Dance Fan | Bind shed plumes at the Fan Bench in Hatyai. Wear the fan or give it to Naree. |
+| Back | Paper Parasol | Paint bamboo and mulberry paper at the Parasol Bench in Chiang Mai. Wear it folded or place it on a stand. |
 | Waist | River Sash | Weave blue and raw silk at Silk Landing. The sash is cosmetic. |
+
+Open **Gear** and right-click any slot to switch items or find missing gear. **Find** opens its collection entry with a route to the ingredients. A chest count means you already have a stored copy. Equipping a back item turns the portrait to show it. Click the portrait to inspect it from another angle. All three back items are cosmetic. Using the last copy for a quest clears the slot.
+
+Run `node web/check-accessories.mjs` on a fresh isolated preview with the same test database and port environment to check crafting, swapping, visibility to a second player and saved equipment.
 
 During sparring, watch the green health bars above both characters. Red numbers show damage taken and a blue zero means you blocked the hit. Nearby players can watch the exchange too.
 

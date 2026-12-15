@@ -86,6 +86,9 @@ pub(super) fn panel(p: &mut ChildSpawnerCommands, image: Handle<Image>) {
 
 fn turn(
     page: Res<Page>,
+    session: Res<GameSession>,
+    content: Res<ContentDatabase>,
+    mut previous_back: Local<Option<String>>,
     mouse: Res<ButtonInput<MouseButton>>,
     time: Res<Time>,
     menu: Res<crate::pointer::Menu>,
@@ -96,6 +99,24 @@ fn turn(
         return;
     }
     let (cursor, mut dial) = panel.into_inner();
+    // Follow confirmed equipment changes, including swaps made from the pack.
+    // Keep the player's chosen angle on subsequent visits to the same outfit.
+    let back = session.state.worn.iter().find(|id| {
+        content
+            .game
+            .equipment(id)
+            .is_some_and(|e| e.slot == crate::content::EquipmentSlot::Back)
+    });
+    if previous_back.as_ref() != back {
+        *previous_back = back.cloned();
+        let desired = if back.is_some() {
+            std::f32::consts::PI
+        } else {
+            -0.45
+        };
+        let delta = desired - dial.target;
+        dial.target += delta.sin().atan2(delta.cos());
+    }
     if cursor.cursor_over() && menu.root.is_none() && !menu.consumed {
         feedback.interactive = true;
         feedback.hint = Some("Rotate character  /  Right-click to turn back".into());

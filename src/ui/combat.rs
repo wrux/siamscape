@@ -487,21 +487,22 @@ pub(super) fn update(
             Control::Gear(slot) => {
                 use crate::pointer::Choice;
                 let current = worn(slot);
-                let options: Vec<_> = db
+                let (options, missing): (Vec<_>, Vec<_>) = db
                     .game
                     .items
                     .iter()
                     .filter(|item| {
                         item.equipment.as_ref().is_some_and(|e| e.slot == slot)
-                            && state.inventory.get(&item.id).is_some_and(|n| *n > 0)
                             && !state.worn.contains(&item.id)
                     })
-                    .collect();
+                    .partition(|item| state.inventory.get(&item.id).is_some_and(|n| *n > 0));
                 let first = options.first().copied();
                 let action = current.or(first);
                 let picking = current.is_none() && options.len() > 1;
-                if action.is_some()
-                    && (mouse.just_pressed(MouseButton::Right) || click && picking)
+                let can_find = !missing.is_empty();
+                if (action.is_some() || can_find)
+                    && (mouse.just_pressed(MouseButton::Right)
+                        || click && (picking || action.is_none()))
                     && let Some(point) = window.cursor_position()
                 {
                     let mut choices = vec![];
@@ -516,6 +517,15 @@ pub(super) fn update(
                             format!("Wear {}", item.name),
                             Choice::SetWorn(item.id.clone(), true),
                         ));
+                    }
+                    for item in missing {
+                        let stored = state.storage.get(&item.id).copied().unwrap_or_default();
+                        let label = if stored > 0 {
+                            format!("{}  /  Chest x{stored}", item.name)
+                        } else {
+                            format!("Find {}", item.name)
+                        };
+                        choices.push((label, Choice::Collection(item.id.clone())));
                     }
                     if let Some(item) = current {
                         choices
@@ -551,6 +561,10 @@ pub(super) fn update(
                     } else {
                         format!("{verb} {}{bonus}", item.name)
                     };
+                    guide = Some(hint.clone());
+                    hint
+                } else if can_find {
+                    let hint = format!("Find equipment  /  {slot:?}");
                     guide = Some(hint.clone());
                     hint
                 } else {
@@ -697,7 +711,7 @@ pub(super) fn update(
                         b.power, b.guard
                     )
                 } else {
-                    "Click character to rotate\nClick a slot to wear or remove".into()
+                    "Click character to rotate\nRight-click a slot for gear options".into()
                 }
             }),
             Caption::Category if let Some(spell) = spell => format!(
