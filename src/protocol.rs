@@ -36,6 +36,9 @@ pub enum ClientMessage {
     Teleport {
         city: String,
     },
+    TeleportToResident {
+        object_id: String,
+    },
     TeleportTo {
         point: [f32; 2],
     },

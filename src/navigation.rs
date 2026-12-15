@@ -63,7 +63,6 @@ impl WorldDefinition {
 
     // Keep enough space to see the target while landing within interaction
     // range. Prefer the side facing the traveller, then try around the object.
-    #[cfg(any(feature = "client", test))]
     pub fn beside(&self, here: Vec2, goal: Vec2, radius: f32) -> Option<Vec3> {
         let distance = (radius + 0.56).max(1.45);
         let facing = (here - goal).normalize_or(Vec2::Y);
@@ -194,6 +193,55 @@ pub fn approach(world: &WorldDefinition, start: Vec2, goal: Vec2) -> Vec2 {
         }
     }
     goal
+}
+
+#[cfg_attr(feature = "client", derive(bevy::prelude::Resource))]
+#[derive(Default)]
+pub struct MoveTarget {
+    point: Option<Vec3>,
+    // Walking to a resident stops nearby without invoking their interaction.
+    resident: Option<(String, Vec2)>,
+}
+
+impl MoveTarget {
+    pub fn point(&self) -> Option<Vec3> {
+        self.point
+    }
+
+    pub fn set(&mut self, point: Option<Vec3>) {
+        self.point = point;
+        self.resident = None;
+    }
+
+    pub fn visit(
+        &mut self,
+        world: &WorldDefinition,
+        here: Vec2,
+        goal: Vec2,
+        resident: Option<&str>,
+    ) {
+        let stop = approach(world, here, goal);
+        self.point = Some(Vec3::new(stop.x, world.height(stop), stop.y));
+        self.resident = resident.map(|id| (id.to_owned(), goal));
+    }
+
+    // Replan only when the change is large enough to matter. A remote NPC
+    // may be outside the snapshot until the player gets close to the district.
+    pub fn refresh(
+        &mut self,
+        world: &WorldDefinition,
+        here: Vec2,
+        position: impl FnOnce(&str) -> Option<Vec2>,
+    ) {
+        if let Some((id, last)) = &mut self.resident
+            && let Some(goal) = position(id)
+            && goal.distance(*last) > 0.65
+        {
+            let stop = approach(world, here, goal);
+            self.point = Some(Vec3::new(stop.x, world.height(stop), stop.y));
+            *last = goal;
+        }
+    }
 }
 
 impl Route {
@@ -536,6 +584,43 @@ mod region_tests {
         assert_eq!(w.height(peak + Vec2::Y * 23.), 0.);
         assert!(clear(&w, peak + Vec2::Y * 25., peak + Vec2::Y * 5.));
     }
+    #[test]
+    fn walks_reacquire_residents_after_streaming_and_stop_in_reach() {
+        let w = region();
+        for npc in w.objects.iter().filter(|o| o.patrol.is_some()) {
+            let mut path = Patrol::new(&w, npc).unwrap().unwrap();
+            let mut here = Vec2::new(0., 12.);
+            let mut target = MoveTarget::default();
+            let mut route = Route::default();
+            target.visit(&w, here, path.position, Some(&npc.id));
+            let initial = target.point();
+            path.advance(5.);
+            target.refresh(&w, here, |_| None);
+            assert_eq!(target.point(), initial);
+            for _ in 0..600 {
+                path.advance(0.05);
+                target.refresh(&w, here, |id| {
+                    assert_eq!(id, npc.id);
+                    Some(path.position)
+                });
+                here = route.advance(&w, here, Vec2::ZERO, target.point().map(|p| p.xz()), 0.05);
+                if route.finished() {
+                    break;
+                }
+            }
+            assert!(
+                route.finished() && here.distance(path.position) < 2.3,
+                "{} at {:?}, ended at {:?}",
+                npc.id,
+                path.position,
+                here
+            );
+            target.set(Some(Vec3::ZERO));
+            target.refresh(&w, here, |_| panic!("Clicking ground must stop the visit"));
+            assert_eq!(target.point(), Some(Vec3::ZERO));
+        }
+    }
+
     #[test]
     fn training_and_quest_pins_land_on_walkable_ground_in_reach() {
         let w = region();

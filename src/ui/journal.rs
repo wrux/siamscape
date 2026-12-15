@@ -34,6 +34,17 @@ pub(crate) struct Tracking {
     pub name: String,
 }
 
+impl Tracking {
+    pub(crate) fn resident<'a>(
+        &self,
+        db: &'a ContentDatabase,
+        state: &crate::protocol::PlayerGameState,
+    ) -> Option<&'a str> {
+        let obj = db.world.objects.get(self.source?.object(db, state)?)?;
+        obj.patrol.as_ref().map(|_| obj.id.as_str())
+    }
+}
+
 const SIZE: usize = 3;
 const SELECTED: Color = Color::srgb(0.39, 0.19, 0.09);
 
@@ -172,12 +183,12 @@ pub(super) fn update(
                             };
                             if matches!(entry, Entry::Walk) {
                                 pending.0 = None;
-                                let stop = crate::navigation::approach(
+                                target.visit(
                                     &content.world,
                                     player.translation.xz(),
                                     point.xz(),
+                                    obj.patrol.as_ref().map(|_| obj.id.as_str()),
                                 );
-                                target.0 = Some(Vec3::new(stop.x, point.y, stop.y));
                             }
                         }
                         break;

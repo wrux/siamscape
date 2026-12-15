@@ -453,7 +453,7 @@ pub(super) fn update(
             Mark::LongTrail(_) | Mark::ChartPin => {
                 let sample = match mark {
                     Mark::LongTrail(i) => target
-                        .0
+                        .point()
                         .and_then(|_| route.points.get(i * chart_stride))
                         .copied(),
                     _ => tracking.point,
@@ -478,9 +478,9 @@ pub(super) fn update(
             }),
             Mark::Compass => Some(here - Vec2::Y * 36.),
             Mark::Heading => Some(here + forward * 5.5),
-            Mark::Destination => target.0.map(|p| p.xz()),
+            Mark::Destination => target.point().map(|p| p.xz()),
             Mark::Trail(i) => target
-                .0
+                .point()
                 .and_then(|_| route.points.iter().rev().nth(i * stride).copied()),
         };
         if let Some(p) = point {

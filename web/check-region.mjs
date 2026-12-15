@@ -142,6 +142,31 @@ async function teleport(actor,city) {
   }
   assert.fail('Teleport failed for '+city);
 }
+async function checkResidentTravel() {
+  const actor=await join('hatyai');
+  const observer=await join('bangkok');
+  const visit=object_id=>actor.socket.send(JSON.stringify({type:'teleport_to_resident',object_id}));
+  for(const id of ['unknown','weave_0']){
+    visit(id);
+    for(let i=0;i<3;i++)assert.deepEqual(await position(actor),[-128,0,522]);
+  }
+  // Wait until the porter has left the bridge entrance. His position is
+  // deliberately absent from a viewer in the southern market.
+  while((await read(observer.socket,'snapshot')).npcs.niran[0]<41){}
+  assert.equal((await read(actor.socket,'snapshot')).npcs.niran,undefined);
+  visit('niran');
+  let frame;
+  do {frame=await read(actor.socket,'snapshot');} while(!frame.npcs.niran);
+  const [x,,z]=frame.players.find(p=>p.id===actor.id).position;
+  const [nx,nz]=frame.npcs.niran;
+  assert.ok(Math.hypot(x-nx,z-nz)<1.8 && x>38,'expected a landing next to the live porter');
+  actor.socket.send(JSON.stringify({type:'interact',object_id:'niran',interaction_id:'talk_niran'}));
+  assert.equal((await read(actor.socket,'player_state')).state.quests.petals,'started');
+  await visibility(observer,actor,true);
+  observer.socket.close();
+  actor.socket.close();
+  console.log('Distant resident pin reached the live patrol and allowed immediate quest interaction.');
+}
 async function checkTravel(actors) {
   const actor=actors.hatyai;
   actor.socket.send(JSON.stringify({type:'move_to',destination:[-128,0,500]}));
@@ -476,7 +501,7 @@ try {
   assert.ok(!capital.players.some(p=>p.id===actors.hatyai.id));
   console.log('Ten simultaneous starts and distant city filtering passed.');
   await checkTravel(actors);
-  await Promise.all([checkHatyai(),checkRun(actors['chiang-rai']),checkGathering(actors.bagan),checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
+  await Promise.all([checkResidentTravel(),checkHatyai(),checkRun(actors['chiang-rai']),checkGathering(actors.bagan),checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
 } finally {
   clearTimeout(timer);
   for(const socket of sockets)socket.close();

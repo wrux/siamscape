@@ -424,10 +424,22 @@ fn read_client(
                     }
                     ClientMessage::TogglePrayer => actions::toggle_prayer(work, player_id),
                     ClientMessage::Join { .. } | ClientMessage::Follow { .. } => unreachable!(),
-                    ClientMessage::Teleport { .. } | ClientMessage::TeleportTo { .. } => {
+                    ClientMessage::Teleport { .. }
+                    | ClientMessage::TeleportTo { .. }
+                    | ClientMessage::TeleportToResident { .. } => {
                         let arrival = match message {
                             ClientMessage::Teleport { city } => world.city_arrival(&city),
                             ClientMessage::TeleportTo { point } => world.arrival(point),
+                            // The client doesn't receive patrol positions outside its viewing cells.
+                            ClientMessage::TeleportToResident { object_id } => {
+                                patrols.get(&object_id).and_then(|p| {
+                                    world.beside(
+                                        Vec3::from_array(player.position).xz(),
+                                        p.position,
+                                        0.,
+                                    )
+                                })
+                            }
                             _ => unreachable!(),
                         };
                         if let Some(point) = arrival {

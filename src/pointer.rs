@@ -232,19 +232,30 @@ pub fn point(
                 }
             };
             let Some(arrival) = arrival else { return };
+            let resident = if matches!(hover, Some((MapControl::Objective, _))) {
+                tracking.resident(&content, &session.state)
+            } else {
+                None
+            };
             selection.0 = None;
             pending.0 = None;
             if left {
-                target.0 = None;
+                target.set(None);
                 session.nearby = None;
                 if network.connected {
-                    network.teleport(city, arrival.xz());
+                    if let Some(id) = resident {
+                        network.teleport_to_resident(id);
+                    } else {
+                        network.teleport(city, arrival.xz());
+                    }
                 } else {
                     crate::actions::cancel(&mut session.work, 0);
                     here.translation = arrival;
                 }
+            } else if let (Some(id), Some(goal)) = (resident, tracking.point) {
+                target.visit(world, here.translation.xz(), goal, Some(id));
             } else {
-                target.0 = Some(arrival);
+                target.set(Some(arrival));
             }
             atlas.display = Display::None;
         }
@@ -286,19 +297,19 @@ pub fn point(
             match choice {
                 Choice::Follow(id) => {
                     feedback.mark(menu.origin, Intent::Use);
-                    target.0 = None;
+                    target.set(None);
                     pending.0 = None;
                     selection.0 = None;
                     network.follow(*id);
                 }
                 Choice::Walk(pos) => {
                     feedback.mark(menu.origin, Intent::Walk);
-                    target.0 = Some(*pos);
+                    target.set(Some(*pos));
                     pending.0 = None;
                 }
                 Choice::Use(pos, action) => {
                     feedback.mark(menu.origin, Intent::Use);
-                    target.0 = Some(*pos);
+                    target.set(Some(*pos));
                     pending.0 = Some(action.clone());
                 }
                 Choice::RestoreEnergy(item_id) => {
@@ -371,7 +382,7 @@ pub fn point(
                 here.translation.xz(),
                 orbit.yaw,
             ));
-            target.0 = Some(Vec3::new(p.x, 0., p.y));
+            target.set(Some(Vec3::new(p.x, 0., p.y)));
             return;
         }
     }
@@ -473,7 +484,7 @@ pub fn point(
                 );
             } else {
                 feedback.mark(pointer, Intent::Use);
-                target.0 = Some(pos);
+                target.set(Some(pos));
                 pending.0 = Some(chosen(&first.def.id));
             }
             selection.0 = None;
@@ -508,11 +519,11 @@ pub fn point(
     if left {
         if let Some((_, pos, action, _)) = hit {
             feedback.mark(pointer, Intent::Use);
-            target.0 = Some(pos);
+            target.set(Some(pos));
             pending.0 = Some(action.clone());
         } else if let Some(pos) = ground {
             feedback.mark(pointer, Intent::Walk);
-            target.0 = Some(pos);
+            target.set(Some(pos));
             pending.0 = None;
         }
         return;

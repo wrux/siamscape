@@ -103,6 +103,13 @@ impl NetworkClient {
             let _ = tx.send(ClientMessage::Follow { player_id });
         }
     }
+    pub fn teleport_to_resident(&self, id: &str) {
+        if let Some(tx) = &self.outbound {
+            let _ = tx.send(ClientMessage::TeleportToResident {
+                object_id: id.to_owned(),
+            });
+        }
+    }
     pub fn teleport(&self, city: Option<&str>, point: Vec2) {
         if let Some(tx) = &self.outbound {
             let request = match city {
@@ -294,7 +301,7 @@ fn send_movement(
     let Some(outbound) = client.outbound.clone() else {
         return;
     };
-    if let Some(destination) = target.0 {
+    if let Some(destination) = target.point() {
         if client.last_destination != Some(destination) {
             let _ = outbound.send(ClientMessage::MoveTo {
                 destination: [destination.x, 0.0, destination.z],

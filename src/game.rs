@@ -63,8 +63,7 @@ impl Default for OrbitCamera {
     }
 }
 
-#[derive(Resource, Default)]
-pub struct MoveTarget(pub Option<Vec3>);
+pub use crate::navigation::MoveTarget;
 
 #[derive(Resource, Default)]
 pub struct PendingInteraction(pub Option<WorldInteractable>);
@@ -209,21 +208,36 @@ fn move_residents(
 }
 
 fn follow_resident(
+    network: Res<NetworkClient>,
+    content: Res<ContentDatabase>,
+    player: Query<&Transform, With<Player>>,
     pending: Res<PendingInteraction>,
     mut destination: ResMut<MoveTarget>,
     residents: Query<(&WorldInteractable, &Transform), With<crate::navigation::Patrol>>,
 ) {
-    let Some(requested) = &pending.0 else {
-        return;
+    let position = |id: &str| {
+        network
+            .npcs
+            .get(id)
+            .copied()
+            .map(Vec2::from_array)
+            .or_else(|| {
+                residents
+                    .iter()
+                    .find(|(npc, _)| npc.object_id == id)
+                    .map(|(_, transform)| transform.translation.xz())
+            })
     };
-    if let Some((_, transform)) = residents
-        .iter()
-        .find(|(npc, _)| npc.object_id == requested.object_id)
-        && destination
-            .0
-            .is_none_or(|goal| goal.distance(transform.translation) > 0.65)
-    {
-        destination.0 = Some(transform.translation);
+    if let Some(requested) = &pending.0 {
+        if let Some(goal) = position(&requested.object_id)
+            && destination
+                .point()
+                .is_none_or(|p| p.xz().distance(goal) > 0.65)
+        {
+            destination.set(Some(Vec3::new(goal.x, content.world.height(goal), goal.y)));
+        }
+    } else if let Ok(here) = player.single() {
+        destination.refresh(&content.world, here.translation.xz(), position);
     }
 }
 
@@ -262,14 +276,14 @@ pub fn move_player(
     }
 
     if manual_direction != Vec3::ZERO {
-        target.0 = None;
+        target.set(None);
         pending.0 = None;
     }
     let next = route.advance(
         &content.world,
         transform.translation.xz(),
         manual_direction.xz().normalize_or_zero(),
-        target.0.map(|p| p.xz()),
+        target.point().map(|p| p.xz()),
         network.run.movement_time(time.delta_secs()),
     );
     if !network.connected {
@@ -283,7 +297,7 @@ pub fn move_player(
     transform.translation.x = next.x;
     transform.translation.z = next.y;
     if route.finished() {
-        target.0 = None;
+        target.set(None);
     }
 
     let focus = transform.translation + Vec3::Y * 1.0;
@@ -317,7 +331,7 @@ fn advance_solo(
         return;
     }
     let GameSession { state, work, .. } = &mut *session;
-    if destination.0.is_some()
+    if destination.point().is_some()
         || keys.any_pressed([KeyCode::KeyW, KeyCode::KeyS, KeyCode::KeyA, KeyCode::KeyD])
     {
         crate::actions::cancel(work, 0);
@@ -446,8 +460,6 @@ pub fn interact(
             .map(|_| requested.clone())
     });
     let target = if let Some(target) = clicked_target {
-        pending.0 = None;
-        move_target.0 = None;
         Some(target)
     } else if !guide.open() && !market.open() && !talk.open() && keys.just_pressed(KeyCode::KeyE) {
         nearest.map(|(_, target)| target.clone())
@@ -455,6 +467,9 @@ pub fn interact(
         None
     };
     let Some(target) = target else { return };
+    // A keyboard interaction also supersedes a live visit or queued click.
+    pending.0 = None;
+    move_target.set(None);
     if let Some(dialogue) = content
         .game
         .interactions
@@ -462,8 +477,6 @@ pub fn interact(
         .find(|d| d.id == target.interaction_id)
         .and_then(|d| d.dialogue.as_ref())
     {
-        pending.0 = None;
-        move_target.0 = None;
         talk.start(target.clone(), dialogue.clone(), &session.state.quests);
     }
     if network.connected {
@@ -573,7 +586,9 @@ mod tests {
         world.spawn((Transform::from_translation(destination), action.clone()));
         action.interaction_id = "ask".into();
         world.insert_resource(PendingInteraction(Some(action)));
-        world.insert_resource(MoveTarget(Some(destination)));
+        let mut goal = MoveTarget::default();
+        goal.set(Some(destination));
+        world.insert_resource(goal);
         let mut client = world.resource_mut::<NetworkClient>();
         client.connected = true;
         client.position = Some(Vec3::ZERO);
@@ -588,8 +603,25 @@ mod tests {
             .take()
             .unwrap();
         assert_eq!(sent.interaction_id, "ask");
-        assert!(app.world().resource::<MoveTarget>().0.is_none());
+        assert!(app.world().resource::<MoveTarget>().point().is_none());
         app.update();
         assert!(app.world().resource::<InteractionCommand>().0.is_none());
+
+        let world = app.world_mut();
+        world.resource_mut::<MoveTarget>().set(Some(Vec3::Z * 10.));
+        world
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::KeyE);
+        app.update();
+        assert!(app.world().resource::<MoveTarget>().point().is_none());
+        assert_eq!(
+            app.world()
+                .resource::<InteractionCommand>()
+                .0
+                .as_ref()
+                .unwrap()
+                .interaction_id,
+            "talk"
+        );
     }
 }
