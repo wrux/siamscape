@@ -107,6 +107,8 @@ fn render(
     time: Res<Time>,
     mut icon: Single<&mut CursorIcon, With<Window>>,
     content: Res<crate::content::ContentDatabase>,
+    session: Res<crate::game::GameSession>,
+    mut last_inventory: Local<std::collections::HashMap<String, u32>>,
     targets: Query<&crate::world::WorldInteractable>,
     hover: Single<(&mut Text, &mut Visibility), (With<HoverLabel>, Without<Cross>)>,
     mut previous: Local<Option<Option<Entity>>>,
@@ -119,7 +121,12 @@ fn render(
             text.0.clone_from(hint);
         }
         visibility.set_if_neq(Visibility::Inherited);
-    } else if *previous != Some(state.hovered) {
+    } else if *previous != Some(state.hovered)
+        || (state.hovered.is_some() && *last_inventory != session.state.inventory)
+    {
+        if *last_inventory != session.state.inventory {
+            last_inventory.clone_from(&session.state.inventory);
+        }
         *previous = Some(state.hovered);
         let (mut text, mut visibility) = hover.into_inner();
         *visibility = Visibility::Hidden;
@@ -144,7 +151,16 @@ fn render(
                 description.push_str(&format!("\n{}", obj.name));
             }
             let extras = obj.alternatives.len()
-                + usize::from(def.repeatable())
+                + usize::from(def.repeat_count(&session.state.inventory) > 1)
+                + obj
+                    .alternatives
+                    .iter()
+                    .filter(|id| {
+                        content.game.interactions.iter().any(|alt| {
+                            &alt.id == *id && alt.repeat_count(&session.state.inventory) > 1
+                        })
+                    })
+                    .count()
                 + usize::from(obj.examine.is_some());
             if extras > 0 {
                 description.push_str(&format!("   +{extras} more"));

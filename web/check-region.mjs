@@ -312,6 +312,33 @@ async function checkGathering(actor) {
   assert.equal(job.gathering,undefined);
   assert.ok(job.remaining>0);
   console.log('Three gathering rounds and cancellation during shared recovery passed.');
+  actor.socket.send(JSON.stringify({type:'teleport_to',point:[31.25,-2.6]}));
+  for(let n=0;n<10;n++)if((await position(actor))[0]===31.25)break;
+  assert.equal((await position(actor))[0],31.25);
+  const weave=()=>actor.socket.send(JSON.stringify({type:'interact',object_id:'weave_0',interaction_id:'weave_basket',repeat:true}));
+  weave();
+  const first=(await read(actor.socket,'player_state')).state;
+  assert.deepEqual(first.inventory,{basket:1,bamboo:3});
+  const series=(await read(actor.socket,'snapshot')).work.find(w=>w.owner===actor.id).gathering;
+  assert.equal(series.completed,1);
+  assert.equal(series.total,4);
+  actor.socket.send(JSON.stringify({type:'stop_gathering'}));
+  await position(actor);
+  assert.ok(!(await read(actor.socket,'snapshot')).work.some(w=>w.owner===actor.id));
+  weave();
+  for(let n=2;n<=4;n++){
+    const {state}=await read(actor.socket,'player_state');
+    assert.equal(state.inventory.basket,n);
+    assert.equal(state.inventory.bamboo??0,4-n);
+    assert.equal(state.skill_xp.crafting,24*n);
+  }
+  assert.ok(!(await read(actor.socket,'snapshot')).work.some(w=>w.owner===actor.id));
+  actor.socket.close();
+  await once(actor.socket,'close');
+  const resumed=await join(null,actor.cookie,actor.name);
+  assert.deepEqual(resumed.state.inventory,{basket:4});
+  assert.equal(resumed.state.skill_xp.crafting,96);
+  console.log('Batch weaving, partial cancellation, ingredient limits and saved XP passed.');
 }
 
 async function checkHatyai(){

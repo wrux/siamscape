@@ -353,7 +353,7 @@ pub fn work_feedback(mut session: ResMut<GameSession>, content: Res<ContentDatab
             session.nearby = Some(format!(
                 "{title}  {}/{}  {:.1}s  [Esc] Stop",
                 series.completed + 1,
-                def.rounds,
+                series.total,
                 work.remaining
             ));
             return;
@@ -423,7 +423,7 @@ pub fn interact(
                 if let Some(job) = session.work.iter().find(|w| {
                     !w.yielding()
                         && w.object_id == target.object_id
-                        && crate::actions::occupies(&content.game, w, action)
+                        && crate::actions::occupies(&content.game, w, action, session.actor)
                 }) {
                     let status = if job.owner.is_none() {
                         "Ready in"

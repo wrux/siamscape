@@ -168,11 +168,58 @@ impl InteractionDefinition {
     pub fn repeatable(&self) -> bool {
         (2..=10).contains(&self.rounds)
             && self.duration_ms > 0
-            && self.recovery_ms > 0
-            && self.resource.is_some()
+            && ((self.recovery_ms > 0 && self.resource.is_some()) || self.batch_recipe())
             && self.bout.is_none()
             && !self.market
             && self.dialogue.is_none()
+    }
+
+    // Only opt in timed production recipes. Shared resources retain their
+    // recovery and handoff rules even if gathering also consumes an item.
+    pub fn batch_recipe(&self) -> bool {
+        self.rounds > 0
+            && self.resource.is_none()
+            && self.recovery_ms == 0
+            && self
+                .actions
+                .iter()
+                .any(|a| matches!(a, GameAction::ConsumeItem { amount: 1.., .. }))
+            && self
+                .actions
+                .iter()
+                .any(|a| matches!(a, GameAction::GiveItem { amount: 1.., .. }))
+    }
+
+    pub fn repeat_count(&self, inventory: &HashMap<String, u32>) -> u8 {
+        if !self.repeatable() {
+            return 0;
+        }
+        if !self.batch_recipe() {
+            return self.rounds;
+        }
+        // Multiple consumption lines for one ingredient count together.
+        let mut limit = self.rounds;
+        for action in &self.actions {
+            if let GameAction::ConsumeItem { item_id, .. } = action {
+                let cost: u64 = self
+                    .actions
+                    .iter()
+                    .filter_map(|a| match a {
+                        GameAction::ConsumeItem {
+                            item_id: id,
+                            amount,
+                        } if id == item_id => Some(u64::from(*amount)),
+                        _ => None,
+                    })
+                    .sum();
+                let stock = u64::from(inventory.get(item_id).copied().unwrap_or_default());
+                limit = stock
+                    .checked_div(cost)
+                    .unwrap_or_default()
+                    .min(u64::from(limit)) as u8;
+            }
+        }
+        limit
     }
 
     pub fn range(&self, radius: f32) -> f32 {

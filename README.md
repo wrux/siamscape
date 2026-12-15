@@ -117,6 +117,10 @@ At the canal, click a bamboo trap under a striped red flag to catch a prawn and 
 
 Right-click bamboo, a prawn trap or a mineable ore deposit and choose **x3** for three rounds. A normal click gathers once. Each round earns its own items and XP. After recovery, other players have one second to claim the resource before your next round starts. Press **Esc** with menus closed or walk away to stop. Completed rewards and shared recovery timers stay in place. Set `rounds` to 2–10 on a timed, renewable resource interaction in `gameplay.ron` to enable this option.
 
+With enough ingredients for two or more rounds, right-click a crafting station and choose the recipe with a multiplier. For example, four bundles of bamboo offer **Weave basket x4**. Each round takes its usual time. Press **Esc** with menus closed or walk away to keep completed items and any unused ingredients. Other players can craft at the same bench. A normal click makes one round.
+
+To enable batches on a timed recipe in `gameplay.ron`, set `rounds` to a limit from 2 to 10. Include the inputs and outputs as direct `ConsumeItem` and `GiveItem` actions and omit shared resources and recovery timers. The server calculates the number of rounds from the scarcest ingredient and rechecks the recipe at each payout.
+
 Cut bamboo beside the west quay, click the weaving table by the bridge and right-click a fisher in orange to sell the basket for 6 baht. Gathering and weaving grant Woodcutting and Crafting XP respectively. Walking away cancels unfinished work.
 
 The first build needs Node.js 22 with npm, PHP 8.3 or newer with PDO SQLite and mbstring, Composer 2 and the following Rust tools. On macOS, `brew install php composer` supplies the PHP dependencies. The CLI version must match wasm-bindgen in Cargo.lock.

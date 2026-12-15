@@ -153,6 +153,7 @@ pub struct PlayerSnapshot {
 pub struct Gathering {
     pub player: u64,
     pub completed: u8,
+    pub total: u8,
     pub yielding: bool,
 }
 

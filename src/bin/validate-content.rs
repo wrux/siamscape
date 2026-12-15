@@ -271,7 +271,10 @@ fn main() -> ExitCode {
                     .iter()
                     .any(|o| o.patrol.is_some() && game.offers(o, &interaction.id, |_| true)))
         {
-            return fail(format!("Invalid gathering rounds for {}", interaction.id));
+            return fail(format!(
+                "Invalid repeat configuration for {}",
+                interaction.id
+            ));
         }
         if interaction.resource.as_ref().is_some_and(|s| {
             s.is_empty() || (interaction.duration_ms == 0 && interaction.bout.is_none())

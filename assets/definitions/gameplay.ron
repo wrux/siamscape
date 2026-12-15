@@ -163,7 +163,7 @@
             GrantExperience(skill_id: "hunter", amount: 24),
             ShowMessage(text: "You gather the fallen feathers without disturbing the bird."),
         ]),
-        (id: "make_fan", prompt: "Bind a dance fan", motion: Weave, duration_ms: 2400, working: Some("Binding a fan"), actions: [
+        (id: "make_fan", rounds: 10, prompt: "Bind a dance fan", motion: Weave, duration_ms: 2400, working: Some("Binding a fan"), actions: [
             ConsumeItem(item_id: "shed_plumes", amount: 1),
             GiveItem(item_id: "dance_fan", amount: 1),
             GrantExperience(skill_id: "fletching", amount: 32),
@@ -190,7 +190,7 @@
             GrantExperience(skill_id: "crafting", amount: 10),
             ShowMessage(text: "The sheet peels cleanly from the screen. Tiny petals catch the light."),
         ]),
-        (id: "fold_lantern", prompt: "Fold a boat lantern", motion: Weave, duration_ms: 2500, working: Some("Folding paper"), actions: [
+        (id: "fold_lantern", rounds: 10, prompt: "Fold a boat lantern", motion: Weave, duration_ms: 2500, working: Some("Folding paper"), actions: [
             ConsumeItem(item_id: "saa_paper", amount: 1),
             ConsumeItem(item_id: "bamboo", amount: 1),
             GiveItem(item_id: "boat_lantern", amount: 1),
@@ -223,7 +223,7 @@
             GiveItem(item_id: "sticky_rice", amount: 1),
             ShowMessage(text: "You scoop up a portion of soaked rice. Cut bamboo across the road."),
         ]),
-        (id: "roast_rice", prompt: "Roast khao lam", motion: Stir, duration_ms: 2600, working: Some("Turning the bamboo"), actions: [
+        (id: "roast_rice", rounds: 10, prompt: "Roast khao lam", motion: Stir, duration_ms: 2600, working: Some("Turning the bamboo"), actions: [
             ConsumeItem(item_id: "sticky_rice", amount: 1),
             ConsumeItem(item_id: "bamboo", amount: 1),
             GiveItem(item_id: "khao_lam", amount: 1),
@@ -251,13 +251,13 @@
             GiveItem(item_id: "coconut", amount: 1),
             ShowMessage(text: "You find a ripe coconut. Take it to the press."),
         ]),
-        (id: "press_milk", prompt: "Press coconut milk", motion: Weave, duration_ms: 2100, working: Some("Pressing coconut"), actions: [
+        (id: "press_milk", rounds: 10, prompt: "Press coconut milk", motion: Weave, duration_ms: 2100, working: Some("Pressing coconut"), actions: [
             ConsumeItem(item_id: "coconut", amount: 1),
             GiveItem(item_id: "coconut_milk", amount: 1),
             GrantExperience(skill_id: "crafting", amount: 16),
             AdvanceQuest(quest_id: "orchard_supper", step_id: "milk", on_advance: [SetFlag(name: "supper_milk", value: true)]),
         ]),
-        (id: "simmer_curry", prompt: "Simmer prawn curry", motion: Stir, duration_ms: 2800, working: Some("Simmering curry"), actions: [
+        (id: "simmer_curry", rounds: 10, prompt: "Simmer prawn curry", motion: Stir, duration_ms: 2800, working: Some("Simmering curry"), actions: [
             ConsumeItem(item_id: "coconut_milk", amount: 1),
             ConsumeItem(item_id: "river_prawn", amount: 1),
             GiveItem(item_id: "prawn_curry", amount: 1),
@@ -278,7 +278,7 @@
             StartQuest(quest_id: "evening_bell"),
             ShowMessage(text: "Each family hangs a small bell here. Cast yours at the kiln, engrave it at the desk, then hang it here for 12 baht."),
         ]),
-        (id: "cast_bell", motion: Gather, prompt: "Cast a copper bell", duration_ms: 2200, working: Some("Casting a bell"), actions: [
+        (id: "cast_bell", rounds: 10, motion: Gather, prompt: "Cast a copper bell", duration_ms: 2200, working: Some("Casting a bell"), actions: [
             ConsumeItem(item_id: "ingot", amount: 1),
             GiveItem(item_id: "bell", amount: 1),
             GrantExperience(skill_id: "smithing", amount: 30),
@@ -286,7 +286,7 @@
             AdvanceQuest(quest_id: "evening_bell", step_id: "cast"),
             ShowMessage(text: "Take the copper bell to the temple writing desk."),
         ]),
-        (id: "engrave_bell", motion: Study, prompt: "Engrave a lotus", duration_ms: 2100, working: Some("Engraving lotus petals"), actions: [
+        (id: "engrave_bell", rounds: 10, motion: Study, prompt: "Engrave a lotus", duration_ms: 2100, working: Some("Engraving lotus petals"), actions: [
             ConsumeItem(item_id: "bell", amount: 1),
             GiveItem(item_id: "lotus_bell", amount: 1),
             GrantExperience(skill_id: "runecraft", amount: 28),
@@ -308,12 +308,12 @@
             GiveItem(item_id: "copper", amount: 2),
             GrantExperience(skill_id: "mining", amount: 32),
         ]),
-        (id: "smelt_pair", motion: Gather, requirement: Some(("smithing", 2)), prompt: "Smelt two ingots", duration_ms: 2800, working: Some("Smelting two ingots"), actions: [
+        (id: "smelt_pair", rounds: 10, motion: Gather, requirement: Some(("smithing", 2)), prompt: "Smelt two ingots", duration_ms: 2800, working: Some("Smelting two ingots"), actions: [
             ConsumeItem(item_id: "copper", amount: 2),
             GiveItem(item_id: "ingot", amount: 2),
             GrantExperience(skill_id: "smithing", amount: 46),
         ]),
-        (id: "engrave_pair", motion: Study, requirement: Some(("runecraft", 2)), prompt: "Engrave two bells", duration_ms: 3000, working: Some("Engraving two bells"), actions: [
+        (id: "engrave_pair", rounds: 10, motion: Study, requirement: Some(("runecraft", 2)), prompt: "Engrave two bells", duration_ms: 3000, working: Some("Engraving two bells"), actions: [
             ConsumeItem(item_id: "bell", amount: 2),
             GiveItem(item_id: "lotus_bell", amount: 2),
             GrantExperience(skill_id: "runecraft", amount: 56),
@@ -442,13 +442,13 @@
         (id: "tend", motion: Gather, prompt: "Tend the kiln", duration_ms: 1800, recovery_ms: 0, working: Some("Tending the fire"), actions: [
             GrantExperience(skill_id: "firemaking", amount: 14),
         ]),
-        (id: "smelt", motion: Gather, prompt: "Smelt copper", duration_ms: 1800, recovery_ms: 0, working: Some("Smelting"), actions: [
+        (id: "smelt", rounds: 10, motion: Gather, prompt: "Smelt copper", duration_ms: 1800, recovery_ms: 0, working: Some("Smelting"), actions: [
             ConsumeItem(item_id: "copper", amount: 1), GrantExperience(skill_id: "smithing", amount: 23), GiveItem(item_id: "ingot", amount: 1),
         ]),
         (id: "mine", rounds: 3, motion: Gather, resource: Some("vein"), prompt: "Mine copper", duration_ms: 2400, recovery_ms: 5400, working: Some("Mining copper"), actions: [
             GrantExperience(skill_id: "mining", amount: 18), GiveItem(item_id: "copper", amount: 1),
         ]),
-        (id: "brew", motion: Stir, prompt: "Prepare basil balm", duration_ms: 1800, recovery_ms: 0, working: Some("Grinding basil"), actions: [
+        (id: "brew", rounds: 10, motion: Stir, prompt: "Prepare basil balm", duration_ms: 1800, recovery_ms: 0, working: Some("Grinding basil"), actions: [
             ConsumeItem(item_id: "holy_basil", amount: 1), GrantExperience(skill_id: "herblore", amount: 28), GiveItem(item_id: "balm", amount: 1),
         ]),
         (id: "pray", motion: Bow, prompt: "Pray at the shrine", duration_ms: 2400, recovery_ms: 0, working: Some("Offering a prayer"), actions: [
@@ -489,7 +489,7 @@
             GiveItem(item_id: "bamboo", amount: 2),
             GrantExperience(skill_id: "woodcraft", amount: 36),
         ]),
-        (id: "pair_baskets", motion: Weave, requirement: Some(("crafting", 2)), prompt: "Weave a pair", duration_ms: 2600, working: Some("Weaving two baskets"), actions: [
+        (id: "pair_baskets", rounds: 10, motion: Weave, requirement: Some(("crafting", 2)), prompt: "Weave a pair", duration_ms: 2600, working: Some("Weaving two baskets"), actions: [
             ConsumeItem(item_id: "bamboo", amount: 2),
             GiveItem(item_id: "basket", amount: 2),
             GrantExperience(skill_id: "crafting", amount: 52),
@@ -499,7 +499,7 @@
             GiveItem(item_id: "river_prawn", amount: 4),
             GrantExperience(skill_id: "fishing", amount: 45),
         ]),
-        (id: "prawn_wok", motion: Stir, requirement: Some(("street_wok", 2)), prompt: "Fry basil prawns", duration_ms: 2200, working: Some("Frying basil prawns"), actions: [
+        (id: "prawn_wok", rounds: 10, motion: Stir, requirement: Some(("street_wok", 2)), prompt: "Fry basil prawns", duration_ms: 2200, working: Some("Frying basil prawns"), actions: [
             ConsumeItem(item_id: "holy_basil", amount: 1),
             ConsumeItem(item_id: "river_prawn", amount: 1),
             GiveItem(item_id: "pad_kra_pao", amount: 2),
@@ -511,7 +511,7 @@
             GrantExperience(skill_id: "woodcraft", amount: 20),
             ShowMessage(text: "Use the bundle at a weaving table or a bamboo hearth."),
         ]),
-        (id: "weave_basket", motion: Weave, prompt: "Weave basket", duration_ms: 1800, working: Some("Weaving basket"), actions: [
+        (id: "weave_basket", rounds: 10, motion: Weave, prompt: "Weave basket", duration_ms: 1800, working: Some("Weaving basket"), actions: [
             ConsumeItem(item_id: "bamboo", amount: 1),
             GiveItem(item_id: "basket", amount: 1),
             GrantExperience(skill_id: "crafting", amount: 24),
@@ -584,7 +584,7 @@
             StartQuest(quest_id: "basil_for_mae"),
             AdvanceQuest(quest_id: "basil_for_mae", step_id: "speak_to_mae"),
         ]),
-        (id: "cook_wok", motion: Stir, duration_ms: 1500, recovery_ms: 0, working: Some("Cooking"), prompt: "Cook Pad Kra Pao", actions: [
+        (id: "cook_wok", rounds: 10, motion: Stir, duration_ms: 1500, recovery_ms: 0, working: Some("Cooking"), prompt: "Cook Pad Kra Pao", actions: [
             ConsumeItem(item_id: "holy_basil", amount: 1),
             ShowMessage(text: "You toss holy basil and pork through the hot wok."),
             GrantExperience(skill_id: "street_wok", amount: 25),

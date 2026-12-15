@@ -525,12 +525,10 @@ pub fn point(
                     ));
                 }
                 choices.push((title.clone(), Choice::Use(pos, selected.clone())));
-                if def.repeatable() {
+                let count = def.repeat_count(&session.state.inventory);
+                if count > 1 {
                     selected.repeat = true;
-                    choices.push((
-                        format!("{title} x{}", def.rounds),
-                        Choice::Use(pos, selected),
-                    ));
+                    choices.push((format!("{title} x{count}"), Choice::Use(pos, selected)));
                 }
             }
         }

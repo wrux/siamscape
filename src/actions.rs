@@ -396,7 +396,17 @@ pub fn cancel(work: &mut Vec<Work>, player: u64) {
     });
 }
 
-pub fn occupies(game: &GameDefinitions, job: &Work, def: &InteractionDefinition) -> bool {
+// Crafting benches support independent workers. Only gathering and other
+// exclusive activities reserve a station against nearby players.
+pub fn occupies(
+    game: &GameDefinitions,
+    job: &Work,
+    def: &InteractionDefinition,
+    player: u64,
+) -> bool {
+    if job.owner != Some(player) && def.batch_recipe() {
+        return false;
+    }
     job.interaction_id == def.id
         || def.resource.as_ref().is_some_and(|key| {
             game.interactions
@@ -432,9 +442,17 @@ pub fn begin_action(
     if let Err(reason) = check_level(state, game, def) {
         return Start::Unavailable(reason);
     }
+    let total = if repeat {
+        def.repeat_count(&state.inventory)
+    } else {
+        1
+    };
+    if total == 0 {
+        return Start::Unavailable("You need more ingredients for this recipe.".into());
+    }
     if let Some(job) = work
         .iter()
-        .find(|w| !w.yielding() && w.object_id == object && occupies(game, w, def))
+        .find(|w| !w.yielding() && w.object_id == object && occupies(game, w, def, player))
     {
         return match job.owner {
             Some(id) if id == player => Start::Waiting,
@@ -447,9 +465,10 @@ pub fn begin_action(
         return Start::Immediate;
     }
     // An explicit click takes priority over a queued round during the open window.
-    work.retain(|j| !(j.yielding() && j.object_id == object && occupies(game, j, def)));
+    work.retain(|j| !(j.yielding() && j.object_id == object && occupies(game, j, def, player)));
     work.push(Work {
-        gathering: repeat.then_some(crate::protocol::Gathering {
+        gathering: (total > 1).then_some(crate::protocol::Gathering {
+            total,
             player,
             completed: 0,
             yielding: false,
@@ -506,14 +525,20 @@ pub fn advance(
             won = bout.opponent == 0;
             job.bout = None;
         }
-        if !complete(owner, &job.object_id, def, won) || def.recovery_ms == 0 {
+        if !complete(owner, &job.object_id, def, won) {
             return false;
         }
         if let Some(series) = &mut job.gathering {
             series.completed += 1;
-            if series.completed >= def.rounds {
+            if series.completed >= series.total {
                 job.gathering = None;
+            } else if def.batch_recipe() {
+                job.remaining = def.duration_ms as f32 / 1000.;
+                return true;
             }
+        }
+        if def.recovery_ms == 0 {
+            return false;
         }
         job.owner = None;
         job.remaining = def.recovery_ms as f32 / 1000.;
@@ -575,6 +600,71 @@ mod tests {
         assert!(run.enabled);
         run.update(60., false, &state);
         assert_eq!(run.energy, 100.);
+    }
+
+    #[test]
+    fn recipe_limits_and_interrupted_batches() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let find = |id: &str| game.interactions.iter().find(|d| d.id == id).unwrap();
+        let recipe = find("fold_lantern");
+        let mut state = PlayerGameState::default();
+        let mut jobs = vec![];
+        state.inventory.insert("bamboo".into(), 23);
+        assert!(matches!(
+            begin_action(&game, &mut jobs, 1, "table", recipe, &state, true),
+            Start::Unavailable(_)
+        ));
+        assert!(jobs.is_empty());
+        assert_eq!(find("weave_basket").repeat_count(&state.inventory), 10);
+        state.inventory.insert("bamboo".into(), 5);
+        assert_eq!(find("pair_baskets").repeat_count(&state.inventory), 2);
+        assert!(matches!(
+            begin_action(
+                &game,
+                &mut jobs,
+                1,
+                "table",
+                find("pair_baskets"),
+                &state,
+                true
+            ),
+            Start::Unavailable(_)
+        ));
+        state.inventory.insert("saa_paper".into(), 3);
+        assert_eq!(recipe.repeat_count(&state.inventory), 3);
+        let mut combined = recipe.clone();
+        combined.actions.push(GameAction::ConsumeItem {
+            item_id: "bamboo".into(),
+            amount: 2,
+        });
+        assert_eq!(combined.repeat_count(&state.inventory), 1);
+        for player in [1, 2, 1] {
+            assert!(matches!(
+                begin_action(&game, &mut jobs, player, "table", recipe, &state, true),
+                Start::Waiting
+            ));
+        }
+        assert_eq!(jobs.len(), 2);
+        advance(&mut jobs, 1., &game, |_, _, _, _| panic!("paid early"));
+        cancel(&mut jobs, 2);
+        assert_eq!(jobs.len(), 1);
+        advance(&mut jobs, 1.5, &game, |id, _, def, won| {
+            assert_eq!(id, 1);
+            finish(&mut state, &game, def, won)
+        });
+        assert_eq!(state.inventory["saa_paper"], 2);
+        assert_eq!(state.inventory["bamboo"], 4);
+        assert_eq!(jobs[0].gathering.as_ref().unwrap().completed, 1);
+        // A change to the pack during work must not leave a partial charge.
+        state.inventory.remove("bamboo");
+        advance(&mut jobs, 2.5, &game, |_, _, def, won| {
+            finish(&mut state, &game, def, won)
+        });
+        assert!(jobs.is_empty());
+        assert_eq!(state.inventory["saa_paper"], 2);
+        assert_eq!(state.inventory["boat_lantern"], 1);
+        assert_eq!(state.skill_xp["crafting"], 26);
     }
 
     #[test]
