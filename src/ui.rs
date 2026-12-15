@@ -46,6 +46,7 @@ impl Plugin for UiPlugin {
                     journal::sync_pin,
                     wayfinding::update,
                     market::update,
+                    market::storage::feedback,
                     dialogue::update,
                 )
                     .chain()

@@ -1,4 +1,6 @@
+pub(crate) mod storage;
 use super::*;
+use crate::protocol::StorageOrder;
 use crate::protocol::{MAX_LOT, MAX_OFFERS, MAX_PRICE, MarketOrder as Order, Offer};
 
 #[derive(Default, Clone)]
@@ -16,11 +18,15 @@ pub(crate) enum Action {
     Show(View),
     Page(usize),
     Request(Order),
+    Transfer(StorageOrder),
+    Quantity(Option<u32>),
+    ChestPage(usize, usize),
 }
 
 #[derive(Resource, Default)]
 pub(crate) struct Market {
     counter: Option<String>,
+    chest: Option<storage::Chest>,
     root: Option<Entity>,
     pending: bool,
     dirty: bool,
@@ -42,11 +48,29 @@ impl Market {
             ..default()
         };
     }
+    pub fn open_chest(&mut self, id: String, online: bool) {
+        self.start(id);
+        self.pending = online;
+        self.chest = Some(storage::Chest {
+            quantity: Some(1),
+            ..default()
+        });
+    }
+    pub fn storage_response(&mut self, id: String, notice: String) {
+        if self.chest.is_some() && self.counter.as_ref() == Some(&id) {
+            self.pending = false;
+            self.dirty = true;
+            self.notice = notice;
+        }
+    }
     pub fn close(&mut self) {
         self.counter = None;
         self.dirty = true;
     }
     pub fn receive(&mut self, offers: Vec<Offer>, notice: String) {
+        if self.chest.is_some() {
+            return;
+        }
         self.offers = offers;
         self.notice = notice;
         self.pending = false;
@@ -84,6 +108,10 @@ fn draw(
     session: &GameSession,
     assets: &AssetServer,
 ) {
+    if let Some(chest) = &m.chest {
+        storage::draw(p, m, chest, db, &session.state, assets);
+        return;
+    }
     use Action::*;
     use View::*;
     let count = |id: &str| session.state.inventory.get(id).copied().unwrap_or_default();
@@ -285,7 +313,7 @@ pub(crate) fn update(
     mut commands: Commands,
     mut market: ResMut<Market>,
     client: Res<NetworkClient>,
-    session: Res<GameSession>,
+    mut session: ResMut<GameSession>,
     db: Res<ContentDatabase>,
     assets: Res<AssetServer>,
     keys: Res<ButtonInput<KeyCode>>,
@@ -306,18 +334,54 @@ pub(crate) fn update(
     }
     if m.open() && !m.dirty {
         for (action, pos, mut bg) in &mut buttons {
-            bg.0 = if pos.cursor_over() {
+            let selected = matches!(action,Action::Quantity(n) if m.chest.as_ref().is_some_and(|c|c.quantity==*n));
+            bg.set_if_neq(BackgroundColor(if selected {
+                Color::srgb(0.03, 0.36, 0.3)
+            } else if pos.cursor_over() {
                 Color::srgb(0.36, 0.21, 0.09)
+            } else if matches!(
+                action,
+                Action::Transfer(StorageOrder::Deposit { .. } | StorageOrder::Withdraw { .. })
+            ) {
+                DARK
             } else {
                 INK
-            };
+            }));
             if !pos.cursor_over() || !mouse.just_pressed(MouseButton::Left) {
+                continue;
+            }
+            if m.pending && matches!(action, Action::Transfer(_)) {
                 continue;
             }
             m.dirty = true;
             m.notice.clear();
             match action.clone() {
                 Action::Close => m.close(),
+                Action::Quantity(q) => {
+                    if let Some(chest) = &mut m.chest {
+                        chest.quantity = q;
+                    }
+                }
+                Action::ChestPage(side, page) => {
+                    if let Some(chest) = &mut m.chest {
+                        chest.pages[side] = page;
+                    }
+                }
+                Action::Transfer(order) => {
+                    if client.connected {
+                        client.storage(m.counter.clone().unwrap(), order);
+                        m.pending = true;
+                        m.dirty = false;
+                    } else {
+                        match session.state.transfer(&db.game, &order) {
+                            Ok((next, notice)) => {
+                                session.state = next;
+                                m.notice = notice;
+                            }
+                            Err(reason) => m.notice = reason.into(),
+                        }
+                    }
+                }
                 Action::Show(view) => {
                     m.view = view;
                     m.page = 0;
@@ -364,7 +428,7 @@ pub(crate) fn update(
             .with_children(|p| {
                 p.spawn((
                     Node {
-                        width: px(548),
+                        width: px(if m.chest.is_some() { 662 } else { 548 }),
                         min_height: px(438),
                         max_width: percent(98),
                         flex_direction: FlexDirection::Column,

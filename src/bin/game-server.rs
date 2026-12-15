@@ -73,6 +73,7 @@ struct ServerPlayer {
     last_speech: Option<Instant>,
     speech: VecDeque<ServerMessage>,
     market: Option<ServerMessage>,
+    storage_reply: Option<ServerMessage>,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -174,6 +175,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         last_speech: None,
                         speech: VecDeque::new(),
                         market: None,
+                        storage_reply: None,
                     },
                 );
                 let state_for_client = Arc::clone(&state);
@@ -227,6 +229,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let mut private = std::mem::take(&mut player.updates);
                 private.extend(player.speech.drain(..));
                 private.extend(player.market.take());
+                private.extend(player.storage_reply.take());
                 private.extend(player.follow_update.take());
                 let packet = &packets[&interest::cell(player.position)];
                 if !player.outbox.publish(packet, private) {
@@ -445,6 +448,46 @@ fn read_client(
                 let mut changed_state = false;
 
                 match message {
+                    ClientMessage::Storage { object_id, order } => {
+                        if player.storage_reply.is_some() {
+                            continue;
+                        }
+                        let near = world.objects.iter().any(|o| {
+                            o.id == object_id
+                                && o.interaction.as_ref().is_some_and(|id| {
+                                    game.interactions.iter().any(|def| {
+                                        def.id == *id
+                                            && def.storage
+                                            && Vec3::from_array(o.position)
+                                                .xz()
+                                                .distance(Vec3::from_array(player.position).xz())
+                                                <= def.range(o.collision_radius)
+                                    })
+                                })
+                        });
+                        let notice = if !near {
+                            "Walk closer to the Lotus Chest.".into()
+                        } else {
+                            player.gesture = None;
+                            player.stop_following();
+                            player.destination = None;
+                            player.input = [0., 0.];
+                            actions::cancel(work, player_id);
+                            if matches!(order, protocol::StorageOrder::Browse) {
+                                String::new()
+                            } else {
+                                match player.state.transfer(&game, &order) {
+                                    Err(reason) => reason.into(),
+                                    Ok((next, notice)) => {
+                                        player.state = next;
+                                        changed_state = true;
+                                        notice
+                                    }
+                                }
+                            }
+                        };
+                        player.storage_reply = Some(ServerMessage::Storage { object_id, notice });
+                    }
                     ClientMessage::Market { object_id, order } => {
                         if player.market.is_some() {
                             continue;

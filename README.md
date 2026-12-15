@@ -113,6 +113,14 @@ Teleport to **Chiang Mai** and walk south from the moat, or [start on Rice Road]
 
 The bins and bamboo regrow for everyone. Follow the dry paths between the rice paddies. The village layout and models come from `tools/rice_lane.py`, called by `python3 tools/region.py`. The quest, recipe and rewards live in `assets/definitions/gameplay.ron`.
 
+### Storing items between cities
+
+Look for the red **Lotus Chest** with gold trim by each city arrival, or zoom in twice on the map to see the turquoise square. Click the chest to open your character’s private storage. A deposit in Bangkok can be collected at any of the ten cities. Other characters have separate chests, even on the same account.
+
+Choose **1**, **5**, **10** or **All**, then click a stack in your pack to store it or a stack in the chest to withdraw it. If a stack is smaller than the selected quantity, the entire stack moves. Depositing the last copy of a worn item takes it off. **Store spare items** moves everything including baht while keeping one copy of each worn item equipped. Only items in the pack are available for crafting, trading and quest deliveries. Escape or movement closes the window.
+
+Each chest uses the same `storage: true` interaction. The server checks the station and distance for every transfer. Pack and chest counts are saved together in the character record. Regenerate the model and placements with `python3 tools/region.py` through `tools/storehouse.py`.
+
 ### Wearing items
 
 Press **2**, right-click an item and choose **Wear** or **Remove**. A teal slot and a **W** in the upper left mark worn items. Left-click still selects them for crafting and deliveries. Selling or spending the last item in a worn stack removes it from the character. Other players can see equipped models without seeing stack counts.
@@ -194,7 +202,7 @@ To connect a native player to the same world use `SIAMSCAPE_SERVER_ADDR=127.0.0.
 
 The server saves each online character’s position and run energy every two seconds when either changes, and on disconnect. After an abrupt server stop, the last few steps may be lost. Movement and unfinished tasks stop on logout. If the saved spot becomes blocked, the server looks for a safe district entry, starting with the market. The server saves the whole character on disconnect and after progression changes. It retries failed writes while running and prevents a stale login while a final write is pending. Permanent storage errors or terminating the server during a failed write can still lose unsaved changes.
 
-Character data includes item counts, pack layout, worn equipment, outfit, skill XP, training goal, quest status and steps, map pin, flags, journal, location, run toggle and energy. Levels are calculated from XP. Market offers and proceeds use the same character ID. Chat, animations, camera position, UI panels, active bouts, follow targets and unfinished actions are temporary.
+Character data includes item counts, private chest contents, pack layout, worn equipment, outfit, skill XP, training goal, quest status and steps, map pin, flags, journal, location, run toggle and energy. Levels are calculated from XP. Market offers and proceeds use the same character ID. Chat, animations, camera position, UI panels, active bouts, follow targets and unfinished actions are temporary.
 
 After an online disconnect, the client pauses gameplay and clears pending commands until the server restores the character. The browser retries every two seconds and reconnects after 12 seconds without a world snapshot. The initial district override only applies to the first successful join in that page. The server may still finish an action before detecting a lost connection.
 

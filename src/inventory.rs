@@ -29,6 +29,75 @@ impl GameDefinitions {
 }
 
 impl PlayerGameState {
+    // Prepare one whole character update so bulk transfers can never partially apply.
+    pub fn transfer(
+        &self,
+        game: &GameDefinitions,
+        order: &crate::protocol::StorageOrder,
+    ) -> Result<(Self, String), &'static str> {
+        use crate::protocol::StorageOrder::*;
+        let mut next = self.clone();
+        let mut move_stack = |id: &str, quantity: u32, deposit: bool| {
+            let item = game
+                .items
+                .iter()
+                .find(|i| i.id == id)
+                .ok_or("Unknown item.")?;
+            if quantity == 0 {
+                return Err("Choose a positive amount.");
+            }
+            let (from, to) = if deposit {
+                (&mut next.inventory, &mut next.storage)
+            } else {
+                (&mut next.storage, &mut next.inventory)
+            };
+            let left = from
+                .get(id)
+                .and_then(|n| n.checked_sub(quantity))
+                .ok_or("Not enough items.")?;
+            let total = to
+                .get(id)
+                .copied()
+                .unwrap_or_default()
+                .checked_add(quantity)
+                .ok_or("That stack is full.")?;
+            if left == 0 {
+                from.remove(id);
+            } else {
+                from.insert(id.into(), left);
+            }
+            to.insert(id.into(), total);
+            Ok(&item.name)
+        };
+        let notice = match order {
+            Browse => return Err("Choose an item."),
+            Deposit { item, quantity } => format!(
+                "Stored {quantity} x {}.",
+                move_stack(item, *quantity, true)?
+            ),
+            Withdraw { item, quantity } => format!(
+                "Withdrew {quantity} x {}.",
+                move_stack(item, *quantity, false)?
+            ),
+            StoreSpare => {
+                let mut stacks = 0;
+                for (id, &n) in &self.inventory {
+                    let amount = n.saturating_sub(u32::from(self.worn.contains(id)));
+                    if amount > 0 {
+                        move_stack(id, amount, true)?;
+                        stacks += 1;
+                    }
+                }
+                if stacks == 0 {
+                    return Err("No spare items to store.");
+                }
+                format!("Stored {stacks} stacks. Worn gear stays with you.")
+            }
+        };
+        next.sync_pack(game);
+        Ok((next, notice))
+    }
+
     // Worn IDs reference owned stacks. Equipping never moves or copies items.
     pub fn set_worn(&mut self, game: &GameDefinitions, id: &str, worn: bool) -> bool {
         let Some(gear) = game.equipment(id) else {
@@ -122,6 +191,56 @@ mod tests {
     fn game() -> GameDefinitions {
         ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap()
     }
+    #[test]
+    fn storage_transfers_are_checked_and_atomic() {
+        use crate::protocol::StorageOrder::*;
+        let g = game();
+        let mut s = PlayerGameState::default();
+        s.inventory.insert("basket".into(), 2);
+        s.inventory.insert("baht".into(), 10);
+        s.storage.insert("basket".into(), u32::MAX);
+        s.sync_pack(&g);
+        for order in [
+            StoreSpare,
+            Deposit {
+                item: "basket".into(),
+                quantity: 1,
+            },
+            Deposit {
+                item: "baht".into(),
+                quantity: 0,
+            },
+            Withdraw {
+                item: "basket".into(),
+                quantity: u32::MAX,
+            },
+            Deposit {
+                item: "unknown".into(),
+                quantity: 1,
+            },
+        ] {
+            assert!(s.transfer(&g, &order).is_err());
+        }
+        assert_eq!(s.inventory["baht"], 10);
+        assert_eq!(s.storage.len(), 1);
+        s.storage.clear();
+        let (stored, _) = s.transfer(&g, &StoreSpare).unwrap();
+        assert!(stored.inventory.is_empty() && stored.pack_slots.is_empty());
+        let (taken, _) = stored
+            .transfer(
+                &g,
+                &Withdraw {
+                    item: "basket".into(),
+                    quantity: 2,
+                },
+            )
+            .unwrap();
+        assert_eq!(taken.pack_id(0), Some("basket"));
+        assert_eq!(taken.inventory["basket"], 2);
+        assert!(!taken.storage.contains_key("basket"));
+        assert_eq!(taken.storage["baht"], 10);
+    }
+
     #[test]
     fn worn_stacks_keep_their_slots_and_clear_on_last_use() {
         let mut g = game();

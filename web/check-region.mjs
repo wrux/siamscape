@@ -667,6 +667,12 @@ async function climb(actor) {
 try {
   const actors={};
   for(const city of Object.keys(cities))actors[city]=await join(city);
+  for(const [city,actor] of Object.entries(actors)){
+    actor.socket.send(JSON.stringify({type:'storage',object_id:'chest_'+city,order:{kind:'browse'}}));
+    const reply=await read(actor.socket,'storage');
+    assert.equal(reply.notice,'',city+' chest unavailable');
+  }
+  console.log('Every city arrival is in reach of its Lotus Chest.');
   const starts=Object.keys(cities);
   const frames=await Promise.all(starts.map(city=>read(actors[city].socket,'snapshot')));
   let delivered=0;

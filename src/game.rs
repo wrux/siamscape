@@ -425,7 +425,7 @@ pub fn work_feedback(mut session: ResMut<GameSession>, content: Res<ContentDatab
 
 pub fn interact(
     guide: Res<crate::ui::guide::Guide>,
-    market: Res<crate::ui::market::Market>,
+    mut market: ResMut<crate::ui::market::Market>,
     mut talk: ResMut<crate::ui::dialogue::Conversation>,
     keys: Res<ButtonInput<KeyCode>>,
     player: Query<&Transform, With<Player>>,
@@ -543,6 +543,11 @@ pub fn interact(
             .push(format!("{} is not available yet.", target.name));
         return;
     };
+    if definition.storage {
+        crate::actions::cancel(&mut session.work, 0);
+        market.open_chest(target.object_id, false);
+        return;
+    }
     if let Some((_, mut path)) = residents
         .iter_mut()
         .find(|(npc, _)| npc.object_id == target.object_id)

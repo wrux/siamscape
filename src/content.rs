@@ -169,6 +169,8 @@ pub struct InteractionDefinition {
     #[serde(default)]
     pub market: bool,
     #[serde(default)]
+    pub storage: bool,
+    #[serde(default)]
     pub bout: Option<BoutDefinition>,
     pub id: String,
     pub prompt: String,
@@ -191,6 +193,7 @@ impl InteractionDefinition {
             && ((self.recovery_ms > 0 && self.resource.is_some()) || self.batch_recipe())
             && self.bout.is_none()
             && !self.market
+            && !self.storage
             && self.dialogue.is_none()
     }
 

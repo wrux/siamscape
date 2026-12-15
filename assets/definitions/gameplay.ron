@@ -181,6 +181,7 @@
         ),
     ],
     interactions: [
+        (id: "store_goods", prompt: "Open Lotus Chest", storage: true),
         (id: "talk_lin", prompt: "Talk to Lin", dialogue: Some((speaker: "Lin", text: "The owls take turns watching the water. Dusk keeps the night and Dawn brings the sun. Will you wake them?", choices: [
             (label: "I will take the watch.", reply: Act("take_watch"), when: Some(("pond_watch","new"))),
             (label: "Report on the owls.", reply: Act("finish_watch"), when: Some(("pond_watch","started"))),

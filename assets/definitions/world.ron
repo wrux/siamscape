@@ -2293,6 +2293,16 @@
         (id: "region_1959", name: "Tree", prefab: "tree", position: (-116.25,0.0,-230.0), yaw: 0.0, collision_radius: 0.87),
         (id: "region_1960", name: "Tree", prefab: "tree", position: (-116.25,0.0,-245.0), yaw: 0.0, collision_radius: 0.87),
         (id: "lin_warden", name: "Lin", prefab: "outfit-lotus", position: (-130.14,0.,-245.), yaw: 1.22, collision_radius: 0., interaction: Some("talk_lin"), examine: Some("A keeper of the owl shrines watches the water.")),
+        (id: "chest_bangkok", name: "Lotus Chest", prefab: "lotus-chest", position: (-3.55,0.0,13.65), yaw: 0.93, collision_radius: 1.02, interaction: Some("store_goods"), examine: Some("Your private store. Retrieve supplies at a Lotus Chest in any city.")),
+        (id: "chest_ayutthaya", name: "Lotus Chest", prefab: "lotus-chest", position: (3.6,0.0,-114.35), yaw: -0.93, collision_radius: 1.02, interaction: Some("store_goods"), examine: Some("Your private store. Retrieve supplies at a Lotus Chest in any city.")),
+        (id: "chest_sukhothai", name: "Lotus Chest", prefab: "lotus-chest", position: (-124.3,0.0,-245.0), yaw: -0.93, collision_radius: 1.02, interaction: Some("store_goods"), examine: Some("Your private store. Retrieve supplies at a Lotus Chest in any city.")),
+        (id: "chest_lamphun", name: "Lotus Chest", prefab: "lotus-chest", position: (-252.3,0.0,-371.0), yaw: -0.93, collision_radius: 1.02, interaction: Some("store_goods"), examine: Some("Your private store. Retrieve supplies at a Lotus Chest in any city.")),
+        (id: "chest_chiang-mai", name: "Lotus Chest", prefab: "lotus-chest", position: (-252.3,0.0,-466.0), yaw: -0.93, collision_radius: 1.02, interaction: Some("store_goods"), examine: Some("Your private store. Retrieve supplies at a Lotus Chest in any city.")),
+        (id: "chest_chiang-rai", name: "Lotus Chest", prefab: "lotus-chest", position: (-124.3,0.0,-627.0), yaw: -0.93, collision_radius: 1.02, interaction: Some("store_goods"), examine: Some("Your private store. Retrieve supplies at a Lotus Chest in any city.")),
+        (id: "chest_bagan", name: "Lotus Chest", prefab: "lotus-chest", position: (-508.3,0.0,-628.0), yaw: -0.93, collision_radius: 1.02, interaction: Some("store_goods"), examine: Some("Your private store. Retrieve supplies at a Lotus Chest in any city.")),
+        (id: "chest_luang-prabang", name: "Lotus Chest", prefab: "lotus-chest", position: (124.1,0.0,-496.0), yaw: 0.93, collision_radius: 1.02, interaction: Some("store_goods"), examine: Some("Your private store. Retrieve supplies at a Lotus Chest in any city.")),
+        (id: "chest_sipsongbana", name: "Lotus Chest", prefab: "lotus-chest", position: (-124.3,0.0,-758.0), yaw: -0.93, collision_radius: 1.02, interaction: Some("store_goods"), examine: Some("Your private store. Retrieve supplies at a Lotus Chest in any city.")),
+        (id: "chest_hatyai", name: "Lotus Chest", prefab: "lotus-chest", position: (-131.4,0.0,519.6), yaw: 0.93, collision_radius: 1.02, interaction: Some("store_goods"), examine: Some("Your private store. Retrieve supplies at a Lotus Chest in any city.")),
     // END REGION
     ],
 )

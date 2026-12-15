@@ -49,6 +49,10 @@ impl Gesture {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ClientMessage {
+    Storage {
+        object_id: String,
+        order: StorageOrder,
+    },
     Emote {
         kind: Emote,
         #[serde(default)]
@@ -126,6 +130,10 @@ pub enum ClientMessage {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ServerMessage {
+    Storage {
+        object_id: String,
+        notice: String,
+    },
     Market {
         offers: Vec<Offer>,
         notice: String,
@@ -216,6 +224,8 @@ pub struct PlayerGameState {
     pub outfit: Option<String>,
     pub skill_xp: HashMap<String, u64>,
     pub inventory: HashMap<String, u32>,
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub storage: HashMap<String, u32>,
     pub quests: HashMap<String, String>,
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub completions: HashMap<String, u32>,
@@ -273,6 +283,15 @@ pub struct Bout {
     pub food_wait: u8,
     pub turn: u32,
     pub last_hit: u16,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum StorageOrder {
+    Browse,
+    Deposit { item: String, quantity: u32 },
+    Withdraw { item: String, quantity: u32 },
+    StoreSpare,
 }
 
 pub const MAX_PRICE: u32 = 9999;

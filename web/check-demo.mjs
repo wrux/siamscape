@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 const host='127.0.0.1:'+(process.env.SIAMSCAPE_WEB_PORT || 4174);
 const origin='http://'+host;
 const sockets=[];
-const timer=setTimeout(()=>{throw Error('Test character timeout');},20000);
+const timer=setTimeout(()=>{throw Error('Test character timeout');},35000);
 async function enter(device='',start='exchange') {
   const response=await fetch(origin+'/api/demo',{method:'POST',headers:{
     origin,cookie:device,'content-type':'application/json'
@@ -106,6 +106,43 @@ try {
   for(let i=0;i<6;i++) await once(distant.socket,'message');
   assert.deepEqual(replies,[resumed.player_id]);
   console.log('Nearby comparison, private replies and range checks passed.');
+  const chest=(actor,city,order)=>actor.request({type:'storage',object_id:'chest_'+city,order},'storage');
+  const deposit={kind:'deposit',item:'basket',quantity:2};
+  assert.match((await chest(distant,'bangkok',deposit)).notice,/closer/);
+  assert.match((await chest(distant,'hatyai',{...deposit,quantity:999})).notice,/Not enough/);
+  assert.match((await chest(distant,'hatyai',deposit)).notice,/Stored 2/);
+  const closeActor=async actor=>{
+    const closed=once(actor.socket,'close');
+    actor.socket.close();
+    await closed;
+    await api(origin,'logout',{},actor.cookie);
+  };
+  await closeActor(distant);
+  const north=await enter(distant.browser,'chiang-rai');
+  assert.deepEqual(north.state.storage,{basket:2});
+  assert.equal(north.state.inventory.basket,3);
+  assert.match((await chest(second,'hatyai',{...deposit,kind:'withdraw'})).notice,/closer/);
+  assert.match((await chest(north,'chiang-rai',{...deposit,kind:'withdraw'})).notice,/Withdrew 2/);
+  await wear(north,'basket');
+  await wear(north,'boxing_wraps');
+  assert.match((await chest(north,'chiang-rai',{kind:'store_spare'})).notice,/Worn gear/);
+  await closeActor(north);
+  const again=await enter(north.browser,'bangkok');
+  assert.deepEqual(again.state.inventory,{boxing_wraps:1,basket:1});
+  assert.deepEqual(again.state.worn,['basket','boxing_wraps']);
+  assert.equal(again.state.storage.basket,4);
+  assert.equal(again.state.storage.baht,2500);
+  for(const [id,n] of Object.entries(distant.state.inventory)){
+    assert.equal((again.state.inventory[id]??0)+(again.state.storage[id]??0),n,id);
+  }
+  const other=await enter('','bangkok');
+  assert.match((await chest(other,'bangkok',{...deposit,kind:'withdraw'})).notice,/Not enough/);
+  assert.match((await chest(again,'bangkok',{...deposit,quantity:1})).notice,/Stored 1/);
+  const finalState=await wear(again,'boxing_wraps',false);
+  assert.equal(finalState.state.worn,undefined);
+  assert.deepEqual(finalState.state.inventory,{boxing_wraps:1});
+  assert.equal(finalState.state.storage.basket,5);
+  console.log('City storage, distance, private stacks, bulk deposit, equipment and saved totals passed.');
   console.log('Test login, inventory, XP, exchange isolation, independent players and saved progress passed.');
 } finally {
   for (const socket of sockets) socket.close();

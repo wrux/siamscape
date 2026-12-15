@@ -83,7 +83,7 @@ pub(super) struct Surface {
 #[derive(Component)]
 pub(super) struct Overview;
 #[derive(Component)]
-pub(super) struct Site(usize);
+pub(super) struct Site(usize, bool);
 
 #[derive(Resource, Default)]
 pub(crate) struct ChartState {
@@ -230,6 +230,8 @@ pub(super) fn navigate(
                     Color::WHITE
                 } else if busy.is_some() {
                     Color::srgb(0.56, 0.56, 0.57)
+                } else if site.1 {
+                    Color::srgb(0.12, 0.99, 0.85)
                 } else if obj.patrol.is_some() {
                     Color::srgb(1., 0.55, 0.22)
                 } else {
@@ -385,14 +387,20 @@ pub(super) fn setup(
                     if obj.interaction.is_none() {
                         continue;
                     }
+                    let chest = obj.interaction.as_ref().is_some_and(|id| {
+                        db.game
+                            .interactions
+                            .iter()
+                            .any(|d| &d.id == id && d.storage)
+                    });
                     chart.spawn((
-                        Site(i),
+                        Site(i, chest),
                         Node {
                             display: Display::None,
                             width: px(10),
                             height: px(10),
                             border: UiRect::all(px(2)),
-                            border_radius: BorderRadius::all(px(5)),
+                            border_radius: BorderRadius::all(px(if chest { 0 } else { 5 })),
                             ..chart_node(Vec2::ZERO)
                         },
                         UiTransform::from_translation(Val2::percent(-50., -50.)),

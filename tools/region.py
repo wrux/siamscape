@@ -450,6 +450,8 @@ from silk_landing import build as silk_landing
 silk_landing(prefabs, objects, districts, place, dot, rect, tup)
 from pond_watch import build as pond_watch
 pond_watch(prefabs, objects, place, dot, tup)
+from storehouse import build as storehouse
+storehouse(towns, prefabs, objects, dot, tup)
 
 # A north-up route chart. City names are live UI controls in the game.
 from atlas import draw_atlas

@@ -53,6 +53,7 @@
         (id: "river-vats", model: Some("models/river-vats.glb"), pick_size: Some((2.12,1.42,1.12)), parts: []),
         (id: "dusk", model: Some("models/dusk.glb"), depleted_model: Some("models/dusk-roost.glb"), pick_size: Some((1.85,3.2,1.65)), parts: []),
         (id: "dawn", model: Some("models/dawn.glb"), depleted_model: Some("models/dawn-roost.glb"), pick_size: Some((1.85,3.2,1.65)), parts: []),
+        (id: "lotus-chest", model: Some("models/lotus-chest.glb"), pick_size: Some((2.02,2.27,1.14)), parts: []),
     // END REGION
     (id: "ploy", character: Some((
         long_skirt: true,

@@ -181,6 +181,11 @@ impl NetworkClient {
         }
     }
 
+    pub fn storage(&self, object_id: String, order: crate::protocol::StorageOrder) {
+        if let Some(tx) = &self.outbound {
+            let _ = tx.send(ClientMessage::Storage { object_id, order });
+        }
+    }
     pub fn market(&self, object_id: String, order: crate::protocol::MarketOrder) {
         if let Some(tx) = &self.outbound {
             let _ = tx.send(ClientMessage::Market { object_id, order });
@@ -439,6 +444,16 @@ fn send_interactions(
             .game
             .interactions
             .iter()
+            .any(|d| d.id == target.interaction_id && d.storage)
+        {
+            market.open_chest(target.object_id.clone(), true);
+            client.storage(target.object_id, crate::protocol::StorageOrder::Browse);
+            return;
+        }
+        if content
+            .game
+            .interactions
+            .iter()
             .any(|d| d.id == target.interaction_id && d.market)
         {
             market.start(target.object_id.clone());
@@ -476,6 +491,9 @@ fn apply_server_messages(
     };
     for event in messages {
         match event {
+            NetworkEvent::Message(ServerMessage::Storage { object_id, notice }) => {
+                market.storage_response(object_id, notice)
+            }
             NetworkEvent::Message(ServerMessage::Market { offers, notice }) => {
                 market.receive(offers, notice)
             }

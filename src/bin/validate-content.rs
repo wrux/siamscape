@@ -261,7 +261,11 @@ fn main() -> ExitCode {
                 match &choice.reply {
                     content::Reply::Act(id)
                         if !game.interactions.iter().any(|d| {
-                            d.id == *id && d.dialogue.is_none() && !d.market && d.bout.is_none()
+                            d.id == *id
+                                && d.dialogue.is_none()
+                                && !d.market
+                                && !d.storage
+                                && d.bout.is_none()
                         }) =>
                     {
                         return fail(format!("Invalid reply action {id} in {}", interaction.id));
@@ -294,6 +298,20 @@ fn main() -> ExitCode {
             s.is_empty() || (interaction.duration_ms == 0 && interaction.bout.is_none())
         }) {
             return fail(format!("Invalid shared resource for {}", interaction.id));
+        }
+        if interaction.storage
+            && (interaction.market
+                || interaction.bout.is_some()
+                || interaction.dialogue.is_some()
+                || interaction.duration_ms != 0
+                || interaction.requirement.is_some()
+                || !interaction.actions.is_empty()
+                || world.objects.iter().any(|o| {
+                    game.offers(o, &interaction.id, |_| true)
+                        && (o.patrol.is_some() || o.interaction.as_ref() != Some(&interaction.id))
+                }))
+        {
+            return fail(format!("Invalid storage counter {}", interaction.id));
         }
         if interaction.market
             && (interaction.bout.is_some()
