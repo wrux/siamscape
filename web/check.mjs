@@ -255,6 +255,11 @@ async function checkMeals(player,observer) {
   assert.deepEqual(healed.state.inventory,{baht:15});
   assert.match(healed.state.journal.at(-1),/recover 6 HP/);
   await bout(b=>b.health===12 && b.food_wait>0);
+  send(player,{type:'toggle_prayer'});
+  await bout(b=>b.protected && b.prayer_id==='lotus');
+  await bout(b=>b.prayer===1 && b.last_hit===0);
+  await bout(b=>b.prayer===0 && !b.protected);
+  console.log('Nearby observer saw Lotus Ward activate, block a hit and run out.');
   const win = await wait(player,p=>p.type==='player_state' && p.player_id===player.player);
   assert.equal(win.state.skill_xp.muay_thai,60);
   assert.deepEqual(win.state.inventory,{baht:15,boxing_wraps:1});

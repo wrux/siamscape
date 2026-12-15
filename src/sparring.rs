@@ -176,7 +176,7 @@ fn update(
                 };
                 format!(
                     "{last}   |   Incoming {} in {:.1}s",
-                    bout.incoming(rules),
+                    bout.incoming(rules, &content.game),
                     job.remaining
                         + if bout.turn % 2 == 0 {
                             rules.turn_ms as f32 / 1000.
@@ -186,7 +186,9 @@ fn update(
                 )
             }
             Caption::Prayer => format!(
-                "[P] Lotus Ward {}   |   {} charges",
+                "[P] {} {}   |   {} charges",
+                bout.prayer_def(&content.game)
+                    .map_or("Prayer", |p| p.name.as_str()),
                 if bout.protected { "ON" } else { "OFF" },
                 bout.prayer
             ),
@@ -209,7 +211,8 @@ fn update(
         if client.connected {
             client.toggle_prayer();
         } else {
-            crate::actions::toggle_prayer(&mut session.work, 0);
+            let actor = session.actor;
+            crate::actions::toggle_prayer(&mut session.work, actor, &content.game);
         }
     }
 }

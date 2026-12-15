@@ -6,6 +6,7 @@ pub(crate) mod guide;
 mod journal;
 mod orbs;
 mod portrait;
+mod prayer;
 mod xp_panel;
 pub(crate) use journal::Tracking;
 pub(crate) mod market;
@@ -50,7 +51,7 @@ impl Plugin for UiPlugin {
                     decorate_skills,
                     reconnect_notice,
                     trial_clock,
-                    orbs::update,
+                    (orbs::update, prayer::update).chain(),
                     gains::update,
                     xp_panel::render,
                     guide::update,
@@ -90,6 +91,7 @@ pub(crate) enum Page {
     Quests,
     Combat,
     Gear,
+    Prayer,
 }
 #[derive(Component)]
 enum Field {
@@ -484,13 +486,14 @@ fn setup_ui(
         (Page::Quests, "quests"),
         (Page::Pack, "pack"),
         (Page::Gear, "defence"),
+        (Page::Prayer, "prayer"),
     ] {
         commands.entity(tabs).with_child((
             RelativeCursorPosition::default(),
             Tab(page),
             art("hud-tab").with_mode(bevy::ui::widget::NodeImageMode::Stretch),
             Node {
-                width: px(54.8),
+                width: px(45.5),
                 height: px(40),
                 align_items: AlignItems::Center,
                 justify_content: JustifyContent::Center,
@@ -526,6 +529,8 @@ fn setup_ui(
     let quests = pane(Page::Quests);
     let fight = pane(Page::Combat);
     let gear = pane(Page::Gear);
+    let prayers = pane(Page::Prayer);
+    prayer::setup(&mut commands, prayers, &content, &assets);
     let portrait = portrait::camera(&mut commands, &mut images);
     combat::setup(&mut commands, &assets, fight, gear, portrait);
     let skill_grid = commands
@@ -732,6 +737,7 @@ fn switch_page(
         (KeyCode::Digit3, Page::Quests),
         (KeyCode::Digit4, Page::Combat),
         (KeyCode::Digit5, Page::Gear),
+        (KeyCode::Digit6, Page::Prayer),
     ] {
         if keys.just_pressed(key) {
             *page = choice;
@@ -752,6 +758,7 @@ fn switch_page(
                     Page::Skills => "Skills  [1]",
                     Page::Pack => "Inventory  [2]",
                     Page::Gear => "Worn equipment  [5]",
+                    Page::Prayer => "Prayer  [6]",
                     Page::Quests => "Quest journal  [3]",
                 }
                 .into(),

@@ -149,10 +149,15 @@ try {
   await wear(again,'boxing_wraps');
   await choose(again,'wraps','hook');
   await combat(again,{kind:'auto',enabled:false});
+  again.socket.send(JSON.stringify({type:'combat',input:{kind:'prayer',id:'dawn'}}));
+  again.socket.send(JSON.stringify({type:'combat',input:{kind:'prayer',id:'missing'}}));
+  assert.equal((await combat(again,{kind:'prayer',id:'tiger'})).quick_prayer,'tiger');
   await closeActor(again);
   const fighter=await enter(again.browser,'yard');
   assert.deepEqual(fighter.state.combat_styles,{unarmed:'block',wraps:'hook'});
   assert.equal(fighter.state.manual_combat,true);
+  assert.equal(fighter.state.quick_prayer,'tiger');
+  console.log('Locked and unknown prayers rejected, saved quick prayer restored.');
   assert.deepEqual(fighter.state.worn,['boxing_wraps']);
   console.log('Equipment-specific style validation, saved choices and auto retaliate passed.');
   console.log('City storage, distance, private stacks, bulk deposit, equipment and saved totals passed.');

@@ -84,6 +84,7 @@ pub(super) fn spawn(commands: &mut Commands, assets: &AssetServer) {
 
 pub(super) fn update(
     mut session: ResMut<GameSession>,
+    mut page: ResMut<Page>,
     mut network: ResMut<NetworkClient>,
     db: Res<ContentDatabase>,
     assets: Res<AssetServer>,
@@ -100,6 +101,11 @@ pub(super) fn update(
     use Orb::*;
     let bout = pack::active_bout(&session);
     let (hp, prayer) = crate::actions::bout_capacity(&session.state);
+    let quick = bout
+        .and_then(|b| b.prayer_def(&db.game))
+        .or_else(|| session.state.quick_prayer(&db.game));
+    let prayer_name = quick.map_or("Prayer", |p| p.name.as_str());
+    let cost = quick.map_or(1, |p| p.cost);
     let special = bout.map_or_else(
         || {
             session
@@ -149,9 +155,12 @@ pub(super) fn update(
         let verb = if active { "Disable" } else { "Enable" };
         feedback.hint = Some(match kind {
             Health => format!("Bout health  {current} / {max}"),
-            Prayer if bout.is_none() => format!("Prayer  {current} / {max} · Lotus Ward in bouts"),
-            Prayer if current == 0 => "No Prayer charges left".into(),
-            Prayer => format!("{verb} Lotus Ward [P]  {current} / {max}"),
+            Prayer if bout.is_none() => format!("{prayer_name}  /  Open Prayer [6]"),
+            Prayer if current == 0 => "No charges left this bout".into(),
+            Prayer if current < cost => "Choose a cheaper prayer [6]".into(),
+            Prayer => {
+                format!("{verb} {prayer_name} [P]  {current} / {max}   /   Right-click to choose")
+            }
             Run if !active && run.energy < crate::protocol::Run::MIN_START => {
                 "Rest to recover run energy".into()
             }
@@ -164,10 +173,17 @@ pub(super) fn update(
         });
         feedback.interactive = match kind {
             Health => false,
-            Prayer => bout.is_some() && current > 0,
+            Prayer => true,
             Special => bout.is_some() && special,
             _ => true,
         };
+        if matches!(kind, Prayer)
+            && (mouse.just_pressed(MouseButton::Right)
+                || mouse.just_pressed(MouseButton::Left) && (bout.is_none() || current < cost))
+        {
+            *page = Page::Prayer;
+            continue;
+        }
         if matches!(kind, Experience) && mouse.just_pressed(MouseButton::Right) {
             menu.root = Some(xp_panel::setup(&mut commands, &assets, &db, settings));
             menu.consumed = true;
@@ -220,7 +236,7 @@ pub(super) fn update(
                 network.toggle_prayer()
             } else {
                 let actor = session.actor;
-                crate::actions::toggle_prayer(&mut session.work, actor);
+                crate::actions::toggle_prayer(&mut session.work, actor, &db.game);
             }
         }
         Some(Special) => {

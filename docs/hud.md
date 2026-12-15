@@ -4,7 +4,7 @@ The reference screenshots show a compact side panel and a fixed set of controls 
 
 | Area | Reference behaviour | Siamscape implementation |
 | --- | --- | --- |
-| [Interface](https://oldschool.runescape.wiki/w/Interface) | Inventory, skills, quests, equipment and combat share the side area. Other panels include prayer, magic, social controls and settings. | Five icon tabs share one cabinet. Hover for names and shortcuts. The bout panel and the Prayer orb both control Lotus Ward. |
+| [Interface](https://oldschool.runescape.wiki/w/Interface) | Inventory, skills, quests, equipment and combat share the side area. Other panels include prayer, magic, social controls and settings. | Six icon tabs share one cabinet. Hover for names and shortcuts. The bout panel and the Prayer orb both control the saved prayer. |
 | [Skills](https://oldschool.runescape.wiki/w/Skill) and [total level](https://oldschool.runescape.wiki/w/Stats) | The upper number shows the current value, the lower the underlying level. XP details are available on hover. | Three columns of seven. Hitpoints and Prayer show remaining and maximum resources in a bout. Elsewhere both numbers show skill level. Hover for the exact threshold, click for activities, travel and goals. The footer includes total XP. |
 | [Combat options](https://oldschool.runescape.wiki/w/Attack_style) | Gear category determines available styles and which skill gains XP. The last choice is remembered per category. | Unarmed and hand wraps each have three styles. The server validates the active category and uses the selected style when awarding the melee portion of training XP. Existing skill IDs remain stable. |
 | [Combat level](https://oldschool.runescape.wiki/w/Combat_level) | Combine the defensive base with the strongest contribution from melee, Ranged or Magic. Round down at the end. | Calculated from saved skill XP. New characters start at level 1 in Hitpoints. The gym grants additional health for a bout. |
@@ -12,7 +12,24 @@ The reference screenshots show a compact side panel and a fixed set of controls 
 | [Chat](https://oldschool.runescape.wiki/w/Chat_Interface) | Filters separate game messages, nearby speech, private conversations, channels and trade. The send channel may differ from the displayed filter. | All merges Game, Nearby and Private. A draft keeps its original recipient when filters change. Shift+Enter opens the latest private conversation. Group and trade channels remain unimplemented. |
 | [Inventory](https://oldschool.runescape.wiki/w/Inventory_slot) | A 28-slot inventory limits what can be carried. | Four columns of seven stacks per page. Hover for a description and exact count. Additional pages keep larger inventories accessible. Preserves existing item storage, drag, swap, combinations and equipment. |
 | [Minimap](https://oldschool.runescape.wiki/w/Minimap) and [XP drops](https://oldschool.runescape.wiki/w/Update%3AXP_Drops%2C_Jad_Pet_%26_Slayer) | Compass, world map, XP control and status orbs share a corner. The orbs show health, Prayer, run energy and special energy. | Circular local map, rotating compass with four camera directions, globe for region travel, four status orbs, configurable XP tracker and optional XP drops. |
-| [Quick prayers](https://oldschool.runescape.wiki/w/Quick_prayers) | Choose a prayer set through a context menu and toggle it with a click. | One ward with two click targets and a P shortcut. No preset editor. |
+| [Quick prayers](https://oldschool.runescape.wiki/w/Quick_prayers) | Choose a prayer set through a context menu and toggle it with a click. | Pick one quick prayer from the Prayer tab. The character remembers it between sessions. |
+
+## Prayer and charge costs
+
+Press **6** or right-click the lotus orb. Outside combat a click saves the quick prayer. During a bout a click activates it immediately and replaces any active prayer. A second click on the same tile turns it off. The gold rim marks the current selection and a green rim indicates active use.
+
+| Level | Prayer | Trigger | Charges |
+| --- | --- | --- | --- |
+| 1 | Lotus Ward | Block up to 3 damage per incoming hit | 1 |
+| 4 | Tiger Spirit | Add 2 damage to a strike | 1 |
+| 7 | River Blessing | Recover up to 2 HP on a strike | 1 |
+| 12 | Naga Shield | Block up to 6 damage per incoming hit | 2 |
+| 20 | Sun Crest | Add 4 damage to a strike | 2 |
+| 30 | First Light | Recover up to 5 HP on a strike | 2 |
+
+The server checks the skill level, remaining charges and active bout. Healing costs nothing at full health. Manual turns without a strike spend no Focus or Mend charges. A prayer turns off when the next trigger would cost more than the remaining charges. A fresh bout starts with full charges and the saved selection inactive.
+
+The prayers list in gameplay.ron controls IDs, names, icons, unlock levels, costs and effect amounts. The first entry is the fallback for old saves and removed prayers. Keep it at level 1 with a cost of one charge.
 
 ## Adding combat equipment
 
@@ -45,7 +62,7 @@ The [world map](https://oldschool.runescape.wiki/w/World_map) supports wheel zoo
 | Control | Reference interaction | In Siamscape |
 | --- | --- | --- |
 | Hitpoints | The fill and digits reflect health. A status effect can change the background and enable a cure action. | Hover for remaining and maximum bout health. Outside combat this previews the next bout. |
-| Prayer | Left-click toggles the chosen set. Right-click opens setup. | Click during sparring to toggle Lotus Ward. The number counts charges. |
+| Prayer | Left-click toggles the chosen set. Right-click opens setup. | Right-click for the Prayer tab. Left-click during sparring to toggle the selected prayer. The number counts charges. |
 | Run | Toggle movement mode and monitor remaining energy. | Click or press R. A lit rim indicates running. Hover when depleted for recovery guidance. |
 | Special | Show available energy and toggle the special when available. | Wraps supply one use per bout. 100 means ready and 0 means spent or unavailable. Click during a bout to arm or cancel before the next strike. |
 | XP | Click for a tracker. Setup controls placement, size, skills and goals. | Click to toggle the tracker. Right-click for lifetime, session or individual skill XP, a session reset and a separate XP drop toggle. Settings are saved per character. |

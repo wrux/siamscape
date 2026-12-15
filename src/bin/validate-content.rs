@@ -36,6 +36,26 @@ fn main() -> ExitCode {
         .map(|item| item.id.as_str())
         .collect();
 
+    if !skill_ids.contains("prayer")
+        || game
+            .prayers
+            .first()
+            .is_none_or(|p| p.level != 1 || p.cost != 1)
+        || has_duplicate(game.prayers.iter().map(|p| p.id.as_str()))
+    {
+        return fail("Prayers need unique IDs and a one-charge level 1 default.".into());
+    }
+    for p in &game.prayers {
+        use content::PrayerEffect::*;
+        if p.id.trim().is_empty()
+            || p.name.trim().is_empty()
+            || !(1..=99).contains(&p.level)
+            || !(1..=2 + (u16::from(p.level) - 1) / 2).contains(&p.cost)
+            || matches!(p.effect, Ward(0) | Focus(0) | Mend(0))
+        {
+            return fail(format!("Invalid prayer {}", p.id));
+        }
+    }
     if !game.combat.iter().any(|c| c.id == "unarmed")
         || has_duplicate(game.combat.iter().map(|c| c.id.as_str()))
     {
@@ -115,6 +135,7 @@ fn main() -> ExitCode {
         .iter()
         .filter_map(|s| s.icon.as_ref())
         .chain(game.items.iter().filter_map(|i| i.icon.as_ref()))
+        .chain(game.prayers.iter().map(|p| &p.icon))
     {
         if !PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("assets")

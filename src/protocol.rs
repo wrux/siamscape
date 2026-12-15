@@ -294,6 +294,8 @@ pub struct Ignored {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct PlayerGameState {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quick_prayer: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ignored: Vec<Ignored>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -382,6 +384,8 @@ pub struct Bout {
     pub prayer: u16,
     pub protected: bool,
     #[serde(default)]
+    pub prayer_id: String,
+    #[serde(default)]
     pub food_wait: u8,
     pub turn: u32,
     pub last_hit: u16,
@@ -441,6 +445,7 @@ impl Work {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum CombatInput {
+    Prayer { id: String },
     Style { category: String, style: String },
     Auto { enabled: bool },
     Strike,

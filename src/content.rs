@@ -14,6 +14,8 @@ pub struct ContentDatabase {
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct GameDefinitions {
     #[serde(default)]
+    pub prayers: Vec<Prayer>,
+    #[serde(default)]
     pub combat: Vec<CombatCategory>,
     #[serde(default)]
     pub skills: Vec<SkillDefinition>,
@@ -37,6 +39,23 @@ pub struct SkillDefinition {
     pub name: String,
     #[allow(dead_code)]
     pub color: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Prayer {
+    pub id: String,
+    pub name: String,
+    pub icon: String,
+    pub level: u8,
+    pub cost: u16,
+    pub effect: PrayerEffect,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub enum PrayerEffect {
+    Ward(u16),
+    Focus(u16),
+    Mend(u16),
 }
 
 #[derive(Clone, Debug, Deserialize)]

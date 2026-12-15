@@ -263,7 +263,7 @@ Only the latest marker appears. It lasts 12 seconds and clears when you disconne
 
 ## HUD
 
-Open **Skills** with **1**. Read the current value above the slash and your base level below it. During a bout, Hitpoints and Prayer show current and maximum resources. Hover for XP details or click for the training guide. The footer shows your total level and XP. Use **2** for the pack, **3** for quests, **4** for Combat and **5** for worn equipment. See the [HUD reference and design notes](docs/hud.md).
+Open **Skills** with **1**. Read the current value above the slash and your base level below it. During a bout, Hitpoints and Prayer show current and maximum resources. Hover for XP details or click for the training guide. The footer shows your total level and XP. Use **2** for the pack, **3** for quests, **4** for Combat, **5** for worn equipment and **6** for Prayer. See the [HUD reference and design notes](docs/hud.md).
 
 The interface uses [Alegreya Sans](https://github.com/google/fonts/tree/main/ofl/alegreyasans) under the [SIL Open Font License](assets/fonts/OFL.txt). Run `python3 tools/lacquer.py` with Pillow to regenerate the wood, parchment, brass trim and buttons.
 
@@ -326,7 +326,7 @@ Press **4** to choose which skill to train. Punch, Kick and Block train Attack, 
 
 Auto retaliate starts on. With it off, click Strike for each turn after the opener. The green special bar on the wraps arms an extra four points of damage for one turn per bout. Click it again before your turn to cancel. Winning grants melee XP to the style selected at the finish and separate Hitpoints XP.
 
-Try a practice bout with Somchai at `?start=gym` or Kru Dao at `?start=yard`. Press **E** near the coach and **P** to toggle Lotus Ward. Health and charges reset each bout. Walking away cancels it. Only wins award XP.
+Try a practice bout with Somchai at `?start=gym` or Kru Dao at `?start=yard`. Press **E** near the coach and **P** to toggle your selected prayer. Press **6** or right-click the lotus orb to choose a prayer. Lotus Ward is the default. Higher Prayer levels unlock stronger wards, bonus damage and healing. Click a prayer during combat to activate it or switch, and click it again to turn it off. Health and charges reset each bout. Walking away cancels it. Only wins award XP.
 
 Cook Pad Kra Pao at the market wok before heading to the gym. During a bout, press **2** to open the Pack and click the meal to recover up to 6 HP. You can eat again after four turns. The server checks your health and inventory, and a meal stays spent if you walk away. Outside a bout you can still select the dish for quest deliveries.
 

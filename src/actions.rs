@@ -315,6 +315,24 @@ fn execute(
 use crate::protocol::{Bout, Work};
 
 impl PlayerGameState {
+    pub fn prayer_level(&self) -> u8 {
+        level_progress(self.skill_xp.get("prayer").copied().unwrap_or_default()).0
+    }
+
+    pub fn quick_prayer<'a>(
+        &self,
+        game: &'a GameDefinitions,
+    ) -> Option<&'a crate::content::Prayer> {
+        self.quick_prayer
+            .as_ref()
+            .and_then(|id| {
+                game.prayers
+                    .iter()
+                    .find(|p| p.id == *id && self.prayer_level() >= p.level)
+            })
+            .or_else(|| game.prayers.first())
+    }
+
     #[cfg(any(feature = "client", test))]
     pub fn combat_level(&self) -> u32 {
         let lv = |id: &str| {
@@ -364,6 +382,27 @@ pub fn combat_input(
         .find(|w| w.owner == Some(actor))
         .and_then(|w| w.bout.as_mut());
     match input {
+        Prayer { id } => {
+            let Some(p) = game
+                .prayers
+                .iter()
+                .find(|p| p.id == id && state.prayer_level() >= p.level)
+            else {
+                return false;
+            };
+            if let Some(b) = bout {
+                if b.prayer < p.cost {
+                    return false;
+                }
+                b.protected = b.prayer_id != id || !b.protected;
+                b.prayer_id.clone_from(&id);
+            }
+            if state.quick_prayer(game).is_some_and(|old| old.id == id) {
+                return false;
+            }
+            state.quick_prayer = Some(id);
+            true
+        }
         Style { category, style } => {
             let Some((kit, current)) = state.combat(game) else {
                 return false;
@@ -444,19 +483,47 @@ impl Bout {
             guard,
             prayer,
             protected: false,
+            prayer_id: state
+                .quick_prayer(game)
+                .map(|p| p.id.clone())
+                .unwrap_or_default(),
             food_wait: 0,
             turn: 0,
             last_hit: 0,
         }
     }
 
-    pub fn incoming(&self, def: &crate::content::BoutDefinition) -> u16 {
+    pub fn prayer_def<'a>(&self, game: &'a GameDefinitions) -> Option<&'a crate::content::Prayer> {
+        game.prayers
+            .iter()
+            .find(|p| p.id == self.prayer_id)
+            .or_else(|| game.prayers.first())
+    }
+
+    fn active_prayer<'a>(&self, game: &'a GameDefinitions) -> Option<&'a crate::content::Prayer> {
+        self.prayer_def(game)
+            .filter(|p| self.protected && self.prayer >= p.cost)
+    }
+
+    fn spend(&mut self, cost: u16) {
+        self.prayer -= cost;
+        self.protected = self.prayer >= cost;
+    }
+
+    pub fn incoming(&self, def: &crate::content::BoutDefinition, game: &GameDefinitions) -> u16 {
+        let reduction = match self.active_prayer(game).map(|p| p.effect) {
+            Some(crate::content::PrayerEffect::Ward(n)) => n,
+            _ => 0,
+        };
         def.pattern[(self.turn / 2) as usize % def.pattern.len()]
             .saturating_sub(self.guard)
             .max(1)
+            .saturating_sub(reduction)
     }
 
-    fn exchange(&mut self, def: &crate::content::BoutDefinition) {
+    fn exchange(&mut self, def: &crate::content::BoutDefinition, game: &GameDefinitions) {
+        use crate::content::PrayerEffect::*;
+        let prayer = self.active_prayer(game);
         if self.turn % 2 == 0 {
             // Starting a bout is itself a request for the first strike.
             let strike = self.turn == 0 || !self.manual || self.queued || self.charged;
@@ -468,19 +535,31 @@ impl Bout {
             self.queued = false;
             self.charged = false;
             self.last_hit = if strike {
-                self.power.saturating_add(bonus).min(self.opponent)
+                let mut power = self.power.saturating_add(bonus);
+                if let Some(p) = prayer {
+                    match p.effect {
+                        Focus(n) => {
+                            power = power.saturating_add(n);
+                            self.spend(p.cost);
+                        }
+                        Mend(n) if self.health < self.maximum => {
+                            self.health = self.health.saturating_add(n).min(self.maximum);
+                            self.spend(p.cost);
+                        }
+                        _ => {}
+                    }
+                }
+                power.min(self.opponent)
             } else {
                 0
             };
             self.opponent -= self.last_hit;
         } else {
-            let mut damage = self.incoming(def);
-            if self.protected && self.prayer > 0 {
-                damage = damage.saturating_sub(3);
-                self.prayer -= 1;
-                if self.prayer == 0 {
-                    self.protected = false;
-                }
+            let damage = self.incoming(def, game);
+            if let Some(p) = prayer
+                && matches!(p.effect, Ward(_))
+            {
+                self.spend(p.cost);
             }
             self.last_hit = damage.min(self.health);
             self.health -= self.last_hit;
@@ -569,12 +648,12 @@ pub fn eat(
     true
 }
 
-pub fn toggle_prayer(work: &mut [Work], actor: u64) {
+pub fn toggle_prayer(work: &mut [Work], actor: u64, game: &GameDefinitions) {
     if let Some(bout) = work
         .iter_mut()
         .find(|w| w.owner == Some(actor))
         .and_then(|w| w.bout.as_mut())
-        && bout.prayer > 0
+        && bout.prayer_def(game).is_some_and(|p| bout.prayer >= p.cost)
     {
         bout.protected = !bout.protected;
     }
@@ -749,7 +828,7 @@ pub fn advance(
         };
         let mut won = true;
         if let (Some(bout), Some(rules)) = (&mut job.bout, &def.bout) {
-            bout.exchange(rules);
+            bout.exchange(rules, game);
             if bout.health > 0 && bout.opponent > 0 {
                 job.remaining += rules.turn_ms as f32 / 1000.;
                 return true;
@@ -803,6 +882,89 @@ mod tests {
         let bout = Bout::new(&state, &game, 16);
         assert_eq!(preview, (bout.power, bout.guard));
         assert_eq!(bout.maximum, 20);
+    }
+
+    #[test]
+    fn prayer_selection_respects_level_ownership_cost_and_turns() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let mut state = PlayerGameState::default();
+        let mut jobs = vec![];
+        let choose = |id: &str| crate::protocol::CombatInput::Prayer { id: id.into() };
+        for invalid in ["tiger", "missing"] {
+            assert!(!combat_input(
+                &game,
+                &mut state,
+                &mut jobs,
+                1,
+                choose(invalid)
+            ));
+        }
+        assert_eq!(state.quick_prayer(&game).unwrap().id, "lotus");
+        state.skill_xp.insert("prayer".into(), LEVEL_XP[11]);
+        assert!(combat_input(
+            &game,
+            &mut state,
+            &mut jobs,
+            1,
+            choose("tiger")
+        ));
+        let def = game
+            .interactions
+            .iter()
+            .find(|d| d.id == "spar_red")
+            .unwrap();
+        let rules = def.bout.as_ref().unwrap();
+        begin(&game, &mut jobs, 1, "trainer", def, &state);
+        toggle_prayer(&mut jobs, 2, &game);
+        let b = jobs[0].bout.as_mut().unwrap();
+        assert!(!b.protected);
+        assert_eq!(b.prayer_id, "tiger");
+        b.prayer = 4;
+        toggle_prayer(&mut jobs, 1, &game);
+        let b = jobs[0].bout.as_mut().unwrap();
+        b.exchange(rules, &game);
+        assert_eq!((b.last_hit, b.prayer), (5, 3));
+        assert!(combat_input(
+            &game,
+            &mut state,
+            &mut jobs,
+            1,
+            choose("naga")
+        ));
+        let b = jobs[0].bout.as_mut().unwrap();
+        assert_eq!(b.incoming(rules, &game), 0);
+        b.exchange(rules, &game);
+        assert_eq!((b.last_hit, b.prayer, b.protected), (0, 1, false));
+        toggle_prayer(&mut jobs, 1, &game);
+        assert!(!jobs[0].bout.as_ref().unwrap().protected);
+        assert!(combat_input(
+            &game,
+            &mut state,
+            &mut jobs,
+            1,
+            choose("river")
+        ));
+        let b = jobs[0].bout.as_mut().unwrap();
+        b.exchange(rules, &game);
+        assert_eq!(b.prayer, 1); // No healing at full health.
+        b.exchange(rules, &game);
+        assert_eq!(b.health, 8);
+        b.manual = true;
+        b.exchange(rules, &game);
+        assert_eq!((b.health, b.prayer), (8, 1)); // No strike queued.
+        b.exchange(rules, &game);
+        b.queued = true;
+        b.exchange(rules, &game);
+        assert_eq!((b.health, b.prayer, b.protected), (8, 0, false));
+        assert!(!combat_input(
+            &game,
+            &mut state,
+            &mut jobs,
+            1,
+            choose("lotus")
+        ));
+        assert_eq!(state.quick_prayer.as_deref(), Some("river"));
     }
 
     #[test]
@@ -1199,7 +1361,7 @@ mod skill_tests {
                 assert_eq!(state.inventory[meal], 1);
             }
             if turn == 10 {
-                toggle_prayer(&mut jobs, 1);
+                toggle_prayer(&mut jobs, 1, &game);
             }
         }
         assert!(!state.inventory.contains_key(meal));
@@ -1228,7 +1390,7 @@ mod skill_tests {
         for protected in [false, true] {
             begin(&game, &mut jobs, 1, "trainer", def, &state);
             if protected {
-                toggle_prayer(&mut jobs, 1);
+                toggle_prayer(&mut jobs, 1, &game);
             }
             for _ in 0..300 {
                 advance(&mut jobs, 0.05, &game, |_, _, d, won| {
