@@ -19,6 +19,7 @@ pub struct Menu {
 #[derive(Component)]
 pub enum Choice {
     Use(Vec3, WorldInteractable),
+    MapRecipe(crate::navigation::Stop),
     RestoreEnergy(String),
     Examine(String),
     Walk(Vec3),
@@ -324,6 +325,10 @@ pub fn point(
                     feedback.mark(menu.origin, Intent::Walk);
                     target.set(Some(*pos));
                     pending.0 = None;
+                }
+                Choice::MapRecipe(stop) => {
+                    tracking.pin_training(*stop);
+                    atlas.display = Display::Flex;
                 }
                 Choice::Use(pos, action) => {
                     feedback.mark(menu.origin, Intent::Use);

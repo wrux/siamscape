@@ -1,11 +1,26 @@
 //! Slot positions never confer ownership. Counts live only in inventory.
 use crate::{
-    content::GameDefinitions,
+    content::{GameAction, GameDefinitions},
     protocol::{PlayerGameState, SlotMove},
 };
 use std::collections::HashSet;
 
 pub const PAGE_SIZE: usize = 20;
+
+// Match two distinct ingredients from the authored recipe. The UI can show
+// locked methods too, while the server still validates the complete action.
+impl GameDefinitions {
+    pub fn recipes_for<'a>(&'a self, a: &'a str, b: &'a str) -> impl Iterator<Item = usize> + 'a {
+        self.interactions.iter().enumerate().filter_map(move |(index, def)| {
+            let consumes = |item: &str| {
+                def.actions.iter().any(|action| {
+                    matches!(action, GameAction::ConsumeItem { item_id, amount: 1.. } if item_id == item)
+                })
+            };
+            (a != b && def.batch_recipe() && consumes(a) && consumes(b)).then_some(index)
+        })
+    }
+}
 
 impl PlayerGameState {
     pub fn pack_pages(&self) -> usize {
@@ -78,6 +93,26 @@ mod tests {
     fn game() -> GameDefinitions {
         ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap()
     }
+    #[test]
+    fn ingredient_pairs_find_all_matching_workshops_in_both_orders() {
+        let g = game();
+        let find = |a: &str, b: &str| {
+            g.recipes_for(a, b)
+                .map(|i| g.interactions[i].id.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(find("holy_basil", "river_prawn"), ["prawn_wok"]);
+        assert_eq!(find("river_prawn", "holy_basil"), ["prawn_wok"]);
+        assert_eq!(find("coconut_milk", "river_prawn"), ["simmer_curry"]);
+        assert_eq!(find("bamboo", "sticky_rice"), ["roast_rice"]);
+        assert_eq!(
+            find("saa_paper", "bamboo"),
+            ["paint_parasol", "fold_lantern"]
+        );
+        assert!(find("saa_paper", "river_prawn").is_empty());
+        assert!(find("bamboo", "bamboo").is_empty());
+    }
+
     #[test]
     fn stable_slots_restore_legacy_saves_and_reject_stale_moves() {
         let mut s = PlayerGameState::default();

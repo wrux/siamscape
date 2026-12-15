@@ -61,6 +61,11 @@ pub(crate) struct Tracking {
 }
 
 impl Tracking {
+    pub(crate) fn pin_training(&mut self, stop: Stop) {
+        self.source = Some(Source::Training(stop.primary, stop.action));
+        self.station = Some(stop);
+    }
+
     pub(crate) fn resident<'a>(
         &self,
         db: &'a ContentDatabase,

@@ -520,11 +520,13 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
                     ),
                     (
                         Field::Count(i),
-                        label("", 12., GOLD),
+                        label("", 13., GOLD),
+                        BackgroundColor(Color::srgba(0.08, 0.04, 0.02, 0.91)),
                         Node {
                             position_type: PositionType::Absolute,
-                            right: px(2),
-                            bottom: px(1),
+                            right: px(0),
+                            bottom: px(0),
+                            padding: UiRect::horizontal(px(2)),
                             ..default()
                         }
                     )
@@ -721,7 +723,11 @@ fn refresh_hud(
                     .iter()
                     .find(|i| Some(&i.id) == selection.0.as_ref())
                 {
-                    format!("Use {} on...\nEsc to cancel", item.name)
+                    if view.has_pair(&session.state) {
+                        format!("Use {} on...\nGreen slots show recipes.", item.name)
+                    } else {
+                        format!("Use {} on...\nEsc to cancel", item.name)
+                    }
                 } else if let Some((item, count)) = hovered {
                     if let Some(amount) = item.run_energy {
                         format!(

@@ -11,6 +11,8 @@ pub(crate) struct Selection(pub Option<String>);
 pub(crate) struct View {
     page: usize,
     drag: Option<Drag>,
+    ingredient: Option<String>,
+    partners: std::collections::HashSet<String>,
 }
 
 struct Drag {
@@ -22,6 +24,12 @@ struct Drag {
 }
 
 impl View {
+    pub(super) fn has_pair(&self, state: &PlayerGameState) -> bool {
+        self.partners
+            .iter()
+            .any(|id| state.inventory.get(id).is_some_and(|n| *n > 0))
+    }
+
     pub(crate) fn cancel_drag(&mut self) {
         self.drag = None;
     }
@@ -121,7 +129,76 @@ pub(super) fn active_bout(session: &GameSession) -> Option<&crate::protocol::Bou
         .and_then(|w| w.bout.as_ref())
 }
 
+// Reuse the same queue as a world click. Selecting a menu entry never
+// changes inventory locally or bypasses station range and ingredient checks.
+fn recipe_choices(
+    db: &ContentDatabase,
+    session: &GameSession,
+    here: Vec2,
+    a: &str,
+    b: &str,
+) -> Vec<(String, crate::pointer::Choice)> {
+    use crate::{navigation::Stop, pointer::Choice, world::WorldInteractable};
+    let mut options = Vec::new();
+    for action in db.game.recipes_for(a, b) {
+        let def = &db.game.interactions[action];
+        let distance = |o: &crate::content::WorldObjectDefinition| {
+            Vec3::from_array(o.position).xz().distance_squared(here)
+        };
+        let Some((primary, _)) = db
+            .world
+            .objects
+            .iter()
+            .enumerate()
+            .filter(|(_, o)| {
+                o.patrol.is_none() && db.game.permits(o, &def.id, &session.state.quests)
+            })
+            .min_by(|(_, a), (_, b)| distance(a).total_cmp(&distance(b)))
+        else {
+            continue;
+        };
+        let stop = Stop {
+            primary,
+            chosen: primary,
+            action,
+        }
+        .resolve(&db.world, &db.game, &session.work, session.actor);
+        let obj = &db.world.objects[stop.chosen];
+        let Some(recipe) = uses(db, &session.state, &obj.id, a)
+            .into_iter()
+            .find(|u| u.def.id == def.id)
+        else {
+            continue;
+        };
+        if let Some(reason) = recipe.missing {
+            options.push((reason.clone(), Choice::Examine(reason)));
+        } else {
+            let make = |repeat| {
+                Choice::Use(
+                    Vec3::from_array(obj.position),
+                    WorldInteractable {
+                        repeat,
+                        object_id: obj.id.clone(),
+                        interaction_id: def.id.clone(),
+                        name: obj.name.clone(),
+                        radius: obj.collision_radius,
+                        pick_size: Vec3::ONE,
+                    },
+                )
+            };
+            options.push((format!("Walk & {}", def.prompt), make(false)));
+            let count = def.repeat_count(&session.state.inventory);
+            if count > 1 {
+                options.push((format!("{} x{count}", def.prompt), make(true)));
+            }
+        }
+        options.push((format!("Map  /  {}", obj.name), Choice::MapRecipe(stop)));
+    }
+    options
+}
+
 pub(super) fn update(
+    player: Query<&Transform, With<Player>>,
     mut selected: ResMut<Selection>,
     mut view: ResMut<View>,
     db: Res<ContentDatabase>,
@@ -204,7 +281,6 @@ pub(super) fn update(
                 }
                 if change {
                     view.page = view.page.saturating_add_signed(turn.0).min(pages - 1);
-                    selected.0 = None;
                 }
             }
         }
@@ -222,6 +298,12 @@ pub(super) fn update(
         .and_then(|id| db.game.items.iter().find(|item| item.id == id));
     if let (Some(item), Some(from), Some(point)) = (hovered, over, pointer) {
         feedback.interactive = true;
+        if let Some(first) = selected.0.as_ref()
+            && view.ingredient.as_ref() == Some(first)
+            && view.partners.contains(&item.id)
+        {
+            feedback.hint = Some(format!("Combine with {}\nChoose a recipe", item.name));
+        }
         if right {
             use crate::pointer::Choice;
             let mut choices = vec![];
@@ -293,6 +375,23 @@ pub(super) fn update(
                     } else {
                         crate::actions::eat(work, *actor, state, &db.game, &item.id);
                     }
+                } else if let Some(first) = selected.0.as_deref()
+                    && first != item.id
+                    && let Ok(here) = player.single()
+                    && let mut choices =
+                        recipe_choices(&db, &session, here.translation.xz(), first, &item.id)
+                    && !choices.is_empty()
+                {
+                    choices.push(("Cancel".into(), crate::pointer::Choice::Cancel));
+                    menu.origin = drag.origin;
+                    menu.open(
+                        &mut commands,
+                        window.size() / scale.0,
+                        drag.origin / scale.0,
+                        "Choose a recipe",
+                        choices,
+                    );
+                    selected.0 = None;
                 } else {
                     selected.0 = if selected.0.as_ref() == Some(&item.id) {
                         None
@@ -305,15 +404,31 @@ pub(super) fn update(
     } else if !mouse.pressed(MouseButton::Left) {
         view.drag = None;
     }
+    if view.ingredient != selected.0 || db.is_changed() {
+        view.ingredient.clone_from(&selected.0);
+        view.partners.clear();
+        if let Some(first) = &selected.0 {
+            view.partners.extend(
+                db.game
+                    .items
+                    .iter()
+                    .filter(|item| db.game.recipes_for(first, &item.id).next().is_some())
+                    .map(|item| item.id.clone()),
+            );
+        }
+    }
     for (slot, _, mut border, mut bg) in &mut slots {
         let index = view.index(slot.0);
         let id = session.state.pack_id(index);
         let chosen = id.is_some() && id == selected.0.as_deref();
+        let partner = id.is_some_and(|id| view.partners.contains(id));
         let hot = over == Some(index) && (id.is_some() || view.dragging());
         border.set_if_neq(BorderColor::all(if chosen {
             GOLD
         } else if hot {
             CREAM
+        } else if partner {
+            Color::srgb(0.63, 0.87, 0.42)
         } else {
             Color::srgb(0.42, 0.30, 0.19)
         }));
@@ -321,6 +436,8 @@ pub(super) fn update(
             Color::srgb(0.47, 0.24, 0.08)
         } else if hot {
             Color::srgb(0.32, 0.17, 0.08)
+        } else if partner {
+            Color::srgb(0.17, 0.27, 0.12)
         } else {
             Color::srgba(0.11, 0.06, 0.04, 0.6)
         }));
