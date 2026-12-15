@@ -290,6 +290,18 @@ pub(super) fn setup(commands: &mut Commands, pane: Entity, count: usize, assets:
     });
 }
 impl Book {
+    fn open(&mut self, request: quest_marks::OpenJournal) {
+        use quest_marks::OpenJournal;
+        match request {
+            OpenJournal::None => (),
+            OpenJournal::Quest(index) => self.focus(index),
+            OpenJournal::Diary(index) => {
+                self.view = View::Diary;
+                self.stamp = index;
+            }
+        }
+    }
+
     fn selected_source(&self, db: &ContentDatabase) -> Option<Source> {
         if self.view != View::Diary {
             return Some(Source::Quest(self.selected));
@@ -301,6 +313,15 @@ impl Book {
             .interactions
             .iter()
             .position(|d| d.id == task.action)?;
+        // A stamp earned by advancing a quest requires its preceding stops.
+        // Share the quest pin so navigation, trial resets and login agree.
+        for effect in &db.game.interactions[action].actions {
+            if let crate::content::GameAction::AdvanceQuest { quest_id, .. } = effect
+                && let Some(index) = db.game.quests.iter().position(|q| q.id == *quest_id)
+            {
+                return Some(Source::Quest(index));
+            }
+        }
         Some(Source::Training(object, action))
     }
 
@@ -321,7 +342,7 @@ pub(super) fn update(
     menu: Res<crate::pointer::Menu>,
     mut feedback: ResMut<crate::cursor::Feedback>,
     (network, gains): (Res<NetworkClient>, Res<gains::Tracking>),
-    (mut book, mut request): (Local<Book>, ResMut<quest_marks::OpenQuest>),
+    (mut book, mut request): (Local<Book>, ResMut<quest_marks::OpenJournal>),
     mut sections: Query<(&Section, &mut Node), Without<Entry>>,
     mut tracking: ResMut<Tracking>,
     mut target: ResMut<crate::game::MoveTarget>,
@@ -365,8 +386,8 @@ pub(super) fn update(
     if *page != Page::Quests {
         return;
     }
-    if let Some(index) = request.0.take() {
-        book.focus(index);
+    if !matches!(*request, quest_marks::OpenJournal::None) {
+        book.open(std::mem::take(&mut *request));
     }
     let state = &session.state;
     book.refresh(state, quests);
@@ -639,11 +660,22 @@ pub(super) fn update(
             } else {
                 let place =
                     selected_target.map_or(task.at.as_str(), |(obj, _, _)| obj.name.as_str());
-                format!(
+                let mut detail = format!(
                     "{}   /   {place}\n{}",
                     if earned { "Stamped" } else { "Open" },
                     task.hint
-                )
+                );
+                for song in &content.game.music {
+                    if song.stamp.as_ref() == Some(&task.action) {
+                        detail.push_str(if earned {
+                            "\nUnlocked  /  "
+                        } else {
+                            "\nMusic  /  "
+                        });
+                        detail.push_str(&song.title);
+                    }
+                }
+                detail
             };
             if text.0 != value {
                 text.0 = value;
@@ -774,4 +806,120 @@ pub(super) fn sync_pin(
         }));
     }
     *previous = (session.actor, tracking.source);
+}
+
+#[cfg(test)]
+mod diary_tests {
+    use super::*;
+    use crate::{actions::apply_interaction, music::Control, ui::quest_marks::OpenJournal};
+
+    fn definitions() -> ContentDatabase {
+        ContentDatabase {
+            game: ron::from_str(include_str!("../../assets/definitions/gameplay.ron")).unwrap(),
+            world: ron::from_str(include_str!("../../assets/definitions/world.ron")).unwrap(),
+            ..default()
+        }
+    }
+
+    #[test]
+    fn locked_songs_open_the_correct_diary_page_until_earned() {
+        let db = definitions();
+        let mut session = GameSession::default();
+        let mut book = Book::default();
+        book.open(OpenJournal::Quest(2));
+        for (i, song) in db.game.music.iter().enumerate() {
+            let control = Control::Song(i);
+            let Some(id) = &song.stamp else {
+                assert!(control.locked_task(&db.game, &session.state).is_none());
+                continue;
+            };
+            let index = control.locked_task(&db.game, &session.state).unwrap();
+            book.open(OpenJournal::Diary(index));
+            assert_eq!(book.view, View::Diary);
+            assert_eq!(book.selected, 2);
+            assert_eq!(book.pagination(db.game.diary.len()).0, index / SIZE);
+            let task = &db.game.diary[book.stamp];
+            assert_eq!(&task.action, id);
+            let source = book.selected_source(&db).unwrap();
+            let stop = source.stop(&db, &session, None).unwrap();
+            let expected = if id == "ring_jade" {
+                "ring_rack"
+            } else {
+                &task.at
+            };
+            assert_eq!(db.world.objects[stop.chosen].id, expected);
+            session.state.diary_stamps.insert(id.clone());
+            assert!(control.locked_task(&db.game, &session.state).is_none());
+        }
+        book.open(OpenJournal::Quest(1));
+        assert_eq!(book.view, View::Quests);
+        assert_eq!(book.selected, 1);
+    }
+
+    #[test]
+    fn diary_pins_advance_with_the_live_quest_and_reset_with_a_cancelled_lap() {
+        let db = definitions();
+        for (stamp, steps) in [
+            (
+                "ring_jade",
+                vec![
+                    ("ring_rack", "start_rings"),
+                    ("lotus_rose", "ring_rose"),
+                    ("lotus_amber", "ring_amber"),
+                    ("lotus_jade", "ring_jade"),
+                ],
+            ),
+            (
+                "wake_dawn",
+                vec![
+                    ("lin_warden", "take_watch"),
+                    ("dusk_owl", "wake_dusk"),
+                    ("dawn_owl", "wake_dawn"),
+                ],
+            ),
+            (
+                "tag_indigo",
+                vec![
+                    ("run_drum", "start_circuit"),
+                    ("post_ruby", "tag_ruby"),
+                    ("post_sun", "tag_sun"),
+                    ("post_jade", "tag_jade"),
+                    ("post_indigo", "tag_indigo"),
+                ],
+            ),
+        ] {
+            let mut book = Book::default();
+            book.open(OpenJournal::Diary(
+                db.game
+                    .diary
+                    .iter()
+                    .position(|d| d.action == stamp)
+                    .unwrap(),
+            ));
+            let source = book.selected_source(&db).unwrap();
+            let mut session = GameSession::default();
+            let mut previous = None;
+            for (object, action) in steps {
+                let stop = source.stop(&db, &session, previous).unwrap();
+                assert_eq!(db.world.objects[stop.chosen].id, object);
+                previous = Some(stop);
+                let def = db
+                    .game
+                    .interactions
+                    .iter()
+                    .find(|d| d.id == action)
+                    .unwrap();
+                assert!(apply_interaction(&mut session.state, &db.game, def));
+                if def.id == "start_rings" {
+                    assert!(session.state.cancel_trial("Cancelled"));
+                    assert_eq!(
+                        source.stop(&db, &session, previous).unwrap().chosen,
+                        stop.chosen
+                    );
+                    assert!(apply_interaction(&mut session.state, &db.game, def));
+                }
+            }
+            assert!(session.state.diary_stamps.contains(stamp));
+        }
+    }
 }

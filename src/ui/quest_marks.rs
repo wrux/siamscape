@@ -7,7 +7,12 @@ use crate::{
 use journal::Source;
 
 #[derive(Resource, Default)]
-pub(crate) struct OpenQuest(pub Option<usize>);
+pub(crate) enum OpenJournal {
+    #[default]
+    None,
+    Quest(usize),
+    Diary(usize),
+}
 
 #[derive(Component)]
 pub(crate) struct BookMark(pub usize);

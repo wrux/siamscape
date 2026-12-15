@@ -36,7 +36,7 @@ For a boost on the road, prepare **Basil Balm** at the herbal mortar west of Cha
 
 Press **3** and choose **Character** for combat level, total level, lifetime XP and session XP. The green bar counts unique quests completed. Click **In progress**, **Not started** or **Completed** to browse that list. Replaying a finished quest shows it in both In progress and Completed without adding a second completion to the bar.
 
-Choose **Diary** in the same panel for ten city stamps. Select a city to see the activity and its destination. **Track** pins the station and **Walk there** starts a route. You can also use **M** and **Teleport to pin**. Complete the action yourself to earn the stamp. In Bangkok, right-click the Chatuchak Exchange and sort herbs. A saved stamp turns the city name green and marks it **Done**. The diary starts empty on existing characters and records successful activities from this update onward.
+Choose **Diary** in the same panel for ten city stamps. Select a city to see the activity and its destination. **Track** pins the station and **Walk there** starts a route. In Sukhothai, Lamphun and Chiang Rai the pin follows the quest from its start through each checkpoint. Cancelling a timed run returns the pin to the start. You can also use **M** and **Teleport to pin**. Complete the action yourself to earn the stamp. In Bangkok, right-click the Chatuchak Exchange and sort herbs. A saved stamp turns the city name green and marks it **Done**. The diary starts empty on existing characters and records successful activities from this update onward.
 
 Look for a book above a nearby resident or station. Gold means a new quest, turquoise marks a tracked quest or work in progress, and lavender marks a completed quest you can repeat. Corresponding rings on the minimap rotate with the terrain. Click a book to open the matching journal page. Right-click it to track or unpin the quest without changing your route. Accept a quest by interacting with its starter.
 
@@ -415,7 +415,7 @@ To test with two characters, open [the south gate](http://127.0.0.1:4173/?start=
 
 ## Music player
 
-Click **Music** under chat. Choose **Canal at Dawn** to repeat it, or **Shuffle** to play from your unlocked tracks. Hover a locked song for its city diary task. Earning the stamp unlocks the song on that character, including stamps from older saves. Playback starts off each session. **Volume** cycles through 30%, 60% and 10%. **Stop** ends playback. Click the current track to pause or resume at the displayed time. The clock follows playback from the audio device. **Retry** appears if the file fails to load or the audio player cannot start. Use **Esc** to close the panel and keep listening.
+Click **Music** under chat. Choose **Canal at Dawn** to repeat it, or **Shuffle** to play from your unlocked tracks. Hover a locked song for a hint. Click its **Diary** row to open the matching task without changing your current pin or interrupting playback. Use **Track** or **Walk there** in the diary to follow the task. Earning the stamp unlocks the song on that character, including stamps from older saves. Playback starts off each session. **Volume** cycles through 30%, 60% and 10%. **Stop** ends playback. Click the current track to pause or resume at the displayed time. The clock follows playback from the audio device. **Retry** appears if the file fails to load or the audio player cannot start. Use **Esc** to close the panel and keep listening.
 
 | Track | Diary task |
 | --- | --- |

@@ -47,6 +47,17 @@ fn available(game: &GameDefinitions, state: &PlayerGameState, i: usize) -> bool 
     })
 }
 
+impl Control {
+    pub fn locked_task(self, game: &GameDefinitions, state: &PlayerGameState) -> Option<usize> {
+        let Self::Song(i) = self else { return None };
+        let id = game.music.get(i)?.stamp.as_ref()?;
+        if state.diary_stamps.contains(id) {
+            return None;
+        }
+        game.diary.iter().position(|task| &task.action == id)
+    }
+}
+
 impl Music {
     pub fn status(&self, game: &GameDefinitions) -> String {
         match self.current.and_then(|i| game.music.get(i)) {
@@ -66,15 +77,11 @@ impl Music {
         }
     }
     pub fn hint(&self, c: Control, game: &GameDefinitions, state: &PlayerGameState) -> String {
+        if let Some(index) = c.locked_task(game, state) {
+            let task = &game.diary[index];
+            return format!("Open city diary  /  {}\n{}", task.city, task.hint);
+        }
         match c {
-            Control::Song(i) if !available(game, state, i) => game.music[i]
-                .stamp
-                .as_ref()
-                .and_then(|id| game.diary.iter().find(|d| &d.action == id))
-                .map_or_else(
-                    || "Locked".into(),
-                    |d| format!("City diary  /  {}\n{}", d.city, d.hint),
-                ),
             Control::Song(i) if self.failed == Some(i) => {
                 "Audio unavailable  /  Click to retry".into()
             }
@@ -297,9 +304,7 @@ fn refresh(
                 crate::ui::CREAM,
             ),
             Caption::Shuffle => ("Shuffle".into(), if music.shuffle { green } else { gold }),
-            Caption::Track(i) if !available(&db.game, &session.state, i) => {
-                ("Locked".into(), muted)
-            }
+            Caption::Track(i) if !available(&db.game, &session.state, i) => ("Diary".into(), muted),
             Caption::Track(i) if music.failed == Some(i) => ("Retry".into(), gold),
             Caption::Track(i) if music.current == Some(i) => match music.seconds {
                 Some(t) => (

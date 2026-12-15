@@ -30,7 +30,7 @@ impl Plugin for UiPlugin {
     fn build(&self, app: &mut App) {
         portrait::install(app);
         app.add_systems(Update, swap::update.after(crate::pointer::point));
-        app.init_resource::<quest_marks::OpenQuest>().add_systems(
+        app.init_resource::<quest_marks::OpenJournal>().add_systems(
             PostUpdate,
             quest_marks::update.after(TransformSystems::Propagate),
         );

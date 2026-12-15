@@ -1,6 +1,6 @@
 use bevy::{prelude::*, ui::RelativeCursorPosition};
 
-use crate::ui::quest_marks::{BookMark, OpenQuest};
+use crate::ui::quest_marks::{BookMark, OpenJournal};
 use crate::ui::wayfinding::{self, Atlas, MapControl};
 use crate::{
     chat::{Channel, Part as ChatPart},
@@ -612,7 +612,7 @@ pub fn point(
         Query<(&crate::network::RemotePlayer, &GlobalTransform, &Name)>,
         Res<crate::navigation::Route>,
         Query<(&BookMark, &RelativeCursorPosition, &Visibility)>,
-        ResMut<OpenQuest>,
+        ResMut<OpenJournal>,
         ResMut<crate::ui::Page>,
         ResMut<crate::music::Music>,
         Res<Time>,
@@ -1033,6 +1033,13 @@ pub fn point(
                     network.compare(*id);
                 }
                 Choice::Music(control) => {
+                    if let Some(stamp) = control.locked_task(&content.game, &session.state) {
+                        *request = OpenJournal::Diary(stamp);
+                        *page = crate::ui::Page::Quests;
+                        menu.close(&mut commands);
+                        menu.consumed = true;
+                        return;
+                    }
                     music.select(
                         *control,
                         &content.game,
@@ -1044,7 +1051,7 @@ pub fn point(
                 }
                 Choice::Gesture(kind) => {
                     if let Some(index) = session.state.locked_emote(&content.game, *kind) {
-                        request.0 = Some(index);
+                        *request = OpenJournal::Quest(index);
                         *page = crate::ui::Page::Quests;
                     } else if target.point().is_none()
                         && network.following.is_none()
@@ -1076,7 +1083,7 @@ pub fn point(
                     pending.0 = None;
                 }
                 Choice::QuestEntry(index) => {
-                    request.0 = Some(*index);
+                    *request = OpenJournal::Quest(*index);
                     *page = crate::ui::Page::Quests;
                 }
                 Choice::TrackQuest(index) => tracking.toggle_quest(*index),
@@ -1746,7 +1753,7 @@ pub fn point(
                 quest.name
             ));
             if left {
-                request.0 = Some(index);
+                *request = OpenJournal::Quest(index);
                 *page = crate::ui::Page::Quests;
             } else if right {
                 let pages = hits
