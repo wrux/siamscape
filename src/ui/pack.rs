@@ -221,6 +221,7 @@ fn recipe_choices(
                         name: obj.name.clone(),
                         radius: obj.collision_radius,
                         pick_size: Vec3::ONE,
+                        extra_pick_boxes: vec![],
                     },
                 )
             };

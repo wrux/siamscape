@@ -299,9 +299,10 @@ fn main() -> ExitCode {
             .sight_boxes
             .iter()
             .chain(prefab.cutaway_pick_box.iter())
+            .chain(&prefab.extra_pick_boxes)
         {
             if bounds.iter().any(|v| !v.is_finite()) || bounds[3..].iter().any(|&v| v <= 0.) {
-                return fail(format!("Invalid camera obstruction for {}", prefab.id));
+                return fail(format!("Invalid local box for {}", prefab.id));
             }
         }
         if let Some(size) = prefab.pick_size
@@ -381,6 +382,20 @@ fn main() -> ExitCode {
         return fail("Empty object IDs are reserved for player spells.".into());
     }
     for interaction in &game.interactions {
+        if let Some(prop) = &interaction.prop {
+            let model = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("assets")
+                .join(&prop.model);
+            if interaction.duration_ms == 0
+                || interaction.bout.is_some()
+                || interaction.motion == content::Motion::Toss
+                || !prop.pitch.is_finite()
+                || !prop.model.ends_with(".glb")
+                || !model.is_file()
+            {
+                return fail(format!("Invalid work prop for {}", interaction.id));
+            }
+        }
         if let Some(gate) = &interaction.requires_active {
             let source = game.interactions.iter().find(|i| i.id == gate.interaction);
             if interaction.duration_ms == 0

@@ -346,7 +346,7 @@
             GrantExperience(skill_id: "mining", amount: 14),
             AdvanceQuest(quest_id: "salt_order", step_id: "harvest", on_advance: []),
         ]),
-        (id: "scoop_rice", prompt: "Scoop sticky rice", motion: Lift, duration_ms: 1250, recovery_ms: 4200, resource: Some("grain"), working: Some("Scooping rice"), actions: [
+        (id: "scoop_rice", prop: Some((model: "models/work-creel.glb", grip: Both, pitch: 0.0)), prompt: "Scoop sticky rice", motion: Lift, duration_ms: 1250, recovery_ms: 4200, resource: Some("grain"), working: Some("Scooping rice"), actions: [
             GiveItem(item_id: "sticky_rice", amount: 1),
         ]),
         (id: "toast_cracker", prompt: "Toast rice cracker", motion: Stir, rounds: 10, duration_ms: 2400, working: Some("Toasting rice"), actions: [
@@ -435,7 +435,7 @@
             (label: "Which net?", reply: Ask("Look for a red flag by the water. Grey means somebody just emptied it. Try the other one.")),
         ]))),
         (id: "accept_catch", prompt: "Help Lek", actions: [StartQuest(quest_id: "mill_catch")]),
-        (id: "raise_net", prompt: "Raise lift net", motion: Lift, resource: Some("mill_net"), duration_ms: 2500, recovery_ms: 10000, working: Some("Lifting the net"), actions: [
+        (id: "raise_net", prop: Some((model: "models/work-creel.glb", grip: Both, pitch: 0.0)), prompt: "Raise lift net", motion: Lift, resource: Some("mill_net"), duration_ms: 2500, recovery_ms: 10000, working: Some("Lifting the net"), actions: [
             GiveItem(item_id: "river_prawn", amount: 1),
             GrantExperience(skill_id: "fishing", amount: 18),
             AdvanceQuest(quest_id: "mill_catch", step_id: "lift", on_advance: []),
@@ -484,10 +484,10 @@
             (label: "Which leaves do I pick?", reply: Ask("Look for pale shoots above the dark leaves beside the river. The brass kettle is west of the lane. One bunch makes two cups.")),
         ]))),
         (id: "accept_tea", prompt: "Take a tea order", actions: [StartQuest(quest_id: "ferry_tea"), ShowMessage(text: "Paan needs a cup of River Tea. Pick shoots at either riverside bush.")]),
-        (id: "pick_tea", prompt: "Pick tea shoots", motion: Gather, duration_ms: 1850, recovery_ms: 8000, working: Some("Picking tea"), actions: [
+        (id: "pick_tea", prop: Some((model: "models/work-sprigs.glb", grip: Left, pitch: 0.38)), prompt: "Pick tea shoots", motion: Gather, duration_ms: 1850, recovery_ms: 8000, working: Some("Picking tea"), actions: [
             GiveItem(item_id: "tea_tips", amount: 1), GrantExperience(skill_id: "herblore", amount: 14),
         ]),
-        (id: "brew_tea", prompt: "Steep tea shoots", motion: Stir, duration_ms: 2400, rounds: 10, working: Some("Steeping tea"), actions: [
+        (id: "brew_tea", prop: Some((model: "models/work-ladle.glb", grip: Right, pitch: -0.94)), prompt: "Steep tea shoots", motion: Stir, duration_ms: 2400, rounds: 10, working: Some("Steeping tea"), actions: [
             ConsumeItem(item_id: "tea_tips", amount: 1), GiveItem(item_id: "river_tea", amount: 2),
             GrantExperience(skill_id: "street_wok", amount: 18), ShowMessage(text: "You pour two cups of River Tea."),
         ]),
@@ -675,11 +675,11 @@
             (label: "Where can I find feathers?", reply: Ask("Look for prints between the stalls across the road. Follow them to the peacock. Take only fallen feathers, then use my bench.")),
         ]))),
         (id: "accept_fan", prompt: "Help Naree", actions: [StartQuest(quest_id: "borrowed_colours")]),
-        (id: "watch_herd", prompt: "Watch the herd", motion: Study, duration_ms: 2600, recovery_ms: 12000, working: Some("Watching the herd"), actions: [
+        (id: "watch_herd", prop: Some((model: "models/work-book.glb", grip: Both, pitch: -0.55)), prompt: "Watch the herd", motion: Study, duration_ms: 2600, recovery_ms: 12000, working: Some("Watching the herd"), actions: [
             GrantExperience(skill_id: "hunter", amount: 18),
             ShowMessage(text: "You spot the calf's smaller footprints inside the tracks of the herd."),
         ]),
-        (id: "read_prints", prompt: "Read bird tracks", motion: Study, duration_ms: 1700, recovery_ms: 4500, working: Some("Reading tracks"), actions: [
+        (id: "read_prints", prop: Some((model: "models/work-book.glb", grip: Both, pitch: -0.55)), prompt: "Read bird tracks", motion: Study, duration_ms: 1700, recovery_ms: 4500, working: Some("Reading tracks"), actions: [
             GrantExperience(skill_id: "hunter", amount: 14),
             ShowMessage(text: "Three long toes. A tail dragged through the dust towards the palms west by the canal."),
             AdvanceQuest(quest_id: "borrowed_colours", step_id: "prints", on_advance: [SetFlag(name: "followed_prints", value: true)]),
@@ -711,7 +711,7 @@
             (label: "How do I make a lantern?", reply: Ask("Follow the red lanterns east to the paper screens. Take a sheet and cut bamboo on the way back. Fold them at the bench, then climb the stairs.")),
         ]))),
         (id: "accept_signal", prompt: "Help Kham", actions: [StartQuest(quest_id: "boat_light")]),
-        (id: "lift_paper", prompt: "Lift mulberry paper", motion: Lift, duration_ms: 1800, recovery_ms: 8500, resource: Some("paper"), rounds: 3, working: Some("Lifting paper"), actions: [
+        (id: "lift_paper", prop: Some((model: "models/work-screen.glb", grip: Both, pitch: -0.16)), prompt: "Lift mulberry paper", motion: Lift, duration_ms: 1800, recovery_ms: 8500, resource: Some("paper"), rounds: 3, working: Some("Lifting paper"), actions: [
             GiveItem(item_id: "saa_paper", amount: 1),
             GrantExperience(skill_id: "crafting", amount: 10),
             ShowMessage(text: "The sheet peels cleanly from the screen. Tiny petals catch the light."),
@@ -745,7 +745,7 @@
             (label: "Where can I cook?", reply: Ask("Take sticky rice from the bins on my side of the road. Cut a bundle of bamboo opposite. Roast them together over the coals by the red bricks.")),
         ]))),
         (id: "accept_load", prompt: "Help Nim", actions: [StartQuest(quest_id: "first_load")]),
-        (id: "take_rice", prompt: "Take sticky rice", motion: Lift, duration_ms: 1250, recovery_ms: 8500, resource: Some("grain"), working: Some("Scooping sticky rice"), actions: [
+        (id: "take_rice", prop: Some((model: "models/work-creel.glb", grip: Both, pitch: 0.0)), prompt: "Take sticky rice", motion: Lift, duration_ms: 1250, recovery_ms: 8500, resource: Some("grain"), working: Some("Scooping sticky rice"), actions: [
             GiveItem(item_id: "sticky_rice", amount: 1),
             ShowMessage(text: "You scoop up a portion of soaked rice. Cut bamboo across the road."),
         ]),
@@ -783,7 +783,7 @@
             GrantExperience(skill_id: "crafting", amount: 16),
             AdvanceQuest(quest_id: "orchard_supper", step_id: "milk", on_advance: [SetFlag(name: "supper_milk", value: true)]),
         ]),
-        (id: "simmer_curry", rounds: 10, prompt: "Simmer prawn curry", motion: Stir, duration_ms: 2800, working: Some("Simmering curry"), actions: [
+        (id: "simmer_curry", prop: Some((model: "models/work-ladle.glb", grip: Right, pitch: -0.94)), rounds: 10, prompt: "Simmer prawn curry", motion: Stir, duration_ms: 2800, working: Some("Simmering curry"), actions: [
             ConsumeItem(item_id: "coconut_milk", amount: 1),
             ConsumeItem(item_id: "river_prawn", amount: 1),
             GiveItem(item_id: "prawn_curry", amount: 1),
@@ -909,7 +909,7 @@
         (id: "exchange", prompt: "Trade at Chatuchak Exchange", market: true, actions: [
             ShowMessage(text: "Player trading requires the online market server."),
         ]),
-        (id: "sort_goods", motion: Weave, prompt: "Sort herbs for 2 baht", duration_ms: 4000, recovery_ms: 2000, working: Some("Sorting herbs"), actions: [
+        (id: "sort_goods", prop: Some((model: "models/work-sprigs.glb", grip: Left, pitch: 0.38)), motion: Weave, prompt: "Sort herbs for 2 baht", duration_ms: 4000, recovery_ms: 2000, working: Some("Sorting herbs"), actions: [
             GiveItem(item_id: "holy_basil", amount: 1),
             GiveItem(item_id: "baht", amount: 2),
             ShowMessage(text: "The clerk pays you and lets you keep a sprig of basil."),
@@ -962,10 +962,10 @@
         (id: "inscribe", motion: Study, prompt: "Inscribe a seal", duration_ms: 1800, recovery_ms: 0, working: Some("Tracing a seal"), actions: [
             GrantExperience(skill_id: "runecraft", amount: 16),
         ]),
-        (id: "magic", motion: Study, prompt: "Study a charm", duration_ms: 1800, recovery_ms: 0, working: Some("Studying a charm"), actions: [
+        (id: "magic", prop: Some((model: "models/work-book.glb", grip: Both, pitch: -0.55)), motion: Study, prompt: "Study a charm", duration_ms: 1800, recovery_ms: 0, working: Some("Studying a charm"), actions: [
             GrantExperience(skill_id: "sak_yant", amount: 14),
         ]),
-        (id: "track", motion: Study, prompt: "Look for otter tracks", duration_ms: 2100, recovery_ms: 3600, working: Some("Reading tracks"), actions: [
+        (id: "track", prop: Some((model: "models/work-book.glb", grip: Both, pitch: -0.55)), motion: Study, prompt: "Look for otter tracks", duration_ms: 2100, recovery_ms: 3600, working: Some("Reading tracks"), actions: [
             GrantExperience(skill_id: "hunter", amount: 15), ShowMessage(text: "Wet paw prints lead down to the canal."),
         ]),
         (id: "tend", motion: Gather, prompt: "Tend the kiln", duration_ms: 1800, recovery_ms: 0, working: Some("Tending the fire"), actions: [
@@ -1032,7 +1032,7 @@
             GiveItem(item_id: "teak_log", amount: 1),
             GrantExperience(skill_id: "woodcraft", amount: 62),
         ]),
-        (id: "pulp_mulberry", motion: Lift, rounds: 10, prompt: "Press mulberry paper", duration_ms: 2700, working: Some("Lifting paper pulp"), actions: [
+        (id: "pulp_mulberry", prop: Some((model: "models/work-screen.glb", grip: Both, pitch: -0.16)), motion: Lift, rounds: 10, prompt: "Press mulberry paper", duration_ms: 2700, working: Some("Lifting paper pulp"), actions: [
             ConsumeItem(item_id: "mulberry_wood", amount: 1),
             GiveItem(item_id: "saa_paper", amount: 2),
             GrantExperience(skill_id: "crafting", amount: 31),
@@ -1062,12 +1062,12 @@
             GiveItem(item_id: "basket", amount: 2),
             GrantExperience(skill_id: "crafting", amount: 52),
         ]),
-        (id: "haul_prawns", motion: Lift, requirement: Some(("fishing", 2)), resource: Some("catch"), prompt: "Haul with basket", duration_ms: 3600, recovery_ms: 7200, working: Some("Lifting a full basket"), actions: [
+        (id: "haul_prawns", prop: Some((model: "models/work-creel.glb", grip: Both, pitch: 0.0)), motion: Lift, requirement: Some(("fishing", 2)), resource: Some("catch"), prompt: "Haul with basket", duration_ms: 3600, recovery_ms: 7200, working: Some("Lifting a full basket"), actions: [
             ConsumeItem(item_id: "basket", amount: 1),
             GiveItem(item_id: "river_prawn", amount: 4),
             GrantExperience(skill_id: "fishing", amount: 45),
         ]),
-        (id: "prawn_wok", rounds: 10, motion: Stir, requirement: Some(("street_wok", 2)), prompt: "Fry basil prawns", duration_ms: 2200, working: Some("Frying basil prawns"), actions: [
+        (id: "prawn_wok", prop: Some((model: "models/work-ladle.glb", grip: Right, pitch: -0.94)), rounds: 10, motion: Stir, requirement: Some(("street_wok", 2)), prompt: "Fry basil prawns", duration_ms: 2200, working: Some("Frying basil prawns"), actions: [
             ConsumeItem(item_id: "holy_basil", amount: 1),
             ConsumeItem(item_id: "river_prawn", amount: 1),
             GiveItem(item_id: "pad_kra_pao", amount: 2),
@@ -1102,7 +1102,7 @@
         (id: "trader_hint", prompt: "Talk to prawn trader", actions: [
             ShowMessage(text: "Trader: I pay 3 baht a prawn. Check the red flags, then right-click me to sell."),
         ]),
-        (id: "fish_prawns", rounds: 3, motion: Lift, resource: Some("catch"), duration_ms: 2400, recovery_ms: 7200, working: Some("Checking trap"), prompt: "Check prawn trap", actions: [
+        (id: "fish_prawns", prop: Some((model: "models/work-creel.glb", grip: Both, pitch: 0.0)), rounds: 3, motion: Lift, resource: Some("catch"), duration_ms: 2400, recovery_ms: 7200, working: Some("Checking trap"), prompt: "Check prawn trap", actions: [
             ShowMessage(text: "You lift the bamboo trap and shake out a river prawn."),
             GiveItem(item_id: "river_prawn", amount: 1),
             GrantExperience(skill_id: "fishing", amount: 15),
@@ -1168,7 +1168,7 @@
             StartQuest(quest_id: "basil_for_mae"),
             AdvanceQuest(quest_id: "basil_for_mae", step_id: "speak_to_mae"),
         ]),
-        (id: "cook_wok", rounds: 10, motion: Stir, duration_ms: 1500, recovery_ms: 0, working: Some("Cooking"), prompt: "Cook Pad Kra Pao", actions: [
+        (id: "cook_wok", prop: Some((model: "models/work-ladle.glb", grip: Right, pitch: -0.94)), rounds: 10, motion: Stir, duration_ms: 1500, recovery_ms: 0, working: Some("Cooking"), prompt: "Cook Pad Kra Pao", actions: [
             ConsumeItem(item_id: "holy_basil", amount: 1),
             ShowMessage(text: "You toss holy basil and pork through the hot wok."),
             GrantExperience(skill_id: "street_wok", amount: 25),

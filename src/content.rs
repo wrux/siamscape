@@ -341,6 +341,21 @@ pub struct ShopItem {
     pub sell: u32,
 }
 
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+pub enum Grip {
+    Left,
+    Right,
+    Both,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct WorkProp {
+    pub model: String,
+    pub grip: Grip,
+    #[serde(default)]
+    pub pitch: f32,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 pub struct InteractionDefinition {
     #[serde(default)]
@@ -352,6 +367,8 @@ pub struct InteractionDefinition {
     pub spell_icon: Option<String>,
     #[serde(default)]
     pub motion: Motion,
+    #[serde(default)]
+    pub prop: Option<WorkProp>,
     #[serde(default)]
     pub dialogue: Option<Dialogue>,
     #[serde(default)]
@@ -919,6 +936,9 @@ pub struct PrefabDefinition {
     pub model: Option<String>,
     #[serde(default)]
     pub pick_size: Option<[f32; 3]>,
+    // Offset parts of a clickable object share the same action and approach point.
+    #[serde(default)]
+    pub extra_pick_boxes: Vec<[f32; 6]>,
     #[serde(default)]
     pub sprite: Option<String>,
     #[serde(default)]

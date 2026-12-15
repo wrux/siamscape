@@ -71,7 +71,7 @@
         (id: "tamarind", model: Some("models/tamarind.glb"), sight_boxes: [(0.,2.7,0.,7.,4.,7.)], cutaway_model: Some("models/tamarind-low.glb"), parts: []),
         (id: "mill-pond", model: Some("models/mill-pond.glb"),  parts: []),
         (id: "mill-frame", model: Some("models/mill-frame.glb"), idle_parts: [(model: "models/mill-paddles.glb", pivot: (0.,2.52,0.), spin_axis: Some((0.,0.,1.)), period: 14.)], parts: []),
-        (id: "mill-net", model: Some("models/mill-net.glb"), depleted_model: Some("models/mill-rest.glb"), pick_size: Some((2.5,2.6,2.)), parts: []),
+        (id: "mill-net", model: Some("models/mill-net.glb"), depleted_model: Some("models/mill-rest.glb"), pick_size: Some((1.3,2.66,1.65)), extra_pick_boxes: [(1.56,0.1,0.,2.08,1.94,2.08),(-1.08,0.75,0.,1.28,0.7,0.42)], parts: []),
         (id: "salt-pump", model: Some("models/salt-pump.glb"), idle_parts: [(model: "models/salt-sails.glb", pivot: (0.0,3.61,1.201), spin_axis: Some((0.,0.,1.)), period: 18.)], parts: []),
         (id: "salt-pan", model: Some("models/salt-pan.glb"),  parts: []),
         (id: "salt-basket", model: Some("models/salt-basket.glb"), depleted_model: Some("models/salt-empty.glb"), pick_size: Some((1.6,1.38,1.6)), parts: []),

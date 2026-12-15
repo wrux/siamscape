@@ -108,7 +108,7 @@ def build(prefabs,objects,districts,place,blocked_rect,rect,dot,tup):
     for name,extra in [
         ('mill-pond',''),
         ('mill-frame','idle_parts: [(model: "models/mill-paddles.glb", pivot: (0.,2.52,0.), spin_axis: Some((0.,0.,1.)), period: 14.)],'),
-        ('mill-net','depleted_model: Some("models/mill-rest.glb"), pick_size: Some((2.5,2.6,2.)),'),
+        ('mill-net','depleted_model: Some("models/mill-rest.glb"), pick_size: Some((1.3,2.66,1.65)), extra_pick_boxes: [(1.56,0.1,0.,2.08,1.94,2.08),(-1.08,0.75,0.,1.28,0.7,0.42)],'),
     ]:
         prefabs.append(f'(id: "{name}", model: Some("models/{name}.glb"), {extra} parts: []),')
     districts.insert(0,'(id: "mill_bend", name: "Mill Bend", bounds: (-10.,239.,36.,273.), entry: (4.,266.)),')

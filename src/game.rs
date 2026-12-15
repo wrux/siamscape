@@ -696,6 +696,7 @@ mod tests {
             interaction_id: "talk".into(),
             name: "Vendor".into(),
             pick_size: Vec3::ONE,
+            extra_pick_boxes: vec![],
         };
         let world = app.world_mut();
         world.spawn((Player, Transform::from_translation(destination)));

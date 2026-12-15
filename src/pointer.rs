@@ -379,6 +379,29 @@ pub(crate) fn hit_distance(ray: &Ray3d, transform: &GlobalTransform, size: Vec3)
     (near <= far).then_some(near)
 }
 
+fn box_hit(ray: &Ray3d, transform: &GlobalTransform, [x, y, z, w, h, d]: [f32; 6]) -> Option<f32> {
+    let part = transform.mul_transform(Transform::from_xyz(x, y, z));
+    hit_distance(ray, &part, Vec3::new(w, h, d))
+}
+
+// Each station occupies only one entry in the menu even if the ray passes
+// through several pieces. Keep the frontmost depth for overlapping targets.
+fn station_hit(
+    ray: &Ray3d,
+    transform: &GlobalTransform,
+    size: Vec3,
+    extra: &[[f32; 6]],
+) -> Option<f32> {
+    let primary = hit_distance(ray, transform, size);
+    if extra.is_empty() {
+        return primary;
+    }
+    primary
+        .into_iter()
+        .chain(extra.iter().filter_map(|&b| box_hit(ray, transform, b)))
+        .min_by(f32::total_cmp)
+}
+
 fn left_click_options(
     content: &ContentDatabase,
     session: &GameSession,
@@ -1753,11 +1776,10 @@ pub fn point(
             if visibility == Some(&Visibility::Hidden) {
                 return None;
             }
-            let hit = if let Some([x, y, z, w, h, d]) = sight.and_then(|s| s.active_pick_box()) {
-                let counter = transform.mul_transform(Transform::from_xyz(x, y, z));
-                hit_distance(&ray, &counter, Vec3::new(w, h, d))
+            let hit = if let Some(bounds) = sight.and_then(|s| s.active_pick_box()) {
+                box_hit(&ray, transform, bounds)
             } else {
-                hit_distance(&ray, transform, action.pick_size)
+                station_hit(&ray, transform, action.pick_size, &action.extra_pick_boxes)
             };
             hit.map(|d| (d, transform.translation(), action, entity))
         })
@@ -2073,6 +2095,7 @@ mod tests {
                     interaction_id: "lift_river_silk_stall".into(),
                     name: "Indigo Textiles".into(),
                     pick_size: Vec3::ONE,
+                    extra_pick_boxes: vec![],
                     radius: 0.,
                     repeat: false,
                     stock_resource: Some("stall_stock".into()),
@@ -2116,6 +2139,33 @@ mod tests {
             .skill_xp
             .insert("streetwise".into(), 1200);
         check(&mut app, "Thieving 10");
+    }
+
+    #[test]
+    fn lift_net_picks_mesh_and_handle_but_not_the_ground_below_the_lever() {
+        let defs: Vec<crate::content::PrefabDefinition> =
+            ron::from_str(include_str!("../assets/definitions/prefabs.ron")).unwrap();
+        let net = defs.iter().find(|p| p.id == "mill-net").unwrap();
+        let pose = GlobalTransform::from(
+            Transform::from_xyz(3., 0., -1.).with_rotation(Quat::from_rotation_y(0.8)),
+        );
+        let pick = |x, y| {
+            let ray = Ray3d::new(
+                pose.transform_point(Vec3::new(x, y, 4.)),
+                Dir3::new(pose.rotation() * Vec3::NEG_Z).unwrap(),
+            );
+            station_hit(
+                &ray,
+                &pose,
+                net.pick_size.unwrap().into(),
+                &net.extra_pick_boxes,
+            )
+        };
+        assert!(pick(2.42, 0.31).is_some());
+        assert!(pick(-1.55, 1.01).is_some());
+        assert!(pick(-1.55, 0.3).is_none());
+        assert!(pick(2.8, 0.35).is_none());
+        assert!(pick(0., 2.4).is_some());
     }
 
     #[test]

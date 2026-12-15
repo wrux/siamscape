@@ -1,5 +1,7 @@
 #[path = "character_cast.rs"]
 mod cast;
+#[path = "character_props.rs"]
+mod props;
 use crate::content::{CharacterRig, Motion, StyleMotion};
 use bevy::prelude::*;
 
@@ -8,6 +10,7 @@ struct Gait {
     long_skirt: bool,
     previous: Option<Vec2>,
     motion: Motion,
+    prop: Option<usize>,
     action_time: f32,
     toss: Option<Toss>,
     idle_offset: f32,
@@ -53,6 +56,7 @@ pub fn install(app: &mut App) {
             update_equipment,
             track_motion,
             animate_rings,
+            props::update,
             pose,
         )
             .chain()
@@ -330,21 +334,9 @@ fn attach(
     }
     let mut elbows = Vec::new();
     for side in [-1., 1.] {
-        let arm = joint(
-            body,
-            Some(&rig.arm),
-            Part::Arm,
-            side,
-            Vec3::new(side * 0.306, 1.58, 0.),
-        );
+        let arm = joint(body, Some(&rig.arm), Part::Arm, side, shoulder_offset(side));
         if let Some(path) = &rig.forearm {
-            elbows.push(joint(
-                arm,
-                Some(path),
-                Part::Forearm,
-                side,
-                -Vec3::Y * 0.345,
-            ));
+            elbows.push(joint(arm, Some(path), Part::Forearm, side, ELBOW_OFFSET));
         }
         let width = if rig.long_skirt { 0.098 } else { 0.138 };
         let thigh = joint(
@@ -518,12 +510,14 @@ fn track_motion(
         gait.hook += (hook - gait.hook) * blend;
         gait.cover += (cover - gait.cover) * blend;
         gait.toss = None;
+        gait.prop = None;
         if let Some(job) = job.filter(|_| actor.is_some())
-            && let Some(def) = content
+            && let Some((index, def)) = content
                 .game
                 .interactions
                 .iter()
-                .find(|d| d.id == job.interaction_id)
+                .enumerate()
+                .find(|(_, d)| d.id == job.interaction_id)
         {
             let ring_turn = bout.is_some_and(|b| {
                 b.spell.is_none() && b.motion == StyleMotion::Ring && b.will_strike()
@@ -549,6 +543,9 @@ fn track_motion(
                 let elapsed = (duration - job.remaining).max(0.);
                 gait.action_time = (gait.action_time + dt).clamp(elapsed, elapsed + 0.05);
                 let practice = ring_turn || ring_drill;
+                if !practice && def.prop.is_some() && target.is_some() {
+                    gait.prop = Some(index);
+                }
                 gait.motion = if practice { Motion::Toss } else { def.motion };
                 if gait.motion == Motion::Toss
                     && let Some(point) = target
@@ -577,6 +574,16 @@ fn track_motion(
         };
         gait.weight += (active - gait.weight) * (1. - (-18. * dt).exp());
         gait.stance = Stance::sample(&gait, time.elapsed_secs() + gait.idle_offset);
+        if gait.work < 0.8 {
+            gait.prop = None;
+        } else if let Some(index) = gait.prop
+            && content.game.interactions[index]
+                .prop
+                .as_ref()
+                .is_some_and(|p| p.grip == crate::content::Grip::Both)
+        {
+            props::fit_grip(&mut gait.stance);
+        }
         if local
             && !network.connected
             && (distance > 0.002
@@ -605,6 +612,10 @@ fn swing_weight(remaining: f32, span: f32) -> f32 {
 }
 
 const HIP: f32 = 1.035;
+const ELBOW_OFFSET: Vec3 = Vec3::new(0., -0.345, 0.);
+fn shoulder_offset(side: f32) -> Vec3 {
+    Vec3::new(side * 0.306, 1.58, 0.)
+}
 const THIGH: f32 = 0.49;
 const CALF: f32 = 0.44;
 

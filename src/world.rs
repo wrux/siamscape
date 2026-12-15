@@ -36,6 +36,7 @@ pub struct WorldInteractable {
     pub repeat: bool,
     pub radius: f32,
     pub pick_size: Vec3,
+    pub extra_pick_boxes: Vec<[f32; 6]>,
     pub object_id: String,
     pub interaction_id: String,
     pub name: String,
@@ -309,6 +310,7 @@ fn stream(
                     commands.entity(root).insert(WorldInteractable {
                         stock_resource: prefab.stock.as_ref().map(|s| s.resource.clone()),
                         repeat: false,
+                        extra_pick_boxes: prefab.extra_pick_boxes.clone(),
                         pick_size: Vec3::from_array(prefab.pick_size.unwrap_or_else(|| {
                             prefab
                                 .sprite_size
@@ -832,6 +834,7 @@ mod sight_tests {
             repeat: false,
             radius: 0.,
             pick_size: Vec3::ONE,
+            extra_pick_boxes: vec![],
             object_id: "stall_04".into(),
             interaction_id: "talk_04".into(),
             name: "Indigo Textiles".into(),
