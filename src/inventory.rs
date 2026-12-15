@@ -85,6 +85,24 @@ impl PlayerGameState {
         ))
     }
 
+    // A legacy chest has quantities only. Preserve its catalogue order and
+    // append new deposits in a deterministic order, including bulk deposits.
+    pub fn chest_layout<'a>(&'a self, game: &'a GameDefinitions) -> Vec<&'a str> {
+        let mut seen = HashSet::new();
+        self.chest_slots
+            .iter()
+            .map(String::as_str)
+            .filter(|id| game.items.iter().any(|i| i.id == *id))
+            .chain(
+                game.items
+                    .iter()
+                    .filter(|i| self.storage.contains_key(&i.id))
+                    .map(|i| i.id.as_str()),
+            )
+            .filter(|id| seen.insert(*id))
+            .collect()
+    }
+
     // Prepare one whole character update so bulk transfers can never partially apply.
     pub fn transfer(
         &self,
@@ -93,6 +111,11 @@ impl PlayerGameState {
     ) -> Result<(Self, String), &'static str> {
         use crate::protocol::StorageOrder::*;
         let mut next = self.clone();
+        next.chest_slots = self
+            .chest_layout(game)
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
         let mut move_stack = |id: &str, quantity: u32, deposit: bool| {
             let item = game
                 .items
@@ -119,6 +142,9 @@ impl PlayerGameState {
                 .ok_or("That stack is full.")?;
             if left == 0 {
                 from.remove(id);
+                if !deposit && !next.keep_slots {
+                    next.chest_slots.retain(|key| key != id);
+                }
             } else {
                 from.insert(id.into(), left);
             }
@@ -135,6 +161,32 @@ impl PlayerGameState {
                 "Withdrew {quantity} x {}.",
                 move_stack(item, *quantity, false)?
             ),
+            KeepSlots { enabled } => {
+                next.keep_slots = *enabled;
+                if *enabled {
+                    "Empty stacks will keep their places.".into()
+                } else {
+                    "New empty stacks will disappear. Click a faded icon to release it.".into()
+                }
+            }
+            ReleaseSlot { item } => {
+                if self.storage.contains_key(item) || !next.chest_slots.contains(item) {
+                    return Err("That slot is no longer empty.");
+                }
+                next.chest_slots.retain(|key| key != item);
+                "Released the empty slot.".into()
+            }
+            WithdrawSpare { item } => {
+                let n = self.storage.get(item).copied().unwrap_or_default();
+                if n < 2 {
+                    return Err("Need at least two to leave one behind.");
+                }
+                let quantity = n - 1;
+                format!(
+                    "Withdrew {quantity} x {}. One remains.",
+                    move_stack(item, quantity, false)?
+                )
+            }
             StoreSpare => {
                 let mut stacks = 0;
                 for (id, &n) in &self.inventory {
@@ -150,6 +202,13 @@ impl PlayerGameState {
                 format!("Stored {stacks} stacks. Worn gear stays with you.")
             }
         };
+        if matches!(order, Deposit { .. } | StoreSpare) {
+            next.chest_slots = next
+                .chest_layout(game)
+                .into_iter()
+                .map(str::to_owned)
+                .collect();
+        }
         next.sync_pack(game);
         Ok((next, notice))
     }
@@ -310,6 +369,43 @@ mod tests {
         assert!(after.trade(&g, stock, &order).is_err());
         order.quantity = 0;
         assert!(state.trade(&g, stock, &order).is_err());
+    }
+
+    #[test]
+    fn chest_slots_preserve_legacy_order_and_never_grant_items() {
+        use crate::protocol::StorageOrder::*;
+        let g = game();
+        let mut old = PlayerGameState::default();
+        old.storage.insert("baht".into(), 1);
+        old.storage.insert("balm".into(), 3);
+        assert_eq!(old.chest_layout(&g), ["balm", "baht"]);
+        let (mut s, _) = old.transfer(&g, &KeepSlots { enabled: true }).unwrap();
+        let take = Withdraw {
+            item: "balm".into(),
+            quantity: 3,
+        };
+        (s, _) = s.transfer(&g, &take).unwrap();
+        assert_eq!(s.chest_slots, ["balm", "baht"]);
+        assert!(!s.storage.contains_key("balm"));
+        assert!(s.transfer(&g, &take).is_err());
+        (s, _) = s.transfer(&g, &KeepSlots { enabled: false }).unwrap();
+        assert_eq!(s.chest_slots, ["balm", "baht"]);
+        (s, _) = s.transfer(&g, &StoreSpare).unwrap();
+        assert_eq!(s.chest_slots, ["balm", "baht"]);
+        assert_eq!(s.storage, old.storage);
+        assert!(
+            s.transfer(
+                &g,
+                &ReleaseSlot {
+                    item: "balm".into()
+                }
+            )
+            .is_err()
+        );
+        (s, _) = s.transfer(&g, &take).unwrap();
+        assert_eq!(s.chest_slots, ["baht"]);
+        s.chest_slots.extend(["baht".into(), "unknown".into()]);
+        assert_eq!(s.chest_layout(&g), ["baht"]);
     }
 
     #[test]

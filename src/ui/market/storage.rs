@@ -155,7 +155,19 @@ pub(super) fn draw(
 ) {
     p.spawn(row()).with_children(|head| {
         head.spawn(label("Lotus Chest", 25., GOLD));
-        head.spawn(label("Private storage   /   All cities", 16., CREAM));
+        head.spawn(label("All cities", 16., CREAM));
+        button(
+            head,
+            if state.keep_slots {
+                "Keep slots: On"
+            } else {
+                "Keep slots: Off"
+            },
+            Action::Transfer(StorageOrder::KeepSlots {
+                enabled: !state.keep_slots,
+            }),
+            state.keep_slots,
+        );
         button(head, "X", Action::Close, false);
     });
     p.spawn(row()).with_children(|bar| {
@@ -233,18 +245,14 @@ pub(super) fn draw(
                     })
                     .collect()
             } else {
-                db.game
-                    .items
-                    .iter()
-                    .filter(|i| items.contains_key(&i.id))
-                    .map(Some)
+                state
+                    .chest_layout(&db.game)
+                    .into_iter()
+                    .map(|id| db.game.items.iter().find(|i| i.id == id))
                     .collect()
             };
-            let mut title = format!(
-                "{}   {}",
-                if deposit { "Pack" } else { "Chest" },
-                items.len()
-            );
+            let total = if deposit { items.len() } else { slots.len() };
+            let mut title = format!("{}   {}", if deposit { "Pack" } else { "Chest" }, total);
             let current = if chest.filtering() {
                 slots.retain(|slot| {
                     slot.is_some_and(|item| item.name.to_lowercase().contains(query.trim()))
@@ -253,7 +261,7 @@ pub(super) fn draw(
                     "{}   {}/{}",
                     if deposit { "Pack" } else { "Chest" },
                     slots.len(),
-                    items.len()
+                    total
                 );
                 chest.filtered_pages[side]
             } else {
@@ -312,42 +320,61 @@ pub(super) fn draw(
                             continue;
                         };
                         let id = &item.id;
-                        let count = items[id];
+                        let count = items.get(id).copied().unwrap_or_default();
                         let quantity = chest.quantity.unwrap_or(count).min(count);
                         let worn = deposit && state.worn.contains(id);
-                        let verb = if deposit { "Store" } else { "Take" };
-                        let note = if worn && quantity == count {
-                            "   /   Removes worn gear"
+                        let (order, hint) = if deposit {
+                            let note = if worn && quantity == count {
+                                " / Removes worn gear"
+                            } else {
+                                ""
+                            };
+                            (
+                                StorageOrder::Deposit {
+                                    item: id.clone(),
+                                    quantity,
+                                },
+                                format!("Store {quantity} x {} / {count} here{note}", item.name),
+                            )
+                        } else if count == 0 {
+                            (
+                                StorageOrder::ReleaseSlot { item: id.clone() },
+                                format!("Empty slot for {} / Click to release", item.name),
+                            )
                         } else {
-                            ""
-                        };
-                        let order = if deposit {
-                            StorageOrder::Deposit {
-                                item: id.clone(),
-                                quantity,
-                            }
-                        } else {
-                            StorageOrder::Withdraw {
-                                item: id.clone(),
-                                quantity,
-                            }
+                            let note = if count > 1 {
+                                " / Right-click to leave one"
+                            } else if state.keep_slots {
+                                " / Keeps the slot"
+                            } else {
+                                ""
+                            };
+                            (
+                                StorageOrder::Withdraw {
+                                    item: id.clone(),
+                                    quantity,
+                                },
+                                format!("Take {quantity} x {} / {count} here{note}", item.name),
+                            )
                         };
                         cell.insert((
                             Action::Transfer(order),
-                            Hover(format!(
-                                "{verb} {quantity} x {}   /   {count} here{note}",
-                                item.name
-                            )),
+                            Hover(hint),
                             RelativeCursorPosition::default(),
                         ));
                         if worn {
                             cell.insert(BorderColor::all(Color::srgb(0.28, 0.88, 0.84)));
                         }
                         cell.with_children(|p| {
-                            p.spawn((
+                            let mut icon =
                                 ImageNode::new(assets.load(
                                     item.icon.clone().unwrap_or_else(|| "ui/pack.png".into()),
-                                )),
+                                ));
+                            if count == 0 {
+                                icon.color = Color::srgba(1., 1., 1., 0.38);
+                            }
+                            p.spawn((
+                                icon,
                                 Node {
                                     width: px(37),
                                     height: px(37),
@@ -360,7 +387,7 @@ pub(super) fn draw(
                                 _ => count.to_string(),
                             };
                             p.spawn((
-                                label(&amount, 13., GOLD),
+                                label(&amount, 13., if count == 0 { CREAM } else { GOLD }),
                                 Node {
                                     position_type: PositionType::Absolute,
                                     right: px(1),
@@ -375,7 +402,15 @@ pub(super) fn draw(
             });
         }
     });
-    p.spawn((Hint, label(&m.notice, 16., GOLD)));
+    // Leave space for a wrapped item hint so hovering never moves the grids.
+    p.spawn((
+        Hint,
+        label(&m.notice, 16., GOLD),
+        Node {
+            height: px(40),
+            ..default()
+        },
+    ));
     p.spawn(label(
         if chest.amount.is_some() {
             "The new preset lasts until you close the chest."
@@ -384,7 +419,7 @@ pub(super) fn draw(
         } else if chest.filtering() {
             "Clear the filter to store all spare items. Esc closes the chest."
         } else {
-            "Bulk storage keeps worn gear equipped. Press Esc to close."
+            "Click a faded icon to release its slot. Esc closes the chest."
         },
         14.,
         CREAM,

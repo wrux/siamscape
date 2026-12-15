@@ -575,6 +575,11 @@ pub struct PlayerGameState {
     pub inventory: HashMap<String, u32>,
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub storage: HashMap<String, u32>,
+    // Ordered item IDs only. An absent quantity represents a reserved slot.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub chest_slots: Vec<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keep_slots: bool,
     pub quests: HashMap<String, String>,
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub completions: HashMap<String, u32>,
@@ -671,6 +676,9 @@ pub enum StorageOrder {
     Deposit { item: String, quantity: u32 },
     Withdraw { item: String, quantity: u32 },
     StoreSpare,
+    KeepSlots { enabled: bool },
+    ReleaseSlot { item: String },
+    WithdrawSpare { item: String },
 }
 
 pub const MAX_PRICE: u32 = 9999;

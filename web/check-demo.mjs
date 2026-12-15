@@ -124,6 +124,9 @@ try {
   const deposit={kind:'deposit',item:'basket',quantity:2};
   assert.match((await chest(distant,'bangkok',deposit)).notice,/closer/);
   assert.match((await chest(distant,'hatyai',{...deposit,quantity:999})).notice,/Not enough/);
+  const keep={kind:'keep_slots',enabled:true};
+  assert.match((await chest(distant,'bangkok',keep)).notice,/closer/);
+  assert.match((await chest(distant,'hatyai',keep)).notice,/keep their places/);
   const custom={kind:'deposit',item:'baht',quantity:17};
   assert.match((await chest(distant,'hatyai',custom)).notice,/Stored 17/);
   assert.match((await chest(distant,'hatyai',{...custom,kind:'withdraw'})).notice,/Withdrew 17/);
@@ -138,8 +141,19 @@ try {
   const north=await enter(distant.browser,'chiang-rai');
   assert.deepEqual(north.state.storage,{basket:2});
   assert.equal(north.state.inventory.basket,3);
+  assert.equal(north.state.keep_slots,true);
+  assert.deepEqual(north.state.chest_slots,['baht','basket']);
+  const atNorth=order=>chest(north,'chiang-rai',order).then(reply=>reply.notice);
+  const release={kind:'release_slot',item:'basket'};
+  const spare={kind:'withdraw_spare',item:'basket'};
+  assert.match(await atNorth(release),/no longer empty/);
+  assert.match(await atNorth(spare),/Withdrew 1/);
+  assert.match(await atNorth(spare),/at least two/);
+  assert.match(await atNorth({...deposit,quantity:1}),/Stored 1/);
   assert.match((await chest(second,'hatyai',{...deposit,kind:'withdraw'})).notice,/closer/);
   assert.match((await chest(north,'chiang-rai',{...deposit,kind:'withdraw'})).notice,/Withdrew 2/);
+  assert.match(await atNorth(release),/Released/);
+  assert.match(await atNorth(release),/no longer empty/);
   await wear(north,'basket');
   await wear(north,'boxing_wraps');
   assert.match((await chest(north,'chiang-rai',{kind:'store_spare'})).notice,/Worn gear/);
@@ -149,6 +163,10 @@ try {
   assert.deepEqual(again.state.worn,['basket','boxing_wraps']);
   assert.equal(again.state.storage.basket,4);
   assert.equal(again.state.storage.baht,2500);
+  assert.equal(again.state.chest_slots[0],'baht');
+  assert.deepEqual(new Set(again.state.chest_slots),new Set(Object.keys(again.state.storage)));
+  assert.equal(again.state.chest_slots.length,Object.keys(again.state.storage).length);
+  console.log('Saved chest placeholders, release, bulk refill and leave-one withdrawals passed.');
   for(const [id,n] of Object.entries(distant.state.inventory)){
     assert.equal((again.state.inventory[id]??0)+(again.state.storage[id]??0),n,id);
   }

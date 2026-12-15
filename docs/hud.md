@@ -265,7 +265,7 @@ Press **2** to open the pack. Hover for the quantity and description, right-clic
 - [Quest list](https://oldschool.runescape.wiki/w/Quest_List) · Red, yellow and green indicate unstarted, active and completed quests. Opening a row reveals its journal. A completed journal can still provide useful details. Show status in text as well as colour in Siamscape.
 - [Worn equipment](https://oldschool.runescape.wiki/w/Worn_equipment) · The slot view leads to equipment statistics, price checks, death information and follower controls. Swapping gear can change the available combat styles while the player stays in the equipment panel.
 - [Spellbook](https://oldschool.runescape.wiki/w/Spellbook) · The tab's context menu enables filters. Filtering determines which spells appear. Availability determines which visible spells can be used.
-- [Bank](https://oldschool.runescape.wiki/w/Bank) · The quantity selector changes the default deposit or withdrawal amount. A custom quantity can be reused. Placeholders reserve positions for empty stacks. Lotus Chest supports reusable quantities while open. Search shows matching stack counts separately in the pack and chest headings. Clearing the filter restores the original pages. Empty pack slots retain their positions, while the chest lists only stocked items.
+- [Bank](https://oldschool.runescape.wiki/w/Bank) · The quantity selector changes the default deposit or withdrawal amount. A custom quantity can be reused. Placeholders reserve positions for empty stacks. Lotus Chest supports reusable quantities while open. Search includes reserved chest slots and counts each one as a match. Clearing the filter restores the original pages.
 - [Logout and world switching](https://oldschool.runescape.wiki/w/World_switching) · The logout panel also lets a player change worlds and mark favourites. Siamscape currently uses one game server.
 - [Music](https://oldschool.runescape.wiki/w/Music_Player) · Location unlocks tracks, which can later be selected manually. The list distinguishes unlocked tracks from those still to discover.
 
@@ -289,11 +289,13 @@ The [bank controls](https://oldschool.runescape.wiki/w/Bank_tab) separate quanti
 | --- | --- | --- |
 | Move the same amount repeatedly | The quantity selector changes what a left click does. Right-click X to replace the remembered amount. | Use **Set X** and Enter. The number remains a button when another preset is active. |
 | Find an item across pages | The search reports its match count in the chat area. | Press **/** to search both grids. Counts refer to stacks, so 17 baht is one match. Enter keeps results visible while transferring. |
-| Keep a slot in a familiar position | A placeholder holds an empty slot. Withdraw-All but one leaves one real item behind. | Chest order follows the item catalogue. Neither placeholders nor a leave-one withdrawal are available. **Store spare items** only retains worn copies in the pack. |
-| Reorder a row | Drag C over A in a row of A, B, C. Swap gives C, B, A. Inserting C before A gives C, A, B. | The pack supports both modes. Chest search results follow catalogue order. |
+| Keep a slot in a familiar position | A placeholder holds an empty slot. Withdraw-All but one leaves one real item behind. | Enable **Keep slots** to save a faded icon when you withdraw the last copy. Right-click a stocked slot to take all but one. **Store spare items** only retains worn copies in the pack. |
+| Reorder a row | Drag C over A in a row of A, B, C. Swap gives C, B, A. Inserting C before A gives C, A, B. | The pack supports both modes. Chest search results follow the saved order. |
 | Organise supplies | Drag an item onto **+** to create a tab. The combined view keeps groups together. Collapsing a tab returns its contents to the main group. | The chest has one collection. Search narrows the view without moving items. |
 
-To check the distinction, search for baht with at least 18 in the pack and none stored. Set X to 17, deposit once, switch to 1 and reselect 17. Withdraw once. The chest should show no matches and the pack should regain its original balance. Clear the search to inspect the original arrangement.
+With **Keep slots** off, search for baht with at least 18 in the pack and none stored. Set X to 17, deposit once, switch to 1 and reselect 17. Withdraw once. The chest should show no matches and the pack should regain its original balance. Clear the search to inspect the original arrangement.
+
+Enable **Keep slots**, deposit 17 again and right-click the chest stack. One baht remains. Left-click it and the search still shows a faded match with a zero. Deposit again from another city to refill the same spot. Turn the setting off to stop reserving new slots. Click an empty reservation to remove it. The server rejects a release request if the slot has already been refilled.
 
 ### Previewing inventory moves
 

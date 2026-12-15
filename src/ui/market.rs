@@ -356,22 +356,41 @@ pub(crate) fn update(
     }
     if m.open() && !m.dirty {
         for (action, pos, mut bg) in &mut buttons {
-            let selected = matches!(action,Action::Quantity(n) if m.chest.as_ref().is_some_and(|c|c.quantity==*n));
+            let selected = matches!(action,Action::Quantity(n) if m.chest.as_ref().is_some_and(|c|c.quantity==*n))
+                || matches!(
+                    action,
+                    Action::Transfer(StorageOrder::KeepSlots { enabled: false })
+                );
             bg.set_if_neq(BackgroundColor(if selected {
                 Color::srgb(0.03, 0.36, 0.3)
             } else if pos.cursor_over() {
                 Color::srgb(0.36, 0.21, 0.09)
             } else if matches!(
                 action,
-                Action::Transfer(StorageOrder::Deposit { .. } | StorageOrder::Withdraw { .. })
+                Action::Transfer(
+                    StorageOrder::Deposit { .. }
+                        | StorageOrder::Withdraw { .. }
+                        | StorageOrder::ReleaseSlot { .. }
+                )
             ) {
                 DARK
             } else {
                 INK
             }));
-            if !pos.cursor_over() || !mouse.just_pressed(MouseButton::Left) {
+            if !pos.cursor_over() {
                 continue;
             }
+            let alternate;
+            let action = if mouse.just_pressed(MouseButton::Right)
+                && let Action::Transfer(StorageOrder::Withdraw { item, .. }) = action
+            {
+                alternate = Action::Transfer(StorageOrder::WithdrawSpare { item: item.clone() });
+                &alternate
+            } else if mouse.just_pressed(MouseButton::Left) {
+                action
+            } else {
+                continue;
+            };
             if m.pending && matches!(action, Action::Transfer(_)) {
                 continue;
             }

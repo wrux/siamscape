@@ -209,7 +209,9 @@ The bins and bamboo regrow for everyone. Follow the dry paths between the rice p
 
 Look for the red **Lotus Chest** with gold trim by each city arrival, or zoom in twice on the map to see the turquoise square. Click the chest to open your character’s private storage. A deposit in Bangkok can be collected at any of the ten cities. Other characters have separate chests, even on the same account.
 
-Press **/** or click **Search items** to filter both grids by name. Each heading shows matching stacks out of the total. Press Enter to keep the filter or Escape to cancel typing. **Clear** returns to the previous pages. Bulk deposits are hidden while filtering.
+Press **/** or click **Search items** to filter both grids by name. The pack heading counts stacks. The chest heading counts stocks and reserved slots together. Press Enter to keep the filter or Escape to cancel typing. **Clear** returns to the previous pages. Bulk deposits are hidden while filtering.
+
+Turn on **Keep slots** before taking the last item in a chest stack. Its faded icon and zero count reserve that spot until you store the item again or click the faded icon to release it. Turning the option off stops creating new reservations. Existing reservations and the setting follow your character between cities and sign-ins. Right-click a stocked chest slot to take all but one, regardless of the current quantity.
 
 Choose **1**, **5**, **10** or **All**. For another amount, click **Set X**, type a positive whole number and press Enter. The number stays available beside the presets until you close the chest. Click a stack in your pack to store it or a stack in the chest to withdraw it. If a stack is smaller than the selected quantity, the entire stack moves. Depositing the last copy of a worn item takes it off. **Store spare items** moves everything including baht while keeping one copy of each worn item equipped. Only items in the pack are available for crafting, trading and quest deliveries. Escape or movement closes the window.
 
