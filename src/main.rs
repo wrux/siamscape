@@ -10,6 +10,7 @@ mod game;
 mod guidance;
 mod inventory;
 mod lighting;
+mod motion;
 mod navigation;
 mod network;
 mod pointer;

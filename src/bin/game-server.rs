@@ -59,6 +59,9 @@ use content::{GameDefinitions, WorldDefinition};
 use protocol::{ClientMessage, PlayerGameState, ServerMessage};
 
 const TICK_RATE: Duration = Duration::from_millis(protocol::TICK_MS as u64);
+#[cfg(test)]
+#[path = "../motion.rs"]
+mod motion;
 #[path = "../navigation.rs"]
 mod navigation;
 use bevy_math::{Vec2, Vec3, Vec3Swizzles};

@@ -310,6 +310,8 @@ Right-click a player within 24 units and choose **Compare skills**. Green highli
 
 Right-click a nearby player's character and choose **Follow**. Their name turns green and the HUD shows who you are following. Press **Escape** with menus closed or right-click them again to stop. You can also click a destination, use WASD, or start an interaction to take control.
 
+The server chooses the route. The browser keeps four recent positions for each nearby player and for your character while following. It draws movement between those positions on each frame, including camera motion. If updates pause, characters stop at the last confirmed position. Teleports and gaps longer than three ticks reset the trail immediately.
+
 The server accepts a leader within 24 units and rejects loops. It routes you to their starting point, then follows their steps at your selected pace with a short gap. A leader who teleports or logs out leaves the follower behind. Following ends on reconnect and never changes your saved character profile.
 
 To test with two characters, open [the south gate](http://127.0.0.1:4173/?start=chiang-mai&name=Guide) and [Rice Road](http://127.0.0.1:4173/?start=rice_lane&name=Walker) in separate tabs. In the Rice Road tab, look north towards the gate. Right-click Guide and select Follow, then move Guide through the gate.

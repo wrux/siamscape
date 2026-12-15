@@ -52,19 +52,14 @@ pub(crate) struct RemotePlayer {
     pub worn: Vec<String>,
 }
 
-/// Server snapshots arrive every 50 ms. Keep the last target between
-/// packets and blend on render frames, snapping only across discontinuities.
 #[derive(Component)]
-struct RemotePosition(Vec3);
+struct RemotePosition(crate::motion::Motion);
 
-fn move_remotes(time: Res<Time>, mut actors: Query<(&RemotePosition, &mut Transform)>) {
-    let blend = 1. - (-18. * time.delta_secs()).exp();
-    for (target, mut pose) in &mut actors {
-        let delta = target.0 - pose.translation;
-        if delta.length_squared() > 2.25 || delta.length_squared() < 0.000001 {
-            pose.translation = target.0;
-        } else {
-            pose.translation += delta * blend;
+fn move_remotes(time: Res<Time>, mut actors: Query<(&mut RemotePosition, &mut Transform)>) {
+    for (mut target, mut pose) in &mut actors {
+        let next = target.0.advance(time.delta_secs());
+        if pose.translation != next {
+            pose.translation = next;
         }
     }
 }
@@ -105,6 +100,7 @@ pub struct NetworkClient {
     pending_compare: Option<(u64, Instant)>,
     pub comparison: Option<Comparison>,
     pub following: Option<(u64, String)>,
+    pub(crate) follow_motion: Option<crate::motion::Motion>,
     pub position: Option<Vec3>,
     pub npcs: HashMap<String, [f32; 2]>,
 }
@@ -611,6 +607,9 @@ fn apply_server_messages(
                 }
             }
             NetworkEvent::Message(ServerMessage::Following { leader }) => {
+                client.follow_motion = leader
+                    .as_ref()
+                    .and_then(|_| Some(crate::motion::Motion::new(client.tick?, client.position?)));
                 client.following = leader;
             }
             #[cfg(not(target_arch = "wasm32"))]
@@ -628,6 +627,7 @@ fn apply_server_messages(
                 client.rally = None;
                 client.last_mark = None;
                 client.following = None;
+                client.follow_motion = None;
                 client.comparison = None;
                 client.pending_compare = None;
                 market.close();
@@ -711,6 +711,7 @@ fn apply_server_messages(
                     &mut player,
                     &mut remote_query,
                     players,
+                    tick,
                 );
             }
             NetworkEvent::Message(ServerMessage::Rally {
@@ -858,6 +859,7 @@ fn sync_players(
     player: &mut Query<&mut Transform, (With<Player>, Without<RemotePlayer>)>,
     remote_query: &mut Query<(&mut RemotePlayer, &mut RemotePosition, &mut Name)>,
     snapshots: Vec<PlayerSnapshot>,
+    tick: u64,
 ) {
     let local_id = client.local_player_id;
     let mut remote_positions = HashMap::new();
@@ -892,8 +894,15 @@ fn sync_players(
                     client.reset_controls = true;
                 }
                 client.position = Some(authoritative);
-                local.translation.x = local.translation.x * 0.72 + authoritative.x * 0.28;
-                local.translation.z = local.translation.z * 0.72 + authoritative.z * 0.28;
+                if client.following.is_some() {
+                    client
+                        .follow_motion
+                        .get_or_insert_with(|| crate::motion::Motion::new(tick, authoritative))
+                        .push(tick, authoritative);
+                } else {
+                    local.translation.x = local.translation.x * 0.72 + authoritative.x * 0.28;
+                    local.translation.z = local.translation.z * 0.72 + authoritative.z * 0.28;
+                }
             }
         } else {
             present.insert(snapshot.id);
@@ -931,7 +940,7 @@ fn sync_players(
             if name.as_str() != p.name {
                 *name = Name::new(p.name.clone());
             }
-            target.0 = Vec3::from_array(p.position);
+            target.0.push(tick, Vec3::from_array(p.position));
         }
     }
     for (id, p) in &remote_positions {
@@ -947,7 +956,10 @@ fn sync_players(
                     running: p.run.enabled,
                     worn: p.worn.clone(),
                 },
-                RemotePosition(Vec3::from_array(p.position)),
+                RemotePosition(crate::motion::Motion::new(
+                    tick,
+                    Vec3::from_array(p.position),
+                )),
                 Name::new(p.name.clone()),
             ))
             .id();
@@ -1038,30 +1050,32 @@ mod motion_tests {
     use super::*;
 
     #[test]
-    fn remote_blending_runs_between_packets_and_skips_teleports() {
+    fn remote_pose_advances_between_packets_and_snaps_on_teleport() {
         let mut app = App::new();
         app.insert_resource(Time::<()>::default())
             .add_systems(Update, move_remotes);
+        let mut trail = crate::motion::Motion::new(1, Vec3::ZERO);
+        trail.push(2, Vec3::X);
+        trail.advance(0.075);
         let actor = app
             .world_mut()
-            .spawn((Transform::IDENTITY, RemotePosition(Vec3::X)))
+            .spawn((Transform::IDENTITY, RemotePosition(trail)))
             .id();
-        let sample = |app: &mut App, ms: u64| {
+        let sample = |app: &mut App| {
             app.world_mut()
                 .resource_mut::<Time>()
-                .advance_by(Duration::from_millis(ms));
+                .advance_by(Duration::from_millis(16));
             app.update();
             app.world().get::<Transform>(actor).unwrap().translation.x
         };
-        let first = sample(&mut app, 16);
-        let next = sample(&mut app, 16);
+        let first = sample(&mut app);
+        let next = sample(&mut app);
         assert!(first > 0. && next > first && next < 1.);
         app.world_mut()
-            .get_mut::<Transform>(actor)
+            .get_mut::<RemotePosition>(actor)
             .unwrap()
-            .translation = Vec3::ZERO;
-        assert!((sample(&mut app, 32) - next).abs() < 0.00001);
-        app.world_mut().get_mut::<RemotePosition>(actor).unwrap().0 = Vec3::X * 20.;
-        assert_eq!(sample(&mut app, 16), 20.);
+            .0
+            .push(3, Vec3::X * 20.);
+        assert_eq!(sample(&mut app), 20.);
     }
 }

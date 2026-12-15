@@ -370,9 +370,18 @@ pub fn move_player(
         target.set(None);
         pending.0 = None;
     }
+    // A follow is simulated on the server. Drive both the camera and avatar
+    // from the same sample, yielding immediately to local movement controls.
+    let mut here = transform.translation.xz();
+    if let Some(motion) = &mut network.follow_motion {
+        let sample = motion.advance(time.delta_secs());
+        if manual_direction == Vec3::ZERO && target.point().is_none() {
+            here = sample.xz();
+        }
+    }
     let next = route.advance(
         &content.world,
-        transform.translation.xz(),
+        here,
         manual_direction.xz().normalize_or_zero(),
         target.point().map(|p| p.xz()),
         network.run.movement_time(time.delta_secs()),
