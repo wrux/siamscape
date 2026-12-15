@@ -143,6 +143,14 @@ The [world map](https://oldschool.runescape.wiki/w/World_map) supports wheel zoo
 
 The [XP tracker update](https://oldschool.runescape.wiki/w/Update%3AXP_Drops%2C_Jad_Pet_%26_Slayer) distinguishes totals, goals and individual gains. A gain is temporary. A goal has an endpoint. A total remains useful when no action is in progress.
 
+### Finding a quest while walking
+
+The [OSRS minimap](https://oldschool.runescape.wiki/w/Minimap) marks quest starts alongside local landmarks. Its red flag shows the current walking destination, which can move to a reachable point when a path is blocked.
+
+Siamscape adds a clickable book above a nearby quest contact or objective. A matching ring appears on the minimap. Gold means a new quest, turquoise means active or tracked, and lavender means a completed quest you can repeat. Tracking alone leaves the quest unstarted.
+
+At Chatuchak Market, click the book over Mae Som to open **Basil for Mae Som**. Right-click the book above the exchange and choose **Track quest**. The pin moves to **The Magpie Run** while the journal stays on Mae Som. This lets you read one quest while travelling toward another. Use **Unpin quest** to clear the pin.
+
 ### Reading a bout
 
 The [OSRS Wiki on hitsplats](https://oldschool.runescape.wiki/w/Hitsplat) describes numbered icons on the affected character. In Siamscape the green portion of the overhead bar shows remaining bout health. A red badge reports health actually lost, capped at the target’s remaining health. A fully blocked trainer hit shows a blue zero. Skipping a turn produces no badge.

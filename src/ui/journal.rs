@@ -63,6 +63,21 @@ pub(crate) struct Tracking {
 }
 
 impl Tracking {
+    pub(crate) fn tracks_quest(&self, index: usize) -> bool {
+        self.source == Some(Source::Quest(index))
+    }
+    pub(crate) fn toggle_quest(&mut self, index: usize) {
+        let source = Source::Quest(index);
+        if self.source == Some(source) {
+            *self = Self::default();
+        } else {
+            *self = Self {
+                source: Some(source),
+                ..default()
+            };
+        }
+    }
+
     pub(crate) fn pin_training(&mut self, stop: Stop) {
         self.source = Some(Source::Training(stop.primary, stop.action));
         self.station = Some(stop);
@@ -280,7 +295,7 @@ pub(super) fn update(
     menu: Res<crate::pointer::Menu>,
     mut feedback: ResMut<crate::cursor::Feedback>,
     (network, gains): (Res<NetworkClient>, Res<gains::Tracking>),
-    mut book: Local<Book>,
+    (mut book, mut request): (Local<Book>, ResMut<quest_marks::OpenQuest>),
     mut sections: Query<(&Section, &mut Node), Without<Entry>>,
     mut tracking: ResMut<Tracking>,
     mut target: ResMut<crate::game::MoveTarget>,
@@ -323,6 +338,9 @@ pub(super) fn update(
     }
     if *page != Page::Quests {
         return;
+    }
+    if let Some(index) = request.0.take() {
+        book.focus(index);
     }
     let state = &session.state;
     book.refresh(state, quests);

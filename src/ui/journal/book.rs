@@ -42,6 +42,12 @@ pub(crate) struct Book {
     pub visible: Vec<usize>,
 }
 impl Book {
+    pub fn focus(&mut self, index: usize) {
+        self.filter = Filter::All;
+        self.summary = false;
+        self.selected = index;
+    }
+
     // Store the content index, never a filtered row, for pins and route requests.
     pub fn refresh(&mut self, state: &PlayerGameState, quests: &[QuestDefinition]) {
         self.visible.clear();
@@ -106,6 +112,14 @@ mod tests {
         book.refresh(&state, &quests);
         assert_eq!(book.filter, Filter::All);
         assert_eq!(book.selected, 1);
+        book.summary = true;
+        book.filter = Filter::Completed;
+        book.focus(3);
+        book.refresh(&state, &quests);
+        assert!(!book.summary);
+        assert_eq!(book.selected, 3);
+        assert_eq!(book.filter, Filter::All);
+        assert_eq!(book.page(3), 1);
         book.refresh(&state, &[]);
         assert!(book.visible.is_empty());
     }

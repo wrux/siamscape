@@ -8,6 +8,7 @@ mod journal;
 mod orbs;
 mod portrait;
 mod prayer;
+pub(crate) mod quest_marks;
 pub(crate) mod spellbook;
 mod tabs;
 mod xp_panel;
@@ -27,6 +28,10 @@ pub struct UiPlugin;
 impl Plugin for UiPlugin {
     fn build(&self, app: &mut App) {
         portrait::install(app);
+        app.init_resource::<quest_marks::OpenQuest>().add_systems(
+            PostUpdate,
+            quest_marks::update.after(TransformSystems::Propagate),
+        );
         app.add_systems(Startup, batch::setup)
             .add_systems(Update, batch::update.after(crate::game::work_feedback));
         app.add_systems(Update, tabs::layout.after(switch_page));
@@ -463,6 +468,7 @@ fn setup_ui(
         ));
     });
     wayfinding::setup(&mut commands, map_area, &assets, &content);
+    quest_marks::setup(&mut commands, map_area, &assets, &content);
     for o in content.world.objects.iter().filter(|o| o.patrol.is_some()) {
         let id = commands
             .spawn((

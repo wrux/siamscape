@@ -1,5 +1,6 @@
 use bevy::{prelude::*, ui::RelativeCursorPosition};
 
+use crate::ui::quest_marks::{BookMark, OpenQuest};
 use crate::ui::wayfinding::{self, Atlas, MapControl};
 use crate::{
     chat::{Channel, Part as ChatPart},
@@ -31,6 +32,8 @@ pub enum Choice {
     Use(Vec3, WorldInteractable),
     MapRecipe(crate::navigation::Stop),
     StationGuide(usize, usize),
+    QuestEntry(usize),
+    TrackQuest(usize),
     SetWorn(String, bool),
     RestoreEnergy(String),
     Cast(String, bool),
@@ -446,10 +449,26 @@ pub fn point(
     keys: Res<ButtonInput<KeyCode>>,
     windows: Query<&Window>,
     scale: Res<UiScale>,
-    (panels, mut orbit, mut here, mut atlas, controls, mut network, others, route): (
+    (
+        panels,
+        mut orbit,
+        mut here,
+        mut atlas,
+        controls,
+        mut network,
+        others,
+        route,
+        books,
+        mut request,
+        mut page,
+    ): (
         Query<
             (&RelativeCursorPosition, Has<WardMap>),
-            (Without<Choice>, Without<crate::chat::SpeakerTarget>),
+            (
+                Without<Choice>,
+                Without<crate::chat::SpeakerTarget>,
+                Without<BookMark>,
+            ),
         >,
         ResMut<crate::game::OrbitCamera>,
         Single<&mut Transform, With<crate::game::Player>>,
@@ -458,6 +477,9 @@ pub fn point(
         ResMut<crate::network::NetworkClient>,
         Query<(&crate::network::RemotePlayer, &GlobalTransform, &Name)>,
         Res<crate::navigation::Route>,
+        Query<(&BookMark, &RelativeCursorPosition, &Visibility)>,
+        ResMut<OpenQuest>,
+        ResMut<crate::ui::Page>,
     ),
     cameras: Query<(&Camera, &GlobalTransform), With<FollowCamera>>,
     targets: Query<(
@@ -789,6 +811,11 @@ pub fn point(
                     target.set(Some(*pos));
                     pending.0 = None;
                 }
+                Choice::QuestEntry(index) => {
+                    request.0 = Some(*index);
+                    *page = crate::ui::Page::Quests;
+                }
+                Choice::TrackQuest(index) => tracking.toggle_quest(*index),
                 Choice::StationGuide(station, skill) => {
                     guide.inspect_station(*station, *skill, here.translation.xz());
                 }
@@ -1285,6 +1312,51 @@ pub fn point(
             feedback.mark(pointer, Intent::Walk);
             target.set(Some(position));
             pending.0 = None;
+        }
+        menu.consumed = left || right;
+        return;
+    }
+    if selection.0.is_none()
+        && let Some((mark, _, _)) = books
+            .iter()
+            .filter(|(_, cursor, visible)| **visible != Visibility::Hidden && cursor.cursor_over())
+            .min_by_key(|(mark, _, _)| mark.0)
+    {
+        let index = mark.0;
+        let quest = &content.game.quests[index];
+        let kind = match session.state.quests.get(&quest.id).map(String::as_str) {
+            Some("completed") => "Repeat quest",
+            Some("started") => "In progress",
+            _ => "New quest",
+        };
+        feedback.interactive = true;
+        feedback.hint = Some(format!(
+            "{kind}  /  {}\nOpen journal  /  Right-click for options",
+            quest.name
+        ));
+        if left {
+            request.0 = Some(index);
+            *page = crate::ui::Page::Quests;
+        } else if right {
+            menu.open(
+                &mut commands,
+                window.size() / scale.0,
+                pointer / scale.0,
+                &quest.name,
+                vec![
+                    ("Open journal".into(), Choice::QuestEntry(index)),
+                    (
+                        (if tracking.tracks_quest(index) {
+                            "Unpin quest"
+                        } else {
+                            "Track quest"
+                        })
+                        .into(),
+                        Choice::TrackQuest(index),
+                    ),
+                    ("Cancel".into(), Choice::Cancel),
+                ],
+            );
         }
         menu.consumed = left || right;
         return;
