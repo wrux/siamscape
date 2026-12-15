@@ -80,6 +80,12 @@ pub struct NetworkClient {
 }
 
 impl NetworkClient {
+    pub fn teleport(&self, city: String) {
+        if let Some(tx) = &self.outbound {
+            let _ = tx.send(ClientMessage::Teleport { city });
+        }
+    }
+
     pub fn market(&self, object_id: String, order: crate::protocol::MarketOrder) {
         if let Some(tx) = &self.outbound {
             let _ = tx.send(ClientMessage::Market { object_id, order });
@@ -451,7 +457,11 @@ fn sync_players(
         if Some(snapshot.id) == local_id {
             if let Ok(mut local) = player.single_mut() {
                 let authoritative = Vec3::from_array(snapshot.position);
-                if client.position.is_none() {
+                // Do not stream every chunk on the line between two cities.
+                if client
+                    .position
+                    .is_none_or(|last| last.distance_squared(authoritative) > 2.25)
+                {
                     local.translation = authoritative;
                 }
                 client.position = Some(authoritative);

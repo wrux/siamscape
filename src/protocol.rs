@@ -29,6 +29,9 @@ pub enum ClientMessage {
         #[serde(default)]
         start: Option<String>,
     },
+    Teleport {
+        city: String,
+    },
     MoveTo {
         destination: [f32; 3],
     },

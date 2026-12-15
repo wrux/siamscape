@@ -126,7 +126,7 @@ pub fn point(
     keys: Res<ButtonInput<KeyCode>>,
     windows: Query<&Window>,
     scale: Res<UiScale>,
-    (panels, mut orbit, here, mut atlas, controls): (
+    (panels, mut orbit, mut here, mut atlas, controls, network): (
         Query<
             (
                 &RelativeCursorPosition,
@@ -136,9 +136,10 @@ pub fn point(
             Without<Choice>,
         >,
         ResMut<crate::game::OrbitCamera>,
-        Single<&Transform, With<crate::game::Player>>,
+        Single<&mut Transform, With<crate::game::Player>>,
         Single<&mut Node, With<Atlas>>,
         Query<(&MapControl, &RelativeCursorPosition)>,
+        Res<crate::network::NetworkClient>,
     ),
     cameras: Query<(&Camera, &GlobalTransform), With<FollowCamera>>,
     targets: Query<(
@@ -194,20 +195,40 @@ pub fn point(
         menu.consumed = true;
         if toggle || keys.just_pressed(KeyCode::Escape) {
             atlas.display = if open { Display::None } else { Display::Flex };
-        } else if left {
+        } else if left || right {
             let bounds = wayfinding::map_rect(&content.world);
-            let goal = match hover {
-                Some((MapControl::City(p), _)) => Some(*p),
-                Some((MapControl::Chart, c)) => {
-                    c.normalized.map(|uv| bounds.center() + uv * bounds.size())
+            match hover {
+                Some((MapControl::City(id), _)) => {
+                    let Some(arrival) = content.world.city_arrival(id) else {
+                        return;
+                    };
+                    selection.0 = None;
+                    pending.0 = None;
+                    if left {
+                        target.0 = None;
+                        session.nearby = None;
+                        if network.connected {
+                            network.teleport(id.clone());
+                        } else {
+                            crate::actions::cancel(&mut session.work, 0);
+                            here.translation = arrival;
+                        }
+                    } else {
+                        target.0 = Some(arrival);
+                    }
                 }
-                _ => None,
-            };
-            if let Some(p) = goal {
-                let p = content.world.clamp_point(p);
-                selection.0 = None;
-                pending.0 = None;
-                target.0 = Some(Vec3::new(p.x, 0., p.y));
+                Some((MapControl::Chart, c)) if left => {
+                    if let Some(uv) = c.normalized {
+                        let p = content
+                            .world
+                            .clamp_point(bounds.center() + uv * bounds.size());
+                        selection.0 = None;
+                        pending.0 = None;
+                        target.0 = Some(Vec3::new(p.x, 0., p.y));
+                    }
+                }
+                _ if right => return,
+                _ => {}
             }
             atlas.display = Display::None;
         }

@@ -51,18 +51,66 @@ async function walk(actor,x,z,check=()=>{}) {
   }
   assert.fail('Route stopped short of '+[x,z]);
 }
-async function traverse(actor) {
+async function visibility(viewer, other, expected) {
+  const { players } = await read(viewer.socket,'snapshot');
+  assert.ok(players.some(p=>p.id===viewer.id),'missing local player');
+  assert.equal(players.some(p=>p.id===other.id),expected,
+    viewer.name+' observing '+other.name);
+}
+async function traverse(actor, neighbour) {
+  await visibility(neighbour,actor,true);
   let crossed=false;
   await walk(actor,-256,-511,([x,,z])=>{
     if(z>=-479&&z<=-471){crossed=true;assert.ok(Math.abs(x+256)<2.51);}
   });
   assert.ok(crossed);
+  await visibility(neighbour,actor,false);
+  await visibility(actor,neighbour,false);
   await walk(actor,-256,-405);
+  await visibility(neighbour,actor,true);
+  await visibility(actor,neighbour,true);
   actor.socket.close();
   await once(actor.socket,'close');
   const saved=await join(null,actor.cookie,actor.name);
   assert.deepEqual(await position(saved),[-256,0,-405]);
+  await visibility(neighbour,actor,false);
+  await visibility(neighbour,saved,true);
+  console.log('Arrival, departure and reconnect visibility passed.');
   console.log('Crossed Chiang Mai moat, passed the southern gate and resumed in Lamphun.');
+}
+async function teleport(actor,city) {
+  const [x,z]=cities[city];
+  actor.socket.send(JSON.stringify({type:'teleport',city}));
+  for(let n=0;n<10;n++){
+    const [px,y,pz]=await position(actor);
+    if(px===x && pz===z){
+      assert.equal(y,0);
+      assert.deepEqual(await position(actor),[x,0,z],'movement continued after teleport');
+      return;
+    }
+  }
+  assert.fail('Teleport failed for '+city);
+}
+async function checkTravel(actors) {
+  const actor=actors.hatyai;
+  actor.socket.send(JSON.stringify({type:'move_to',destination:[-128,0,500]}));
+  for(let n=0;n<3;n++)await position(actor);
+  assert.ok((await position(actor))[2]<522,'expected an active walk');
+  await teleport(actor,'bangkok');
+  await visibility(actors.bangkok,actor,true);
+  for(const city of ['canal','unknown']){
+    actor.socket.send(JSON.stringify({type:'teleport',city}));
+    for(let n=0;n<3;n++)assert.deepEqual(await position(actor),[0,0,12]);
+  }
+  for(const city of Object.keys(cities).slice(1))await teleport(actor,city);
+  await visibility(actors.bangkok,actor,false);
+  await teleport(actor,'bagan');
+  actor.socket.close();
+  await once(actor.socket,'close');
+  const saved=await join(null,actor.cookie,actor.name);
+  assert.deepEqual(await position(saved),[-512,0,-628]);
+  await visibility(actors.bagan,saved,true);
+  console.log('All city teleports, walk cancellation, invalid destinations and saved arrivals passed.');
 }
 async function climb(actor) {
   let climbing=false;
@@ -75,8 +123,31 @@ async function climb(actor) {
 try {
   const actors={};
   for(const city of Object.keys(cities))actors[city]=await join(city);
-  console.log('Ten simultaneous city starts passed.');
-  await Promise.all([climb(actors['luang-prabang']),traverse(actors['chiang-mai'])]);
+  const starts=Object.keys(cities);
+  const frames=await Promise.all(starts.map(city=>read(actors[city].socket,'snapshot')));
+  let delivered=0;
+  for(const [i,frame] of frames.entries()){
+    const [x,z]=cities[starts[i]];
+    const ids=new Set(frame.players.map(p=>p.id));
+    assert.equal(ids.size,frame.players.length,'duplicate player');
+    for(const city of starts){
+      const [px,pz]=cities[city];
+      const distance=Math.hypot(px-x,pz-z);
+      if(distance<=96)assert.ok(ids.has(actors[city].id),city+' missing near '+starts[i]);
+      if(distance>96+16*Math.SQRT2)assert.ok(!ids.has(actors[city].id),city+' too far from '+starts[i]);
+      if(ids.has(actors[city].id))delivered++;
+    }
+  }
+  console.log('Player records for ten city starts:',delivered,'of',starts.length**2,'global records.');
+  const south=frames[starts.indexOf('hatyai')];
+  assert.deepEqual(south.players.map(p=>p.id),[actors.hatyai.id]);
+  assert.deepEqual(south.npcs,{});
+  const capital=frames[starts.indexOf('bangkok')];
+  assert.ok(capital.npcs.niran);
+  assert.ok(!capital.players.some(p=>p.id===actors.hatyai.id));
+  console.log('Ten simultaneous starts and distant city filtering passed.');
+  await checkTravel(actors);
+  await Promise.all([climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun)]);
 } finally {
   clearTimeout(timer);
   for(const socket of sockets)socket.close();

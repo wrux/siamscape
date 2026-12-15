@@ -21,7 +21,7 @@ const DOTS: usize = 64;
 #[derive(Component)]
 pub(crate) enum MapControl {
     Toggle,
-    City(Vec2),
+    City(String),
     Chart,
 }
 
@@ -33,6 +33,8 @@ pub(super) struct Terrain;
 pub(super) struct Locator;
 #[derive(Component)]
 pub(super) struct MapStatus;
+#[derive(Component)]
+pub(super) struct CityLabel;
 
 const SCALE: f32 = 2.;
 const SIZE: Vec2 = Vec2::new(194., 168.);
@@ -151,7 +153,7 @@ pub(super) fn setup(
                     let [l, t, r, b] = district.bounds;
                     let uv = (Vec2::new(l + r, t + b) * 0.5 - bounds.min) / bounds.size();
                     chart.spawn((
-                        MapControl::City(district.entry.into()),
+                        MapControl::City(district.id.clone()),
                         RelativeCursorPosition::default(),
                         Node {
                             width: px(52),
@@ -163,8 +165,9 @@ pub(super) fn setup(
                     let mut node = chart_node(uv);
                     node.padding = UiRect::axes(px(6), px(3));
                     chart.spawn((
-                        MapControl::City(district.entry.into()),
+                        MapControl::City(district.id.clone()),
                         RelativeCursorPosition::default(),
+                        CityLabel,
                         node,
                         UiTransform::from_translation(Val2::percent(
                             -50.,
@@ -288,6 +291,8 @@ pub(super) fn update(
     mut terrain: Single<(&mut ImageNode, &mut UiTransform), With<Terrain>>,
     mut locator: Single<&mut Node, With<Locator>>,
     mut status: Single<&mut Text, With<MapStatus>>,
+    controls: Query<(&MapControl, &RelativeCursorPosition)>,
+    mut labels: Query<(&MapControl, &mut BackgroundColor), With<CityLabel>>,
     db: Res<ContentDatabase>,
     cache: Res<crate::world::ChunkCache>,
 ) {
@@ -309,12 +314,29 @@ pub(super) fn update(
         locator.top = at.top;
     }
     let key = crate::navigation::chunk(here);
-    let caption = format!(
-        "Click a city to walk   |   Chunk {}, {}   |   {} loaded",
-        key.x,
-        key.y,
-        cache.count()
-    );
+    let hovered = controls.iter().find_map(|(control, cursor)| match control {
+        MapControl::City(id) if cursor.cursor_over() => Some(id),
+        _ => None,
+    });
+    for (control, mut color) in &mut labels {
+        if let MapControl::City(id) = control {
+            let fill = if hovered == Some(id) {
+                Color::srgb(0.48, 0.17, 0.06)
+            } else {
+                INK
+            };
+            color.set_if_neq(BackgroundColor(fill));
+        }
+    }
+    let caption = match hovered.and_then(|id| db.world.districts.iter().find(|d| &d.id == id)) {
+        Some(city) => format!("Teleport to {}   |   Right-click to walk", city.name),
+        None => format!(
+            "Click a city to teleport   |   Chunk {}, {}   |   {} loaded",
+            key.x,
+            key.y,
+            cache.count()
+        ),
+    };
     if status.0 != caption {
         status.0 = caption;
     }

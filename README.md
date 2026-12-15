@@ -12,7 +12,7 @@ The preview revalidates files on every request. Unchanged models and WebAssembly
 
 ## Regional world • Phase 1
 
-Press **M** or click **REGION MAP** to open the north-up travel chart. The red pin is your position. Click a city or a point on the chart to walk there. Walking follows accessible terrain and can take shortcuts off the illustrated roads. Press **M** or **Escape** to close. Click closer ground or use WASD to change course.
+Press **M** or click **REGION MAP** to open the north-up travel chart. The red pin is your position. Click a city icon or label to teleport to its entrance. Right-click a city to walk there instead. Click anywhere else on the chart to walk to that point. Teleporting cancels movement and unfinished activities. The server accepts only named city destinations and checks the entrance is walkable. Walking follows accessible terrain and can take shortcuts off the illustrated roads. Press **M** or **Escape** to close. Click closer ground or use WASD to change course.
 
 The corner map stays centred on the player and rotates with the camera. Click it to travel in the direction shown. **N** resets the camera to north. The map shows nearby players, residents, interactions, bridges and the next stretch of your route.
 
@@ -35,7 +35,7 @@ These links put your character at a city entrance on login. Use a separate chara
 
 The world covers 896 × 1,408 units in 77 chunks of 128 × 128. The first chunk is centred on Bangkok. East is +X and south is +Z. A chunk starts loading when the player comes within 88 units of its square along both axes. It unloads beyond 111 units. This leaves room for the camera and reduces repeated loading if you turn around. Each active chunk owns its scenery, lights, reflections and residents. Despawning that parent releases its asset handles. Shared models can stay resident while another chunk uses them. The chart footer shows the current chunk and live count.
 
-The client keeps lightweight definitions, map textures and the collision index available to plan walks beyond the loaded area. The server runs one continuous simulation with a 16-unit spatial index and sparse path searches. Saves use world coordinates. A chunk crossing does not require a reconnect. Player snapshots are still world-wide, while clients only instantiate nearby avatars. Network interest management is separate future work.
+The client keeps lightweight definitions, map textures and the collision index available to plan walks beyond the loaded area. The server runs one continuous simulation with a 16-unit spatial index and sparse path searches. Saves use world coordinates. A chunk crossing does not require a reconnect. The server groups players into 16 × 16 viewing cells. Each group receives players, patrolling residents and resource activity within 96 units of its cell. This includes a margin beyond the 90-unit avatar draw distance. A full local snapshot replaces the previous one each tick, so leaving the area removes distant actors automatically.
 
 Edit `tools/region.py` for city layout, terrain, roads and landmarks. `tools/atlas.py` draws the travel chart. Run `python3 tools/region.py` with Pillow to rebuild the GLBs, two map images and the marked sections in `world.ron` and `prefabs.ron`. Keep hand-authored content outside the generated sections. Run `target/debug/validate-content` before restarting. The hill profile drives server elevation, local movement and picking. Its mesh uses the same dimensions.
 
@@ -137,7 +137,7 @@ The server accepts up to 80 characters per message, with 900 ms between messages
 
 Use `cargo build --locked --no-default-features --bins` to build the server and validator with Bevy math for navigation. This skips the rendering, windowing and audio dependencies. Run `cargo test --locked --no-default-features --bins` for the headless suite. The browser launcher uses the same headless build before compiling the Bevy client for WebAssembly. Plain `cargo run` still launches the native client.
 
-The simulation advances in 50 ms steps. After a stall of a full step or more it drops the missed time so new activities cannot get credit for time before they began. Long stalls can therefore stretch an activity in real time. Each tick shares one encoded world snapshot across connections. Each connection has a separate writer with space for ten queued updates. If a connection falls further behind, the server disconnects it and the browser retries with a new ticket. Reconnecting restores saved progress and cancels unfinished work.
+The simulation advances in 50 ms steps. After a stall of a full step or more it drops the missed time so new activities cannot get credit for time before they began. Long stalls can therefore stretch an activity in real time. Each tick shares one encoded snapshot per occupied viewing cell. Inventory, quest and market updates still go to individual connections. Each connection has a separate writer with space for ten queued updates. If a connection falls further behind, the server disconnects it and the browser retries with a new ticket. Reconnecting restores saved progress and cancels unfinished work.
 
 ## Native client
 
@@ -214,6 +214,7 @@ Run `python3 tools/skills.py` and `python3 tools/pointers.py` to regenerate the 
 - `src/ui.rs`: classic MMO-style HUD driven by current game state
 - `tools/hud.py` draws the HUD frames and inventory symbols in `assets/ui`. Regeneration requires Pillow. The game loads the supplied PNGs directly. An item's optional `icon` field selects its texture.
 - `src/protocol.rs` and `src/network.rs`: newline-delimited JSON client protocol and Bevy networking
+- `src/interest.rs` groups dynamic objects by chunk and prepares local snapshots.
 - `src/delivery.rs` handles ordered snapshot and private message delivery on each connection.
 - `src/bin/game-server.rs`: authoritative movement, collision, player snapshots, interaction range checks, and content-defined player state changes
 - `assets/definitions/gameplay.ron`: skills, items, quests, and interaction action lists

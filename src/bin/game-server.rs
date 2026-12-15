@@ -24,10 +24,12 @@ mod content;
 mod delivery;
 #[path = "../exchange.rs"]
 mod exchange;
+#[path = "../interest.rs"]
+mod interest;
 #[path = "../protocol.rs"]
 mod protocol;
 use content::{GameDefinitions, WorldDefinition};
-use protocol::{ClientMessage, PlayerGameState, PlayerSnapshot, ServerMessage};
+use protocol::{ClientMessage, PlayerGameState, ServerMessage};
 
 const TICK_RATE: Duration = Duration::from_millis(50);
 #[path = "../navigation.rs"]
@@ -97,6 +99,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         game.interactions.len()
     );
 
+    let locations: HashMap<_, _> = world
+        .objects
+        .iter()
+        .map(|o| (o.id.as_str(), Vec3::from_array(o.position).xz()))
+        .collect();
     let mut initial = SharedState::default();
     for object in &world.objects {
         if let Some(patrol) = navigation::Patrol::new(&world, object)? {
@@ -192,27 +199,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     success
                 },
             );
-            let snapshot = ServerMessage::Snapshot {
-                work: shared.work.clone(),
-                npcs: shared
-                    .patrols
-                    .iter()
-                    .map(|(id, path)| (id.clone(), path.position.to_array()))
-                    .collect(),
-                tick,
-                players: shared
-                    .players
-                    .iter()
-                    .filter(|(_, player)| !player.account_id.is_empty())
-                    .map(|(id, player)| PlayerSnapshot {
-                        id: *id,
-                        name: player.name.clone(),
-                        outfit: player.state.outfit.clone(),
-                        position: player.position,
-                    })
-                    .collect(),
-            };
-            let packet = delivery::snapshot(&snapshot)?;
+            let packets = interest::packets(&shared, tick, &locations)?;
             let mut disconnected = Vec::new();
             for (id, player) in &mut shared.players {
                 if player.account_id.is_empty() {
@@ -221,7 +208,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let mut private = std::mem::take(&mut player.updates);
                 private.extend(player.speech.drain(..));
                 private.extend(player.market.take());
-                if !player.outbox.publish(&packet, private) {
+                let packet = &packets[&interest::cell(player.position)];
+                if !player.outbox.publish(packet, private) {
                     disconnected.push(*id);
                 }
             }
@@ -414,6 +402,15 @@ fn read_client(
                     }
                     ClientMessage::TogglePrayer => actions::toggle_prayer(work, player_id),
                     ClientMessage::Join { .. } => unreachable!(),
+                    ClientMessage::Teleport { city } => {
+                        if let Some(point) = world.city_arrival(&city) {
+                            actions::cancel(work, player_id);
+                            player.route = navigation::Route::default();
+                            player.input = [0.; 2];
+                            player.destination = None;
+                            player.position = point.to_array();
+                        }
+                    }
                     ClientMessage::MoveTo { destination } => {
                         if destination.iter().all(|value| value.is_finite())
                             && world.clamp_point(Vec3::from_array(destination).xz())

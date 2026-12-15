@@ -28,6 +28,11 @@ fn cells(a: Vec2, b: Vec2) -> impl Iterator<Item = IVec2> {
 }
 
 impl WorldDefinition {
+    pub fn city_arrival(&self, id: &str) -> Option<Vec3> {
+        let [x, z] = self.districts.iter().find(|d| d.city && d.id == id)?.entry;
+        walkable(self, [x, z]).then(|| Vec3::new(x, self.height(Vec2::new(x, z)), z))
+    }
+
     pub fn clamp_point(&self, p: Vec2) -> Vec2 {
         let [x, z, r, b] = self.bounds.map(|v| v as f32);
         p.clamp(Vec2::new(x, z), Vec2::new(r, b))
