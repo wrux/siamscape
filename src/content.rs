@@ -907,7 +907,22 @@ pub struct IdlePart {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+pub struct Hoist {
+    pub arm: String,
+    pub load: String,
+    pub cargo: String,
+    pub pivot: [f32; 3],
+    pub length: f32,
+    /// Local arm angles in radians.
+    pub rest: f32,
+    pub raised: f32,
+    pub return_seconds: f32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
 pub struct PrefabDefinition {
+    #[serde(default)]
+    pub hoist: Option<Hoist>,
     #[serde(default)]
     pub idle_parts: Vec<IdlePart>,
     #[serde(default)]

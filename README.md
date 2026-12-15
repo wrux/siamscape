@@ -99,7 +99,7 @@ Run `python3 tools/region.py` to rebuild the meadow and maps from `tools/kite_me
 
 [Visit Mill Bend](http://localhost:4174/?start=mill_bend) on the southern road where the trail turns west towards Hatyai. On the world map search for **The Mill Catch** or **North Lift Net**. Ask Lek for work, raise either red-flagged net beside the waterwheel and return one prawn to him. An existing prawn alone cannot complete a fresh order.
 
-Each lift takes 2.5 seconds and awards one river prawn and 18 Fishing XP. The flag turns grey for ten seconds for everyone in the area. The nets recover independently. When tracking the quest, the route can switch to the other net if the first is occupied. Lek pays 7 baht and another 26 Fishing XP per order. Two orders bring a new character to Fishing level 2.
+Each lift takes 2.5 seconds and awards one river prawn and 18 Fishing XP. Nearby players see the bamboo lever raise the loaded mesh. The empty mesh lowers over 1.6 seconds and the flag stays grey for ten seconds. Walking away mid-lift lowers the net without spending the catch. The nets recover independently. When tracking the quest, the route can switch to the other net if the first is occupied. Lek pays 7 baht and another 26 Fishing XP per order. Two orders bring a new character to Fishing level 2.
 
 The models and placements live in `tools/mill_bend.py` and rebuild with `python3 tools/region.py`. An idle part with a unit `spin_axis` turns once per `period` in seconds around its local pivot. Leave `radians` unset for rotating parts. The frame and collision stay stationary.
 

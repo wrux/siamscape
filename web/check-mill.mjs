@@ -84,7 +84,16 @@ try {
   assert.equal((await keeper(a,'accept_catch')).quest_steps.mill_catch,0);
   assert.match((await keeper(a,'deliver_catch')).journal.at(-1),/Raise a net/);
   await a.walk(4,252);
-  const catchOne=await raise(a,'north');
+  const lifting=raise(a,'north');
+  const north=p=>p.work.find(w=>w.object_id==='mill_north');
+  const started=await read(a.socket,'snapshot',p=>north(p)?.owner===a.id);
+  const tick=started.tick+5;
+  const [actor,observer]=await Promise.all([a,b].map(p=>read(p.socket,'snapshot',s=>s.tick>=tick)));
+  assert.equal(actor.tick,observer.tick);
+  assert.deepEqual(north(actor),north(observer));
+  assert.equal(north(observer).owner,a.id);
+  assert.ok(north(observer).remaining>0 && north(observer).remaining<north(started).remaining);
+  const catchOne=await lifting;
   assert.equal(catchOne.inventory.river_prawn,1);
   assert.equal(catchOne.quest_steps.mill_catch,1);
   assert.equal(catchOne.skill_xp.fishing,18);

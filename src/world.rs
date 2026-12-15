@@ -1,3 +1,4 @@
+mod hoist;
 use crate::navigation::{CHUNK, chunk};
 use bevy::prelude::*;
 use std::collections::HashMap;
@@ -13,7 +14,10 @@ impl Plugin for WorldPlugin {
                 Update,
                 stream.after(crate::game::move_player).before(clear_view),
             )
-            .add_systems(Update, (drift, animate_parts.after(show_resources)))
+            .add_systems(
+                Update,
+                (drift, (animate_parts, hoist::animate).after(show_resources)),
+            )
             .add_systems(
                 Update,
                 show_resources
@@ -251,6 +255,9 @@ fn stream(
                     .as_ref()
                     .map(|s| (&s.full, &s.empty))
                     .or_else(|| prefab.model.as_ref().zip(prefab.depleted_model.as_ref()));
+                if let Some(h) = &prefab.hoist {
+                    hoist::spawn(&mut commands, &asset_server, root, h);
+                }
                 if let Some((model, empty)) = variants {
                     for (path, depleted) in [(model, false), (empty, true)] {
                         let scene =

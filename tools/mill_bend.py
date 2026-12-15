@@ -43,8 +43,20 @@ def lift_net(full):
         for y in [1.29,1.4]:
             box(gold,-.28,y,z,.18,.055,.18)
     box(dark,-.28,1.33,0,.16,.15,1.64)
-    box('d4a155',.06,1.46,0,3.41,.12,.13,roll=.32)
-    box('953a24',-1.36,.99,0,.69,.16,.17,roll=.32)
+    box(wood,-.28,1.98,.65,.062,1.34,.062)
+    box('e44322' if full else '7b7161',.055,2.38,.65,.69,.42,.05)
+    if full:
+        box('ffdc64',.055,2.38,.65,.7,.09,.062)
+    save('mill-net' if full else 'mill-rest')
+
+
+def moving_net():
+    # Arm origin is the axle. The load hangs from the brass fitting.
+    box('d4a155',.265,0,0,3.41,.12,.13)
+    box('953a24',-1.115,0,0,.69,.16,.17)
+    for x in [-1.39,-.84,0,1.94]:
+        box(gold,x,0,0,.095,.19,.19)
+    save('mill-arm')
     for s in [-1,1]:
         for t in [-1,1]:
             # Bend a cane in one plane, then swing it out to its corner.
@@ -67,13 +79,12 @@ def lift_net(full):
             h=.18+.16*x*x
             box('e5bb78',1.56+x,h,s*.49,.026,.03,1.04,pitch=-s*.24)
             box('d49c58',1.56+s*.49,h,x,1.04,.03,.026,roll=s*.24)
-    box(wood,-.28,1.98,.65,.062,1.34,.062)
-    box('e44322' if full else '7b7161',.055,2.38,.65,.69,.42,.05)
-    if full:
-        box('ffdc64',.055,2.38,.65,.7,.09,.062)
-        for i in range(5):
-            lathe('e57542',1.56+.32*cos(i*1.26),.26,.32*sin(i*1.26),[(0,.09),(.1,.14),(.16,.06)],7)
-    save('mill-net' if full else 'mill-rest')
+    for i,(x,y,z,*v) in enumerate(verts):
+        verts[i]=(x-1.56,y-1.98,z,*v)
+    save('mill-mesh')
+    for i in range(5):
+        lathe('e57542',.32*cos(i*1.26),-1.72,.32*sin(i*1.26),[(0,.09),(.1,.14),(.16,.06)],7)
+    save('mill-catch')
 
 
 def pool():
@@ -105,10 +116,11 @@ def build(prefabs,objects,districts,place,blocked_rect,rect,dot,tup):
     pool()
     lift_net(True)
     lift_net(False)
+    moving_net()
     for name,extra in [
         ('mill-pond',''),
         ('mill-frame','idle_parts: [(model: "models/mill-paddles.glb", pivot: (0.,2.52,0.), spin_axis: Some((0.,0.,1.)), period: 14.)],'),
-        ('mill-net','depleted_model: Some("models/mill-rest.glb"), pick_size: Some((1.3,2.66,1.65)), extra_pick_boxes: [(1.56,0.1,0.,2.08,1.94,2.08),(-1.08,0.75,0.,1.28,0.7,0.42)],'),
+        ('mill-net','depleted_model: Some("models/mill-rest.glb"), hoist: Some((arm: "models/mill-arm.glb", load: "models/mill-mesh.glb", cargo: "models/mill-catch.glb", pivot: (-0.28,1.33,0.), length: 1.94, rest: 0.31, raised: 0.86, return_seconds: 1.6)), pick_size: Some((1.3,2.66,1.65)), extra_pick_boxes: [(1.56,0.1,0.,2.08,2.71,2.08),(-1.08,0.75,0.,1.28,0.7,0.42)],'),
     ]:
         prefabs.append(f'(id: "{name}", model: Some("models/{name}.glb"), {extra} parts: []),')
     districts.insert(0,'(id: "mill_bend", name: "Mill Bend", bounds: (-10.,239.,36.,273.), entry: (4.,266.)),')

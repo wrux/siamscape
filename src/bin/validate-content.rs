@@ -185,6 +185,18 @@ fn main() -> ExitCode {
         }
     }
     for prefab in &prefabs {
+        if let Some(h) = &prefab.hoist
+            && (prefab.model.is_none()
+                || prefab.depleted_model.is_none()
+                || !h.pivot.iter().all(|x| x.is_finite())
+                || ![h.length, h.rest, h.raised, h.return_seconds]
+                    .iter()
+                    .all(|x| x.is_finite())
+                || h.length <= 0.
+                || h.return_seconds <= 0.)
+        {
+            return fail(format!("Invalid hoist on {}", prefab.id));
+        }
         if !prefab.recovery_lamps.is_empty()
             && (prefab.model.is_none() || prefab.depleted_model.is_none())
         {
@@ -270,6 +282,12 @@ fn main() -> ExitCode {
                     }),
             )
             .chain(prefab.depleted_model.iter())
+            .chain(
+                prefab
+                    .hoist
+                    .iter()
+                    .flat_map(|h| [&h.arm, &h.load, &h.cargo]),
+            )
             .chain(prefab.cutaway_model.iter())
             .chain(prefab.stock.iter().flat_map(|s| [&s.full, &s.empty]))
             .chain(parts)
