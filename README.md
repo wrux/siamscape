@@ -267,7 +267,7 @@ Open the [exchange counter](http://127.0.0.1:4173/?start=exchange) and a [second
 
 - **Sell** lets you set the quantity and total price for one lot. The counter holds the goods until someone buys them or you cancel. Each character has six slots. A lot contains 1–99 items and costs 1–9,999 baht in total.
 - **Browse** shows other characters’ offers. Use **Refresh** to see changes. Choose **Buy** and confirm the whole lot.
-- **My offers** lets you cancel unsold lots or collect baht, including sales made while offline. Press **Esc** to leave.
+- **My offers** lets you cancel unsold lots or collect baht, including sales made while offline. A completed sale appears in the seller's All and Game chat, including Brief mode. An open exchange updates the sold row and shows the baht ready to collect. Signing in shows a reminder of outstanding proceeds. Press **Esc** to leave.
 
 Trading requires the Laravel-backed world. The standalone JSON server supports gathering but has no exchange. Define a suggested unit price with `market_price: Some(2)` on an item in gameplay.ron to allow trading.
 

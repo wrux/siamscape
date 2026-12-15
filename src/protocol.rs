@@ -224,6 +224,10 @@ pub enum ServerMessage {
         object_id: String,
         notice: String,
     },
+    Sales {
+        offers: Vec<Offer>,
+        reminder: bool,
+    },
     Market {
         offers: Vec<Offer>,
         notice: String,

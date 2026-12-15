@@ -126,6 +126,10 @@ impl Chat {
             outgoing,
         );
     }
+    pub fn sale_notice(&mut self, text: String) {
+        self.history.push(Channel::Game, text);
+    }
+
     pub fn welcome(&mut self, journal: &[String]) {
         self.history.sync(journal);
         self.history
@@ -549,7 +553,11 @@ fn ink(channel: Channel, text: &str) -> Color {
     {
         return Color::srgb(0.03, 0.31, 0.17);
     }
-    if text.starts_with("Next:") || text.starts_with("Quest") || text.starts_with("Welcome") {
+    if text.starts_with("Chatuchak:")
+        || text.starts_with("Next:")
+        || text.starts_with("Quest")
+        || text.starts_with("Welcome")
+    {
         return Color::srgb(0.52, 0.13, 0.05);
     }
     INK

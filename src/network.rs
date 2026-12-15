@@ -634,6 +634,26 @@ fn apply_server_messages(
             NetworkEvent::Message(ServerMessage::Storage { object_id, notice }) => {
                 market.storage_response(object_id, notice)
             }
+            NetworkEvent::Message(ServerMessage::Sales { offers, reminder }) => {
+                market.sold(&offers);
+                if reminder {
+                    let total: u32 = offers.iter().map(|o| o.price).sum();
+                    chat.sale_notice(format!("Chatuchak: Collect {total} baht in My offers."));
+                } else {
+                    for sale in offers {
+                        let name = content
+                            .game
+                            .items
+                            .iter()
+                            .find(|i| i.id == sale.item)
+                            .map_or(sale.item.as_str(), |i| i.name.as_str());
+                        chat.sale_notice(format!(
+                            "Chatuchak: Sold {name} x{} for {} baht.",
+                            sale.quantity, sale.price
+                        ));
+                    }
+                }
+            }
             NetworkEvent::Message(ServerMessage::Market { offers, notice }) => {
                 market.receive(offers, notice)
             }

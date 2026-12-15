@@ -85,6 +85,18 @@ impl Market {
         self.counter = None;
         self.dirty = true;
     }
+    pub fn sold(&mut self, sales: &[Offer]) {
+        if !self.open() || self.chest.is_some() || self.shop.is_some() {
+            return;
+        }
+        for row in &mut self.offers {
+            if row.mine && !row.sold && sales.iter().any(|sale| sale.id == row.id) {
+                row.sold = true;
+                self.dirty = true;
+            }
+        }
+    }
+
     pub fn receive(&mut self, offers: Vec<Offer>, notice: String) {
         if self.chest.is_some() || self.shop.is_some() {
             return;
@@ -176,6 +188,19 @@ fn draw(
     }
     if !m.notice.is_empty() {
         p.spawn(label(&m.notice, 16., GOLD));
+    }
+    let proceeds: u32 = m
+        .offers
+        .iter()
+        .filter(|o| o.mine && o.sold)
+        .map(|o| o.price)
+        .sum();
+    if proceeds > 0 && matches!(m.view, Mine | Browse) {
+        p.spawn(label(
+            &format!("{proceeds} baht ready to collect in My offers"),
+            17.,
+            Color::srgb(0.66, 0.86, 0.42),
+        ));
     }
     match &m.view {
         List(id, n, price) => {
@@ -532,4 +557,42 @@ pub(crate) fn update(
             })
             .id(),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sale_updates_only_the_sellers_row_without_closing_the_current_page() {
+        let mut m = Market::default();
+        m.start("exchange_counter".into());
+        let lot = Offer {
+            id: 1,
+            item: "holy_basil".into(),
+            quantity: 2,
+            price: 4,
+            mine: true,
+            sold: false,
+        };
+        m.receive(
+            vec![
+                lot.clone(),
+                Offer {
+                    id: 2,
+                    ..lot.clone()
+                },
+            ],
+            String::new(),
+        );
+        m.view = View::Mine;
+        m.dirty = false;
+        let sale = Offer { sold: true, ..lot };
+        m.sold(std::slice::from_ref(&sale));
+        assert!(m.dirty && matches!(m.view, View::Mine));
+        assert!(m.offers[0].sold && !m.offers[1].sold);
+        m.dirty = false;
+        m.sold(&[sale]);
+        assert!(!m.dirty);
+    }
 }

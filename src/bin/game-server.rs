@@ -458,6 +458,16 @@ fn read_client(
                     {
                         break;
                     }
+                    match exchange::uncollected(&store.lock().unwrap(), &player.account_id) {
+                        Ok(offers) if !offers.is_empty() => {
+                            player.updates.push(ServerMessage::Sales {
+                                offers,
+                                reminder: true,
+                            })
+                        }
+                        Err(err) => eprintln!("Cannot check exchange proceeds: {err}"),
+                        _ => {}
+                    }
                     println!("Player {player_id} joined as {}", player.name);
                     social::refresh_presence(players);
                     continue;
@@ -681,7 +691,7 @@ fn read_client(
                                     .distance(Vec3::from_array(player.position).xz())
                                     <= 4.5
                         });
-                        let (offers, notice) = if near {
+                        let (offers, notice, sale) = if near {
                             player.gesture = None;
                             player.stop_following();
                             player.destination = None;
@@ -698,17 +708,37 @@ fn read_client(
                             if changed && result.is_ok() {
                                 player.queue_state(player_id);
                             }
-                            result.unwrap_or_else(|err| {
-                                eprintln!("Exchange: {err}");
-                                (
-                                    vec![],
-                                    "Exchange unavailable. Use the online preview.".into(),
-                                )
-                            })
+                            result
+                                .map(|trade| (trade.offers, trade.notice, trade.sale))
+                                .unwrap_or_else(|err| {
+                                    eprintln!("Exchange: {err}");
+                                    (
+                                        vec![],
+                                        "Exchange unavailable. Use the online preview.".into(),
+                                        None,
+                                    )
+                                })
                         } else {
-                            (vec![], "Walk closer to the exchange counter.".into())
+                            (vec![], "Walk closer to the exchange counter.".into(), None)
                         };
                         player.market = Some(ServerMessage::Market { offers, notice });
+                        if let Some((account, sold)) = sale
+                            && let Some(seller) =
+                                players.values_mut().find(|p| p.account_id == account)
+                        {
+                            // A browse reply queued earlier this tick is delivered after updates.
+                            if let Some(ServerMessage::Market { offers, .. }) = &mut seller.market
+                                && let Some(row) =
+                                    offers.iter_mut().find(|o| o.id == sold.id && o.mine)
+                            {
+                                row.sold = true;
+                            }
+                            seller.updates.push(ServerMessage::Sales {
+                                offers: vec![sold],
+                                reminder: false,
+                            });
+                        }
+                        continue;
                     }
                     ClientMessage::Rally { point } => {
                         let now = Instant::now();

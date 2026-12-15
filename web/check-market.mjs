@@ -17,9 +17,10 @@ async function connect(name, cookie = '', start = 'exchange') {
   const socket = new WebSocket('ws://' + host + '/world', { origin });
   sockets.push(socket);
   await once(socket, 'open');
-  const player = { socket, cookie: response.cookie };
+  const player = { socket, cookie: response.cookie, sales: [] };
   socket.on('message', data => {
     const packet = JSON.parse(data);
+    if (packet.type === 'sales') player.sales.push(packet);
     if (packet.state) player.pack = packet.state.inventory;
   });
   function request(payload, type) {
@@ -72,6 +73,7 @@ try {
   assert.match((await seller.trade('buy', first)).notice, /unavailable/);
   assert.match((await buyer.trade('cancel', first)).notice, /changed/);
   assert.match((await buyer.trade('buy', first)).notice, /Not enough baht/);
+  assert.deepEqual(seller.sales,[]);
   assert.match((await seller.trade('cancel', first)).notice, /Returned/);
   assert.equal(seller.pack.holy_basil, 1);
   const second = await list();
@@ -86,6 +88,7 @@ try {
   buyer.socket.close();
   seller = await connect('Herbalist', seller.cookie);
   assert.ok((await seller.trade('browse')).offers.some(o => o.mine && o.sold));
+  assert.deepEqual(seller.sales,[{type:'sales',reminder:true,offers:[{...lot,...second,mine:true,sold:true}]}]);
   assert.match((await seller.trade('cancel', second)).notice, /changed/);
   assert.match((await seller.trade('collect', second)).notice, /Collected/);
   assert.match((await seller.trade('collect', second)).notice, /no longer/);
@@ -114,6 +117,34 @@ try {
   await once(buyer.socket,'close');
   buyer=await connect('Merchant',buyer.cookie);
   assert.deepEqual(buyer.pack,{holy_basil:1});
+  const listed = await buyer.trade('list', lot);
+  const own = listed.offers.find(o=>o.mine);
+  assert.ok(own);
+  buyer.socket.send(JSON.stringify({type:'teleport_to',point:[43,0]}));
+  await new Promise(resolve=>{
+    function arrived(raw) {
+      const packet=JSON.parse(raw);
+      if (packet.type==='snapshot' && packet.players.some(p=>p.position[0]===43 && p.name==='Merchant')) {
+        buyer.socket.off('message',arrived);
+        resolve();
+      }
+    }
+    buyer.socket.on('message',arrived);
+  });
+  assert.match((await seller.trade('buy',{id:own.id})).notice,/Bought/);
+  assert.match((await seller.trade('buy',{id:own.id})).notice,/unavailable/);
+  assert.match((await buyer.trade('browse')).notice,/closer/);
+  assert.deepEqual(buyer.sales,[{type:'sales',reminder:false,offers:[{...own,sold:true}]}]);
+  assert.equal(buyer.pack.baht,undefined);
+  assert.deepEqual(visitor.sales,[]);
+  assert.equal(seller.sales.length,1);
+  const closed = once(seller.socket,'close');
+  seller.socket.close();
+  await closed;
+  seller=await connect('Herbalist', seller.cookie);
+  await seller.trade('browse');
+  assert.deepEqual(seller.sales,[]);
+  console.log('Private remote sale, duplicate suppression and collected proceeds on reconnect passed.');
   console.log('Fixed-price shops passed location, catalogue, quantity, quote, balance and saved purchase checks.');
 } finally {
   clearTimeout(timeout);

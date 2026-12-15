@@ -27,13 +27,49 @@ fn give(state: &mut PlayerGameState, item: String, count: u32) -> Result<()> {
     Ok(())
 }
 
+pub struct Trade {
+    pub offers: Vec<Offer>,
+    pub notice: String,
+    pub sale: Option<(String, Offer)>,
+}
+
+impl Trade {
+    fn reply(db: &Connection, owner: i64, notice: String) -> Result<Self> {
+        Ok(Self {
+            offers: offers(db, owner)?,
+            notice,
+            sale: None,
+        })
+    }
+}
+
+pub fn uncollected(store: &Store, account: &str) -> Result<Vec<Offer>> {
+    let Store::Accounts(db) = store else {
+        return Ok(Vec::new());
+    };
+    let mut sql = db.prepare(
+        "SELECT id,item,quantity,price FROM market_offers WHERE seller_id=? AND sold=1 ORDER BY id",
+    )?;
+    let rows = sql.query_map([account.parse::<i64>()?], |r| {
+        Ok(Offer {
+            id: r.get(0)?,
+            item: r.get(1)?,
+            quantity: r.get(2)?,
+            price: r.get(3)?,
+            mine: true,
+            sold: true,
+        })
+    })?;
+    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+}
+
 fn perform(
     db: &Connection,
     game: &GameDefinitions,
     owner: i64,
     state: &mut PlayerGameState,
     order: MarketOrder,
-) -> Result<String> {
+) -> Result<(String, Option<(String, Offer)>)> {
     match order {
         MarketOrder::Browse => unreachable!(),
         MarketOrder::List {
@@ -62,9 +98,9 @@ fn perform(
                 "INSERT INTO market_offers(seller_id,item,quantity,price) VALUES(?,?,?,?)",
                 params![owner, item, quantity, price],
             )?;
-            Ok(format!(
-                "Listed {} x{} for {} baht.",
-                def.name, quantity, price
+            Ok((
+                format!("Listed {} x{} for {} baht.", def.name, quantity, price),
+                None,
             ))
         }
         MarketOrder::Buy { id } | MarketOrder::Collect { id } | MarketOrder::Cancel { id } => {
@@ -94,9 +130,20 @@ fn perform(
                     return Err("This item is no longer tradable.".into());
                 }
                 take(state, "baht", price)?;
-                give(state, item, quantity)?;
+                give(state, item.clone(), quantity)?;
                 db.execute("UPDATE market_offers SET sold=1 WHERE id=?", [id])?;
-                return Ok(format!("Bought {name} x{quantity} for {price} baht."));
+                let sale = Offer {
+                    id,
+                    item,
+                    quantity,
+                    price,
+                    mine: true,
+                    sold: true,
+                };
+                return Ok((
+                    format!("Bought {name} x{quantity} for {price} baht."),
+                    Some((seller.to_string(), sale)),
+                ));
             }
             if seller != owner || sold != matches!(order, MarketOrder::Collect { .. }) {
                 return Err("Offer changed. Check your listings.".into());
@@ -104,10 +151,13 @@ fn perform(
             db.execute("DELETE FROM market_offers WHERE id=?", [id])?;
             if sold {
                 give(state, "baht".into(), price)?;
-                Ok(format!("Collected {price} baht for {name} x{quantity}."))
+                Ok((
+                    format!("Collected {price} baht for {name} x{quantity}."),
+                    None,
+                ))
             } else {
                 give(state, item, quantity)?;
-                Ok(format!("Returned {name} x{quantity} to your pack."))
+                Ok((format!("Returned {name} x{quantity} to your pack."), None))
             }
         }
     }
@@ -137,13 +187,13 @@ pub fn trade(
     account: &str,
     state: &mut PlayerGameState,
     order: MarketOrder,
-) -> Result<(Vec<Offer>, String)> {
+) -> Result<Trade> {
     let Store::Accounts(db) = store else {
         return Err("Open the Laravel preview to use player trading.".into());
     };
     let owner = account.parse::<i64>()?;
     if matches!(order, MarketOrder::Browse) {
-        return Ok((offers(db, owner)?, String::new()));
+        return Trade::reply(db, owner, String::new());
     }
     // Preview supplies must never enter the player economy.
     let demo: bool = db.query_row(
@@ -152,18 +202,19 @@ pub fn trade(
         |r| r.get(0),
     )?;
     if demo {
-        return Ok((
-            offers(db, owner)?,
+        return Trade::reply(
+            db,
+            owner,
             "Test characters can browse but cannot trade with players.".into(),
-        ));
+        );
     }
     let mut next = state.clone();
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let notice = match perform(&tx, game, owner, &mut next, order) {
+    let (notice, sale) = match perform(&tx, game, owner, &mut next, order) {
         Ok(value) => value,
         Err(err) => {
             tx.rollback()?;
-            return Ok((offers(db, owner)?, err.to_string()));
+            return Trade::reply(db, owner, err.to_string());
         }
     };
     next.sync_pack(game);
@@ -179,5 +230,9 @@ pub fn trade(
     let rows = offers(&tx, owner)?;
     tx.commit()?;
     *state = next;
-    Ok((rows, notice))
+    Ok(Trade {
+        offers: rows,
+        notice,
+        sale,
+    })
 }
