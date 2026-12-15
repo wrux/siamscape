@@ -329,6 +329,8 @@ Right-click a nearby player or a recent chat line and select **Add friend**. Rig
 
 Both players must add each other and enable private chat to see each other online. Click a green **Online** row to message that player from any city, even after reconnecting. Hidden and one-way contacts appear offline. Friends never share their location through the list.
 
+A violet square on the rotating minimap identifies a mutual online friend within 50 units. Hover for a name and distance. Right-click to walk to their current spot or send a private message. Within 24 units you can also follow or invite them if you can lead a group. Use **Prev** and **Next** when markers overlap. Party symbols take priority while grouped.
+
 Choose **Manage friends** to remove an entry, including while offline. Removal hides presence. An existing conversation stays open for that session. **Ignore** also removes the friend, ends contact and blocks messages. Unignoring does not restore the friendship.
 
 ### Group chat

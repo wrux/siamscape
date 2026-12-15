@@ -996,14 +996,14 @@ fn place_names(
             .is_some_and(|(id, _)| *id == remote.id);
         color.set_if_neq(TextColor(if leader {
             Color::srgb(0.5, 1., 0.62)
-        } else if let Some(head) = chat.group_role(remote.id) {
-            if head {
-                Color::srgb(1., 0.75, 0.18)
-            } else {
-                Color::srgb(0.27, 1., 0.79)
-            }
         } else {
-            Color::srgb(1., 0.89, 0.52)
+            use crate::chart::local::PlayerRole::*;
+            match chat.player_role(remote.id) {
+                Leader => Color::srgb(1., 0.75, 0.18),
+                Member => Color::srgb(0.27, 1., 0.79),
+                Friend => Color::srgb(0.86, 0.7, 1.),
+                Visitor => Color::srgb(1., 0.89, 0.52),
+            }
         }));
         if text.0 != name.as_str() {
             text.0 = name.to_string();

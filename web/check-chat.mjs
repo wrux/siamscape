@@ -273,6 +273,12 @@ try{
   assert.notEqual(back.id,lek.id);
   assert.deepEqual(back.state.friends,[{slot:1,name:mai.name}]);
   assert.deepEqual(await friendReturned,[[1,back.id]]);
+  // Online friendship must not extend either player's world visibility.
+  for (const [viewer,distant] of [[mai,back],[back,mai]]) {
+    const snapshot=await viewer.wait('snapshot');
+    assert.ok(snapshot.players.some(p=>p.id===viewer.id));
+    assert.ok(!snapshot.players.some(p=>p.id===distant.id));
+  }
   const remote=back.wait('whisper');
   mai.send({...msg,player_id:back.id});
   assert.equal((await remote).peer_id,mai.id);

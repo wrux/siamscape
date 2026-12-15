@@ -41,12 +41,14 @@ struct Speech {
 }
 
 impl Chat {
-    /// None for a stranger, otherwise whether this teammate leads the roster.
-    pub(crate) fn group_role(&self, id: u64) -> Option<bool> {
-        self.members
-            .iter()
-            .position(|m| m.0 == id)
-            .map(|index| index == 0)
+    pub(crate) fn player_role(&self, id: u64) -> crate::chart::local::PlayerRole {
+        crate::chart::local::PlayerRole::resolve(id, &self.members, &self.online_friends)
+    }
+
+    pub(crate) fn can_invite(&self, actor: u64, id: u64) -> bool {
+        self.members.first().is_none_or(|m| m.0 == actor)
+            && self.members.len() < crate::protocol::GROUP_LIMIT
+            && !self.members.iter().any(|m| m.0 == id)
     }
 
     pub fn group_state(

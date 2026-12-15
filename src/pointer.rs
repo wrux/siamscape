@@ -431,7 +431,7 @@ pub fn point(
             .filter(|(_, c)| c.cursor_over())
             .min_by_key(|(kind, _)| match kind {
                 MapControl::Destination | MapControl::Objective | MapControl::ClearPin => 0,
-                MapControl::Chart | MapControl::Teammate(_) => 2,
+                MapControl::Chart | MapControl::SocialPlayer(_) => 2,
                 _ => 1,
             });
     if hover.is_some() {
@@ -961,36 +961,78 @@ pub fn point(
         feedback.hint = Some("Open region map [M]".into());
         return;
     }
-    if let Some((MapControl::Teammate(id), _)) = hover
-        && let Some(leader) = chat.group_role(*id)
-        && let Some((_, transform, name)) = others.iter().find(|(other, ..)| other.id == *id)
-    {
-        let position = transform.translation();
-        let distance = position.xz().distance(here.translation.xz());
-        let role = if leader { "Leader" } else { "Group" };
-        let name = name.as_str();
-        feedback.hint = Some(format!(
-            "{role}  /  {name}  /  {distance:.0} units  /  Right-click for options"
-        ));
-        if right {
-            let mut options = vec![(format!("Walk to {name}"), Choice::Walk(position))];
-            if network
-                .following
-                .as_ref()
-                .is_some_and(|(other, _)| other == id)
-            {
-                options.push(("Stop following".into(), Choice::Follow(None)));
-            } else if distance <= crate::protocol::FOLLOW_RANGE {
-                options.push((format!("Follow {name}"), Choice::Follow(Some(*id))));
+    if matches!(hover, Some((MapControl::SocialPlayer(_), _))) {
+        use crate::chart::local::PlayerRole::*;
+        // Sort overlapping dots by distance to the cursor, then by session ID.
+        // Recheck the current role since presence can change between frames.
+        let mut hits = Vec::new();
+        for (control, cursor) in &controls {
+            let MapControl::SocialPlayer(id) = *control else {
+                continue;
+            };
+            if !cursor.cursor_over() {
+                continue;
             }
-            options.push((format!("Message {name}"), Choice::Message(*id, name.into())));
-            options.push(("Cancel".into(), Choice::Cancel));
-            menu.open(
+            let role = match chat.player_role(id) {
+                Leader => "Leader",
+                Member => "Group",
+                Friend => "Friend",
+                Visitor => continue,
+            };
+            let Some((_, pose, name)) = others.iter().find(|(other, ..)| other.id == id) else {
+                continue;
+            };
+            let position = pose.translation();
+            let distance = position.xz().distance(here.translation.xz());
+            let offset = cursor.normalized.unwrap_or_default().length_squared();
+            hits.push((offset, id, role, position, distance, name.as_str()));
+        }
+        hits.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        if let Some((_, _, role, _, distance, name)) = hits.first() {
+            let more = if hits.len() > 1 {
+                format!(" +{}", hits.len() - 1)
+            } else {
+                String::new()
+            };
+            feedback.hint = Some(format!(
+                "{role}  /  {name}{more}  /  {distance:.0} units  /  Right-click for options"
+            ));
+        }
+        if right && !hits.is_empty() {
+            let mut pages = Vec::new();
+            for (_, id, role, position, distance, name) in hits {
+                let mut choices = vec![(format!("Walk to {name}"), Choice::Walk(position))];
+                if network
+                    .following
+                    .as_ref()
+                    .is_some_and(|(other, _)| *other == id)
+                {
+                    choices.push(("Stop following".into(), Choice::Follow(None)));
+                } else if distance <= crate::protocol::FOLLOW_RANGE {
+                    choices.push((format!("Follow {name}"), Choice::Follow(Some(id))));
+                }
+                if !session.state.private_chat_off {
+                    choices.push((format!("Message {name}"), Choice::Message(id, name.into())));
+                    if distance <= crate::protocol::FOLLOW_RANGE
+                        && chat.can_invite(session.actor, id)
+                    {
+                        choices.push((
+                            "Invite to group".into(),
+                            Choice::Group(GroupAction::Invite { player_id: id }),
+                        ));
+                    }
+                }
+                choices.push(("Cancel".into(), Choice::Cancel));
+                pages.push(TargetPage {
+                    title: format!("{role}  /  {name}"),
+                    choices,
+                });
+            }
+            menu.open_targets(
                 &mut commands,
                 window.size() / scale.0,
                 pointer / scale.0,
-                name,
-                options,
+                pages,
             );
             menu.consumed = true;
             return;
@@ -1255,10 +1297,7 @@ pub fn point(
         let mut choices = ground_actions.clone();
         if !session.state.private_chat_off {
             choices.push((format!("Message {name}"), Choice::Message(id, name.into())));
-            if chat.members.first().is_none_or(|m| m.0 == session.actor)
-                && chat.members.len() < crate::protocol::GROUP_LIMIT
-                && !chat.members.iter().any(|m| m.0 == id)
-            {
+            if chat.can_invite(session.actor, id) {
                 choices.push((
                     "Invite to group".into(),
                     Choice::Group(GroupAction::Invite { player_id: id }),

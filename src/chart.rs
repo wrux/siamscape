@@ -116,9 +116,68 @@ pub mod local {
         here + (point - here).clamp_length_max(reach)
     }
 
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum PlayerRole {
+        Visitor,
+        Friend,
+        Member,
+        Leader,
+    }
+
+    impl PlayerRole {
+        pub fn resolve(
+            id: u64,
+            group: &[(u64, String)],
+            online: &std::collections::HashMap<u8, u64>,
+        ) -> Self {
+            match group.iter().position(|m| m.0 == id) {
+                Some(0) => Self::Leader,
+                Some(_) => Self::Member,
+                None if online.values().any(|peer| *peer == id) => Self::Friend,
+                None => Self::Visitor,
+            }
+        }
+
+        // Only party membership grants an off-map bearing.
+        pub fn point(self, position: Vec2, here: Vec2) -> Vec2 {
+            match self {
+                Self::Member | Self::Leader => on_rim(position, here, 9.),
+                Self::Visitor | Self::Friend => position,
+            }
+        }
+    }
+
     #[cfg(test)]
     mod tests {
         use super::*;
+        #[test]
+        fn friends_follow_session_identity_and_only_parties_get_rim_markers() {
+            use PlayerRole::*;
+            let group = [(5, "Dao".into()), (6, "Lek".into())];
+            let mut online = std::collections::HashMap::from([(1, 5), (2, 6), (3, 7)]);
+            assert_eq!(PlayerRole::resolve(5, &group, &online), Leader);
+            assert_eq!(PlayerRole::resolve(6, &group, &online), Member);
+            assert_eq!(PlayerRole::resolve(7, &group, &online), Friend);
+            assert_eq!(PlayerRole::resolve(5, &[], &online), Friend);
+            online.insert(3, 8);
+            assert_eq!(PlayerRole::resolve(7, &group, &online), Visitor);
+            assert_eq!(PlayerRole::resolve(8, &group, &online), Friend);
+            online.clear();
+            assert_eq!(PlayerRole::resolve(8, &group, &online), Visitor);
+            let here = Vec2::new(-15., 22.);
+            let far = here + Vec2::X * 72.;
+            for yaw in [0., 1.7, -2.3] {
+                for role in [Visitor, Friend, Member, Leader] {
+                    let near = here + Vec2::Y * 16.;
+                    assert_eq!(role.point(near, here), near);
+                    assert_eq!(
+                        project(role.point(far, here), here, yaw).is_some(),
+                        matches!(role, Member | Leader)
+                    );
+                }
+            }
+        }
+
         #[test]
         fn rotated_clicks_land_under_the_marker_and_ignore_corners() {
             let here = Vec2::new(-230., 413.);

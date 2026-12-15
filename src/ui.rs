@@ -1013,7 +1013,7 @@ fn refresh_hud(
 }
 
 #[derive(Component)]
-struct PlayerDot(Entity, Option<bool>);
+struct PlayerDot(Entity, crate::chart::local::PlayerRole);
 
 fn mark_players(
     mut commands: Commands,
@@ -1025,16 +1025,12 @@ fn mark_players(
     mut markers: Query<(Entity, &PlayerDot, &mut Node)>,
 ) {
     let centre = here.translation.xz();
-    let place = |node: &mut Node, position: Vec3, grouped: bool| {
-        let point = if grouped {
-            crate::chart::local::on_rim(position.xz(), centre, 9.)
-        } else {
-            position.xz()
-        };
-        wayfinding::place(node, point, centre, orbit.yaw);
+    use crate::chart::local::PlayerRole::{self, *};
+    let place = |node: &mut Node, position: Vec3, role: PlayerRole| {
+        wayfinding::place(node, role.point(position.xz(), centre), centre, orbit.yaw);
     };
-    let mut spawn = |entity, id, position, leader: Option<bool>| {
-        let size = if leader.is_some() { 14 } else { 8 };
+    let mut spawn = |entity, id, position, role: PlayerRole| {
+        let size = if role == Visitor { 8 } else { 14 };
         let mut node = Node {
             position_type: PositionType::Absolute,
             width: px(size),
@@ -1045,45 +1041,41 @@ fn mark_players(
             justify_content: JustifyContent::Center,
             ..default()
         };
-        place(&mut node, position, leader.is_some());
+        place(&mut node, position, role);
         let mut marker = commands.spawn((
             ChildOf(*map),
-            PlayerDot(entity, leader),
+            PlayerDot(entity, role),
             node,
             UiTransform::from_translation(Val2::percent(-50., -50.)),
             BorderColor::all(INK),
-            BackgroundColor(if leader.is_some() {
-                Color::srgb(0.025, 0.18, 0.12)
-            } else {
-                Color::srgb(0.26, 0.9, 1.)
+            BackgroundColor(match role {
+                Visitor => Color::srgb(0.26, 0.9, 1.),
+                Friend => Color::srgb(0.2, 0.055, 0.32),
+                _ => Color::srgb(0.025, 0.18, 0.12),
             }),
-            ZIndex(1),
+            ZIndex(if role == Visitor { 1 } else { 2 }),
         ));
-        if let Some(leader) = leader {
-            marker.insert((
-                wayfinding::MapControl::Teammate(id),
-                RelativeCursorPosition::default(),
-                BorderColor::all(if leader {
-                    GOLD
-                } else {
-                    Color::srgb(0.48, 1., 0.74)
-                }),
-                children![(
-                    Node {
-                        width: px(7),
-                        height: px(7),
-                        border_radius: BorderRadius::all(if leader { px(1) } else { percent(50) }),
-                        ..default()
-                    },
-                    UiTransform::from_rotation(Rot2::degrees(45.)),
-                    BackgroundColor(if leader {
-                        GOLD
-                    } else {
-                        Color::srgb(0.27, 1., 0.59)
-                    })
-                )],
-            ));
-        }
+        let (tint, radius, angle) = match role {
+            Visitor => return,
+            Friend => (Color::srgb(0.86, 0.7, 1.), px(1), 0.),
+            Member => (Color::srgb(0.27, 1., 0.59), percent(50), 0.),
+            Leader => (GOLD, px(1), 45.),
+        };
+        marker.insert((
+            wayfinding::MapControl::SocialPlayer(id),
+            RelativeCursorPosition::default(),
+            BorderColor::all(tint),
+            children![(
+                Node {
+                    width: px(7),
+                    height: px(7),
+                    border_radius: BorderRadius::all(radius),
+                    ..default()
+                },
+                UiTransform::from_rotation(Rot2::degrees(angle)),
+                BackgroundColor(tint)
+            )],
+        ));
     };
     for (entity, player, transform) in &players {
         if player.is_added() {
@@ -1091,16 +1083,16 @@ fn mark_players(
                 entity,
                 player.id,
                 transform.translation,
-                chat.group_role(player.id),
+                chat.player_role(player.id),
             );
         }
     }
     let mut remove = Vec::new();
     for (marker, dot, mut node) in &mut markers {
         if let Ok((_, player, transform)) = players.get(dot.0) {
-            let role = chat.group_role(player.id);
+            let role = chat.player_role(player.id);
             if dot.1 == role {
-                place(&mut node, transform.translation, role.is_some());
+                place(&mut node, transform.translation, role);
                 continue;
             }
             spawn(dot.0, player.id, transform.translation, role);
