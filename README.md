@@ -235,6 +235,10 @@ To add another style, define a character rig in `assets/definitions/prefabs.ron`
 
 ### Buying and selling supplies
 
+Open the pack with **2** and right-click an item. **Sell prices** lists the highest payout first and **Buy prices** lists the lowest cost first. Each result shows baht per item, the trader, the way to trade and approximate distance. **Bulk** opens a shop. For single items, **Right-click** opens the trader’s menu and **Talk** opens a conversation. Equal prices are sorted by distance from you to the trader's usual position. You can also press **M**, then **/** and type `sell basket` or `buy tea`.
+
+Choose a result to centre the map. Click the pink ring to teleport or right-click it to walk. A moving trader's ring follows them while nearby. Prices cover permanent NPC trades. Visit the exchange separately for player listings.
+
 At [Chatuchak](http://localhost:4174/?start=market), click **Da’s Provisions** just southeast of the exchange. At [Mill Bend](http://localhost:4174/?start=mill_bend), try the **Mill Bend Supplies** cart across the road from Lek. Both shops buy prawns for 3 baht each. The cart also sells River Tea for 6 baht, enough to spend part of your first fishing reward on the trip south.
 
 Prices are per item. **Buy** and **Sell** open a preview showing your pack count, the total and your balance after the trade. Use **Max** for up to 99 items at once. A worn item stays equipped. Only **Confirm purchase** or **Confirm sale** moves items. Shops have unlimited supplies at fixed prices and work without another player online.

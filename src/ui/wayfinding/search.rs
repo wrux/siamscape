@@ -28,6 +28,32 @@ pub(crate) struct Search {
 }
 
 impl Search {
+    pub(crate) fn best(&self, id: &str, buy: bool) -> Option<u32> {
+        self.places
+            .iter()
+            .filter_map(|p| p.price.as_ref())
+            .filter(|q| q.item == id && q.buy == buy)
+            .map(|q| q.unit)
+            .reduce(|a, b| if buy { a.min(b) } else { a.max(b) })
+    }
+
+    pub(crate) fn compare(&mut self, id: &str, buy: bool, here: Vec2) {
+        let Some(quote) = self
+            .places
+            .iter()
+            .filter_map(|p| p.price.as_ref())
+            .find(|q| q.item == id && q.buy == buy)
+        else {
+            return;
+        };
+        let verb = if buy { "Buy" } else { "Sell" };
+        self.query = format!("{verb} {}", quote.name);
+        self.open = true;
+        self.refresh(here);
+        self.results
+            .retain(|&i| self.places[i].price.as_ref().is_some_and(|q| q.item == id));
+    }
+
     pub(crate) fn focus_object(&mut self, object: usize) -> bool {
         let Some(index) = self.places.iter().position(|p| p.object == Some(object)) else {
             return false;
@@ -232,7 +258,7 @@ pub(crate) fn display(
         let value = match part {
             Part::Open => continue,
             Part::Input if search.query.is_empty() => {
-                "Type a city, quest, resident or station…".into()
+                "Find a place or quest, or type “buy tea” or “sell basket”…".into()
             }
             Part::Input => format!("Find   /   {}|", search.query),
             Part::Footer if search.results.is_empty() => {
@@ -266,12 +292,28 @@ pub(crate) fn display(
                     ));
                 }
                 let place = &search.places[index];
-                format!(
-                    "{}    /    {}    /    {:.0} units",
-                    place.name,
-                    place.area,
-                    here.distance(place.point)
-                )
+                if let Some(quote) = &place.price {
+                    use crate::chart::search::TradeMode;
+                    let mode = match quote.mode {
+                        TradeMode::Bulk => "Bulk",
+                        TradeMode::RightClick => "Right-click",
+                        TradeMode::Dialogue => "Talk",
+                    };
+                    format!(
+                        "{} baht   /   {}   /   {}   /   {mode}   /   {:.0} units",
+                        quote.unit,
+                        quote.name,
+                        place.name,
+                        here.distance(place.point)
+                    )
+                } else {
+                    format!(
+                        "{}    /    {}    /    {:.0} units",
+                        place.name,
+                        place.area,
+                        here.distance(place.point)
+                    )
+                }
             }
         };
         if text.0 != value {

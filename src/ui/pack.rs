@@ -199,6 +199,7 @@ fn recipe_choices(
 }
 
 pub(super) fn update(
+    search: Res<wayfinding::search::Search>,
     player: Query<&Transform, With<Player>>,
     mut selected: ResMut<Selection>,
     mut view: ResMut<View>,
@@ -353,6 +354,14 @@ pub(super) fn update(
                     ));
                 } else {
                     choices.push(("Energy already full".into(), Choice::Cancel));
+                }
+            }
+            for (buy, label) in [(false, "Sell"), (true, "Buy")] {
+                if let Some(best) = search.best(&item.id, buy) {
+                    choices.push((
+                        format!("{label} prices  /  Best {best} baht"),
+                        Choice::Prices(item.id.clone(), buy),
+                    ));
                 }
             }
             choices.push(("Examine".into(), Choice::Examine(item.description.clone())));

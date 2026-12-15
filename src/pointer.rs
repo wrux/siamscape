@@ -52,6 +52,7 @@ pub enum Choice {
     ManageGroup(u64),
     ConfirmGroup(String, GroupAction),
     ShowPlace(u64, usize),
+    Prices(String, bool),
     Friends { manage: bool },
     Friend(u8),
     AddFriend(u64),
@@ -852,6 +853,12 @@ pub fn point(
                     return;
                 }
                 Choice::Group(action) => network.group(action.clone()),
+                Choice::Prices(id, buy) => {
+                    search.compare(id, *buy, here.translation.xz());
+                    if search.open {
+                        atlas.display = Display::Flex;
+                    }
+                }
                 Choice::ShowPlace(revision, index) => {
                     if *revision == chat.revision
                         && chat.shared_place == Some(*index)

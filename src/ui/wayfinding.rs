@@ -635,7 +635,7 @@ pub(super) fn update(
     controls: Query<(&MapControl, &RelativeCursorPosition)>,
     mut labels: Query<(&MapControl, &mut BackgroundColor), With<CityLabel>>,
     db: Res<ContentDatabase>,
-    cache: Res<crate::world::ChunkCache>,
+    (cache, network): (Res<crate::world::ChunkCache>, Res<NetworkClient>),
 ) {
     let here = player.translation.xz();
     let bounds = map_rect(&db.world);
@@ -696,10 +696,23 @@ pub(super) fn update(
     } else if pin_hovered {
         format!("Teleport to {}   |   Right-click to walk", tracking.name)
     } else if let Some((i, _)) = state.site {
-        format!(
-            "{}  |  Click to teleport / Right-click to walk",
-            db.world.objects[i].name
-        )
+        if let Some(quote) = search
+            .focus
+            .and_then(|f| search.places.get(f))
+            .filter(|p| p.object == Some(i))
+            .and_then(|p| p.price.as_ref())
+        {
+            let verb = if quote.buy { "Buy" } else { "Sell" };
+            format!(
+                "{verb} {} / {} baht  |  Click teleport / Right-click walk",
+                quote.name, quote.unit
+            )
+        } else {
+            format!(
+                "{}  |  Click to teleport / Right-click to walk",
+                db.world.objects[i].name
+            )
+        }
     } else if state.entrance.is_some()
         && let Some(i) = search.focus
     {
@@ -707,6 +720,19 @@ pub(super) fn update(
             "{}  |  Click to teleport / Right-click to walk",
             search.places[i].name
         )
+    } else if let Some(place) = search.focus.and_then(|i| search.places.get(i))
+        && let Some(quote) = &place.price
+        && search
+            .target(&db, &network)
+            .is_some_and(|(_, p)| area.contains(p))
+    {
+        use crate::chart::search::TradeMode;
+        let how = match quote.mode {
+            TradeMode::Bulk => "Open shop",
+            TradeMode::RightClick => "Right-click NPC",
+            TradeMode::Dialogue => "Talk",
+        };
+        format!("{}  /  {} baht each  /  {how}", place.name, quote.unit)
     } else if state.view.level > 0 {
         let p = state.view.point(bounds, state.cursor.unwrap_or_default());
         let district = db
