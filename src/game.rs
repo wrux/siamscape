@@ -143,6 +143,7 @@ fn axis(positive: bool, negative: bool) -> f32 {
 }
 
 pub fn handle_camera(
+    atlas: Single<&Node, With<crate::ui::wayfinding::Atlas>>,
     chat: Query<&bevy::ui::RelativeCursorPosition, With<crate::chat::LogPanel>>,
     mut motion: MessageReader<MouseMotion>,
     mut mouse_wheel: MessageReader<MouseWheel>,
@@ -151,6 +152,11 @@ pub fn handle_camera(
     time: Res<Time>,
     mut orbit: ResMut<OrbitCamera>,
 ) {
+    if atlas.display != Display::None {
+        motion.clear();
+        mouse_wheel.clear();
+        return;
+    }
     let horizontal = axis(
         keys.pressed(KeyCode::ArrowRight),
         keys.pressed(KeyCode::ArrowLeft),

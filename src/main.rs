@@ -2,6 +2,7 @@ mod actions;
 #[cfg(target_arch = "wasm32")]
 mod browser;
 mod character;
+mod chart;
 mod chat;
 mod content;
 mod cursor;

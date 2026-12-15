@@ -118,12 +118,13 @@ pub(crate) fn hit_distance(ray: &Ray3d, transform: &GlobalTransform, size: Vec3)
 }
 
 pub fn point(
-    (guide, market, talk, mut selection, mut tracking): (
+    (guide, market, talk, mut selection, mut tracking, chart): (
         Res<crate::ui::guide::Guide>,
         Res<crate::ui::market::Market>,
         Res<crate::ui::dialogue::Conversation>,
         ResMut<pack::Selection>,
         ResMut<crate::ui::Tracking>,
+        Res<wayfinding::ChartState>,
     ),
     mut commands: Commands,
     buttons: Res<ButtonInput<MouseButton>>,
@@ -208,6 +209,7 @@ pub fn point(
         } else if left || right {
             let bounds = wayfinding::map_rect(&content.world);
             let world = &content.world;
+            let mut visit = None;
             let (city, arrival) = match hover {
                 Some((MapControl::ClearPin, _)) => {
                     *tracking = default();
@@ -215,6 +217,9 @@ pub fn point(
                 }
                 Some((MapControl::Objective, _)) => {
                     let Some(goal) = tracking.point else { return };
+                    visit = tracking
+                        .resident(&content, &session.state)
+                        .map(|id| (id, goal));
                     (
                         None,
                         world.beside(here.translation.xz(), goal, tracking.radius),
@@ -223,8 +228,17 @@ pub fn point(
                 Some((MapControl::City(id), _)) => (Some(id.as_str()), world.city_arrival(id)),
                 Some((MapControl::Chart, cursor)) => {
                     let Some(uv) = cursor.normalized else { return };
-                    let p = world.clamp_point(bounds.center() + uv * bounds.size());
-                    (None, world.chart_landing(p))
+                    if let Some((i, goal)) = chart.site {
+                        let obj = &world.objects[i];
+                        visit = obj.patrol.as_ref().map(|_| (obj.id.as_str(), goal));
+                        (
+                            None,
+                            world.beside(here.translation.xz(), goal, obj.collision_radius),
+                        )
+                    } else {
+                        let p = world.clamp_point(chart.view.point(bounds, uv));
+                        (None, world.chart_landing(p))
+                    }
                 }
                 _ if right => return,
                 _ => {
@@ -233,18 +247,13 @@ pub fn point(
                 }
             };
             let Some(arrival) = arrival else { return };
-            let resident = if matches!(hover, Some((MapControl::Objective, _))) {
-                tracking.resident(&content, &session.state)
-            } else {
-                None
-            };
             selection.0 = None;
             pending.0 = None;
             if left {
                 target.set(None);
                 session.nearby = None;
                 if network.connected {
-                    if let Some(id) = resident {
+                    if let Some((id, _)) = visit {
                         network.teleport_to_resident(id);
                     } else {
                         network.teleport(city, arrival.xz());
@@ -254,7 +263,7 @@ pub fn point(
                     network.gestures.clear();
                     here.translation = arrival;
                 }
-            } else if let (Some(id), Some(goal)) = (resident, tracking.point) {
+            } else if let Some((id, goal)) = visit {
                 target.visit(world, here.translation.xz(), goal, Some(id));
             } else {
                 target.set(Some(arrival));

@@ -4,6 +4,7 @@ from random import Random
 from pathlib import Path
 import re
 from PIL import Image, ImageDraw
+from chart_terrain import TerrainChart
 import terrain
 from geometry import lamp, save_with_cutaway, box, lathe, face, save, gold, wood, dark
 
@@ -190,12 +191,17 @@ for s in [-1,1]:
 panel('ccaa7b',-6,-6,6,6,10)
 register('phousi')
 # Atlas and rotating minimap are baked from the same roads, buildings and water as the world.
+detail=TerrainChart()
 pad=96
 mini=Image.new('RGB',(896+pad*2,1408+pad*2),'#354736')
 md=ImageDraw.Draw(mini)
 def xy(x,z): return round(x+576+pad),round(z+832+pad)
-def rect(x,z,r,b,c): md.rectangle([xy(x,z),xy(r,b)],fill='#'+c)
-def dot(x,z,r,c): md.ellipse([xy(x-r,z-r),xy(x+r,z+r)],fill='#'+c)
+def rect(x,z,r,b,c):
+    detail.rect(x,z,r,b,c)
+    md.rectangle([xy(x,z),xy(r,b)],fill='#'+c)
+def dot(x,z,r,c):
+    detail.dot(x,z,r,c)
+    md.ellipse([xy(x-r,z-r),xy(x+r,z+r)],fill='#'+c)
 town_grass={}
 for x in range(-4,3):
     for z in range(-6,5):
@@ -238,6 +244,7 @@ for route in roads:
                             a,b=x+u*(t+2)+v*s*7,z+v*(t+2)-u*s*7
                             landscape.append(('banana-clump',a,b,.57,scatter.random()*6))
                             dot(a,b,2,'466637')
+            detail.road(x,z,x+64*u,z+64*v)
             md.line([xy(x,z),xy(x+64*u,z+64*v)],fill='#c0a370',width=5)
 # Preserve hand-authored Bangkok.
 def strip(data):
@@ -419,6 +426,7 @@ peacock_market(prefabs, objects, dot, tup)
 # A north-up route chart. City names are live UI controls in the game.
 from atlas import draw_atlas
 atlas=draw_atlas(towns,roads)
+detail.save(assets/'ui/terrain.png')
 mini.save(assets/'ui/region.png')
 atlas.save(assets/'ui/routes.png')
 

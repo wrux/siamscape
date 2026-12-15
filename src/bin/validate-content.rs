@@ -1,5 +1,8 @@
 #![allow(dead_code)]
 
+#[cfg(test)]
+#[path = "../chart.rs"]
+mod chart;
 #[path = "../content.rs"]
 mod content;
 #[path = "../navigation.rs"]

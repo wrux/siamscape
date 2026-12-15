@@ -649,6 +649,24 @@ mod region_tests {
     }
 
     #[test]
+    fn map_sites_have_valid_landings_in_interaction_range() {
+        let world = region();
+        for obj in world.objects.iter().filter(|o| o.interaction.is_some()) {
+            let goal = Vec3::from_array(obj.position).xz();
+            for from in world.districts.iter().filter(|d| d.city) {
+                let arrival = world
+                    .beside(Vec2::from_array(from.entry), goal, obj.collision_radius)
+                    .unwrap_or_else(|| panic!("No landing beside {}", obj.id));
+                assert!(
+                    arrival.xz().distance(goal) <= 4.5,
+                    "Out of reach at {}",
+                    obj.id
+                );
+                assert_eq!(world.arrival(arrival.xz().to_array()), Some(arrival));
+            }
+        }
+    }
+    #[test]
     fn chart_landing_checks_water_height_and_bounds() {
         let world = region();
         let water = Vec2::new(43., 20.);

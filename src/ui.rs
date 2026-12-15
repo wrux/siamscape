@@ -17,7 +17,9 @@ use bevy::{prelude::*, ui::RelativeCursorPosition};
 pub struct UiPlugin;
 impl Plugin for UiPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<dialogue::Conversation>()
+        app.init_resource::<wayfinding::ChartState>()
+            .add_systems(Update, wayfinding::navigate.before(crate::pointer::point))
+            .init_resource::<dialogue::Conversation>()
             .init_resource::<market::Market>()
             .init_resource::<Page>()
             .init_resource::<journal::Tracking>()

@@ -75,6 +75,160 @@ pub(crate) fn map_rect(world: &crate::content::WorldDefinition) -> Rect {
     Rect::new(l, t, r, b)
 }
 
+#[derive(Component)]
+pub(super) struct Surface {
+    overview: Handle<Image>,
+    detail: Handle<Image>,
+}
+#[derive(Component)]
+pub(super) struct Overview;
+#[derive(Component)]
+pub(super) struct Site(usize);
+
+#[derive(Resource, Default)]
+pub(crate) struct ChartState {
+    pub view: crate::chart::View,
+    pub site: Option<(usize, Vec2)>,
+    cursor: Option<Vec2>,
+    scroll: f32,
+}
+
+pub(super) fn navigate(
+    mut state: ResMut<ChartState>,
+    atlas: Single<&Node, With<Atlas>>,
+    mut surface: Single<(&RelativeCursorPosition, &mut ImageNode, &Surface)>,
+    mut overview: Single<&mut Node, (With<Overview>, Without<Atlas>)>,
+    mut sites: Query<(&Site, &mut Node, &mut BackgroundColor), (Without<Overview>, Without<Atlas>)>,
+    mut wheels: MessageReader<bevy::input::mouse::MouseWheel>,
+    keys: Res<ButtonInput<KeyCode>>,
+    time: Res<Time>,
+    player: Single<&Transform, With<Player>>,
+    db: Res<ContentDatabase>,
+    network: Res<NetworkClient>,
+) {
+    let bounds = map_rect(&db.world);
+    let old = state.view.level;
+    if atlas.display == Display::None {
+        wheels.clear();
+        if old == 0 {
+            return;
+        }
+        *state = default();
+    } else {
+        state.cursor = surface.0.normalized.filter(|_| surface.0.cursor_over());
+        let cursor = state.cursor;
+        let mut delta = keys.any_just_pressed([KeyCode::Equal, KeyCode::NumpadAdd]) as i8
+            - keys.any_just_pressed([KeyCode::Minus, KeyCode::NumpadSubtract]) as i8;
+        for wheel in wheels.read() {
+            if cursor.is_some() {
+                use bevy::input::mouse::MouseScrollUnit;
+                let amount = match wheel.unit {
+                    MouseScrollUnit::Line => wheel.y,
+                    MouseScrollUnit::Pixel => wheel.y / 72.,
+                };
+                if amount * state.scroll < 0. {
+                    state.scroll = 0.;
+                }
+                state.scroll += amount;
+            }
+        }
+        let wheel = state.scroll.abs() >= 1.;
+        if wheel {
+            delta = state.scroll.signum() as i8;
+            state.scroll = 0.;
+        }
+        if keys.just_pressed(KeyCode::Home) {
+            state.view = default();
+        } else if delta != 0 {
+            state.view.zoom(
+                bounds,
+                delta,
+                if wheel { cursor } else { None },
+                player.translation.xz(),
+            );
+        }
+        let axis = |plus, minus| f32::from(keys.pressed(plus)) - f32::from(keys.pressed(minus));
+        let dir = Vec2::new(
+            axis(KeyCode::ArrowRight, KeyCode::ArrowLeft),
+            axis(KeyCode::ArrowDown, KeyCode::ArrowUp),
+        );
+        if dir != Vec2::ZERO && state.view.level > 0 {
+            state
+                .view
+                .pan(bounds, dir.normalize() * 0.85 * time.delta_secs());
+        }
+    }
+
+    let view = state.view;
+    let area = view.rect(bounds);
+    if (old == 0) != (view.level == 0) {
+        overview.display = if view.level == 0 {
+            Display::Flex
+        } else {
+            Display::None
+        };
+        surface.1.image = if view.level == 0 {
+            surface.2.overview.clone()
+        } else {
+            surface.2.detail.clone()
+        };
+    }
+    let rect = (view.level > 0).then(|| {
+        // The detailed layer has two texels per world unit and no minimap padding.
+        Rect::from_center_size((area.center() - bounds.min) * 2., area.size() * 2.)
+    });
+    if surface.1.rect != rect {
+        surface.1.rect = rect;
+    }
+    state.site = None;
+    if view.level < 2 && old < 2 {
+        return;
+    }
+    let mut closest = 8.;
+    for (site, mut node, _) in &mut sites {
+        let obj = &db.world.objects[site.0];
+        let p = network
+            .npcs
+            .get(&obj.id)
+            .copied()
+            .map(Vec2::from_array)
+            .unwrap_or_else(|| Vec3::from_array(obj.position).xz());
+        if view.level < 2 || !area.contains(p) {
+            if node.display != Display::None {
+                node.display = Display::None;
+            }
+            continue;
+        }
+        let uv = (p - area.min) / area.size();
+        let at = chart_node(uv);
+        if node.display != Display::Flex || node.left != at.left || node.top != at.top {
+            node.display = Display::Flex;
+            node.left = at.left;
+            node.top = at.top;
+        }
+        if let Some(cursor) = state.cursor {
+            let distance = ((uv - Vec2::splat(0.5) - cursor) * crate::chart::PANEL).length();
+            if distance < closest {
+                closest = distance;
+                state.site = Some((site.0, p));
+            }
+        }
+    }
+    for (site, node, mut color) in &mut sites {
+        if node.display != Display::None {
+            color.set_if_neq(BackgroundColor(
+                if state.site.is_some_and(|(i, _)| i == site.0) {
+                    Color::WHITE
+                } else if db.world.objects[site.0].patrol.is_some() {
+                    Color::srgb(1., 0.55, 0.22)
+                } else {
+                    GOLD
+                },
+            ));
+        }
+    }
+}
+
 fn chart_node(uv: Vec2) -> Node {
     Node {
         position_type: PositionType::Absolute,
@@ -180,13 +334,18 @@ pub(super) fn setup(
                 ],
             ));
             root.spawn((
+                Surface {
+                    overview: assets.load("ui/routes.png"),
+                    detail: assets.load("ui/terrain.png"),
+                },
                 MapControl::Chart,
                 RelativeCursorPosition::default(),
                 ImageNode::new(assets.load("ui/routes.png"))
                     .with_mode(bevy::ui::widget::NodeImageMode::Stretch),
                 Node {
-                    width: px(600),
-                    height: px(588),
+                    width: px(crate::chart::PANEL.x),
+                    height: px(crate::chart::PANEL.y),
+                    overflow: Overflow::clip(),
                     flex_shrink: 0.,
                     ..default()
                 },
@@ -211,34 +370,65 @@ pub(super) fn setup(
                         BackgroundColor(Color::srgb(0.78, 0.12, 0.06)),
                     ));
                 }
-                for district in db.world.districts.iter().filter(|d| d.city) {
-                    let [l, t, r, b] = district.bounds;
-                    let uv = (Vec2::new(l + r, t + b) * 0.5 - bounds.min) / bounds.size();
+                for (i, obj) in db.world.objects.iter().enumerate() {
+                    if obj.interaction.is_none() {
+                        continue;
+                    }
                     chart.spawn((
-                        MapControl::City(district.id.clone()),
-                        RelativeCursorPosition::default(),
+                        Site(i),
                         Node {
-                            width: px(52),
-                            height: px(32),
-                            ..chart_node(uv)
+                            display: Display::None,
+                            width: px(10),
+                            height: px(10),
+                            border: UiRect::all(px(2)),
+                            border_radius: BorderRadius::all(px(5)),
+                            ..chart_node(Vec2::ZERO)
                         },
-                        UiTransform::from_translation(Val2::percent(-50., -75.)),
-                    ));
-                    let mut node = chart_node(uv);
-                    node.padding = UiRect::axes(px(6), px(3));
-                    chart.spawn((
-                        MapControl::City(district.id.clone()),
-                        RelativeCursorPosition::default(),
-                        CityLabel,
-                        node,
-                        UiTransform::from_translation(Val2::percent(
-                            -50.,
-                            if uv.y > 0.94 { -235. } else { 38. },
-                        )),
-                        BackgroundColor(INK),
-                        children![label(&district.name, 15., GOLD)],
+                        UiTransform::from_translation(Val2::percent(-50., -50.)),
+                        BorderColor::all(INK),
+                        BackgroundColor(GOLD),
+                        ZIndex(2),
                     ));
                 }
+                chart
+                    .spawn((
+                        Overview,
+                        Node {
+                            width: percent(100),
+                            height: percent(100),
+                            ..chart_node(Vec2::ZERO)
+                        },
+                    ))
+                    .with_children(|chart| {
+                        for district in db.world.districts.iter().filter(|d| d.city) {
+                            let [l, t, r, b] = district.bounds;
+                            let uv = (Vec2::new(l + r, t + b) * 0.5 - bounds.min) / bounds.size();
+                            chart.spawn((
+                                MapControl::City(district.id.clone()),
+                                RelativeCursorPosition::default(),
+                                Node {
+                                    width: px(52),
+                                    height: px(32),
+                                    ..chart_node(uv)
+                                },
+                                UiTransform::from_translation(Val2::percent(-50., -75.)),
+                            ));
+                            let mut node = chart_node(uv);
+                            node.padding = UiRect::axes(px(6), px(3));
+                            chart.spawn((
+                                MapControl::City(district.id.clone()),
+                                RelativeCursorPosition::default(),
+                                CityLabel,
+                                node,
+                                UiTransform::from_translation(Val2::percent(
+                                    -50.,
+                                    if uv.y > 0.94 { -235. } else { 38. },
+                                )),
+                                BackgroundColor(INK),
+                                children![label(&district.name, 15., GOLD)],
+                            ));
+                        }
+                    });
                 chart.spawn((
                     Locator,
                     Node {
@@ -346,6 +536,7 @@ pub(super) fn setup(
 }
 
 pub(super) fn update(
+    state: Res<ChartState>,
     tracking: Res<journal::Tracking>,
     route: Res<Route>,
     target: Res<MoveTarget>,
@@ -371,7 +562,8 @@ pub(super) fn update(
     if terrain.1.rotation != rotation {
         terrain.1.rotation = rotation;
     }
-    let uv = (here - bounds.min) / bounds.size();
+    let area = state.view.rect(bounds);
+    let uv = (here - area.min) / area.size();
     let at = chart_node(uv);
     if locator.left != at.left || locator.top != at.top {
         locator.left = at.left;
@@ -406,12 +598,35 @@ pub(super) fn update(
         .any(|(control, c)| matches!(control, MapControl::Objective) && c.cursor_over());
     let caption = if pin_hovered {
         format!("Teleport to {}   |   Right-click to walk", tracking.name)
+    } else if let Some((i, _)) = state.site {
+        format!(
+            "{}  |  Click to teleport / Right-click to walk",
+            db.world.objects[i].name
+        )
+    } else if state.view.level > 0 {
+        let p = state.view.point(bounds, state.cursor.unwrap_or_default());
+        let district = db
+            .world
+            .districts
+            .iter()
+            .find(|d| {
+                let [l, t, r, b] = d.bounds;
+                Rect::new(l, t, r, b).contains(p)
+            })
+            .map_or("Country Roads", |d| d.name.as_str());
+        format!(
+            "{district} ({:.0}, {:.0})  |  Arrows pan / Home resets  |  Zoom {}",
+            p.x, p.y, state.view.level
+        )
     } else {
         match (
             hovered.and_then(|id| db.world.districts.iter().find(|d| &d.id == id)),
             nearest,
         ) {
-            (Some(city), _) => format!("Teleport to {}   |   Right-click to walk", city.name),
+            (Some(city), _) => format!(
+                "Teleport to {}   |   Right-click to walk   /   Scroll to zoom",
+                city.name
+            ),
             (None, Some(city)) => format!(
                 "{}  /  {}   |   Near {}   |   Right-click to walk",
                 if matches!(tracking.source, Some(journal::Source::Quest(_))) {
@@ -423,7 +638,7 @@ pub(super) fn update(
                 city.name
             ),
             (None, None) => format!(
-                "Click to teleport  /  Right-click to walk   |   {}, {}   |   {} loaded",
+                "Click teleport / Right-click walk / Scroll zoom   {},{}   {} loaded",
                 key.x,
                 key.y,
                 cache.count()
@@ -458,8 +673,8 @@ pub(super) fn update(
                         .copied(),
                     _ => tracking.point,
                 };
-                if let Some(p) = sample {
-                    let at = chart_node((p - bounds.min) / bounds.size());
+                if let Some(p) = sample.filter(|p| area.contains(*p)) {
+                    let at = chart_node((p - area.min) / area.size());
                     if node.display != Display::Flex || node.left != at.left || node.top != at.top {
                         node.display = Display::Flex;
                         node.left = at.left;
