@@ -1,0 +1,324 @@
+use super::*;
+use crate::{
+    pointer::Choice,
+    protocol::{XpHud, XpSource},
+};
+
+const JADE: Color = Color::srgb(0.42, 0.94, 0.78);
+const EDGE: Color = Color::srgb(0.68, 0.46, 0.22);
+
+fn option(
+    parent: &mut ChildSpawnerCommands,
+    assets: &AssetServer,
+    text: &str,
+    icon: Option<&str>,
+    active: bool,
+    choice: Choice,
+) {
+    parent
+        .spawn((
+            choice,
+            RelativeCursorPosition::default(),
+            BackgroundColor(Color::NONE),
+            Node {
+                flex_grow: 1.,
+                flex_basis: px(0),
+                height: px(34),
+                align_items: AlignItems::Center,
+                justify_content: if icon.is_some() {
+                    JustifyContent::Start
+                } else {
+                    JustifyContent::Center
+                },
+                padding: UiRect::horizontal(px(6)),
+                column_gap: px(6),
+                border: UiRect::all(px(1)),
+                border_radius: BorderRadius::all(px(4)),
+                ..default()
+            },
+            BorderColor::all(if active {
+                JADE
+            } else {
+                Color::srgb(0.37, 0.25, 0.16)
+            }),
+        ))
+        .with_children(|p| {
+            if let Some(path) = icon {
+                p.spawn((
+                    ImageNode::new(assets.load(path.to_owned())),
+                    Node {
+                        width: px(22),
+                        height: px(22),
+                        ..default()
+                    },
+                ));
+            }
+            p.spawn(lettering(
+                assets,
+                text,
+                16.,
+                if active { JADE } else { CREAM },
+                true,
+            ));
+        });
+}
+
+pub(super) fn setup(
+    commands: &mut Commands,
+    assets: &AssetServer,
+    db: &ContentDatabase,
+    settings: &XpHud,
+) -> Entity {
+    let select = |source| {
+        Choice::Xp(XpHud {
+            visible: true,
+            source,
+            ..settings.clone()
+        })
+    };
+    let row = || Node {
+        column_gap: px(4),
+        ..default()
+    };
+    commands
+        .spawn((
+            GlobalZIndex(100),
+            BackgroundColor(INK),
+            BorderColor::all(EDGE),
+            Node {
+                position_type: PositionType::Absolute,
+                top: px(46),
+                right: px(236),
+                width: px(444),
+                border: UiRect::all(px(2)),
+                border_radius: BorderRadius::all(px(9)),
+                padding: UiRect::all(px(12)),
+                flex_direction: FlexDirection::Column,
+                row_gap: px(4),
+                ..default()
+            },
+        ))
+        .with_children(|p| {
+            p.spawn((
+                Node {
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::SpaceBetween,
+                    margin: UiRect::bottom(px(5)),
+                    ..default()
+                },
+                children![
+                    lettering(assets, "Experience tracker", 22., GOLD, true),
+                    lettering(assets, "Esc to close", 14., CREAM, false)
+                ],
+            ));
+            p.spawn(row()).with_children(|r| {
+                option(
+                    r,
+                    assets,
+                    "Total XP",
+                    None,
+                    settings.source == XpSource::Total,
+                    select(XpSource::Total),
+                );
+                option(
+                    r,
+                    assets,
+                    "Session XP",
+                    None,
+                    settings.source == XpSource::Session,
+                    select(XpSource::Session),
+                );
+                option(
+                    r,
+                    assets,
+                    "Reset session XP",
+                    None,
+                    false,
+                    Choice::ResetSessionXp,
+                );
+            });
+            p.spawn(lettering(assets, "Track a skill", 16., GOLD, true));
+            for skills in db.game.skills.chunks(3) {
+                p.spawn(row()).with_children(|r| {
+                    for skill in skills {
+                        let src = XpSource::Skill(skill.id.clone());
+                        option(
+                            r,
+                            assets,
+                            &skill.name,
+                            skill.icon.as_deref(),
+                            settings.source == src,
+                            select(src),
+                        );
+                    }
+                });
+            }
+            p.spawn(Node {
+                margin: UiRect::top(px(6)),
+                ..row()
+            })
+            .with_children(|r| {
+                option(
+                    r,
+                    assets,
+                    if settings.mute_drops {
+                        "Show XP drops"
+                    } else {
+                        "Hide XP drops"
+                    },
+                    None,
+                    false,
+                    Choice::Xp(XpHud {
+                        mute_drops: !settings.mute_drops,
+                        ..settings.clone()
+                    }),
+                );
+                option(
+                    r,
+                    assets,
+                    if settings.visible {
+                        "Hide tracker"
+                    } else {
+                        "Show tracker"
+                    },
+                    None,
+                    false,
+                    Choice::Xp(XpHud {
+                        visible: !settings.visible,
+                        ..settings.clone()
+                    }),
+                );
+                option(r, assets, "Close", None, false, Choice::Cancel);
+            });
+        })
+        .id()
+}
+
+#[derive(PartialEq, Clone, Copy)]
+pub(super) enum Value {
+    Total(u64),
+    Session(u64),
+    Skill(usize, u64),
+}
+
+pub(super) fn render(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    session: Res<GameSession>,
+    db: Res<ContentDatabase>,
+    tracking: Res<gains::Tracking>,
+    mut shown: Local<Option<(Entity, Value)>>,
+) {
+    let settings = &session.state.xp_hud;
+    let value = settings.visible.then(|| match &settings.source {
+        XpSource::Session => Value::Session(tracking.0.earned),
+        XpSource::Skill(id) => db
+            .game
+            .skills
+            .iter()
+            .position(|s| s.id == *id)
+            .map(|index| {
+                Value::Skill(
+                    index,
+                    session.state.skill_xp.get(id).copied().unwrap_or_default(),
+                )
+            })
+            .unwrap_or_else(|| Value::Total(total_xp(&session, &db))),
+        _ => Value::Total(total_xp(&session, &db)),
+    });
+    if value == shown.map(|(_, v)| v) {
+        return;
+    }
+    if let Some((old, _)) = shown.take() {
+        commands.entity(old).despawn();
+    }
+    let Some(value) = value else { return };
+    let mut panel = commands.spawn((
+        RelativeCursorPosition::default(),
+        Node {
+            position_type: PositionType::Absolute,
+            top: px(192),
+            right: px(331),
+            padding: UiRect::axes(px(11), px(7)),
+            border: UiRect::all(px(1)),
+            border_radius: BorderRadius::all(px(6)),
+            column_gap: px(9),
+            align_items: AlignItems::Center,
+            ..default()
+        },
+        BackgroundColor(INK),
+        BorderColor::all(EDGE),
+    ));
+    panel.with_children(|p| match value {
+        Value::Session(xp) | Value::Total(xp) => {
+            let title = if matches!(value, Value::Session(_)) {
+                "Session XP"
+            } else {
+                "Total XP"
+            };
+            p.spawn(lettering(&assets, title, 16., GOLD, true));
+            p.spawn(lettering(&assets, &guide::number(xp), 18., CREAM, true));
+        }
+        Value::Skill(index, xp) => {
+            let skill = &db.game.skills[index];
+            let (progress, fraction) = guide::progress(xp);
+            p.spawn((
+                ImageNode::new(
+                    assets.load(skill.icon.clone().unwrap_or_else(|| "ui/skills.png".into())),
+                ),
+                Node {
+                    width: px(32),
+                    height: px(32),
+                    ..default()
+                },
+            ));
+            p.spawn(Node {
+                width: px(204),
+                flex_direction: FlexDirection::Column,
+                row_gap: px(3),
+                ..default()
+            })
+            .with_children(|column| {
+                column.spawn((
+                    Node {
+                        justify_content: JustifyContent::SpaceBetween,
+                        ..default()
+                    },
+                    children![
+                        lettering(
+                            &assets,
+                            &format!("{}  {}", skill.name, level_progress(xp).0),
+                            16.,
+                            GOLD,
+                            true
+                        ),
+                        lettering(
+                            &assets,
+                            &format!("{} XP", guide::number(xp)),
+                            16.,
+                            CREAM,
+                            true
+                        )
+                    ],
+                ));
+                column.spawn((
+                    Node {
+                        height: px(5),
+                        ..default()
+                    },
+                    BackgroundColor(Color::srgb(0.3, 0.16, 0.09)),
+                    children![(
+                        Node {
+                            width: percent(fraction),
+                            height: percent(100),
+                            ..default()
+                        },
+                        BackgroundColor(JADE)
+                    )],
+                ));
+                column.spawn(lettering(&assets, &progress, 15., CREAM, false));
+            });
+        }
+    });
+    *shown = Some((panel.id(), value));
+}

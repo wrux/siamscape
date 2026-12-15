@@ -1,10 +1,11 @@
 mod combat;
 mod compare;
 pub(crate) mod dialogue;
-mod gains;
+pub(crate) mod gains;
 pub(crate) mod guide;
 mod journal;
 mod orbs;
+mod xp_panel;
 pub(crate) use journal::Tracking;
 pub(crate) mod market;
 pub(crate) mod pack;
@@ -30,6 +31,7 @@ impl Plugin for UiPlugin {
             .init_resource::<dialogue::Conversation>()
             .init_resource::<market::Market>()
             .init_resource::<Page>()
+            .init_resource::<gains::Tracking>()
             .init_resource::<journal::Tracking>()
             .init_resource::<pack::Selection>()
             .init_resource::<pack::View>()
@@ -48,6 +50,7 @@ impl Plugin for UiPlugin {
                     trial_clock,
                     orbs::update,
                     gains::update,
+                    xp_panel::render,
                     guide::update,
                     compare::render,
                     guide::render_goal,
@@ -758,8 +761,8 @@ fn switch_page(
         }
     }
 }
-fn total_xp(session: &GameSession, db: &ContentDatabase) -> String {
-    guide::number(db.game.skills.iter().fold(0u64, |sum, skill| {
+fn total_xp(session: &GameSession, db: &ContentDatabase) -> u64 {
+    db.game.skills.iter().fold(0u64, |sum, skill| {
         sum.saturating_add(
             session
                 .state
@@ -768,7 +771,7 @@ fn total_xp(session: &GameSession, db: &ContentDatabase) -> String {
                 .copied()
                 .unwrap_or_default(),
         )
-    }))
+    })
 }
 
 fn level_from_xp(xp: u64) -> u8 {
@@ -852,7 +855,7 @@ fn refresh_hud(
                     .map(|s| u32::from(level_from_xp(xp(&s.id))))
                     .sum::<u32>()
             ),
-            Field::TotalXp => format!("{} XP", total_xp(&session, &content)),
+            Field::TotalXp => format!("{} XP", guide::number(total_xp(&session, &content))),
             Field::District => player
                 .single()
                 .ok()

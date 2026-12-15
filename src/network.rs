@@ -133,6 +133,16 @@ impl NetworkClient {
         }
     }
 
+    pub fn set_xp_hud(&self, state: &mut PlayerGameState, settings: crate::protocol::XpHud) {
+        if !self.connected {
+            state.xp_hud = settings;
+            return;
+        }
+        if let Some(tx) = &self.outbound {
+            let _ = tx.send(ClientMessage::SetXpHud { settings });
+        }
+    }
+
     pub fn set_goal(&self, skill: Option<String>, level: u8) {
         if self.connected
             && let Some(tx) = &self.outbound

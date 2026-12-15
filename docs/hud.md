@@ -11,7 +11,7 @@ The reference screenshots show a compact side panel and a fixed set of controls 
 | [Auto retaliate](https://oldschool.runescape.wiki/w/Auto_Retaliate) | Controls automatic responses to an attack. | Bouts begin by mutual interaction. With automatic responses off, the opening turn still happens. Click Strike to queue each following turn. The wraps grant one special per bout. |
 | [Chat](https://oldschool.runescape.wiki/w/Chat_Interface) | Filters separate game messages, nearby speech, private conversations, channels and trade. The send channel may differ from the displayed filter. | All merges game events and nearby speech. Game and Nearby isolate each stream. Enter always addresses nearby players. The other channels do not exist yet. |
 | [Inventory](https://oldschool.runescape.wiki/w/Inventory_slot) | A 28-slot inventory limits what can be carried. | Four columns with 20 stacks per page. Preserves existing item storage, drag, swap, combinations and equipment. |
-| [Minimap](https://oldschool.runescape.wiki/w/Minimap) and [XP drops](https://oldschool.runescape.wiki/w/Update%3AXP_Drops%2C_Jad_Pet_%26_Slayer) | Compass, world map, XP control and status orbs share a corner. The orbs show health, Prayer, run energy and special energy. | Circular local map, rotating compass with four camera directions, globe for region travel, four status orbs, optional total XP counter and automatic XP drops. |
+| [Minimap](https://oldschool.runescape.wiki/w/Minimap) and [XP drops](https://oldschool.runescape.wiki/w/Update%3AXP_Drops%2C_Jad_Pet_%26_Slayer) | Compass, world map, XP control and status orbs share a corner. The orbs show health, Prayer, run energy and special energy. | Circular local map, rotating compass with four camera directions, globe for region travel, four status orbs, configurable XP tracker and optional XP drops. |
 | [Quick prayers](https://oldschool.runescape.wiki/w/Quick_prayers) | Choose a prayer set through a context menu and toggle it with a click. | One ward with two click targets and a P shortcut. No preset editor. |
 
 ## Adding combat equipment
@@ -48,7 +48,7 @@ The [world map](https://oldschool.runescape.wiki/w/World_map) supports wheel zoo
 | Prayer | Left-click toggles the chosen set. Right-click opens setup. | Click during sparring to toggle Lotus Ward. The number counts charges. |
 | Run | Toggle movement mode and monitor remaining energy. | Click or press R. A lit rim indicates running. Hover when depleted for recovery guidance. |
 | Special | Show available energy and toggle the special when available. | Wraps supply one use per bout. 100 means ready and 0 means spent or unavailable. Click during a bout to arm or cancel before the next strike. |
-| XP | Click for a tracker. Setup controls placement, size, skills and goals. | Click to show or hide lifetime XP. The display preference lasts for this session. Gain notifications continue independently. |
+| XP | Click for a tracker. Setup controls placement, size, skills and goals. | Click to toggle the tracker. Right-click for lifetime, session or individual skill XP, a session reset and a separate XP drop toggle. Settings are saved per character. |
 
 The [XP tracker update](https://oldschool.runescape.wiki/w/Update%3AXP_Drops%2C_Jad_Pet_%26_Slayer) distinguishes totals, goals and individual gains. A gain is temporary. A goal has an endpoint. A total remains useful when no action is in progress.
 
@@ -79,6 +79,6 @@ To check the whole interaction, choose Hook, remove the wraps, select Block and 
 
 ### Priorities for the next HUD pass
 
-1. Add an XP setup menu using the existing menu input rules. A menu selection should never also send a walk request.
+1. Add tracker size and position choices. Keep the tracker clear of the combat scoreboard and check narrow screens.
 2. Make chat recipients explicit before adding private or group messages. Test changing filters midway through a draft.
-3. Save layout and shortcut preferences separately from character progression. Check that pressing a bound key while entering text only types that character.
+3. Add layout and shortcut preferences alongside the saved XP display settings. Check that pressing a bound key while entering text only types that character.

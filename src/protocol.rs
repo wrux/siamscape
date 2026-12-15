@@ -73,6 +73,9 @@ pub enum ClientMessage {
     SetPin {
         pin: Option<MapPin>,
     },
+    SetXpHud {
+        settings: XpHud,
+    },
     SetGoal {
         skill: Option<String>,
         level: u8,
@@ -229,8 +232,33 @@ pub struct TimeTrial {
     pub limit_ms: u32,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum XpSource {
+    #[default]
+    Total,
+    Session,
+    Skill(String),
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct XpHud {
+    pub visible: bool,
+    pub source: XpSource,
+    pub mute_drops: bool,
+}
+
+impl XpHud {
+    fn is_default(&self) -> bool {
+        self == &Self::default()
+    }
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct PlayerGameState {
+    #[serde(default, skip_serializing_if = "XpHud::is_default")]
+    pub xp_hud: XpHud,
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub combat_styles: HashMap<String, String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]

@@ -28,6 +28,8 @@ pub enum Choice {
     Follow(Option<u64>),
     Compare(u64),
     Greet(u64),
+    Xp(crate::protocol::XpHud),
+    ResetSessionXp,
     Face(f32),
     Cancel,
 }
@@ -123,13 +125,14 @@ pub(crate) fn hit_distance(ray: &Ray3d, transform: &GlobalTransform, size: Vec3)
 }
 
 pub fn point(
-    (guide, market, talk, mut selection, mut tracking, chart): (
+    (guide, market, talk, mut selection, mut tracking, chart, mut gains): (
         Res<crate::ui::guide::Guide>,
         Res<crate::ui::market::Market>,
         Res<crate::ui::dialogue::Conversation>,
         ResMut<pack::Selection>,
         ResMut<crate::ui::Tracking>,
         Res<wayfinding::ChartState>,
+        ResMut<crate::ui::gains::Tracking>,
     ),
     mut commands: Commands,
     buttons: Res<ButtonInput<MouseButton>>,
@@ -384,6 +387,8 @@ pub fn point(
                     feedback.mark(menu.origin, Intent::Use);
                     session.state.journal.push(text.clone());
                 }
+                Choice::Xp(settings) => network.set_xp_hud(&mut session.state, settings.clone()),
+                Choice::ResetSessionXp => gains.0.earned = 0,
                 Choice::Face(yaw) => orbit.yaw = *yaw,
                 Choice::Cancel => {}
             }

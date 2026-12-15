@@ -1,85 +1,32 @@
 use super::*;
 use bevy::ui::FocusPolicy;
 
-#[derive(Default)]
-pub(super) struct Tracker {
-    actor: Option<u64>,
-    previous: Vec<u64>,
-    recent: Vec<Gain>,
-    panel: Option<Entity>,
-}
-
-struct Gain {
-    skill: usize,
-    from: u64,
-    to: u64,
-    seconds: f32,
-}
-
-impl Tracker {
-    fn observe(
-        &mut self,
-        session: &GameSession,
-        skills: &[crate::content::SkillDefinition],
-        dt: f32,
-    ) -> bool {
-        let old_len = self.recent.len();
-        for gain in &mut self.recent {
-            gain.seconds -= dt;
-        }
-        self.recent.retain(|g| g.seconds > 0.);
-        let reset = self.actor != Some(session.actor) || self.previous.len() != skills.len();
-        if reset {
-            self.actor = Some(session.actor);
-            self.previous.resize(skills.len(), 0);
-            self.recent.clear();
-        }
-        let mut changed = old_len != self.recent.len();
-        for (i, skill) in skills.iter().enumerate() {
-            let xp = session
-                .state
-                .skill_xp
-                .get(&skill.id)
-                .copied()
-                .unwrap_or_default();
-            let before = std::mem::replace(&mut self.previous[i], xp);
-            if reset || before == xp {
-                continue;
-            }
-            changed = true;
-            let mut from = before;
-            if let Some(index) = self.recent.iter().position(|g| g.skill == i) {
-                let prior = self.recent.remove(index);
-                if prior.to == before {
-                    from = prior.from;
-                }
-            }
-            if xp > before {
-                let levelled = level_progress(xp).0 > level_progress(from).0;
-                self.recent.push(Gain {
-                    skill: i,
-                    from,
-                    to: xp,
-                    seconds: if levelled { 6. } else { 3. },
-                });
-            }
-        }
-        changed
-    }
-}
+#[derive(Resource, Default)]
+pub(crate) struct Tracking(pub crate::xp::Tracker);
 
 pub(super) fn update(
     mut commands: Commands,
-    mut tracker: Local<Tracker>,
+    mut tracking: ResMut<Tracking>,
+    mut panel: Local<Option<Entity>>,
+    mut in_bout: Local<bool>,
     time: Res<Time>,
     session: Res<GameSession>,
     db: Res<ContentDatabase>,
     assets: Res<AssetServer>,
 ) {
-    if !tracker.observe(&session, &db.game.skills, time.delta_secs()) {
+    let tracker = &mut tracking.0;
+    let fighting = pack::active_bout(&session).is_some();
+    let moved = std::mem::replace(&mut *in_bout, fighting) != fighting;
+    if !tracker.observe(
+        session.actor,
+        &session.state,
+        &db.game.skills,
+        time.delta_secs(),
+    ) && !moved
+    {
         return;
     }
-    if let Some(panel) = tracker.panel.take() {
+    if let Some(panel) = panel.take() {
         commands.entity(panel).despawn();
     }
     if tracker.recent.is_empty() {
@@ -88,7 +35,7 @@ pub(super) fn update(
     let mut root = commands.spawn((
         Node {
             position_type: PositionType::Absolute,
-            top: px(16),
+            top: px(if fighting { 160 } else { 16 }),
             width: percent(100),
             align_items: AlignItems::Center,
             flex_direction: FlexDirection::Column,
@@ -199,38 +146,5 @@ pub(super) fn update(
             });
         }
     });
-    tracker.panel = Some(root.id());
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn gains_merge_expire_and_skip_restored_saves() {
-        let game: crate::content::GameDefinitions =
-            ron::from_str(include_str!("../../assets/definitions/gameplay.ron")).unwrap();
-        let mut tracker = Tracker::default();
-        let mut session = GameSession::default();
-        let set = |s: &mut GameSession, xp| {
-            s.state.skill_xp.insert("fishing".into(), xp);
-        };
-        set(&mut session, 60);
-        assert!(!tracker.observe(&session, &game.skills, 0.));
-        for xp in [75, 90] {
-            set(&mut session, xp);
-            assert!(tracker.observe(&session, &game.skills, 1.));
-        }
-        assert_eq!(tracker.recent.len(), 1);
-        let gain = &tracker.recent[0];
-        assert_eq!((gain.from, gain.to), (60, 90));
-        assert!(!tracker.observe(&session, &game.skills, 4.));
-        assert!(tracker.observe(&session, &game.skills, 2.));
-        assert!(tracker.recent.is_empty());
-        set(&mut session, 105);
-        tracker.observe(&session, &game.skills, 0.);
-        session.actor = 9;
-        set(&mut session, 500);
-        assert!(tracker.observe(&session, &game.skills, 0.));
-        assert!(tracker.recent.is_empty());
-    }
+    *panel = Some(root.id());
 }

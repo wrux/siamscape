@@ -13,8 +13,6 @@ pub(super) enum Orb {
 pub(super) struct Number(Orb);
 #[derive(Component)]
 pub(super) struct Glass(Orb);
-#[derive(Component)]
-pub(super) struct Counter;
 
 fn rect(x: f32, y: f32, w: f32, h: f32) -> Node {
     Node {
@@ -82,23 +80,6 @@ pub(super) fn spawn(commands: &mut Commands, assets: &AssetServer) {
             ],
         ));
     }
-    commands.spawn((
-        Counter,
-        RelativeCursorPosition::default(),
-        Node {
-            position_type: PositionType::Absolute,
-            top: px(196),
-            right: px(331),
-            padding: UiRect::axes(px(10), px(6)),
-            border: UiRect::all(px(1)),
-            border_radius: BorderRadius::all(px(6)),
-            display: Display::None,
-            ..default()
-        },
-        BackgroundColor(INK),
-        BorderColor::all(GOLD),
-        lettering(assets, "", 17., GOLD, true),
-    ));
 }
 
 pub(super) fn update(
@@ -108,13 +89,13 @@ pub(super) fn update(
     assets: Res<AssetServer>,
     mouse: Res<ButtonInput<MouseButton>>,
     keys: Res<ButtonInput<KeyCode>>,
-    menu: Res<Menu>,
-    atlas: Single<&Node, (With<wayfinding::Atlas>, Without<Glass>, Without<Counter>)>,
+    mut commands: Commands,
+    mut menu: ResMut<Menu>,
+    atlas: Single<&Node, (With<wayfinding::Atlas>, Without<Glass>)>,
     mut feedback: ResMut<Feedback>,
     mut faces: Query<(&Orb, &RelativeCursorPosition, &mut ImageNode), Without<Glass>>,
-    mut fills: Query<(&Glass, &mut ImageNode, &mut Node), Without<Counter>>,
-    mut numbers: Query<(&Number, &mut Text, &mut TextColor), Without<Counter>>,
-    counter: Single<(&mut Node, &mut Text), With<Counter>>,
+    mut fills: Query<(&Glass, &mut ImageNode, &mut Node)>,
+    mut numbers: Query<(&Number, &mut Text, &mut TextColor)>,
 ) {
     use Orb::*;
     let bout = pack::active_bout(&session);
@@ -128,7 +109,7 @@ pub(super) fn update(
         },
         |b| b.special > 0,
     );
-    let (mut panel, mut total) = counter.into_inner();
+    let settings = &session.state.xp_hud;
     let run = network.run;
     let value = |kind| match kind {
         Health => bout.map_or((hp, hp, false), |b| (b.health, b.maximum, false)),
@@ -139,7 +120,7 @@ pub(super) fn update(
             100,
             bout.is_some_and(|b| b.charged),
         ),
-        Experience => (1, 1, panel.display != Display::None),
+        Experience => (1, 1, settings.visible),
     };
     let mut clicked = None;
     for (kind, cursor, mut image) in &mut faces {
@@ -179,7 +160,7 @@ pub(super) fn update(
             Special if !special => "No special available this bout".into(),
             Special if bout.is_none() => "Special ready for your next bout".into(),
             Special => format!("{verb} special for the next turn"),
-            Experience => format!("{verb} total XP counter"),
+            Experience => format!("{verb} XP tracker  /  Right-click to set up"),
         });
         feedback.interactive = match kind {
             Health => false,
@@ -187,6 +168,10 @@ pub(super) fn update(
             Special => bout.is_some() && special,
             _ => true,
         };
+        if matches!(kind, Experience) && mouse.just_pressed(MouseButton::Right) {
+            menu.root = Some(xp_panel::setup(&mut commands, &assets, &db, settings));
+            menu.consumed = true;
+        }
         if feedback.interactive && mouse.just_pressed(MouseButton::Left) {
             clicked = Some(*kind);
         }
@@ -225,11 +210,9 @@ pub(super) fn update(
     }
     match clicked {
         Some(Experience) => {
-            panel.display = if panel.display == Display::None {
-                Display::Flex
-            } else {
-                Display::None
-            }
+            let mut next = settings.clone();
+            next.visible = !next.visible;
+            network.set_xp_hud(&mut session.state, next);
         }
         Some(Run) if !keys.just_pressed(KeyCode::KeyR) => network.toggle_run(),
         Some(Prayer) if !keys.just_pressed(KeyCode::KeyP) => {
@@ -251,12 +234,5 @@ pub(super) fn update(
             }
         }
         _ => {}
-    }
-    if panel.display != Display::None {
-        let xp = total_xp(&session, &db);
-        let label = format!("Total XP   {xp}");
-        if total.0 != label {
-            total.0 = label;
-        }
     }
 }

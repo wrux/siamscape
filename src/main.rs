@@ -17,6 +17,7 @@ mod protocol;
 mod sparring;
 mod ui;
 mod world;
+mod xp;
 
 use bevy::prelude::*;
 use content::{ContentDatabase, load_definitions};

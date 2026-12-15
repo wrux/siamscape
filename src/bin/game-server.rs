@@ -35,6 +35,9 @@ mod interest;
 mod inventory;
 #[path = "../protocol.rs"]
 mod protocol;
+#[cfg(test)]
+#[path = "../xp.rs"]
+mod xp;
 use content::{GameDefinitions, WorldDefinition};
 use protocol::{ClientMessage, PlayerGameState, ServerMessage};
 
@@ -668,6 +671,15 @@ fn read_client(
                             player.state.map_pin = pin;
                             changed_state = true;
                         }
+                    }
+                    ClientMessage::SetXpHud { settings } => {
+                        if let protocol::XpSource::Skill(id) = &settings.source
+                            && !game.skills.iter().any(|skill| skill.id == *id)
+                        {
+                            continue;
+                        }
+                        changed_state = player.state.xp_hud != settings;
+                        player.state.xp_hud = settings;
                     }
                     ClientMessage::SetGoal { skill, level } => {
                         let goal = if let Some(skill) = skill {
