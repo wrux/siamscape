@@ -102,6 +102,7 @@ try {
   miner.send({type:'interact',object_id:'clay_south',interaction_id:'dig_clay',repeat:true});
   const earned=(await read(miner.socket,'player_state')).state;
   assert.equal(earned.inventory.red_clay,1);
+  assert.ok(earned.collected.includes('red_clay'));
   assert.equal(earned.skill_xp.mining,16);
   // Stop while the resource is recovering, immediately after a new arrival.
   walker.send({type:'teleport_to',point:[-517,-636]});

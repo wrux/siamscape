@@ -39,6 +39,7 @@ pub(crate) enum View {
     #[default]
     Quests,
     Character,
+    Collection,
     Diary,
 }
 
@@ -46,11 +47,56 @@ pub(crate) enum View {
 pub(crate) struct Book {
     pub view: View,
     pub stamp: usize,
+    pub item: usize,
+    // Cache only the selected item's station. The supply step depends on live stock.
+    pub item_route: Option<(usize, Option<(usize, usize)>)>,
     pub filter: Filter,
     pub selected: usize,
     pub visible: Vec<usize>,
 }
 impl Book {
+    pub(super) fn item_source(
+        game: &crate::content::GameDefinitions,
+        world: &crate::content::WorldDefinition,
+        index: usize,
+    ) -> Option<(usize, usize)> {
+        let item = &game.items.get(index)?.id;
+        // Prefer an authored supply chain, then a direct producer, then a shop.
+        let mut direct = None;
+        let mut shop = None;
+        for (a, action) in game.interactions.iter().enumerate() {
+            let produces = action.produces(item);
+            if action.requires_active.is_some()
+                || (!produces
+                    && !action
+                        .shop
+                        .iter()
+                        .any(|row| row.item == *item && row.buy > 0))
+            {
+                continue;
+            }
+            for (o, obj) in world.objects.iter().enumerate() {
+                if !obj
+                    .interaction
+                    .iter()
+                    .chain(&obj.alternatives)
+                    .any(|id| id == &action.id)
+                {
+                    continue;
+                }
+                if produces {
+                    if game.recipe_chain(&obj.id, &action.id).is_some() {
+                        return Some((o, a));
+                    }
+                    direct.get_or_insert((o, a));
+                } else {
+                    shop.get_or_insert((o, a));
+                }
+            }
+        }
+        direct.or(shop)
+    }
+
     pub fn focus(&mut self, index: usize) {
         self.filter = Filter::All;
         self.view = View::Quests;
@@ -94,6 +140,28 @@ pub(crate) fn book_x(anchor: f32, width: f32, slot: usize, count: usize) -> f32 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn collection_targets_real_stations_and_prefers_recipe_routes() {
+        let game: crate::content::GameDefinitions =
+            ron::from_str(include_str!("../../../assets/definitions/gameplay.ron")).unwrap();
+        let world: crate::content::WorldDefinition =
+            ron::from_str(include_str!("../../../assets/definitions/world.ron")).unwrap();
+        for (i, item) in game.items.iter().enumerate() {
+            let (o, a) = Book::item_source(&game, &world, i)
+                .unwrap_or_else(|| panic!("No station for {}", item.id));
+            let obj = &world.objects[o];
+            let action = &game.interactions[a];
+            assert!(game.offers(obj, &action.id, |_| true));
+            assert!(
+                action.produces(&item.id)
+                    || action.shop.iter().any(|s| s.item == item.id && s.buy > 0)
+            );
+            if item.id == "paper_parasol" {
+                assert_eq!(obj.id, "shade_bench");
+                assert!(game.recipe_chain(&obj.id, &action.id).is_some());
+            }
+        }
+    }
     #[test]
     fn shared_books_fan_out_and_stay_clickable_at_screen_edges() {
         assert_eq!(book_x(300., 600., 0, 1), 300.);

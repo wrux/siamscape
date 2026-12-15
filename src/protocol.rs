@@ -653,6 +653,8 @@ pub struct PlayerGameState {
     pub outfit: Option<String>,
     pub skill_xp: HashMap<String, u64>,
     pub inventory: HashMap<String, u32>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub collected: BTreeSet<String>,
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub storage: HashMap<String, u32>,
     // Ordered item IDs only. An absent quantity represents a reserved slot.

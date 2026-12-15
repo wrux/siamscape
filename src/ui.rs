@@ -775,7 +775,12 @@ fn setup_ui(
     journal::setup(
         &mut commands,
         quests,
-        content.game.quests.len().max(content.game.diary.len()),
+        content
+            .game
+            .quests
+            .len()
+            .max(content.game.diary.len())
+            .max(content.game.items.len()),
         &assets,
     );
     commands.spawn((

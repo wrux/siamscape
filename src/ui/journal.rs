@@ -154,6 +154,7 @@ const SELECTED: Color = Color::srgb(0.39, 0.19, 0.09);
 pub(super) enum Entry {
     Show(View),
     Browse(Filter),
+    Collection,
     Heading,
     Name,
     Combat,
@@ -170,7 +171,7 @@ pub(super) enum Entry {
 }
 
 fn button(p: &mut ChildSpawnerCommands, entry: Entry, title: &str, assets: &AssetServer) {
-    p.spawn((
+    let mut control = p.spawn((
         entry,
         if matches!(entry, Entry::Show(_)) {
             TextLayout::justify(Justify::Center)
@@ -179,6 +180,12 @@ fn button(p: &mut ChildSpawnerCommands, entry: Entry, title: &str, assets: &Asse
         },
         RelativeCursorPosition::default(),
         Node {
+            // A text node with an icon child loses its intrinsic text height.
+            min_height: if matches!(entry, Entry::Title(_)) {
+                px(29)
+            } else {
+                Val::Auto
+            },
             flex_grow: if matches!(entry, Entry::Show(_)) {
                 1.
             } else {
@@ -203,9 +210,25 @@ fn button(p: &mut ChildSpawnerCommands, entry: Entry, title: &str, assets: &Asse
             true,
         ),
     ));
+    if let Entry::Title(row) = entry {
+        control.with_child((
+            Section::ItemIcon(row),
+            ImageNode::default(),
+            Node {
+                display: Display::None,
+                position_type: PositionType::Absolute,
+                left: px(4),
+                top: px(1),
+                width: px(22),
+                height: px(22),
+                ..default()
+            },
+        ));
+    }
 }
 #[derive(Component)]
 pub(super) enum Section {
+    ItemIcon(usize),
     Journal,
     Profile,
     Progress,
@@ -244,7 +267,7 @@ fn profile(p: &mut ChildSpawnerCommands, assets: &AssetServer) {
             Node {
                 align_items: AlignItems::Center,
                 column_gap: px(7),
-                height: px(26),
+                height: px(22),
                 padding: UiRect::horizontal(px(6)),
                 ..default()
             },
@@ -288,6 +311,7 @@ fn profile(p: &mut ChildSpawnerCommands, assets: &AssetServer) {
             BackgroundColor(COMPLETE)
         )],
     ));
+    button(p, Entry::Collection, "", assets);
     for filter in [Filter::Active, Filter::New, Filter::Completed] {
         button(p, Entry::Browse(filter), "", assets);
     }
@@ -310,7 +334,7 @@ pub(super) fn setup(commands: &mut Commands, pane: Entity, count: usize, assets:
             row_gap: px(gap),
             ..default()
         };
-        p.spawn((Section::Profile, column(Display::None, 4.)))
+        p.spawn((Section::Profile, column(Display::None, 2.)))
             .with_children(|p| profile(p, assets));
         p.spawn((Section::Journal, column(Display::Flex, 5.)))
             .with_children(|p| {
@@ -354,7 +378,16 @@ impl Book {
         }
     }
 
-    fn selected_source(&self, db: &ContentDatabase) -> Option<Source> {
+    fn selected_source(&mut self, db: &ContentDatabase) -> Option<Source> {
+        if self.view == View::Collection {
+            if self.item_route.is_none_or(|(i, _)| i != self.item) {
+                self.item_route =
+                    Some((self.item, Self::item_source(&db.game, &db.world, self.item)));
+            }
+            let (o, a) = self.item_route?.1?;
+            let source = Source::Training(o, a);
+            return Some(source.recipe(db).unwrap_or(source));
+        }
         if self.view != View::Diary {
             return Some(Source::Quest(self.selected));
         }
@@ -378,8 +411,10 @@ impl Book {
         Some(training.recipe(db).unwrap_or(training))
     }
 
-    fn pagination(&self, count: usize) -> (usize, usize) {
-        if self.view == View::Diary {
+    fn pagination(&self, count: usize, items: usize) -> (usize, usize) {
+        if self.view == View::Collection {
+            (self.item / SIZE, items.div_ceil(SIZE).max(1))
+        } else if self.view == View::Diary {
             (self.stamp / SIZE, count.div_ceil(SIZE).max(1))
         } else {
             (self.page(SIZE), self.visible.len().div_ceil(SIZE).max(1))
@@ -396,7 +431,8 @@ pub(super) fn update(
     mut feedback: ResMut<crate::cursor::Feedback>,
     (network, gains): (Res<NetworkClient>, Res<gains::Tracking>),
     (mut book, mut request): (Local<Book>, ResMut<quest_marks::OpenJournal>),
-    mut sections: Query<(&Section, &mut Node), Without<Entry>>,
+    assets: Res<AssetServer>,
+    mut sections: Query<(&Section, &mut Node, Option<&mut ImageNode>), Without<Entry>>,
     mut tracking: ResMut<Tracking>,
     mut target: ResMut<crate::game::MoveTarget>,
     mut pending: ResMut<crate::game::PendingInteraction>,
@@ -445,7 +481,14 @@ pub(super) fn update(
     let state = &session.state;
     book.refresh(state, quests);
     let diary = &content.game.diary;
-    let (current, pages) = book.pagination(diary.len());
+    let items = &content.game.items;
+    let collected = || {
+        items
+            .iter()
+            .filter(|item| state.collected.contains(&item.id))
+            .count()
+    };
+    let (current, pages) = book.pagination(diary.len(), items.len());
     if !menu.consumed && menu.root.is_none() {
         for (entry, _, _, _, button) in &entries {
             if !button.is_some_and(|(cursor, _)| cursor.cursor_over()) {
@@ -463,6 +506,7 @@ pub(super) fn update(
             feedback.interactive = true;
             if mouse.just_pressed(MouseButton::Left) {
                 match entry {
+                    Entry::Collection => book.view = View::Collection,
                     Entry::Show(view) => {
                         book.view = *view;
                         if *view == View::Quests {
@@ -482,7 +526,11 @@ pub(super) fn update(
                             Entry::Title(i) => current * SIZE + i,
                             _ => unreachable!(),
                         };
-                        if book.view == View::Diary {
+                        if book.view == View::Collection {
+                            if row < items.len() {
+                                book.item = row;
+                            }
+                        } else if book.view == View::Diary {
                             if row < diary.len() {
                                 book.stamp = row;
                             }
@@ -524,8 +572,35 @@ pub(super) fn update(
         }
     }
     let completed = Filter::Completed.count(state, quests);
-    for (section, mut node) in &mut sections {
+    let (current, pages) = book.pagination(diary.len(), items.len());
+    for (section, mut node, image) in &mut sections {
         let visible = match section {
+            Section::ItemIcon(row) => {
+                if book.view == View::Collection
+                    && let Some(item) = items.get(current * SIZE + row)
+                    && let Some(mut image) = image
+                {
+                    let path = item.icon.as_deref().unwrap_or("ui/pack.png");
+                    if image
+                        .image
+                        .path()
+                        .is_none_or(|p| p.path() != std::path::Path::new(path))
+                    {
+                        image.image = assets.load(path.to_owned());
+                    }
+                    let tint = if state.collected.contains(&item.id) {
+                        Color::WHITE
+                    } else {
+                        Color::srgb(0.48, 0.42, 0.35)
+                    };
+                    if image.color != tint {
+                        image.color = tint;
+                    }
+                    true
+                } else {
+                    false
+                }
+            }
             Section::Journal => book.view != View::Character,
             Section::Profile => book.view == View::Character,
             Section::Progress => {
@@ -545,10 +620,15 @@ pub(super) fn update(
             node.display = display;
         }
     }
-    let (current, pages) = book.pagination(diary.len());
     let source = book.selected_source(&content);
     let selected_target = source.and_then(destination);
     for (entry, mut text, mut color, mut node, button) in &mut entries {
+        if matches!(entry, Entry::Title(_)) {
+            let left = px(if book.view == View::Collection { 31 } else { 6 });
+            if node.padding.left != left {
+                node.padding.left = left;
+            }
+        }
         if let Entry::Show(summary) = entry {
             if let Some((cursor, mut bg)) = button {
                 bg.set_if_neq(BackgroundColor(if *summary == book.view {
@@ -564,6 +644,17 @@ pub(super) fn update(
         }
         if book.view == View::Character {
             let value = match entry {
+                Entry::Collection => {
+                    if let Some((cursor, mut bg)) = button {
+                        bg.set_if_neq(BackgroundColor(if cursor.cursor_over() {
+                            SELECTED
+                        } else {
+                            INK
+                        }));
+                    }
+                    color.set_if_neq(TextColor(GOLD));
+                    format!("Collection log    {}/{}   >", collected(), items.len())
+                }
                 Entry::Name => {
                     if network.connected && !network.character_name.is_empty() {
                         network.character_name.clone()
@@ -608,7 +699,15 @@ pub(super) fn update(
             continue;
         }
         if matches!(entry, Entry::Heading) {
-            let value = if book.view == View::Diary {
+            let value = if book.view == View::Collection {
+                format!(
+                    "Found {}/{}    {}/{}",
+                    collected(),
+                    items.len(),
+                    current + 1,
+                    pages
+                )
+            } else if book.view == View::Diary {
                 let earned = diary
                     .iter()
                     .filter(|task| state.diary_stamps.contains(&task.action))
@@ -651,7 +750,7 @@ pub(super) fn update(
                 node.display = Display::Flex;
             }
             let pinned = matches!(entry, Entry::Track) && tracking.source == source;
-            let value = if matches!(entry, Entry::Walk) && book.view == View::Diary {
+            let value = if matches!(entry, Entry::Walk) && book.view != View::Quests {
                 "Walk there".into()
             } else if matches!(entry, Entry::Walk) {
                 format!("Walk: {}", obj.name)
@@ -671,6 +770,53 @@ pub(super) fn update(
                 } else {
                     INK
                 }));
+            }
+            continue;
+        }
+        if book.view == View::Collection {
+            let index = match entry {
+                Entry::Title(i) => current * SIZE + i,
+                Entry::Detail => book.item,
+                _ => continue,
+            };
+            let Some(item) = items.get(index) else {
+                if node.display != Display::None {
+                    node.display = Display::None;
+                }
+                continue;
+            };
+            if node.display != Display::Flex {
+                node.display = Display::Flex;
+            }
+            let found = state.collected.contains(&item.id);
+            let value = if let Some((cursor, mut bg)) = button {
+                bg.set_if_neq(BackgroundColor(
+                    if index == book.item || cursor.cursor_over() {
+                        SELECTED
+                    } else {
+                        INK
+                    },
+                ));
+                color.set_if_neq(TextColor(if found { COMPLETE } else { CREAM }));
+                item.name.clone()
+            } else {
+                let pack = state.inventory.get(&item.id).copied().unwrap_or_default();
+                let chest = state.storage.get(&item.id).copied().unwrap_or_default();
+                let mut detail = format!(
+                    "{}   /   Pack {pack}   Chest {chest}\n{}",
+                    if found { "Found" } else { "Missing" },
+                    item.description
+                );
+                if let Some((obj, _, stop)) = selected_target {
+                    detail.push_str(&format!(
+                        "\nNext  /  {}\n{}",
+                        obj.name, content.game.interactions[stop.action].prompt
+                    ));
+                }
+                detail
+            };
+            if text.0 != value {
+                text.0 = value;
             }
             continue;
         }
@@ -1040,7 +1186,10 @@ mod diary_tests {
             book.open(OpenJournal::Diary(index));
             assert_eq!(book.view, View::Diary);
             assert_eq!(book.selected, 2);
-            assert_eq!(book.pagination(db.game.diary.len()).0, index / SIZE);
+            assert_eq!(
+                book.pagination(db.game.diary.len(), db.game.items.len()).0,
+                index / SIZE
+            );
             let task = &db.game.diary[book.stamp];
             assert_eq!(&task.action, id);
             let source = book.selected_source(&db).unwrap();

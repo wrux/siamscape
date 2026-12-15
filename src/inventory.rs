@@ -245,6 +245,18 @@ impl PlayerGameState {
     // Legacy profiles begin in definition order. Keep existing stacks in
     // place and fill gaps with newly acquired items, including trade results.
     pub fn sync_pack(&mut self, game: &GameDefinitions) {
+        // Also runs on login, so legacy characters get credit for stored items.
+        // A reserved chest slot or an unclaimed offer conveys no ownership.
+        for id in self
+            .inventory
+            .iter()
+            .chain(&self.storage)
+            .filter_map(|(id, n)| (*n > 0).then_some(id))
+        {
+            if !self.collected.contains(id) && game.items.iter().any(|item| item.id == *id) {
+                self.collected.insert(id.clone());
+            }
+        }
         let mut slots = HashSet::new();
         self.worn.retain(|id| {
             self.inventory.get(id).is_some_and(|n| *n > 0)
@@ -338,6 +350,41 @@ mod tests {
     use super::*;
     fn game() -> GameDefinitions {
         ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap()
+    }
+    #[test]
+    fn collection_remembers_sold_and_stored_items_across_saves() {
+        let g = game();
+        let mut state = PlayerGameState::default();
+        state.inventory.insert("basket".into(), 1);
+        state.storage.insert("red_clay".into(), 2);
+        state.chest_slots.push("baht".into());
+        state.sync_pack(&g);
+        assert_eq!(state.collected.len(), 2);
+        assert!(state.collected.contains("red_clay"));
+        let stock = &g
+            .interactions
+            .iter()
+            .find(|d| d.id == "market_supplies")
+            .unwrap()
+            .shop;
+        let (sold, _) = state
+            .trade(
+                &g,
+                stock,
+                &crate::protocol::ShopOrder {
+                    item: "basket".into(),
+                    quantity: 1,
+                    buy: false,
+                    unit_price: 5,
+                },
+            )
+            .unwrap();
+        let loaded: PlayerGameState =
+            serde_json::from_str(&serde_json::to_string(&sold).unwrap()).unwrap();
+        assert!(!loaded.inventory.contains_key("basket"));
+        assert!(loaded.collected.contains("basket"));
+        assert!(loaded.collected.contains("baht"));
+        assert_eq!(loaded.collected.len(), 3);
     }
     #[test]
     fn shop_trades_preserve_equipment_and_reject_overflow() {
