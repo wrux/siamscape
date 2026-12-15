@@ -189,7 +189,8 @@ fn activities(
                             .enumerate()
                             .find(|(_, q)| quest == Some(&q.id))
                         {
-                            (format!("Quest  /  {}", q.name), Source::Quest(i))
+                            let kind = if q.repeatable { "Repeat" } else { "Quest" };
+                            (format!("{kind}  /  {}", q.name), Source::Quest(i))
                         } else {
                             (def.prompt.clone(), training)
                         };
@@ -456,13 +457,21 @@ fn draw(
                     .with_children(|p| {
                         let xp_label = if destination.is_some() {
                             if let Some(goal) = goal
-                                && matches!(source, Source::Training(..))
+                                && match source {
+                                    Source::Training(..) => true,
+                                    Source::Quest(i) => db.game.quests[i].repeatable,
+                                }
                                 && !locked
                                 && xp > 0
                                 && view.xp < goal.target()
                             {
                                 let count = (goal.target() - view.xp).div_ceil(xp);
-                                let noun = if count == 1 { "action" } else { "actions" };
+                                let noun = match (source, count) {
+                                    (Source::Quest(_), 1) => "run",
+                                    (Source::Quest(_), _) => "runs",
+                                    (_, 1) => "action",
+                                    _ => "actions",
+                                };
                                 format!("+{} XP   /   {} {noun}", number(xp), number(count))
                             } else {
                                 format!("+{} XP", number(xp))

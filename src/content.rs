@@ -65,6 +65,8 @@ pub struct QuestDefinition {
     pub name: String,
     pub summary: String,
     #[serde(default)]
+    pub repeatable: bool,
+    #[serde(default)]
     pub start_at: Option<String>,
     #[serde(default)]
     pub supplies: Vec<QuestSupply>,
@@ -91,6 +93,7 @@ impl QuestDefinition {
     ) -> Option<&str> {
         match status {
             None => return self.start_at.as_deref(),
+            Some("completed") if self.repeatable => return self.start_at.as_deref(),
             Some("started") => (),
             _ => return None,
         }
@@ -334,6 +337,8 @@ pub enum GameAction {
     AdvanceQuest {
         quest_id: String,
         step_id: String,
+        #[serde(default)]
+        required_message: Option<String>,
         #[serde(default)]
         on_advance: Vec<GameAction>,
     },

@@ -409,6 +409,49 @@ async function checkGathering(actor) {
   console.log('Batch weaving, partial cancellation, ingredient limits and saved XP passed.');
 }
 
+async function checkOwlWatch(){
+  const actor=await join('sukhothai'),other=await join('sukhothai');
+  async function act(who,object_id,interaction_id){
+    who.socket.send(JSON.stringify({type:'interact',object_id,interaction_id}));
+    return (await read(who.socket,'player_state')).state;
+  }
+  for(const who of [actor,other]){
+    const start=await act(who,'lin_warden','take_watch');
+    assert.equal(start.quest_steps.pond_watch,0);
+    assert.match((await act(who,'lin_warden','finish_watch')).journal.at(-1),/Wake both/);
+  }
+  await walk(actor,-124,-241);
+  assert.match((await act(actor,'dawn_owl','wake_dawn')).journal.at(-1),/before Dawn/);
+  assert.ok(!(await read(other.socket,'snapshot')).work.some(w=>w.object_id==='dawn_owl'));
+  await Promise.all([actor,other].map(who=>walk(who,-132,-241)));
+  assert.equal((await act(actor,'dusk_owl','wake_dusk')).quest_steps.pond_watch,1);
+  const blocked=await act(other,'dusk_owl','wake_dusk');
+  assert.equal(blocked.quest_steps.pond_watch,0);
+  assert.match(blocked.journal.at(-1),/Try again/);
+  actor.socket.close();
+  await once(actor.socket,'close');
+  const resumed=await join(null,actor.cookie,actor.name);
+  assert.equal(resumed.state.quest_steps.pond_watch,1);
+  await walk(resumed,-124,-241);
+  assert.equal((await act(resumed,'dawn_owl','wake_dawn')).quest_steps.pond_watch,2);
+  await walk(resumed,-128,-245);
+  const reward=await act(resumed,'lin_warden','finish_watch');
+  assert.equal(reward.quests.pond_watch,'completed');
+  assert.deepEqual(reward.skill_xp,{warden:48,prayer:22});
+  assert.deepEqual(reward.inventory,{baht:12});
+  resumed.socket.close();
+  await once(resumed.socket,'close');
+  const saved=await join(null,actor.cookie,actor.name);
+  assert.equal(saved.state.completions.pond_watch,1);
+  const restart=await act(saved,'lin_warden','take_watch');
+  assert.equal(restart.quest_steps.pond_watch,0);
+  assert.equal(restart.quests.pond_watch,'started');
+  assert.deepEqual(restart.skill_xp,reward.skill_xp);
+  saved.socket.close();
+  other.socket.close();
+  console.log('Owl patrol ordering, shared roost, mid-watch resume, saved count and replay passed.');
+}
+
 async function checkSilkLanding(){
   const actor=await join('ayutthaya'), observer=await join('ayutthaya');
   async function act(who,object_id,interaction_id){
@@ -648,7 +691,7 @@ try {
   assert.ok(!capital.players.some(p=>p.id===actors.hatyai.id));
   console.log('Ten simultaneous starts and distant city filtering passed.');
   await checkTravel(actors);
-  await Promise.all([checkSilkLanding(),checkParasolLane(),checkGestures(),checkResidentTravel(),checkHatyai(),checkRun(actors['chiang-rai']),checkGathering(actors.bagan),checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
+  await Promise.all([checkOwlWatch(),checkSilkLanding(),checkParasolLane(),checkGestures(),checkResidentTravel(),checkHatyai(),checkRun(actors['chiang-rai']),checkGathering(actors.bagan),checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
 } finally {
   clearTimeout(timer);
   for(const socket of sockets)socket.close();

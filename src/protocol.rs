@@ -211,6 +211,8 @@ pub struct PlayerGameState {
     pub skill_xp: HashMap<String, u64>,
     pub inventory: HashMap<String, u32>,
     pub quests: HashMap<String, String>,
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub completions: HashMap<String, u32>,
     pub quest_steps: HashMap<String, usize>,
     pub flags: HashMap<String, bool>,
     pub journal: Vec<String>,

@@ -19,7 +19,7 @@
         (id: "fletching", name: "Featherwork", short: Some("Quill"), icon: Some("ui/feather.png"), hint: "Bind shed plumes at the fan bench in Hatyai or sort plumes at the temple desk.", color: "#7c8c5a"),
         (id: "woodcraft", name: "Woodcutting", short: Some("Wood"), icon: Some("ui/bamboo.png"), hint: "Harvest bamboo along the canal to supply the weaving tables.", color: "#ac864a"),
         (id: "runecraft", name: "Inscription", short: Some("Seal"), icon: Some("ui/inscription.png"), hint: "Engrave copper bells at the temple writing desk.", color: "#b66c3b"),
-        (id: "warden", name: "Spirit Warden", short: Some("Ward"), icon: Some("ui/warden.png"), hint: "Take an assignment at the temple notice board before visiting the blue spirit to the north.", color: "#7c8c5a"),
+        (id: "warden", name: "Spirit Warden", short: Some("Ward"), icon: Some("ui/warden.png"), hint: "Take a Bangkok temple assignment or join Lin on pond watch in Sukhothai.", color: "#7c8c5a"),
         (id: "hunter", name: "Tracking", short: Some("Track"), icon: Some("ui/hunter.png"), hint: "Read bird tracks in Hatyai or look for otter tracks at a Bangkok canal trap.", color: "#ac864a"),
     ],
     items: [
@@ -171,8 +171,37 @@
                 (id: "present", at: Some("sai"), needs: ["river_sash"], name: "Weave a river sash", description: "Take two skeins from the rack. Dye one at the vats. Weave both at the loom and return to Sai."),
             ],
         ),
+        (id: "pond_watch", name: "The Owl Watch", repeatable: true, summary: "Meet Lin between the south ponds in Sukhothai.",
+            start_at: Some("lin_warden"),
+            steps: [
+                (id: "dusk", at: Some("dusk_owl"), name: "Wake Dusk", description: "Bow to the blue owl beside the western pond."),
+                (id: "dawn", at: Some("dawn_owl"), name: "Wake Dawn", description: "Cross the path and bow to the red owl on the east bank."),
+                (id: "return", at: Some("lin_warden"), name: "Finish the watch", description: "Return to Lin for your reward."),
+            ],
+        ),
     ],
     interactions: [
+        (id: "talk_lin", prompt: "Talk to Lin", dialogue: Some((speaker: "Lin", text: "The owls take turns watching the water. Dusk keeps the night and Dawn brings the sun. Will you wake them?", choices: [
+            (label: "I will take the watch.", reply: Act("take_watch"), when: Some(("pond_watch","new"))),
+            (label: "Report on the owls.", reply: Act("finish_watch"), when: Some(("pond_watch","started"))),
+            (label: "Give me another watch.", reply: Act("take_watch"), when: Some(("pond_watch","completed"))),
+            (label: "Which owl comes first?", reply: Ask("Bow to Dusk in blue on the west bank, then Dawn in red on the east. If a perch is empty, wait a few seconds for the owl to return.")),
+        ]))),
+        (id: "take_watch", prompt: "Take the owl watch", actions: [StartQuest(quest_id: "pond_watch")]),
+        (id: "wake_dusk", prompt: "Wake Dusk", motion: Bow, duration_ms: 2100, recovery_ms: 6200, working: Some("Bowing to Dusk"), actions: [
+            AdvanceQuest(quest_id: "pond_watch", step_id: "dusk", required_message: Some("Dusk wakes first. Check your journal or ask Lin for a watch."), on_advance: [ShowMessage(text: "Dusk vanishes into the reeds.")]),
+        ]),
+        (id: "wake_dawn", prompt: "Wake Dawn", motion: Bow, duration_ms: 2100, recovery_ms: 6200, working: Some("Bowing to Dawn"), actions: [
+            AdvanceQuest(quest_id: "pond_watch", step_id: "dawn", required_message: Some("Take a watch from Lin and wake Dusk before Dawn."), on_advance: [ShowMessage(text: "A golden feather drifts across the water.")]),
+        ]),
+        (id: "finish_watch", prompt: "Report to Lin", actions: [
+            AdvanceQuest(quest_id: "pond_watch", step_id: "return", required_message: Some("Wake both owls before reporting back."), on_advance: [
+                GiveItem(item_id: "baht", amount: 12),
+                GrantExperience(skill_id: "warden", amount: 48),
+                GrantExperience(skill_id: "prayer", amount: 22),
+                ShowMessage(text: "Lin pays you 12 baht. You can take another watch."),
+            ]),
+        ]),
         (id: "talk_sai", prompt: "Talk to Sai", dialogue: Some((speaker: "Sai", text: "See the little diamonds on my sash? From the south bridge at sunset you can see a hundred of them dancing on the water.", choices: [
             (label: "Can you teach me the pattern?", reply: Act("accept_weft"), when: Some(("river_weft","new"))),
             (label: "Show Sai a river sash.", reply: Act("present_weft"), when: Some(("river_weft","started"))),

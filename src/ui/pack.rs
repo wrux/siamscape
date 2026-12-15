@@ -465,6 +465,7 @@ fn costs<'a>(
                 quest_id,
                 step_id,
                 on_advance,
+                ..
             } if state.quests.get(quest_id).is_some_and(|s| s == "started")
                 && db
                     .game

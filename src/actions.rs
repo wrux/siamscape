@@ -54,7 +54,7 @@ impl crate::protocol::Run {
     }
 }
 
-fn check_level(
+fn check_requirements(
     state: &PlayerGameState,
     game: &GameDefinitions,
     def: &InteractionDefinition,
@@ -70,6 +70,28 @@ fn check_level(
             return Err(format!("You need level {required} {name} for this."));
         }
     }
+    // Reject out-of-order visits before reserving a shared station.
+    for action in &def.actions {
+        if let GameAction::AdvanceQuest {
+            quest_id,
+            step_id,
+            required_message: Some(message),
+            ..
+        } = action
+        {
+            let index = state.quest_steps.get(quest_id).copied().unwrap_or_default();
+            if !state.quests.get(quest_id).is_some_and(|s| s == "started")
+                || !game
+                    .quests
+                    .iter()
+                    .find(|q| &q.id == quest_id)
+                    .and_then(|q| q.steps.get(index))
+                    .is_some_and(|step| &step.id == step_id)
+            {
+                return Err(message.clone());
+            }
+        }
+    }
     Ok(())
 }
 
@@ -81,7 +103,7 @@ pub fn apply_interaction(
 ) -> bool {
     state.journal.push(definition.prompt.clone());
     let mut next = state.clone();
-    let result = check_level(state, game, definition)
+    let result = check_requirements(state, game, definition)
         .and_then(|_| execute(&mut next, game, &definition.actions));
     let success = result.is_ok();
     match result {
@@ -155,14 +177,16 @@ fn execute(
                 }
             }
             GameAction::StartQuest { quest_id } => {
-                if state.quests.contains_key(quest_id) {
-                    continue;
-                }
                 let quest = game
                     .quests
                     .iter()
                     .find(|q| q.id == *quest_id)
                     .ok_or_else(|| format!("Unknown quest {quest_id}"))?;
+                if let Some(status) = state.quests.get(quest_id)
+                    && !(quest.repeatable && status == "completed")
+                {
+                    continue;
+                }
                 state.quests.insert(quest_id.clone(), "started".into());
                 state.quest_steps.insert(quest_id.clone(), 0);
                 state.journal.push(format!("Quest started: {}", quest.name));
@@ -174,6 +198,7 @@ fn execute(
                 quest_id,
                 step_id,
                 on_advance,
+                ..
             } => {
                 if state.quests.get(quest_id).map(String::as_str) != Some("started") {
                     continue;
@@ -191,6 +216,10 @@ fn execute(
                 state.quest_steps.insert(quest_id.clone(), next);
                 if next == quest.steps.len() {
                     state.quests.insert(quest_id.clone(), "completed".into());
+                    if quest.repeatable {
+                        let count = state.completions.entry(quest_id.clone()).or_default();
+                        *count = count.saturating_add(1);
+                    }
                 }
                 execute(state, game, on_advance)?;
                 if let Some(step) = quest.steps.get(next) {
@@ -450,7 +479,7 @@ pub fn begin_action(
     if repeat && !def.repeatable() {
         return Start::Unavailable("That action cannot be repeated.".into());
     }
-    if let Err(reason) = check_level(state, game, def) {
+    if let Err(reason) = check_requirements(state, game, def) {
         return Start::Unavailable(reason);
     }
     let total = if repeat {
@@ -983,6 +1012,42 @@ mod skill_tests {
     }
 
     #[test]
+    fn repeatable_patrol_resets_steps_but_not_rewards() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let mut s = PlayerGameState::default();
+        let action = |id: &str| game.interactions.iter().find(|d| d.id == id).unwrap();
+        let act = |s: &mut PlayerGameState, id: &str| apply_interaction(s, &game, action(id));
+        let q = game.quests.iter().find(|q| q.id == "pond_watch").unwrap();
+        let mut work = Vec::new();
+        for count in 1..=2 {
+            assert!(act(&mut s, "take_watch"));
+            assert!(matches!(
+                begin(&game, &mut work, 1, "dawn_owl", action("wake_dawn"), &s),
+                Start::Unavailable(_)
+            ));
+            assert!(work.is_empty());
+            assert!(act(&mut s, "wake_dusk"));
+            assert!(!act(&mut s, "wake_dusk"));
+            assert!(act(&mut s, "take_watch"));
+            assert_eq!(
+                q.destination(Some("started"), s.quest_steps[&q.id], &s.inventory),
+                Some("dawn_owl")
+            );
+            assert!(act(&mut s, "wake_dawn"));
+            assert!(act(&mut s, "finish_watch"));
+            assert!(!act(&mut s, "finish_watch"));
+            assert_eq!(
+                q.destination(Some("completed"), 3, &s.inventory),
+                Some("lin_warden")
+            );
+            assert_eq!(s.completions[&q.id], count);
+            assert_eq!(s.inventory["baht"], 12 * count);
+            assert_eq!(s.skill_xp["warden"], 48 * u64::from(count));
+        }
+    }
+
+    #[test]
     fn a_delivery_requires_the_item_and_pays_only_once() {
         let game: GameDefinitions =
             ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
@@ -1001,6 +1066,7 @@ mod skill_tests {
         assert!(perform(&mut state, "weave_basket"));
         assert!(perform(&mut state, "talk_mali"));
         assert!(perform(&mut state, "talk_mali"));
+        assert!(perform(&mut state, "talk_niran"));
         assert_eq!(state.quests["petals"], "completed");
         assert_eq!(state.inventory["baht"], 12);
         assert_eq!(state.skill_xp["crafting"], 84);

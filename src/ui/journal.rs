@@ -302,6 +302,11 @@ pub(super) fn update(
             q.name.clone()
         } else {
             match status {
+                Some("completed") if q.repeatable => format!(
+                    "Completions  {}   /   Repeatable\n{}",
+                    session.state.completions.get(&q.id).copied().unwrap_or(1),
+                    q.summary
+                ),
                 Some("completed") => "Quest complete".to_string(),
                 Some(_) => {
                     let step = session

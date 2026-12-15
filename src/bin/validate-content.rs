@@ -329,6 +329,7 @@ fn main() -> ExitCode {
                 quest_id,
                 step_id,
                 on_advance,
+                ..
             } = action
             {
                 if !game

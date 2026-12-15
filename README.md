@@ -40,7 +40,7 @@ These links put your character at a city entrance on login. Use a separate chara
 | --- | --- |
 | [Bangkok](http://127.0.0.1:4173/?start=bangkok&name=Explorer) | Chatuchak, Wat Saphan, canal and orchard |
 | [Ayutthaya](http://127.0.0.1:4173/?start=ayutthaya&name=Explorer) | Island brick towers, four crossings and the silk workshop |
-| [Sukhothai](http://127.0.0.1:4173/?start=sukhothai&name=Explorer) | Sanctuary court between four ponds |
+| [Sukhothai](http://127.0.0.1:4173/?start=sukhothai&name=Explorer) | Join Lin on a repeatable Spirit Warden patrol between the ponds |
 | [Lamphun](http://127.0.0.1:4173/?start=lamphun&name=Explorer) | Temple, flowering trees and riverside houses |
 | [Chiang Mai](http://127.0.0.1:4173/?start=chiang-mai&name=Explorer) | Walk north through the south gate to the parasol workshop and temple square |
 | [Chiang Rai](http://127.0.0.1:4173/?start=chiang-rai&name=Explorer) | Temple avenue leading to a northern river |
@@ -64,6 +64,12 @@ Edit `tools/region.py` for city layout, roads and landmarks. `tools/terrain.py` 
 1. Playtest distances and gateways with multiple characters. Refine the terrain between cities, especially the long southern route and river connections.
 2. Detail Chiang Mai and Luang Prabang first, with distinct architecture, local residents and useful destinations.
 3. Expand the other cities in groups, connecting their resources, stories and trading routes to Bangkok.
+
+### The Owl Watch
+
+Meet Lin at the [Sukhothai ponds](http://127.0.0.1:4173/?start=sukhothai) and take a watch. Wake the blue owl on the west bank, then the red owl across the path. A vacant perch means another player has just visited. The owl returns after about six seconds. Report to Lin for 48 Spirit Warden XP, 22 Prayer XP and 12 baht. Speak to Lin again to repeat the patrol. The journal remembers your count and the skill guide estimates runs to a training goal.
+
+In `gameplay.ron`, set `repeatable: true` on a quest and offer its start action again through a dialogue choice for the completed state. Set `required_message` on a top-level `AdvanceQuest` action to reject a visit outside the listed step before work begins. Omit it for activities that can also be performed outside a quest. The models and layout come from `tools/pond_watch.py` via `tools/region.py`.
 
 ### The River Weft
 
