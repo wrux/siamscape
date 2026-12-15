@@ -409,6 +409,55 @@ async function checkGathering(actor) {
   console.log('Batch weaving, partial cancellation, ingredient limits and saved XP passed.');
 }
 
+async function checkSilkLanding(){
+  const actor=await join('ayutthaya'), observer=await join('ayutthaya');
+  async function act(who,object_id,interaction_id){
+    who.socket.send(JSON.stringify({type:'interact',object_id,interaction_id}));
+    return (await read(who.socket,'player_state')).state;
+  }
+  // An early request for the reward must not change the current outfit.
+  actor.socket.send(JSON.stringify({type:'interact',object_id:'sai',interaction_id:'wear_river'}));
+  const accepted=await act(actor,'sai','accept_weft');
+  assert.equal(accepted.quests.river_weft,'started');
+  assert.equal(accepted.outfit,undefined);
+  const early=await act(actor,'sai','present_weft');
+  assert.equal(early.quests.river_weft,'started');
+  assert.match(early.journal.at(-1),/River Sash/);
+  await Promise.all([actor,observer].map(who=>walk(who,2.65,-109)));
+  assert.deepEqual((await act(actor,'silk_frame','take_silk')).inventory,{raw_silk:2});
+  const waiting=await act(observer,'silk_frame','take_silk');
+  assert.deepEqual(waiting.inventory,{});
+  assert.match(waiting.journal.at(-1),/Try again/);
+  await walk(actor,2.4,-102.8);
+  assert.deepEqual((await act(actor,'indigo_vats','dip_silk')).inventory,{raw_silk:1,river_silk:1});
+  await walk(actor,-2.55,-105.8);
+  assert.deepEqual((await act(actor,'river_loom','weave_river')).inventory,{river_sash:1});
+  await walk(actor,0,-114);
+  const reward=await act(actor,'sai','present_weft');
+  assert.deepEqual(reward.inventory,{});
+  assert.equal(reward.quests.river_weft,'completed');
+  assert.equal(reward.outfit,'outfit-river');
+  assert.deepEqual(reward.skill_xp,{crafting:83,herblore:21});
+  for(let i=0;i<15;i++){
+    const snap=await read(observer.socket,'snapshot');
+    if(snap.players.find(p=>p.id===actor.id)?.outfit==='outfit-river')break;
+    assert.ok(i<14,'observer did not see the reward');
+  }
+  assert.deepEqual((await act(observer,'silk_frame','take_silk')).inventory,{raw_silk:2});
+  await teleport(actor,'bangkok');
+  await walk(actor,3.65,10);
+  assert.equal((await act(actor,'stall_08','wear_jade')).outfit,'outfit-jade');
+  actor.socket.close();
+  await once(actor.socket,'close');
+  const saved=await join('ayutthaya',actor.cookie,actor.name);
+  assert.equal(saved.state.outfit,'outfit-jade');
+  assert.equal(saved.state.quests.river_weft,'completed');
+  const refit=await act(saved,'sai','wear_river');
+  assert.equal(refit.outfit,'outfit-river');
+  assert.deepEqual(refit.skill_xp,reward.skill_xp);
+  console.log('Silk Landing resource recovery, weaving, visible outfit and saved refitting passed.');
+}
+
 async function checkParasolLane(){
   const actor=await join('chiang-mai'), other=await join('chiang-mai');
   async function act(who,object_id,interaction_id){
@@ -599,7 +648,7 @@ try {
   assert.ok(!capital.players.some(p=>p.id===actors.hatyai.id));
   console.log('Ten simultaneous starts and distant city filtering passed.');
   await checkTravel(actors);
-  await Promise.all([checkParasolLane(),checkGestures(),checkResidentTravel(),checkHatyai(),checkRun(actors['chiang-rai']),checkGathering(actors.bagan),checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
+  await Promise.all([checkSilkLanding(),checkParasolLane(),checkGestures(),checkResidentTravel(),checkHatyai(),checkRun(actors['chiang-rai']),checkGathering(actors.bagan),checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
 } finally {
   clearTimeout(timer);
   for(const socket of sockets)socket.close();

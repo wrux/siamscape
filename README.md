@@ -39,7 +39,7 @@ These links put your character at a city entrance on login. Use a separate chara
 | Start | What to look for |
 | --- | --- |
 | [Bangkok](http://127.0.0.1:4173/?start=bangkok&name=Explorer) | Chatuchak, Wat Saphan, canal and orchard |
-| [Ayutthaya](http://127.0.0.1:4173/?start=ayutthaya&name=Explorer) | Brick towers on an island with four crossings |
+| [Ayutthaya](http://127.0.0.1:4173/?start=ayutthaya&name=Explorer) | Island brick towers, four crossings and the silk workshop |
 | [Sukhothai](http://127.0.0.1:4173/?start=sukhothai&name=Explorer) | Sanctuary court between four ponds |
 | [Lamphun](http://127.0.0.1:4173/?start=lamphun&name=Explorer) | Temple, flowering trees and riverside houses |
 | [Chiang Mai](http://127.0.0.1:4173/?start=chiang-mai&name=Explorer) | Walk north through the south gate to the parasol workshop and temple square |
@@ -64,6 +64,19 @@ Edit `tools/region.py` for city layout, roads and landmarks. `tools/terrain.py` 
 1. Playtest distances and gateways with multiple characters. Refine the terrain between cities, especially the long southern route and river connections.
 2. Detail Chiang Mai and Luang Prabang first, with distinct architecture, local residents and useful destinations.
 3. Expand the other cities in groups, connecting their resources, stories and trading routes to Bangkok.
+
+### The River Weft
+
+Enter [Ayutthaya](http://127.0.0.1:4173/?start=ayutthaya) and talk to Sai, the weaver in cream and blue beside the southern towers. Follow the lane south to [Silk Landing](http://127.0.0.1:4173/?start=silk_landing). The quest appears on the fourth journal page.
+
+1. Take two skeins from the silk rack on the east side. Nearby players see the rack empty for 8.5 seconds.
+2. Dye one skein at the indigo vats. Keep the second pale. If you dye both, gather more from the rack.
+3. Select Blue Silk and Raw Silk in the pack. Choose **Weave a river sash** to use the loom across the lane. Extra supplies support batches of up to ten.
+4. Bring the sash to Sai. She fits a cream coat with a blue shoulder cloth and a matching headband. Return to Sai after changing outfits to wear it again for free.
+
+Making your own sash and completing the quest awards 83 Crafting XP and 21 Herbal Lore XP. The two threads and the finished sash can also be traded at Chatuchak. Buying a sash skips the gathering and workshop XP. The 40 Crafting XP reward is paid once.
+
+Run `python3 tools/region.py` to regenerate the workshop models, map markers, silk icons, and river outfit from `tools/silk_landing.py` and `tools/characters.py`.
 
 ### A Patch of Sky
 

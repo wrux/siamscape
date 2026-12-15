@@ -46,6 +46,11 @@
         (id: "parasol-gateway", model: Some("models/parasol-gateway.glb"), cutaway_model: Some("models/parasol-gateway-low.glb"), sight_boxes: [(0.,3.6,0.,8.,1.8,1.9)], lamps: [(kind: Paper, position: (-2.95,2.68,0.15), size: 0.81, lumens: 59000.), (kind: Paper, position: (2.95,2.68,0.15), size: 0.81, lumens: 59000.)], parts: []),
         (id: "parasol-bench", model: Some("models/parasol-bench.glb"), pick_size: Some((2.76,2.18,1.5)), parts: []),
         (id: "parasol-post", model: Some("models/parasol-post.glb"), depleted_model: Some("models/parasol-open.glb"), recovery_lamps: [(kind: Paper, position: (0.,1.93,0.), size: 0.58, lumens: 48000.)], pick_size: Some((1.16,1.42,1.16)), parts: []),
+        (id: "river-standard", model: Some("models/river-standard.glb"), cutaway_model: Some("models/river-standard-low.glb"), sight_boxes: [(0.,1.1,0.,1.65,3.,0.43)], lamps: [(kind: Paper, position: (-1.18,3.43,0.), size: 0.7, lumens: 48000.), (kind: Paper, position: (1.18,3.43,0.), size: 0.7, lumens: 48000.)], parts: []),
+        (id: "outfit-river", character: Some((head: Some("models/outfit-river-head.glb"), forearm: Some("models/cotton-wrap.glb"), foot: Some("models/sandals.glb"), body: "models/outfit-river.glb", arm: "models/outfit-river-arm.glb", thigh: "models/trousers.glb", shin: "models/calf.glb")), pick_size: Some((1.0,2.4,0.7)), parts: []),
+        (id: "silk-rack", model: Some("models/silk-rack.glb"), depleted_model: Some("models/silk-empty.glb"), pick_size: Some((2.8,2.23,0.88)), parts: []),
+        (id: "silk-loom", model: Some("models/silk-loom.glb"), pick_size: Some((2.86,2.1,1.86)), parts: []),
+        (id: "river-vats", model: Some("models/river-vats.glb"), pick_size: Some((2.12,1.42,1.12)), parts: []),
     // END REGION
     (id: "ploy", character: Some((
         long_skirt: true,

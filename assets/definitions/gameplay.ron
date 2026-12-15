@@ -45,6 +45,9 @@
         (id: "shed_plumes", market_price: Some(4), icon: Some("ui/shed-plumes.png"), name: "Shed Plumes", description: "Bind these at the fan bench in Hatyai.", color: "#39beb6", stackable: true),
         (id: "dance_fan", market_price: Some(10), icon: Some("ui/dance-fan.png"), name: "Dance Fan", description: "A spray of peacock feathers bound in silk.", color: "#ffc652", stackable: true),
         (id: "paper_parasol", market_price: Some(12), icon: Some("ui/paper-parasol.png"), name: "Paper Parasol", description: "Open on a stand in Chiang Mai's square.", color: "#ee4935", stackable: true),
+        (id: "raw_silk", market_price: Some(3), icon: Some("ui/raw-silk.png"), name: "Raw Silk", description: "Dye at the vats or weave with blue silk.", color: "#ffdb88", stackable: true),
+        (id: "river_silk", market_price: Some(6), icon: Some("ui/river-silk.png"), name: "Blue Silk", description: "Weave with raw silk on the River Loom.", color: "#52cabe", stackable: true),
+        (id: "river_sash", market_price: Some(12), icon: Some("ui/river-sash.png"), name: "River Sash", description: "Show Sai the pattern in Ayutthaya.", color: "#7198ff", stackable: true),
     ],
     quests: [
         (id: "silk_balm", name: "Silk and Basil", summary: "Ask Bua at Woven Shawls.",
@@ -157,8 +160,51 @@
                 (id: "return", at: Some("dara"), name: "Report to Dara", description: "Return to Dara by the parasol bench."),
             ],
         ),
+        (id: "river_weft", name: "The River Weft", summary: "Find Sai by the south bridge in Ayutthaya.",
+            start_at: Some("sai"),
+            supplies: [
+                (item: "raw_silk", at: "silk_frame"),
+                (item: "river_silk", at: "indigo_vats", needs: ["raw_silk"]),
+                (item: "river_sash", at: "river_loom", needs: ["river_silk","raw_silk"]),
+            ],
+            steps: [
+                (id: "present", at: Some("sai"), needs: ["river_sash"], name: "Weave a river sash", description: "Take two skeins from the rack. Dye one at the vats. Weave both at the loom and return to Sai."),
+            ],
+        ),
     ],
     interactions: [
+        (id: "talk_sai", prompt: "Talk to Sai", dialogue: Some((speaker: "Sai", text: "See the little diamonds on my sash? From the south bridge at sunset you can see a hundred of them dancing on the water.", choices: [
+            (label: "Can you teach me the pattern?", reply: Act("accept_weft"), when: Some(("river_weft","new"))),
+            (label: "Show Sai a river sash.", reply: Act("present_weft"), when: Some(("river_weft","started"))),
+            (label: "Wear my river silks again.", reply: Act("wear_river"), when: Some(("river_weft","completed"))),
+            (label: "Where is the workshop?", reply: Ask("Follow the road south. Take two skeins on your left and dye just one. The loom is across the road. The pale strand makes the light on the water.")),
+        ]))),
+        (id: "accept_weft", prompt: "Learn the river pattern", actions: [StartQuest(quest_id: "river_weft")]),
+        (id: "take_silk", prompt: "Lift two skeins", motion: Lift, duration_ms: 1400, recovery_ms: 8500, resource: Some("skeins"), working: Some("Unwinding silk"), actions: [
+            GiveItem(item_id: "raw_silk", amount: 2),
+            GrantExperience(skill_id: "crafting", amount: 8),
+        ]),
+        (id: "dip_silk", prompt: "Dye one skein", motion: Stir, duration_ms: 2100, working: Some("Dipping silk in indigo"), actions: [
+            ConsumeItem(item_id: "raw_silk", amount: 1),
+            GiveItem(item_id: "river_silk", amount: 1),
+            GrantExperience(skill_id: "herblore", amount: 21),
+            ShowMessage(text: "The silk turns blue in the air. Keep one pale skein for the loom."),
+        ]),
+        (id: "weave_river", prompt: "Weave a river sash", motion: Weave, rounds: 10, duration_ms: 2900, working: Some("Weaving the river pattern"), actions: [
+            ConsumeItem(item_id: "river_silk", amount: 1),
+            ConsumeItem(item_id: "raw_silk", amount: 1),
+            GiveItem(item_id: "river_sash", amount: 1),
+            GrantExperience(skill_id: "crafting", amount: 35),
+        ]),
+        (id: "present_weft", prompt: "Show Sai your work", actions: [
+            AdvanceQuest(quest_id: "river_weft", step_id: "present", on_advance: [
+                ConsumeItem(item_id: "river_sash", amount: 1),
+                GrantExperience(skill_id: "crafting", amount: 40),
+                WearOutfit(prefab: Some("outfit-river")),
+                ShowMessage(text: "Sai pins your sash over a cream coat. Return to her anytime to wear the river silks."),
+            ]),
+        ]),
+        (id: "wear_river", prompt: "Wear the river silks", actions: [WearOutfit(prefab: Some("outfit-river"))]),
         (id: "talk_dara", prompt: "Talk to Dara", dialogue: Some((speaker: "Dara", text: "Every family paints a different pattern for the square. My grandmother painted rice flowers. I can still draw them with my eyes shut.", choices: [
             (label: "Teach me the rice flower pattern.", reply: Act("accept_shade"), when: Some(("patch_of_sky","new"))),
             (label: "I've put up the parasol.", reply: Act("report_shade"), when: Some(("patch_of_sky","started"))),

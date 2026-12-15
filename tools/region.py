@@ -167,6 +167,26 @@ for s in [-1,1]:
     box('562d24',2.51*s,3.94,0,.06,2.7,1.5)
     for t in [-1,1]:
         lathe('c48046',2.18*s,6,2.18*t,[(0,.68),(.73,.58),(1.9,.014)],8)
+# Four stepped lintels and projecting brick pilasters catch the side light.
+for i in range(4):
+    def brick(c,x,y,z,w,h,d):
+        for _ in range(i):
+            x,z,w,d=-z,x,d,w
+        box(c,x,y,z,w,h,d)
+    for side in (-1,1):
+        for x in (.93,2.17):
+            brick('8f4128',side*x,4.24,2.59,.34,3.23,.24)
+            brick('ca7640',side*x,4.24,2.737,.2,2.97,.1)
+            for h in (2.83,3.04,5.13,5.36):
+                brick('e4a153',side*x,h,2.67,.41,.11,.28)
+        for j in range(3):
+            brick('bd6133',side*(.91-.18*j),5.44+.18*j,2.63,.55,.2,.51)
+    for j in range(4):
+        brick('c56e3b',0,2.58+.16*j,2.67-.05*j,1.62-.16*j,.18,.9-.1*j)
+    for j in range(9):
+        brick('e3984c',(j-4)*.57,5.87,2.61,.36,.21,.39)
+for h,w,col in [(5.61,5.46,'863923'),(5.73,5.72,'df8c4c'),(6,5.85,'b7653a'),(6.11,5.97,'ecaa5a')]:
+    box(col,0,h,0,w,.12,w)
 for i in range(9):
     lathe('b96b38',0,6+.58*i,0,[(0,2.86-i*.27),(.21,2.91-i*.27),(.61,2.48-i*.26)],8)
 lathe(gold,0,11,0,[(0,.67),(.53,.47),(2.93,.02)],12)
@@ -425,6 +445,9 @@ peacock_market(prefabs, objects, dot, tup)
 
 from parasol import build as parasol_lane
 parasol_lane(prefabs, objects, districts, place, dot, rect, blocked_rect, tup)
+
+from silk_landing import build as silk_landing
+silk_landing(prefabs, objects, districts, place, dot, rect, tup)
 
 # A north-up route chart. City names are live UI controls in the game.
 from atlas import draw_atlas

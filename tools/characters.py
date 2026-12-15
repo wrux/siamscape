@@ -79,6 +79,16 @@ def head(vendor,name):
         for j in range(5):
             oval('fff0bb',.16+.042*cos(1.257*j),2.24+.042*sin(1.257*j),-.112,.03,.029,.028,6)
         oval(gold,.16,2.24,-.084,.023,.023,.018,6)
+    elif name=='river':
+        oval(hair,0,2.238,-.09,.115,.105,.12,14)
+        band('173566',2.028,.218,.235,.101)
+        for y in [2.036,2.105]:
+            band(gold,y,.221,.237,.012)
+        for j in range(-3,4):
+            a=j*.32
+            box('65e6d6',.226*sin(a),2.078,.242*cos(a),.028,.028,.018,pi/4)
+        oval(gold,0,2.077,.253,.039,.044,.014)
+        oval('197d9c',0,2.077,.265,.026,.03,.009)
     elif name=='marigold':
         oval(hair,0,2.275,-.045,.122,.109,.115,14)
         lathe(gold,0,2.212,-.045,[(0,.114),(.043,.114)],16)
@@ -107,13 +117,16 @@ def woven_hat():
     for i in range(5):
         lathe('b78242',0,2.169+.05*i,0,[(0,.475-i*.074),(.012,.46-i*.074)],24)
 
-def shoulder_cloth():
+def shoulder_cloth(river=False):
     # One continuous folded sash from the hip over the left shoulder and down the back.
     curve=[(-.13,1.14,.198),(-.081,1.31,.208),(.069,1.54,.239),
            (.16,1.65,.171),(.18,1.702,.043),(.18,1.69,-.102),
            (.172,1.572,-.216),(.138,1.13,-.226),(.168,.84,-.263),(.12,.67,-.281)]
     stripes=[(-1,-.86,gold),(-.86,-.72,'ffb841'),(-.72,-.5,'982030'),
              (-.5,.18,'bf2435'),(.18,.72,'d93439'),(.72,.86,'ffb841'),(.86,1,gold)]
+    if river:
+        stripes=[(-1,-.88,gold),(-.88,-.73,'80ecdc'),(-.73,-.47,'116e91'),
+                 (-.47,.47,'122965'),(.47,.73,'116e91'),(.73,.88,'80ecdc'),(.88,1,gold)]
     def edge(p,t):
         x,y,z=p
         return (x+.087*t,y,z+.009*abs(t))
@@ -130,7 +143,7 @@ def shoulder_cloth():
 def body(vendor, name=None, dye=None):
     cloth=dye or ('1e746c' if vendor else '254978')
     sash='862b43' if vendor else 'c22c21'
-    sash={'lotus':'59294d','jade':'ffc44a','marigold':'992431'}.get(name,sash)
+    sash={'river':'174c90','lotus':'59294d','jade':'ffc44a','marigold':'992431'}.get(name,sash)
     # Tapered waist and fuller chest with soft shoulder seams.
     form(cloth,[(.992,.235,.166,0),(1.128,.217,.148,0),(1.2,.245,.173,0),
                 (1.245,.231,.158,0),(1.43,.28,.178,.007),(1.529,.308,.191,.01),
@@ -169,8 +182,8 @@ def body(vendor, name=None, dye=None):
             oval('f58284',.321*sin(a),.46,.249*cos(a),.034,.064,.033,6)
             oval('ffc051',.317*sin(a),.561,.243*cos(a),.021,.027,.02,6)
         band('e95176',.264,.337,.262,.022)
-    if name=='marigold':
-        shoulder_cloth()
+    if name in ('marigold','river'):
+        shoulder_cloth(name=='river')
     if name=='porter':
         for s in [-1,1]:
             box('915431',s*.14,1.42,.174,.049,.53,.065,s*.1)
@@ -179,7 +192,7 @@ def body(vendor, name=None, dye=None):
             lathe('e3aa58',0,.93+i*.105,-.37,[(0,.24+i*.021),(.04,.25+i*.021)],12)
         lathe('553325',0,1.541,-.37,[(0,.29),(.01,.29)],12)
     base=name or ('mae' if vendor else 'wayfarer')
-    if name in ('lotus','jade','marigold'):
+    if name in ('lotus','jade','marigold','river'):
         base='outfit-'+name
     save(base)
     head(vendor,name)
@@ -206,6 +219,7 @@ def forearm(vendor):
     save_joint('gold-cuff' if vendor else 'cotton-wrap',-.345)
 
 def outfits():
+    body(False,'river','ffecbc')
     body(True,'lotus','ef5874')
     body(False,'jade','158875')
     body(False,'marigold','ffab28')

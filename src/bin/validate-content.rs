@@ -460,6 +460,26 @@ mod tests {
     use std::collections::HashMap;
 
     #[test]
+    fn river_weft_tracks_spare_silk_even_after_dyeing_every_skein() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../../assets/definitions/gameplay.ron")).unwrap();
+        let quest = game.quests.iter().find(|q| q.id == "river_weft").unwrap();
+        let mut pack = HashMap::new();
+        assert_eq!(quest.destination(None, 0, &pack), Some("sai"));
+        let next = |pack: &HashMap<String, u32>| quest.destination(Some("started"), 0, pack);
+        assert_eq!(next(&pack), Some("silk_frame"));
+        pack.insert("raw_silk".into(), 2);
+        assert_eq!(next(&pack), Some("indigo_vats"));
+        pack.insert("river_silk".into(), 1);
+        assert_eq!(next(&pack), Some("river_loom"));
+        pack.remove("raw_silk");
+        assert_eq!(next(&pack), Some("silk_frame"));
+        pack.insert("river_sash".into(), 1);
+        assert_eq!(next(&pack), Some("sai"));
+        assert_eq!(quest.destination(Some("completed"), 1, &pack), None);
+    }
+
+    #[test]
     fn quest_guidance_follows_the_pack_and_saved_step() {
         let game: GameDefinitions =
             ron::from_str(include_str!("../../assets/definitions/gameplay.ron")).unwrap();
