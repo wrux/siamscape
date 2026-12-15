@@ -33,7 +33,7 @@ async function join(start,cookie='',name='Walk'+Date.now()) {
   await once(socket,'open');
   socket.send(JSON.stringify({type:'join',ticket:(await ticket.json()).ticket,start}));
   const welcome=await read(socket,'welcome');
-  const actor={socket,id:welcome.player_id,name,cookie:ticket.headers.get('set-cookie').split(';')[0]};
+  const actor={socket,id:welcome.player_id,state:welcome.state,name,cookie:ticket.headers.get('set-cookie').split(';')[0]};
   const [x,,z]=await position(actor);
   if(start) assert.deepEqual([x,z],cities[start],start);
   return actor;
@@ -112,6 +112,47 @@ async function checkTravel(actors) {
   await visibility(actors.bagan,saved,true);
   console.log('All city teleports, walk cancellation, invalid destinations and saved arrivals passed.');
 }
+async function checkRiceRoad(actor,helper,distant) {
+  async function act(who,object_id,interaction_id){
+    who.socket.send(JSON.stringify({type:'interact',object_id,interaction_id}));
+    const packet=await read(who.socket,'player_state');
+    assert.equal(packet.player_id,who.id);
+    return packet.state;
+  }
+  await Promise.all([teleport(actor,'chiang-mai'),teleport(helper,'chiang-mai')]);
+  await walk(actor,-258,-460);
+  assert.equal((await act(actor,'nim','accept_load')).quest_steps.first_load,0);
+  assert.match((await act(actor,'nim','deliver_load')).journal.at(-1),/Roast/);
+  await Promise.all([walk(actor,-258.5,-456),walk(helper,-258.5,-456)]);
+  await act(actor,'grain_0','take_rice');
+  const nearby=await read(helper.socket,'snapshot');
+  assert.ok(nearby.work.some(w=>w.object_id==='grain_0'&&w.owner===null));
+  assert.ok(!(await read(distant.socket,'snapshot')).work.some(w=>w.object_id==='grain_0'));
+  assert.match((await act(helper,'grain_0','take_rice')).journal.at(-1),/Try again/);
+  await walk(actor,-258.25,-451);
+  const missing=await act(actor,'hearth_0','roast_rice');
+  assert.match(missing.journal.at(-1),/Bamboo Bundle/);
+  assert.deepEqual(missing.inventory,{sticky_rice:1});
+  await walk(actor,-253.5,-457);
+  assert.equal((await act(actor,'culm_0','cut_bamboo')).skill_xp.woodcraft,20);
+  await walk(actor,-258.25,-451);
+  const meal=await act(actor,'hearth_0','roast_rice');
+  assert.deepEqual(meal.inventory,{khao_lam:1});
+  assert.equal(meal.quest_steps.first_load,1);
+  await walk(actor,-258,-460);
+  const reward=await act(actor,'nim','deliver_load');
+  assert.equal(reward.quests.first_load,'completed');
+  assert.deepEqual(reward.inventory,{baht:16});
+  assert.equal(reward.skill_xp.street_wok,60);
+  assert.equal((await act(helper,'grain_0','take_rice')).inventory.sticky_rice,1);
+  actor.socket.close();
+  await once(actor.socket,'close');
+  const resumed=await join(null,actor.cookie,actor.name);
+  assert.equal(resumed.state.quests.first_load,'completed');
+  assert.deepEqual(resumed.state.inventory,{baht:16});
+  assert.equal(resumed.state.skill_xp.street_wok,60);
+  console.log('Rice Road shared harvest, recovery, recipe, quest and saved reward passed.');
+}
 async function climb(actor) {
   let climbing=false;
   const peak=await walk(actor,128,-518,([,height])=>{if(height>1&&height<9)climbing=true;});
@@ -147,7 +188,7 @@ try {
   assert.ok(!capital.players.some(p=>p.id===actors.hatyai.id));
   console.log('Ten simultaneous starts and distant city filtering passed.');
   await checkTravel(actors);
-  await Promise.all([climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun)]);
+  await Promise.all([checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun)]);
 } finally {
   clearTimeout(timer);
   for(const socket of sockets)socket.close();

@@ -23,6 +23,8 @@
         (id: "hunter", name: "Tracking", short: Some("Track"), icon: Some("ui/hunter.png"), hint: "Right-click a canal trap to look for otter tracks.", color: "#ac864a"),
     ],
     items: [
+        (id: "sticky_rice", market_price: Some(2), icon: Some("ui/sticky-rice.png"), name: "Sticky Rice", description: "Roast with bamboo at a hearth on Rice Road.", color: "#fff2bc", stackable: true),
+        (id: "khao_lam", healing: Some(5), market_price: Some(7), icon: Some("ui/khao-lam.png"), name: "Khao Lam", description: "Rice roasted in bamboo. Restores 5 HP in a bout.", color: "#b7c957", stackable: true),
         (id: "coconut", market_price: Some(2), icon: Some("ui/coconut.png"), name: "Coconut", description: "Squeeze it at the orchard press.", color: "#afba45", stackable: true),
         (id: "coconut_milk", market_price: Some(5), icon: Some("ui/coconut-milk.png"), name: "Coconut Milk", description: "Add a river prawn at the curry pot.", color: "#fff2ce", stackable: true),
         (id: "prawn_curry", healing: Some(9), market_price: Some(12), icon: Some("ui/prawn-curry.png"), name: "Prawn Curry", description: "Restores 9 HP in a bout.", color: "#ee932e", stackable: true),
@@ -31,7 +33,7 @@
         (id: "copper", market_price: Some(3), icon: Some("ui/ore.png"), name: "Copper Ore", description: "Smelt this at the kiln.", color: "#ba7241", stackable: true),
         (id: "ingot", market_price: Some(6), icon: Some("ui/smithing.png"), name: "Copper Ingot", description: "Cast a bell at the copper kiln.", color: "#c37649", stackable: true),
         (id: "balm", market_price: Some(6), icon: Some("ui/herblore.png"), name: "Basil Balm", description: "A jar of fragrant herbal balm.", color: "#72ab51", stackable: true),
-        (id: "bamboo", market_price: Some(3), icon: Some("ui/bamboo.png"), name: "Bamboo Bundle", description: "Weave this at the canal worktable.", color: "#92aa4e", stackable: true),
+        (id: "bamboo", market_price: Some(3), icon: Some("ui/bamboo.png"), name: "Bamboo Bundle", description: "Weave a basket or roast sticky rice in it.", color: "#92aa4e", stackable: true),
         (id: "basket", market_price: Some(8), icon: Some("ui/basket.png"), name: "Woven Basket", description: "Canal fishers buy these for 6 baht.", color: "#c08a44", stackable: true),
         (id: "river_prawn", market_price: Some(4), icon: Some("ui/river_prawn.png"), name: "River Prawn", description: "Cook it with basil or coconut milk.", color: "#e57138", stackable: true),
         (id: "pad_kra_pao", healing: Some(6), market_price: Some(5), icon: Some("ui/pad_kra_pao.png"), name: "Pad Kra Pao", description: "Restores 6 HP in a bout.", color: "#d27e3e", stackable: false),
@@ -74,8 +76,42 @@
                 (id: "serve", name: "Serve Ploy", description: "Give Ploy one bowl of prawn curry at Coconut Court."),
             ],
         ),
+        (id: "first_load", name: "The First Load", summary: "Find Nim beside the road south of Chiang Mai's moat.",
+            steps: [
+                (id: "roast", name: "Roast khao lam", description: "Take rice from a bin, cut bamboo across the road and use the hearth south of Nim."),
+                (id: "deliver", name: "Feed the carter", description: "Take one tube of khao lam back to Nim by the north end of the paddies."),
+            ],
+        ),
     ],
     interactions: [
+        (id: "talk_nim", prompt: "Talk to Nim", dialogue: Some((speaker: "Nim", text: "My brother left before dawn with the first cart of rice. He remembered the oxen's feed and forgot his own breakfast.", choices: [
+            (label: "I'll roast him some khao lam.", reply: Act("accept_load"), when: Some(("first_load","new"))),
+            (label: "Give Nim one tube of khao lam.", reply: Act("deliver_load"), when: Some(("first_load","started"))),
+            (label: "Did he get his breakfast?", reply: Ask("Just in time. He ate half and saved the rest for the ride to Lamphun."), when: Some(("first_load","completed"))),
+            (label: "Where can I cook?", reply: Ask("Take sticky rice from the bins on my side of the road. Cut a bundle of bamboo opposite. Roast them together over the coals by the red bricks.")),
+        ]))),
+        (id: "accept_load", prompt: "Help Nim", actions: [StartQuest(quest_id: "first_load")]),
+        (id: "take_rice", prompt: "Take sticky rice", motion: Lift, duration_ms: 1250, recovery_ms: 8500, resource: Some("grain"), working: Some("Scooping sticky rice"), actions: [
+            GiveItem(item_id: "sticky_rice", amount: 1),
+            ShowMessage(text: "You scoop up a portion of soaked rice. Cut bamboo across the road."),
+        ]),
+        (id: "roast_rice", prompt: "Roast khao lam", motion: Stir, duration_ms: 2600, working: Some("Turning the bamboo"), actions: [
+            ConsumeItem(item_id: "sticky_rice", amount: 1),
+            ConsumeItem(item_id: "bamboo", amount: 1),
+            GiveItem(item_id: "khao_lam", amount: 1),
+            GrantExperience(skill_id: "street_wok", amount: 24),
+            ShowMessage(text: "The bamboo splits open to reveal fragrant sticky rice."),
+            AdvanceQuest(quest_id: "first_load", step_id: "roast", on_advance: [SetFlag(name: "roasted_load", value: true)]),
+        ]),
+        (id: "deliver_load", prompt: "Give Nim breakfast", actions: [
+            RequireFlag(name: "roasted_load", value: true, message: "Nim: Roast the sticky rice in bamboo at the brick hearth first."),
+            AdvanceQuest(quest_id: "first_load", step_id: "deliver", on_advance: [
+                ConsumeItem(item_id: "khao_lam", amount: 1),
+                GiveItem(item_id: "baht", amount: 16),
+                GrantExperience(skill_id: "street_wok", amount: 36),
+                ShowMessage(text: "Nim wraps the hot bamboo in a leaf and sends it down the road."),
+            ]),
+        ]),
         (id: "talk_ploy", prompt: "Talk to Ploy", dialogue: Some((speaker: "Ploy", text: "The pickers have been up in the palms since dawn. Can you help me feed them?", choices: [
             (label: "Let me cook a curry.", reply: Act("accept_supper"), when: Some(("orchard_supper","new"))),
             (label: "Give Ploy a bowl of curry.", reply: Act("serve_supper"), when: Some(("orchard_supper","started"))),
@@ -345,7 +381,7 @@
         (id: "cut_bamboo", motion: Gather, resource: Some("culms"), prompt: "Cut bamboo", duration_ms: 2400, recovery_ms: 9000, working: Some("Cutting bamboo"), actions: [
             GiveItem(item_id: "bamboo", amount: 1),
             GrantExperience(skill_id: "woodcraft", amount: 20),
-            ShowMessage(text: "Take the bundle to a weaving table beside the bridge."),
+            ShowMessage(text: "Use the bundle at a weaving table or a bamboo hearth."),
         ]),
         (id: "weave_basket", motion: Weave, prompt: "Weave basket", duration_ms: 1800, working: Some("Weaving basket"), actions: [
             ConsumeItem(item_id: "bamboo", amount: 1),

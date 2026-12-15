@@ -45,6 +45,12 @@ Edit `tools/region.py` for city layout, terrain, roads and landmarks. `tools/atl
 2. Detail Chiang Mai and Luang Prabang first, with distinct architecture, local residents and useful destinations.
 3. Expand the other cities in groups, connecting their resources, stories and trading routes to Bangkok.
 
+### The First Load
+
+Teleport to **Chiang Mai** and walk south from the moat, or [start on Rice Road](http://127.0.0.1:4173/?start=rice_lane&name=Explorer). Talk to Nim in the straw hat, next to the cart. Take sticky rice from the woven bins on the west side, cut bamboo to the east and roast both at the brick hearth. Bring the first tube back to Nim for 16 baht and 36 Street Wok XP. Additional tubes heal 5 HP each during a bout and can be sold at Chatuchak.
+
+The bins and bamboo regrow for everyone. Follow the dry paths between the rice paddies. The village layout and models come from `tools/rice_lane.py`, called by `python3 tools/region.py`. The quest, recipe and rewards live in `assets/definitions/gameplay.ron`.
+
 ### Changing clothes
 
 Right-click **Woven Shawls** just east of the [exchange](http://127.0.0.1:4173/?start=exchange) or any of the five textile stalls and choose **Change outfit**. Pick jade cotton, lotus silk, marigold or the original indigo travelling clothes. Fittings are free. Nearby players see the change immediately, and your choice follows your character across sessions.

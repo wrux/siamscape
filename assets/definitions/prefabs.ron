@@ -23,6 +23,13 @@
         (id: "plaza-luang-prabang", model: Some("models/plaza-luang-prabang.glb"), parts: []),
         (id: "plaza-sipsongbana", model: Some("models/plaza-sipsongbana.glb"), parts: []),
         (id: "plaza-hatyai", model: Some("models/plaza-hatyai.glb"), parts: []),
+        (id: "rice-cart", model: Some("models/rice-cart.glb"),  parts: []),
+        (id: "rice-path", model: Some("models/rice-path.glb"),  parts: []),
+        (id: "golden-paddy", model: Some("models/golden-paddy.glb"),  parts: []),
+        (id: "green-paddy", model: Some("models/green-paddy.glb"),  parts: []),
+        (id: "rice-bins", model: Some("models/rice-bins.glb"), depleted_model: Some("models/rice-empty.glb"), pick_size: Some((1.82,1.6,1.74)), parts: []),
+        (id: "rice-hearth", model: Some("models/rice-hearth.glb"), pick_size: Some((2.56,1.6,1.2)), lamps: [(kind: Flame, position: (0.,0.7,-0.25), size: 0.32, lumens: 32000.)], parts: []),
+        (id: "rice-granary", model: Some("models/rice-granary.glb"), cutaway_model: Some("models/rice-granary-low.glb"), sight_boxes: [(0.,0.,0.,5.,3.6,4.6),(0.,3.5,0.,4.6,1.7,4.8)], lamps: [(kind: Paper, position: (2.04,3.,1.97), size: 0.68, lumens: 75000.),(kind: Paper, position: (-2.04,3.,1.97), size: 0.68, lumens: 75000.)], parts: []),
     // END REGION
     (id: "ploy", character: Some((
         long_skirt: true,

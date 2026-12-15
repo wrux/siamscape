@@ -327,6 +327,9 @@ for key,(name,cx,cz,ex,ez) in towns.items():
     register('plaza-'+key)
     place('plaza-'+key,X,Z)
 
+from rice_lane import build as rice_lane
+rice_lane(prefabs, objects, districts, place, blocked_rect, rect, dot, tup)
+
 # A north-up route chart. City names are live UI controls in the game.
 from atlas import draw_atlas
 atlas=draw_atlas(towns,roads)
