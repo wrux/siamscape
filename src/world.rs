@@ -277,14 +277,9 @@ fn stream(
                                 &asset_server,
                                 child,
                                 &prefab.recovery_parts,
+                                &art,
                             );
-                            art.spawn(
-                                &mut commands,
-                                group,
-                                child,
-                                &transform,
-                                &prefab.recovery_lamps,
-                            );
+                            art.spawn(&mut commands, child, &prefab.recovery_lamps);
                         }
                     }
                 }
@@ -297,8 +292,9 @@ fn stream(
                         root,
                         prefab,
                     );
+                    spawn_parts(&mut commands, &asset_server, root, &prefab.idle_parts, &art);
                 }
-                art.spawn(&mut commands, group, lamp_parent, &transform, &prefab.lamps);
+                art.spawn(&mut commands, lamp_parent, &prefab.lamps);
                 match crate::navigation::Patrol::new(&content.world, object) {
                     Ok(Some(path)) => {
                         commands.entity(root).insert(path);
@@ -428,7 +424,6 @@ pub(crate) fn spawn_prefab_visual(
     } else if let Some(model) = &prefab.model {
         let scene = asset_server.load(GltfAssetLabel::Scene(0).from_asset(model.clone()));
         commands.entity(root).insert(WorldAssetRoot(scene));
-        spawn_parts(commands, asset_server, root, &prefab.idle_parts);
     } else if let Some(sprite) = &prefab.sprite {
         let [width, height] = prefab.sprite_size.unwrap_or([4.0, 4.0]);
         let sprite_material = materials.add(StandardMaterial {
@@ -549,6 +544,7 @@ fn spawn_parts(
     asset_server: &AssetServer,
     root: Entity,
     parts: &[crate::content::IdlePart],
+    art: &crate::lighting::LampArt,
 ) {
     for part in parts {
         if part.tether.as_ref().is_some_and(|rig| !rig.valid()) {
@@ -568,20 +564,23 @@ fn spawn_parts(
             (line, t.clone())
         });
         let scene = asset_server.load(GltfAssetLabel::Scene(0).from_asset(part.model.clone()));
-        commands.spawn((
-            ChildOf(root),
-            WorldAssetRoot(scene),
-            Transform::from_translation(Vec3::from_array(part.pivot)),
-            IdlePart {
-                tether,
-                pivot: Vec3::from_array(part.pivot),
-                travel: part.travel.map(Vec3::from_array),
-                spin_axis: part.spin_axis.map(Vec3::from_array),
-                amplitude: Vec3::from_array(part.radians),
-                speed: std::f32::consts::TAU / part.period,
-                offset: (root.index().index() % 113) as f32 * 2.4,
-            },
-        ));
+        let entity = commands
+            .spawn((
+                ChildOf(root),
+                WorldAssetRoot(scene),
+                Transform::from_translation(Vec3::from_array(part.pivot)),
+                IdlePart {
+                    tether,
+                    pivot: Vec3::from_array(part.pivot),
+                    travel: part.travel.map(Vec3::from_array),
+                    spin_axis: part.spin_axis.map(Vec3::from_array),
+                    amplitude: Vec3::from_array(part.radians),
+                    speed: std::f32::consts::TAU / part.period,
+                    offset: (root.index().index() % 113) as f32 * 2.4,
+                },
+            ))
+            .id();
+        art.spawn(commands, entity, &part.lamps);
     }
 }
 

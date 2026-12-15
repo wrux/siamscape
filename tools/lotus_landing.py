@@ -91,7 +91,7 @@ def build(prefabs, objects, districts, place, dot, tup):
     lights = ','.join(f'(kind: Paper, position: ({x},2.32,-0.51), size: 0.75, lumens: 38000.)' for x in [-.98,.98])
     flames = ','.join(f'(kind: Flame, position: ({x},1.36,1.59), size: 0.33, lumens: 48000.)' for x in [-1.04,1.04])
     prefabs.append(f'(id: "leaf-bench", model: Some("models/leaf-bench.glb"), depleted_model: Some("models/leaf-rest.glb"), lamps: [{lights}], pick_size: Some((2.5,2.8,1.24)), parts: []),')
-    part = '(model: "models/candle-float.glb", pivot: (0.,0.08,2.9), travel: Some((1.4,0.,7.6)), radians: (0.058,0.24,0.08), period: 4.6)'
+    part = '(model: "models/candle-float.glb", pivot: (0.,0.08,2.9), lamps: [(kind: Flame, position: (0.,1.07,0.), size: 0.6, lumens: 23000., reflection: true)], travel: Some((1.4,0.,7.6)), radians: (0.058,0.24,0.08), period: 4.6)'
     prefabs.append(f'(id: "float-pier", model: Some("models/float-pier.glb"), depleted_model: Some("models/float-pier-lit.glb"), recovery_parts: [{part}], recovery_lamps: [{flames}], pick_size: Some((2.5,1.4,2.6)), parts: []),')
     districts.insert(0,'(id: "lotus_landing", name: "Lotus Landing", bounds: (-115.,-253.,-102.,-232.), entry: (-111.,-247.)),')
     for key,name,kind,x,z,yaw,radius,action,detail in [

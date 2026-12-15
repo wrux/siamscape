@@ -13,7 +13,13 @@ pub fn install(app: &mut App) {
         .init_resource::<Daylight>()
         .add_systems(
             PostUpdate,
-            (apply_graphics, advance, illuminate, daylight_effects)
+            (
+                apply_graphics,
+                advance,
+                lamp_frames,
+                illuminate,
+                daylight_effects,
+            )
                 .chain()
                 .before(TransformSystems::Propagate),
         );
@@ -157,14 +163,52 @@ pub struct LampArt {
 #[derive(Component)]
 struct Halo {
     anchor: Vec3,
-    inverse: Quat,
     offset: f32,
 }
 #[derive(Component)]
-struct Reflection;
+struct Reflection(Vec3);
+
+// The parent can rock, rotate or travel before transform propagation. Sample
+// it once for all attached effects so they share the current frame's pose.
+#[derive(Component, Default)]
+struct LampFrame(Transform);
+
+fn lamp_frames(
+    sky: Res<Daylight>,
+    transforms: bevy::transform::helper::TransformHelper,
+    mut hosts: Query<(Entity, &mut LampFrame)>,
+) {
+    if sky.darkness == 0. {
+        return;
+    }
+    for (entity, mut frame) in &mut hosts {
+        if let Ok(global) = transforms.compute_global_transform(entity) {
+            let pose = global.compute_transform();
+            if frame.0 != pose {
+                frame.0 = pose;
+            }
+        }
+    }
+}
+
+fn ripple_pose(host: Transform, anchor: Vec3, yaw: f32, seconds: f32) -> Transform {
+    let mut at = host.transform_point(anchor);
+    // Water in the regional meshes crests at 0.010, with glints at 0.013.
+    at.y = 0.018;
+    let wave = (seconds * 3. + at.z).sin();
+    let inverse = host.rotation.inverse();
+    Transform {
+        translation: inverse * (at - host.translation),
+        rotation: inverse
+            * Quat::from_rotation_y(yaw)
+            * Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2),
+        scale: Vec3::new(1. + wave * 0.2, 1. - wave * 0.13, 1.),
+    }
+}
+
 #[derive(Component)]
 struct Power {
-    source: Vec3,
+    anchor: Vec3,
     lumens: f32,
 }
 
@@ -228,17 +272,13 @@ impl LampArt {
             jade: paint(Color::linear_rgba(0.1, 0.85, 1., 0.)),
         }
     }
-    pub fn spawn(
-        &self,
-        commands: &mut Commands,
-        group: Entity,
-        parent: Entity,
-        root: &Transform,
-        lamps: &[LampDefinition],
-    ) {
+    pub fn spawn(&self, commands: &mut Commands, parent: Entity, lamps: &[LampDefinition]) {
+        if lamps.is_empty() {
+            return;
+        }
+        commands.entity(parent).insert(LampFrame::default());
         for lamp in lamps {
             let anchor = Vec3::from_array(lamp.position);
-            let source = root.transform_point(anchor);
             let spirit = lamp.kind == LampKind::Spirit;
             let mat = MeshMaterial3d(if spirit {
                 self.jade.clone()
@@ -249,7 +289,7 @@ impl LampArt {
             if lamp.lumens > 0. {
                 host.with_child((
                     Power {
-                        source,
+                        anchor,
                         lumens: lamp.lumens,
                     },
                     PointLight {
@@ -284,7 +324,6 @@ impl LampArt {
             host.with_child((
                 Halo {
                     anchor,
-                    inverse: root.rotation.inverse(),
                     offset: 0.38 * lamp.size,
                 },
                 NightEffect,
@@ -294,14 +333,14 @@ impl LampArt {
                 Transform::from_scale(Vec3::splat(1.55 * lamp.size)),
             ));
             if lamp.reflection {
-                commands.spawn((
-                    ChildOf(group),
-                    Reflection,
+                let [x, z] = lamp.reflection_offset;
+                host.with_child((
+                    Reflection(anchor + Vec3::new(x, 0., z)),
                     NightEffect,
                     Mesh3d(self.ripple.clone()),
                     mat,
                     NotShadowCaster,
-                    Transform::from_xyz(source.x.clamp(34.55, 51.45), 0.013, source.z),
+                    Transform::default(),
                 ));
             }
         }
@@ -322,9 +361,10 @@ fn illuminate(
         (With<FollowCamera>, Without<Halo>, Without<Reflection>),
     >,
     player: Single<&Transform, (With<Player>, Without<Halo>, Without<Reflection>)>,
-    mut lights: Query<(&Power, &mut PointLight, &mut Visibility)>,
-    mut halos: Query<(&Halo, &mut Transform), Without<Reflection>>,
-    mut water: Query<&mut Transform, With<Reflection>>,
+    frames: Query<&LampFrame>,
+    mut lights: Query<(&ChildOf, &Power, &mut PointLight, &mut Visibility)>,
+    mut halos: Query<(&ChildOf, &Halo, &mut Transform), Without<Reflection>>,
+    mut water: Query<(&ChildOf, &Reflection, &mut Transform)>,
     mut last: Local<Option<f32>>,
 ) {
     let d = sky.darkness;
@@ -351,9 +391,13 @@ fn illuminate(
                 .set_alpha((d * 1.5).min(1.));
         }
     }
-    for (power, mut light, mut visibility) in &mut lights {
-        let fade = ((graphics.light_reach() - power.source.distance(player.translation)) / 7.)
-            .clamp(0., 1.);
+    for (parent, power, mut light, mut visibility) in &mut lights {
+        let Ok(frame) = frames.get(parent.parent()) else {
+            continue;
+        };
+        let source = frame.0.transform_point(power.anchor);
+        let fade =
+            ((graphics.light_reach() - source.distance(player.translation)) / 7.).clamp(0., 1.);
         let intensity = power.lumens * d * fade;
         if light.intensity != intensity {
             light.intensity = intensity;
@@ -367,25 +411,52 @@ fn illuminate(
     if d == 0. {
         return;
     }
-    for (halo, mut transform) in &mut halos {
-        let rotation = halo.inverse * view.rotation;
+    for (parent, halo, mut transform) in &mut halos {
+        let Ok(frame) = frames.get(parent.parent()) else {
+            continue;
+        };
+        let rotation = frame.0.rotation.inverse() * view.rotation;
         if transform.rotation != rotation || transform.translation == Vec3::ZERO {
             transform.rotation = rotation;
             transform.translation = halo.anchor + rotation * Vec3::Z * halo.offset;
         }
     }
     let yaw = view.rotation.to_euler(EulerRot::YXZ).0;
-    for mut transform in &mut water {
-        transform.rotation =
-            Quat::from_rotation_y(yaw) * Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2);
-        let wave = (time.elapsed_secs() * 3. + transform.translation.z).sin();
-        transform.scale = Vec3::new(1. + wave * 0.2, 1. - wave * 0.13, 1.);
+    for (parent, reflection, mut transform) in &mut water {
+        let Ok(frame) = frames.get(parent.parent()) else {
+            continue;
+        };
+        *transform = ripple_pose(frame.0, reflection.0, yaw, time.elapsed_secs());
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn rocking_lamp_keeps_reflection_on_water_and_aligned_with_camera() {
+        let anchor = Vec3::new(0., 1.1, 0.);
+        for yaw in [0., 0.6, -1.9] {
+            for distance in [0., 3.8, 7.6] {
+                let host = Transform::from_xyz(-111., 0.08, -241.75 + distance)
+                    .with_rotation(Quat::from_euler(EulerRot::YXZ, 0.24, 0.05, -0.08));
+                let ripple = host * ripple_pose(host, anchor, yaw, 1.);
+                assert!(
+                    ripple
+                        .translation
+                        .xz()
+                        .distance(host.transform_point(anchor).xz())
+                        < 0.001
+                );
+                assert!((ripple.translation.y - 0.018).abs() < 0.0001);
+                assert!((ripple.rotation * Vec3::Z).distance(Vec3::Y) < 0.0001);
+                assert!(
+                    (ripple.rotation * Vec3::NEG_Y).distance(Quat::from_rotation_y(yaw) * Vec3::Z)
+                        < 0.0001
+                );
+            }
+        }
+    }
     #[test]
     fn server_day_wraps_at_midnight() {
         assert_eq!(minutes(0), 1005);

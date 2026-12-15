@@ -829,6 +829,9 @@ pub struct LampDefinition {
     pub lumens: f32,
     #[serde(default)]
     pub reflection: bool,
+    /// Local X/Z offset to clear a quay or the hull of a boat.
+    #[serde(default)]
+    pub reflection_offset: [f32; 2],
 }
 
 fn default_size() -> f32 {
@@ -869,6 +872,8 @@ impl Tether {
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct IdlePart {
+    #[serde(default)]
+    pub lamps: Vec<LampDefinition>,
     #[serde(default)]
     pub tether: Option<Tether>,
     /// Local displacement over one recovery, independent of rocking or spin.

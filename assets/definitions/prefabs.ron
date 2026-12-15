@@ -84,7 +84,7 @@
         (id: "soaring-scarlet", model: Some("models/kite-empty.glb"), idle_parts: [(model: "models/kite-scarlet.glb", pivot: (0.,1.,0.), radians: (0.063,0.14,0.085), period: 5.6, tether: Some((line: "models/kite-line.glb", from: (0.,1.25,-1.5), to: (0.,3.5,-3.2), seconds: 2.4, start_pitch: -0.62)))], parts: []),
         (id: "launch-scarlet", model: Some("models/kite-reel.glb"), depleted_model: Some("models/kite-empty.glb"), recovery_parts: [(model: "models/kite-scarlet.glb", pivot: (0.,1.,0.), radians: (0.063,0.14,0.085), period: 5.6, tether: Some((line: "models/kite-line.glb", from: (0.,1.25,-1.5), to: (0.,3.5,-3.2), seconds: 2.4, start_pitch: -0.62)))], pick_size: Some((1.5,1.6,1.)), parts: []),
         (id: "leaf-bench", model: Some("models/leaf-bench.glb"), depleted_model: Some("models/leaf-rest.glb"), lamps: [(kind: Paper, position: (-0.98,2.32,-0.51), size: 0.75, lumens: 38000.),(kind: Paper, position: (0.98,2.32,-0.51), size: 0.75, lumens: 38000.)], pick_size: Some((2.5,2.8,1.24)), parts: []),
-        (id: "float-pier", model: Some("models/float-pier.glb"), depleted_model: Some("models/float-pier-lit.glb"), recovery_parts: [(model: "models/candle-float.glb", pivot: (0.,0.08,2.9), travel: Some((1.4,0.,7.6)), radians: (0.058,0.24,0.08), period: 4.6)], recovery_lamps: [(kind: Flame, position: (-1.04,1.36,1.59), size: 0.33, lumens: 48000.),(kind: Flame, position: (1.04,1.36,1.59), size: 0.33, lumens: 48000.)], pick_size: Some((2.5,1.4,2.6)), parts: []),
+        (id: "float-pier", model: Some("models/float-pier.glb"), depleted_model: Some("models/float-pier-lit.glb"), recovery_parts: [(model: "models/candle-float.glb", pivot: (0.,0.08,2.9), lamps: [(kind: Flame, position: (0.,1.07,0.), size: 0.6, lumens: 23000., reflection: true)], travel: Some((1.4,0.,7.6)), radians: (0.058,0.24,0.08), period: 4.6)], recovery_lamps: [(kind: Flame, position: (-1.04,1.36,1.59), size: 0.33, lumens: 48000.),(kind: Flame, position: (1.04,1.36,1.59), size: 0.33, lumens: 48000.)], pick_size: Some((2.5,1.4,2.6)), parts: []),
     // END REGION
     (id: "ploy", character: Some((
         long_skirt: true,
@@ -274,11 +274,11 @@
         (kind: Paper, position: (-1.4800,1.8700,-1.2800), size: 0.79, lumens: 46000.0, reflection: true),
     ], model: Some("models/flower-canoe.glb"), floating: true, parts: []),
     (id: "quay", lamps: [
-        (kind: Paper, position: (1.4600,1.5300,-17.0800), size: 0.67, lumens: 47000.0, reflection: true),
-        (kind: Paper, position: (1.4600,1.5300,-7.7200), size: 0.67, lumens: 47000.0, reflection: true),
-        (kind: Paper, position: (1.4600,1.5300,1.6400), size: 0.67, lumens: 47000.0, reflection: true),
-        (kind: Paper, position: (1.4600,1.5300,11.0000), size: 0.67, lumens: 47000.0, reflection: true),
-        (kind: Paper, position: (1.4600,1.5300,20.3600), size: 0.67, lumens: 47000.0, reflection: true),
+        (kind: Paper, position: (1.4600,1.5300,-17.0800), size: 0.67, lumens: 47000.0, reflection: true, reflection_offset: (0.59,0.)),
+        (kind: Paper, position: (1.4600,1.5300,-7.7200), size: 0.67, lumens: 47000.0, reflection: true, reflection_offset: (0.59,0.)),
+        (kind: Paper, position: (1.4600,1.5300,1.6400), size: 0.67, lumens: 47000.0, reflection: true, reflection_offset: (0.59,0.)),
+        (kind: Paper, position: (1.4600,1.5300,11.0000), size: 0.67, lumens: 47000.0, reflection: true, reflection_offset: (0.59,0.)),
+        (kind: Paper, position: (1.4600,1.5300,20.3600), size: 0.67, lumens: 47000.0, reflection: true, reflection_offset: (0.59,0.)),
     ], model: Some("models/quay.glb"), parts: []),
     (id: "lotus", model: Some("models/lotus.glb"), parts: []),
     (id: "glints", model: Some("models/water-glints.glb"), parts: []),

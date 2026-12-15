@@ -186,17 +186,29 @@ fn main() -> ExitCode {
     }
     for prefab in &prefabs {
         if !prefab.recovery_lamps.is_empty()
-            && (prefab.model.is_none()
-                || prefab.depleted_model.is_none()
-                || prefab.recovery_lamps.iter().any(|l| l.reflection))
+            && (prefab.model.is_none() || prefab.depleted_model.is_none())
         {
             return fail(format!(
-                "Recovery lamps on {} need both resource models and cannot reflect",
+                "Recovery lamps on {} need both resource models",
                 prefab.id
             ));
         }
-        for lamp in prefab.lamps.iter().chain(&prefab.recovery_lamps) {
-            if !lamp.position.iter().all(|n| n.is_finite())
+        let moving = prefab
+            .idle_parts
+            .iter()
+            .chain(&prefab.recovery_parts)
+            .flat_map(|p| &p.lamps);
+        for lamp in prefab
+            .lamps
+            .iter()
+            .chain(&prefab.recovery_lamps)
+            .chain(moving)
+        {
+            if !lamp
+                .position
+                .iter()
+                .chain(&lamp.reflection_offset)
+                .all(|n| n.is_finite())
                 || !(0.01..=4.).contains(&lamp.size)
                 || !(0.0..=500_000.).contains(&lamp.lumens)
             {
