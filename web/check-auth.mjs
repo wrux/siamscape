@@ -74,7 +74,7 @@ try {
   initial.socket.send(JSON.stringify({type:'set_xp_hud',settings:legacyHud}));
   assert.deepEqual((await read(initial.socket,'player_state')).state.xp_hud,
     {...legacyHud,position:'right',size:'normal'});
-  const xp_hud={...legacyHud,position:'center',size:'large'};
+  const xp_hud={...legacyHud,position:'center',size:'large',detailed_drops:true};
   initial.socket.send(JSON.stringify({type:'set_xp_hud',settings:xp_hud}));
   assert.deepEqual((await read(initial.socket,'player_state')).state.xp_hud,xp_hud);
   initial.socket.send(JSON.stringify({type:'set_xp_hud',settings:{source:{skill:'unknown'}}}));

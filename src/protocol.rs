@@ -351,6 +351,8 @@ pub struct XpHud {
     pub visible: bool,
     pub source: XpSource,
     pub mute_drops: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub detailed_drops: bool,
     pub position: XpPosition,
     pub size: XpSize,
 }

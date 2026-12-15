@@ -275,9 +275,9 @@ In Siamscape, the server reads the active style when the reward is issued. A mid
 | Balanced | 12 | 11 | 11 | 0 | 12 | 46 |
 | Autocast | 0 | 0 | 0 | 34 | 12 | 46 |
 
-The [XP drop controls](https://oldschool.runescape.wiki/w/Update%3AXP_Drops%2C_Jad_Pet_%26_Slayer) can combine simultaneous gains into one number with several icons. The current [gain display](../src/ui/gains.rs) shows up to four individual rows. One Balanced win can occupy all four.
+The [XP drop controls](https://oldschool.runescape.wiki/w/Update%3AXP_Drops%2C_Jad_Pet_%26_Slayer) can combine simultaneous gains into one number with several icons. The [gain display](../src/ui/gains.rs) groups by default. Right-click the XP orb and choose **Detailed drops** for separate skill progress bars. Choose **Group drops** to switch back. **Hide XP drops** silences both views. The saved choice survives signing out.
 
-**Suggested first change.** Offer a compact grouped drop with four icons and +46 for the Balanced example. Keep each skill's XP, level-up announcement and goal progress independent. Group by reward event so two actions delivered in the same network update remain distinguishable. A reconnect should restore totals without replaying a reward.
+With Balanced selected, win against Somchai. Expect four icons and +46 XP. Each level-up and unlock keeps its own text. Check the individual skill totals against the table above. The server sends one private state update per completed action. The client processes those updates in order, so two actions delivered in one frame keep distinct totals. The welcome message sets the starting values without replaying rewards.
 
 ### Finding an available action
 

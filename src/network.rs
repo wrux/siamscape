@@ -576,6 +576,7 @@ fn send_interactions(
 }
 
 fn apply_server_messages(
+    mut tracking: ResMut<crate::ui::gains::Tracking>,
     mut talk: ResMut<crate::ui::dialogue::Conversation>,
     mut market: ResMut<crate::ui::market::Market>,
     mut chat: ResMut<crate::chat::Chat>,
@@ -684,6 +685,8 @@ fn apply_server_messages(
                 market.close();
                 session.work.clear();
                 session.hits.clear();
+                // A reconnect may reuse the old actor ID after a world restart.
+                tracking.welcome(player_id, &state, &content.game.skills);
                 session.actor = player_id;
                 client.local_player_id = Some(player_id);
                 client.connected = true;
@@ -696,6 +699,8 @@ fn apply_server_messages(
             }
             NetworkEvent::Message(ServerMessage::PlayerState { player_id, state }) => {
                 if Some(player_id) == client.local_player_id {
+                    // Keep reward boundaries even when several updates arrive in one frame.
+                    tracking.receive(player_id, &state, &content.game.skills);
                     apply_game_state(&mut session, state);
                 }
             }

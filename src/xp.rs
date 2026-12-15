@@ -3,7 +3,7 @@ use crate::actions::level_progress;
 pub struct Tracker {
     actor: Option<u64>,
     previous: Vec<u64>,
-    pub recent: Vec<Gain>,
+    pub recent: Vec<Reward>,
     pub earned: u64,
 }
 
@@ -11,7 +11,19 @@ pub struct Gain {
     pub skill: usize,
     pub from: u64,
     pub to: u64,
+}
+
+pub struct Reward {
+    pub gains: Vec<Gain>,
     seconds: f32,
+}
+
+impl Reward {
+    pub fn total(&self) -> u64 {
+        self.gains
+            .iter()
+            .fold(0u64, |sum, g| sum.saturating_add(g.to - g.from))
+    }
 }
 
 impl Tracker {
@@ -35,33 +47,27 @@ impl Tracker {
             self.earned = 0;
         }
         let mut changed = old_len != self.recent.len();
+        let mut gains = Vec::new();
         for (i, skill) in skills.iter().enumerate() {
-            let xp = state.skill_xp.get(&skill.id).copied().unwrap_or_default();
-            let before = std::mem::replace(&mut self.previous[i], xp);
-            if reset || before == xp {
+            let to = state.skill_xp.get(&skill.id).copied().unwrap_or_default();
+            let from = std::mem::replace(&mut self.previous[i], to);
+            if reset || to <= from {
                 continue;
             }
+            self.earned = self.earned.saturating_add(to - from);
+            if !state.xp_hud.mute_drops {
+                gains.push(Gain { skill: i, from, to });
+            }
+        }
+        if !gains.is_empty() {
+            let levelled = gains
+                .iter()
+                .any(|g| level_progress(g.to).0 > level_progress(g.from).0);
+            self.recent.push(Reward {
+                gains,
+                seconds: if levelled { 6. } else { 3. },
+            });
             changed = true;
-            let mut from = before;
-            if let Some(index) = self.recent.iter().position(|g| g.skill == i) {
-                let prior = self.recent.remove(index);
-                if prior.to == before {
-                    from = prior.from;
-                }
-            }
-            if xp > before {
-                self.earned = self.earned.saturating_add(xp - before);
-                if state.xp_hud.mute_drops {
-                    continue;
-                }
-                let levelled = level_progress(xp).0 > level_progress(from).0;
-                self.recent.push(Gain {
-                    skill: i,
-                    from,
-                    to: xp,
-                    seconds: if levelled { 6. } else { 3. },
-                });
-            }
         }
         if state.xp_hud.mute_drops && !self.recent.is_empty() {
             self.recent.clear();
@@ -75,7 +81,7 @@ impl Tracker {
 mod tests {
     use super::*;
     #[test]
-    fn gains_merge_expire_and_skip_restored_saves() {
+    fn consecutive_rewards_expire_separately_and_skip_restored_saves() {
         let game: crate::content::GameDefinitions =
             ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
         let mut tracker = Tracker::default();
@@ -89,10 +95,11 @@ mod tests {
             set(&mut session, xp);
             assert!(tracker.observe(1, &session, &game.skills, 1.));
         }
+        assert_eq!(tracker.recent.len(), 2);
+        let gain = &tracker.recent[1].gains[0];
+        assert_eq!((gain.from, gain.to), (75, 90));
+        assert!(tracker.observe(1, &session, &game.skills, 4.));
         assert_eq!(tracker.recent.len(), 1);
-        let gain = &tracker.recent[0];
-        assert_eq!((gain.from, gain.to), (60, 90));
-        assert!(!tracker.observe(1, &session, &game.skills, 4.));
         assert!(tracker.observe(1, &session, &game.skills, 2.));
         assert!(tracker.recent.is_empty());
         set(&mut session, 105);
@@ -102,6 +109,36 @@ mod tests {
         assert!(tracker.observe(9, &session, &game.skills, 0.));
         assert_eq!(tracker.earned, 0);
         assert!(tracker.recent.is_empty());
+    }
+
+    #[test]
+    fn balanced_wins_are_distinct_even_in_the_same_frame() {
+        let game: crate::content::GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let mut tracker = Tracker::default();
+        let mut state = crate::protocol::PlayerGameState::default();
+        state.inventory.insert("boxing_wraps".into(), 1);
+        assert!(state.set_worn(&game, "boxing_wraps", true));
+        state
+            .combat_styles
+            .insert("wraps".into(), "balanced".into());
+        let bout = game
+            .interactions
+            .iter()
+            .find(|i| i.id == "spar_green")
+            .unwrap();
+        tracker.observe(8, &state, &game.skills, 0.);
+        for _ in 0..2 {
+            assert!(crate::actions::apply_interaction(&mut state, &game, bout));
+            assert!(tracker.observe(8, &state, &game.skills, 0.));
+            assert!(!tracker.observe(8, &state, &game.skills, 0.));
+        }
+        assert_eq!(tracker.recent.len(), 2);
+        for reward in &tracker.recent {
+            assert_eq!(reward.total(), 46);
+            assert_eq!(reward.gains.len(), 4);
+        }
+        assert_eq!(tracker.earned, 92);
     }
 
     #[test]
@@ -127,7 +164,7 @@ mod tests {
         assert!(tracker.recent.is_empty());
         state.skill_xp.insert("strength".into(), 171);
         tracker.observe(1, &state, &game.skills, 0.);
-        assert_eq!(tracker.recent[0].from, 170);
+        assert_eq!(tracker.recent[0].gains[0].from, 170);
         assert_eq!(tracker.earned, 81);
     }
 }

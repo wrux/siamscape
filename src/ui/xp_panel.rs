@@ -235,7 +235,21 @@ pub(super) fn setup(
                         ..settings.clone()
                     }),
                 );
-                option(r, assets, "Close", None, false, Choice::Cancel);
+                option(
+                    r,
+                    assets,
+                    if settings.detailed_drops {
+                        "Group drops"
+                    } else {
+                        "Detailed drops"
+                    },
+                    None,
+                    false,
+                    Choice::Xp(XpHud {
+                        detailed_drops: !settings.detailed_drops,
+                        ..settings.clone()
+                    }),
+                );
             });
         })
         .id()

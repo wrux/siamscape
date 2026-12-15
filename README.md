@@ -451,7 +451,7 @@ The server listens on `127.0.0.1:7777` by default. Set `SIAMSCAPE_BIND` to expos
 
 ## Skills and assignments
 
-Click the **XP** orb beside the minimap to show or hide the tracker. Right-click it to choose **Total XP**, **Session XP** or any skill. A skill shows its current level, lifetime XP, and progress toward the next level. **Hide XP drops** silences the floating notifications while the tracker and chat keep updating. Each character remembers the selected view, tracker visibility and drop preference.
+Click the **XP** orb beside the minimap to show or hide the tracker. Right-click it to choose **Total XP**, **Session XP** or any skill. A skill shows its current level, lifetime XP, and progress toward the next level. **Detailed drops** gives each skill its own progress bar. **Group drops** returns to one total and a row of skill icons per action. **Hide XP drops** silences the floating notifications while the tracker and chat keep updating. Each character remembers the selected view, tracker visibility and drop preference.
 
 Right-click **XP** and choose **Left**, **Centre** or **Right**. Reopen the menu to choose **Compact**, **Normal** or **Large**. Both choices show the tracker and save to your character. Compact keeps the skill bar and hides the extra progress line. The centre tracker moves below the scoreboard while sparring and leaves room underneath for XP drops. Session XP starts at zero on login or reconnect. **Reset session XP** clears only that counter. It leaves skill levels, saved XP and goals untouched.
 
