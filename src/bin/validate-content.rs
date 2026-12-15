@@ -52,6 +52,30 @@ fn main() -> ExitCode {
         return fail("Duplicate world object ID.".into());
     }
 
+    let [l, t, r, b] = world.bounds;
+    if l >= r
+        || t >= b
+        || world.blocked.iter().any(|&[x, z, u, v]| {
+            ![x, z, u, v].iter().all(|n| n.is_finite())
+                || x >= u
+                || z >= v
+                || x < l as f32
+                || z < t as f32
+                || u > r as f32
+                || v > b as f32
+        })
+    {
+        return fail("World bounds or blocked area invalid".into());
+    }
+    for h in &world.hills {
+        if !(h.radius > h.summit && h.summit >= 0. && h.height > 0.)
+            || ![h.radius, h.summit, h.height, h.center[0], h.center[1]]
+                .iter()
+                .all(|v| v.is_finite())
+        {
+            return fail("Invalid hill profile".into());
+        }
+    }
     if has_duplicate(world.districts.iter().map(|d| d.id.as_str())) {
         return fail("Duplicate district ID.".into());
     }

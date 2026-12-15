@@ -1,4 +1,6 @@
+use crate::navigation::{CHUNK, chunk};
 use bevy::prelude::*;
+use std::collections::HashMap;
 
 use crate::content::{ContentDatabase, PrefabDefinition, ShapeDefinition, parse_color};
 
@@ -7,6 +9,10 @@ pub struct WorldPlugin;
 impl Plugin for WorldPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, setup_world.after(crate::content::load_definitions))
+            .add_systems(
+                Update,
+                stream.after(crate::game::move_player).before(clear_view),
+            )
             .add_systems(Update, drift)
             .add_systems(Update, show_resources.after(crate::game::work_feedback))
             .add_systems(
@@ -35,159 +41,15 @@ pub fn setup_world(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    asset_server: Res<AssetServer>,
     content: Res<ContentDatabase>,
 ) {
-    info!("Building world: {}", content.world.name);
-    let grass = make_material(&mut materials, Color::srgb(0.28, 0.40, 0.27));
-    let paving = make_material(&mut materials, Color::srgb(0.54, 0.50, 0.42));
-    let road = make_material(&mut materials, Color::srgb(0.29, 0.31, 0.29));
-    let water = make_material(&mut materials, Color::srgb(0.20, 0.35, 0.33));
-
-    // The market block is deliberately legible: a central tiled lane, two stall rows,
-    // a small river edge, and a temple landmark visible as the player turns the camera.
-    spawn_box(
-        &mut commands,
-        &mut meshes,
-        grass,
-        Vec3::new(150.0, 0.2, 150.0),
-        Vec3::new(0.0, -0.22, 0.0),
-    );
-    spawn_box(
-        &mut commands,
-        &mut meshes,
-        make_material(&mut materials, Color::srgb(0.33, 0.26, 0.21)),
-        Vec3::new(18.0, 0.16, 56.0),
-        Vec3::new(0.0, -0.06, 0.0),
-    );
-    spawn_box(
-        &mut commands,
-        &mut meshes,
-        road,
-        Vec3::new(14.0, 0.17, 56.0),
-        Vec3::new(-26.0, -0.055, 0.0),
-    );
-    spawn_box(
-        &mut commands,
-        &mut meshes,
-        paving.clone(),
-        Vec3::new(22.0, 0.25, 58.0),
-        Vec3::new(23.0, 0.0, 0.0),
-    );
-    spawn_box(
-        &mut commands,
-        &mut meshes,
-        water,
-        Vec3::new(18.0, 0.3, 90.0),
-        Vec3::new(43.0, -0.18, 0.0),
-    );
-
-    let art = crate::lighting::LampArt::new(&mut meshes, &mut materials);
-    for object in &content.world.objects {
-        let Some(prefab) = content.prefabs.get(&object.prefab) else {
-            warn!(
-                "World object '{}' references missing prefab '{}'",
-                object.id, object.prefab
-            );
-            continue;
-        };
-        let transform = Transform::from_translation(Vec3::from_array(object.position))
-            .with_rotation(Quat::from_rotation_y(object.yaw));
-        let root = commands
-            .spawn((
-                transform,
-                Name::new(format!("{} [{}]", object.name, object.id)),
-            ))
-            .id();
-        let mut lamp_parent = root;
-        if !prefab.sight_boxes.is_empty() {
-            let variants = prefab
-                .model
-                .as_ref()
-                .zip(prefab.cutaway_model.as_ref())
-                .map(|(full, low)| {
-                    [full, low].map(|path| {
-                        let scene =
-                            asset_server.load(GltfAssetLabel::Scene(0).from_asset(path.clone()));
-                        let child = commands
-                            .spawn((
-                                WorldAssetRoot(scene),
-                                Transform::default(),
-                                Visibility::Hidden,
-                            ))
-                            .id();
-                        commands.entity(root).add_child(child);
-                        child
-                    })
-                });
-            if let Some([full, _]) = variants {
-                lamp_parent = full;
-            }
-            commands.entity(root).insert((
-                Visibility::Inherited,
-                SightObstacle {
-                    boxes: prefab.sight_boxes.clone(),
-                    pick_box: prefab.cutaway_pick_box,
-                    variants,
-                    lowered: false,
-                },
-            ));
-        }
-        if let (Some(model), Some(empty)) = (&prefab.model, &prefab.depleted_model) {
-            for (path, depleted) in [(model, false), (empty, true)] {
-                let scene = asset_server.load(GltfAssetLabel::Scene(0).from_asset(path.clone()));
-                let visible = if depleted {
-                    Visibility::Hidden
-                } else {
-                    Visibility::Inherited
-                };
-                let child = commands
-                    .spawn((
-                        WorldAssetRoot(scene),
-                        Transform::default(),
-                        visible,
-                        ResourceVisual { root, depleted },
-                    ))
-                    .id();
-                commands.entity(root).add_child(child);
-            }
-        } else if prefab.cutaway_model.is_none() {
-            spawn_prefab_visual(
-                &mut commands,
-                &mut meshes,
-                &mut materials,
-                &asset_server,
-                root,
-                prefab,
-            );
-        }
-        art.spawn(&mut commands, lamp_parent, &transform, &prefab.lamps);
-        match crate::navigation::Patrol::new(&content.world, object) {
-            Ok(Some(path)) => {
-                commands.entity(root).insert(path);
-            }
-            Ok(None) => {}
-            Err(error) => warn!("{error}"),
-        }
-        if prefab.floating {
-            commands.entity(root).insert(Floating(transform));
-        }
-        if let Some(interaction_id) = &object.interaction {
-            commands.entity(root).insert(WorldInteractable {
-                pick_size: Vec3::from_array(prefab.pick_size.unwrap_or_else(|| {
-                    prefab
-                        .sprite_size
-                        .map(|[w, h]| [w * 0.78, h, 0.45])
-                        .unwrap_or([1.9, 2.5, 1.6])
-                })),
-                radius: object.collision_radius,
-                object_id: object.id.clone(),
-                interaction_id: interaction_id.clone(),
-                name: object.name.clone(),
-            });
-        }
+    let mut cache = ChunkCache::default();
+    for (index, object) in content.world.objects.iter().enumerate() {
+        let key = chunk(Vec3::from_array(object.position).xz());
+        cache.objects.entry(key).or_default().push(index);
     }
-
+    commands.insert_resource(cache);
+    let art = crate::lighting::LampArt::new(&mut meshes, &mut materials);
     commands.insert_resource(art);
     // Broad daylight with soft fill keeps the palette close to the supplied concept art.
     commands.spawn((
@@ -210,6 +72,228 @@ pub fn setup_world(
         brightness: 320.0,
         ..default()
     });
+}
+
+#[derive(Resource, Default)]
+pub(crate) struct ChunkCache {
+    objects: HashMap<IVec2, Vec<usize>>,
+    active: HashMap<IVec2, Entity>,
+}
+
+impl ChunkCache {
+    pub fn count(&self) -> usize {
+        self.active.len()
+    }
+}
+
+// Preload beyond the fog line. A wider eviction radius avoids reloading assets
+// while walking back and forth at a boundary.
+fn in_range(key: IVec2, point: Vec2, margin: f32) -> bool {
+    (key.as_vec2() * CHUNK - point).abs().max_element() <= CHUNK * 0.5 + margin
+}
+
+fn stream(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    asset_server: Res<AssetServer>,
+    content: Res<ContentDatabase>,
+    art: Res<crate::lighting::LampArt>,
+    mut cache: ResMut<ChunkCache>,
+    player: Single<&Transform, With<crate::game::Player>>,
+    network: Res<crate::network::NetworkClient>,
+    time: Res<Time<Real>>,
+) {
+    if network.position.is_none() && time.elapsed_secs() < 1.5 {
+        return;
+    }
+    let point = player.translation.xz();
+    let center = chunk(point);
+    cache.active.retain(|&key, group| {
+        if in_range(key, point, 111.) {
+            return true;
+        }
+        commands.entity(*group).despawn();
+        info!("Unloaded chunk {key}");
+        false
+    });
+    for dz in -1..=1 {
+        for dx in -1..=1 {
+            let key = center + IVec2::new(dx, dz);
+            if cache.active.contains_key(&key)
+                || !in_range(key, point, 88.)
+                || !cache.objects.contains_key(&key)
+            {
+                continue;
+            }
+            let group = commands
+                .spawn((
+                    Name::new(format!("Chunk {key}")),
+                    Transform::default(),
+                    Visibility::Inherited,
+                ))
+                .id();
+            cache.active.insert(key, group);
+            let indices = &cache.objects[&key];
+            info!("Loaded chunk {key} ({} objects)", indices.len());
+            if key == IVec2::ZERO {
+                let grass = make_material(&mut materials, Color::srgb(0.28, 0.40, 0.27));
+                let paving = make_material(&mut materials, Color::srgb(0.54, 0.50, 0.42));
+                let road = make_material(&mut materials, Color::srgb(0.29, 0.31, 0.29));
+                let water = make_material(&mut materials, Color::srgb(0.20, 0.35, 0.33));
+
+                // The market block is deliberately legible: a central tiled lane, two stall rows,
+                // a small river edge, and a temple landmark visible as the player turns the camera.
+                spawn_box(
+                    group,
+                    &mut commands,
+                    &mut meshes,
+                    grass,
+                    Vec3::new(128.0, 0.2, 128.0),
+                    Vec3::new(0.0, -0.22, 0.0),
+                );
+                spawn_box(
+                    group,
+                    &mut commands,
+                    &mut meshes,
+                    make_material(&mut materials, Color::srgb(0.33, 0.26, 0.21)),
+                    Vec3::new(18.0, 0.16, 56.0),
+                    Vec3::new(0.0, -0.06, 0.0),
+                );
+                spawn_box(
+                    group,
+                    &mut commands,
+                    &mut meshes,
+                    road,
+                    Vec3::new(14.0, 0.17, 56.0),
+                    Vec3::new(-26.0, -0.055, 0.0),
+                );
+                spawn_box(
+                    group,
+                    &mut commands,
+                    &mut meshes,
+                    paving.clone(),
+                    Vec3::new(22.0, 0.25, 58.0),
+                    Vec3::new(23.0, 0.0, 0.0),
+                );
+                spawn_box(
+                    group,
+                    &mut commands,
+                    &mut meshes,
+                    water,
+                    Vec3::new(18.0, 0.3, 90.0),
+                    Vec3::new(43.0, -0.18, 0.0),
+                );
+            }
+            for &index in indices {
+                let object = &content.world.objects[index];
+                let Some(prefab) = content.prefabs.get(&object.prefab) else {
+                    warn!(
+                        "World object '{}' references missing prefab '{}'",
+                        object.id, object.prefab
+                    );
+                    continue;
+                };
+                let transform = Transform::from_translation(Vec3::from_array(object.position))
+                    .with_rotation(Quat::from_rotation_y(object.yaw));
+                let root = commands
+                    .spawn((
+                        ChildOf(group),
+                        transform,
+                        Name::new(format!("{} [{}]", object.name, object.id)),
+                    ))
+                    .id();
+                let mut lamp_parent = root;
+                if !prefab.sight_boxes.is_empty() {
+                    let variants = prefab
+                        .model
+                        .as_ref()
+                        .zip(prefab.cutaway_model.as_ref())
+                        .map(|(full, low)| {
+                            [full, low].map(|path| {
+                                let scene = asset_server
+                                    .load(GltfAssetLabel::Scene(0).from_asset(path.clone()));
+                                let child = commands
+                                    .spawn((
+                                        WorldAssetRoot(scene),
+                                        Transform::default(),
+                                        Visibility::Hidden,
+                                    ))
+                                    .id();
+                                commands.entity(root).add_child(child);
+                                child
+                            })
+                        });
+                    if let Some([full, _]) = variants {
+                        lamp_parent = full;
+                    }
+                    commands.entity(root).insert((
+                        Visibility::Inherited,
+                        SightObstacle {
+                            boxes: prefab.sight_boxes.clone(),
+                            pick_box: prefab.cutaway_pick_box,
+                            variants,
+                            lowered: false,
+                        },
+                    ));
+                }
+                if let (Some(model), Some(empty)) = (&prefab.model, &prefab.depleted_model) {
+                    for (path, depleted) in [(model, false), (empty, true)] {
+                        let scene =
+                            asset_server.load(GltfAssetLabel::Scene(0).from_asset(path.clone()));
+                        let visible = if depleted {
+                            Visibility::Hidden
+                        } else {
+                            Visibility::Inherited
+                        };
+                        let child = commands
+                            .spawn((
+                                WorldAssetRoot(scene),
+                                Transform::default(),
+                                visible,
+                                ResourceVisual { root, depleted },
+                            ))
+                            .id();
+                        commands.entity(root).add_child(child);
+                    }
+                } else if prefab.cutaway_model.is_none() {
+                    spawn_prefab_visual(
+                        &mut commands,
+                        &mut meshes,
+                        &mut materials,
+                        &asset_server,
+                        root,
+                        prefab,
+                    );
+                }
+                art.spawn(&mut commands, group, lamp_parent, &transform, &prefab.lamps);
+                match crate::navigation::Patrol::new(&content.world, object) {
+                    Ok(Some(path)) => {
+                        commands.entity(root).insert(path);
+                    }
+                    Ok(None) => {}
+                    Err(error) => warn!("{error}"),
+                }
+                if prefab.floating {
+                    commands.entity(root).insert(Floating(transform));
+                }
+                if let Some(interaction_id) = &object.interaction {
+                    commands.entity(root).insert(WorldInteractable {
+                        pick_size: Vec3::from_array(prefab.pick_size.unwrap_or_else(|| {
+                            prefab
+                                .sprite_size
+                                .map(|[w, h]| [w * 0.78, h, 0.45])
+                                .unwrap_or([1.9, 2.5, 1.6])
+                        })),
+                        radius: object.collision_radius,
+                        object_id: object.id.clone(),
+                        interaction_id: interaction_id.clone(),
+                        name: object.name.clone(),
+                    });
+                }
+            }
+        }
+    }
 }
 
 #[derive(Component)]
@@ -410,6 +494,7 @@ fn make_material(
 }
 
 fn spawn_box(
+    group: Entity,
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     material: Handle<StandardMaterial>,
@@ -417,6 +502,7 @@ fn spawn_box(
     at: Vec3,
 ) {
     commands.spawn((
+        ChildOf(group),
         Mesh3d(meshes.add(Cuboid::new(size.x, size.y, size.z))),
         MeshMaterial3d(material),
         Transform::from_translation(at),

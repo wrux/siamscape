@@ -10,6 +10,41 @@ The loading illustration stays up while Bevy spawns the scenery, loads the HUD a
 
 The preview revalidates files on every request. Unchanged models and WebAssembly can be reused from the browser cache. Run `node --test web/check-assets.mjs web/check-ticket-response.mjs` to check file updates and ticket handling.
 
+## Regional world • Phase 1
+
+Press **M** or click **REGION MAP** to open the north-up travel chart. The red pin is your position. Click a city or a point on the chart to walk there. Walking follows accessible terrain and can take shortcuts off the illustrated roads. Press **M** or **Escape** to close. Click closer ground or use WASD to change course.
+
+The corner map stays centred on the player and rotates with the camera. Click it to travel in the direction shown. **N** resets the camera to north. The map shows nearby players, residents, interactions, bridges and the next stretch of your route.
+
+These links put your character at a city entrance on login. Use a separate character name to leave your regular save where it is. The routes and distances are compressed for play. Bangkok retains the detailed starting district. The other nine cities are rough layouts for testing travel, sight lines and scale.
+
+| Start | What to look for |
+| --- | --- |
+| [Bangkok](http://127.0.0.1:4173/?start=bangkok&name=Explorer) | Chatuchak, Wat Saphan, canal and orchard |
+| [Ayutthaya](http://127.0.0.1:4173/?start=ayutthaya&name=Explorer) | Brick towers on an island with four crossings |
+| [Sukhothai](http://127.0.0.1:4173/?start=sukhothai&name=Explorer) | Sanctuary court between four ponds |
+| [Lamphun](http://127.0.0.1:4173/?start=lamphun&name=Explorer) | Temple, flowering trees and riverside houses |
+| [Chiang Mai](http://127.0.0.1:4173/?start=chiang-mai&name=Explorer) | Start south of the moat and walk north through the city gate |
+| [Chiang Rai](http://127.0.0.1:4173/?start=chiang-rai&name=Explorer) | Temple avenue leading to a northern river |
+| [Bagan](http://127.0.0.1:4173/?start=bagan&name=Explorer) | Dry plain with brick sanctuaries west of the northern crossroads |
+| [Luang Prabang](http://127.0.0.1:4173/?start=luang-prabang&name=Explorer) | Climb the south steps to the golden shrine between two rivers |
+| [Sipsongbana](http://127.0.0.1:4173/?start=sipsongbana&name=Explorer) | Northern hub inspired by Jinghong, with a broad river and stilt houses |
+| [Hatyai](http://127.0.0.1:4173/?start=hatyai&name=Explorer) | Southern palm-lined market and a canal |
+
+### Streaming and authoring
+
+The world covers 896 × 1,408 units in 77 chunks of 128 × 128. The first chunk is centred on Bangkok. East is +X and south is +Z. A chunk starts loading when the player comes within 88 units of its square along both axes. It unloads beyond 111 units. This leaves room for the camera and reduces repeated loading if you turn around. Each active chunk owns its scenery, lights, reflections and residents. Despawning that parent releases its asset handles. Shared models can stay resident while another chunk uses them. The chart footer shows the current chunk and live count.
+
+The client keeps lightweight definitions, map textures and the collision index available to plan walks beyond the loaded area. The server runs one continuous simulation with a 16-unit spatial index and sparse path searches. Saves use world coordinates. A chunk crossing does not require a reconnect. Player snapshots are still world-wide, while clients only instantiate nearby avatars. Network interest management is separate future work.
+
+Edit `tools/region.py` for city layout, terrain, roads and landmarks. `tools/atlas.py` draws the travel chart. Run `python3 tools/region.py` with Pillow to rebuild the GLBs, two map images and the marked sections in `world.ron` and `prefabs.ron`. Keep hand-authored content outside the generated sections. Run `target/debug/validate-content` before restarting. The hill profile drives server elevation, local movement and picking. Its mesh uses the same dimensions.
+
+### Next phases
+
+1. Playtest distances and gateways with multiple characters. Refine the terrain between cities, especially the long southern route and river connections.
+2. Detail Chiang Mai and Luang Prabang first, with distinct architecture, local residents and useful destinations.
+3. Expand the other cities in groups, connecting their resources, stories and trading routes to Bangkok.
+
 ### Changing clothes
 
 Right-click **Woven Shawls** just east of the [exchange](http://127.0.0.1:4173/?start=exchange) or any of the five textile stalls and choose **Change outfit**. Pick jade cotton, lotus silk, marigold or the original indigo travelling clothes. Fittings are free. Nearby players see the change immediately, and your choice follows your character across sessions.
@@ -86,6 +121,7 @@ SIAMSCAPE_ACCOUNTS_DB="$PWD/target/accounts-test.sqlite" SIAMSCAPE_WEB_PORT=4174
 ```sh
 SIAMSCAPE_ACCOUNTS_DB="$PWD/target/accounts-test.sqlite" SIAMSCAPE_WEB_PORT=4174 node web/check-accounts.mjs
 SIAMSCAPE_WEB_PORT=4174 node web/check-market.mjs
+SIAMSCAPE_WEB_PORT=4174 node web/check-region.mjs
 SIAMSCAPE_WEB_PORT=4174 node web/check.mjs
 ```
 

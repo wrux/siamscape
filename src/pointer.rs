@@ -1,5 +1,6 @@
 use bevy::{prelude::*, ui::RelativeCursorPosition};
 
+use crate::ui::wayfinding::{self, Atlas, MapControl};
 use crate::{
     content::ContentDatabase,
     cursor::{Feedback, Intent},
@@ -125,7 +126,7 @@ pub fn point(
     keys: Res<ButtonInput<KeyCode>>,
     windows: Query<&Window>,
     scale: Res<UiScale>,
-    (panels, mut orbit): (
+    (panels, mut orbit, here, mut atlas, controls): (
         Query<
             (
                 &RelativeCursorPosition,
@@ -135,6 +136,9 @@ pub fn point(
             Without<Choice>,
         >,
         ResMut<crate::game::OrbitCamera>,
+        Single<&Transform, With<crate::game::Player>>,
+        Single<&mut Node, With<Atlas>>,
+        Query<(&MapControl, &RelativeCursorPosition)>,
     ),
     cameras: Query<(&Camera, &GlobalTransform), With<FollowCamera>>,
     targets: Query<(
@@ -173,6 +177,40 @@ pub fn point(
     }
     menu.consumed = guide.open() || market.open() || talk.open();
     if menu.consumed {
+        return;
+    }
+    let open = atlas.display != Display::None;
+    let hover = controls
+        .iter()
+        .filter(|(_, c)| c.cursor_over())
+        .min_by_key(|(kind, _)| matches!(kind, MapControl::Chart));
+    if hover.is_some() {
+        feedback.interactive = true;
+    }
+    let toggle = keys.just_pressed(KeyCode::KeyM)
+        || (left && matches!(hover, Some((MapControl::Toggle, _))));
+    if open || toggle {
+        menu.close(&mut commands);
+        menu.consumed = true;
+        if toggle || keys.just_pressed(KeyCode::Escape) {
+            atlas.display = if open { Display::None } else { Display::Flex };
+        } else if left {
+            let bounds = wayfinding::map_rect(&content.world);
+            let goal = match hover {
+                Some((MapControl::City(p), _)) => Some(*p),
+                Some((MapControl::Chart, c)) => {
+                    c.normalized.map(|uv| bounds.center() + uv * bounds.size())
+                }
+                _ => None,
+            };
+            if let Some(p) = goal {
+                let p = content.world.clamp_point(p);
+                selection.0 = None;
+                pending.0 = None;
+                target.0 = Some(Vec3::new(p.x, 0., p.y));
+            }
+            atlas.display = Display::None;
+        }
         return;
     }
     if menu.root.is_some() {
@@ -246,7 +284,12 @@ pub fn point(
             selection.0 = None;
             feedback.mark(pointer, Intent::Walk);
             pending.0 = None;
-            target.0 = Some(Vec3::new(uv.x * 116., 0., uv.y * 116.));
+            let p = content.world.clamp_point(wayfinding::unproject(
+                uv,
+                here.translation.xz(),
+                orbit.yaw,
+            ));
+            target.0 = Some(Vec3::new(p.x, 0., p.y));
             return;
         }
     }
@@ -259,12 +302,24 @@ pub fn point(
     let Ok(ray) = camera.viewport_to_world(view, pointer) else {
         return;
     };
-    let ground = ray
-        .intersect_plane(Vec3::ZERO, InfinitePlane3d::new(Vec3::Y))
-        .map(|t| {
-            let p = ray.get_point(t);
-            Vec3::new(p.x.clamp(-58., 58.), 0., p.z.clamp(-58., 58.))
-        });
+    // Find the first surface on a sloped hillside, even above the horizon.
+    let ground = if content
+        .world
+        .hills
+        .iter()
+        .any(|h| (here.translation.xz() - Vec2::from_array(h.center)).length() < 100.)
+    {
+        (1..=360)
+            .map(|i| ray.get_point(i as f32 * 0.25))
+            .find(|p| p.y <= content.world.height(p.xz()))
+    } else {
+        ray.intersect_plane(Vec3::ZERO, InfinitePlane3d::new(Vec3::Y))
+            .map(|t| ray.get_point(t.min(90.)))
+    }
+    .map(|p| {
+        let p = content.world.clamp_point(p.xz());
+        Vec3::new(p.x, 0., p.y)
+    });
     let hit = targets
         .iter()
         .filter_map(|(entity, transform, action, sight, visibility)| {

@@ -270,6 +270,7 @@ pub fn move_player(
         target.0.map(|p| p.xz()),
         time.delta_secs(),
     );
+    transform.translation.y = content.world.height(next);
     transform.translation.x = next.x;
     transform.translation.z = next.y;
     if route.finished() {
@@ -284,6 +285,14 @@ pub fn move_player(
         orbit.yaw.cos() * horizontal,
     );
     camera_transform.translation = focus + offset;
+    // Raise the eye just enough to keep the player in view across a slope.
+    let mut lift = 0.0_f32;
+    for step in 1..=16 {
+        let t = step as f32 / 16.0;
+        let sight = focus + offset * t;
+        lift = lift.max((content.world.height(sight.xz()) + 0.4 - sight.y) / t);
+    }
+    camera_transform.translation.y += lift;
     camera_transform.look_at(focus, Vec3::Y);
 }
 

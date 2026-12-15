@@ -44,8 +44,6 @@ impl Plugin for UiPlugin {
 #[derive(Component)]
 pub struct WardMap;
 #[derive(Component)]
-struct MapMarker;
-#[derive(Component)]
 struct ResidentMarker(String);
 #[derive(Component)]
 struct PromptPanel;
@@ -148,7 +146,11 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
                         ..default()
                     },
                     children![
-                        label("MARKET WARD", 15., GOLD),
+                        (
+                            wayfinding::MapControl::Toggle,
+                            RelativeCursorPosition::default(),
+                            label("[M] REGION MAP", 15., GOLD)
+                        ),
                         (
                             wayfinding::North,
                             RelativeCursorPosition::default(),
@@ -185,83 +187,29 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
             children![(
                 Node {
                     position_type: PositionType::Absolute,
-                    left: percent(48.0),
-                    top: percent(48.0),
+                    left: percent(50.),
+                    top: percent(50.),
                     width: px(9),
                     height: px(9),
                     border_radius: BorderRadius::all(px(5)),
                     ..default()
                 },
                 BackgroundColor(Color::srgb(1.0, 1.0, 1.0)),
-                MapMarker,
+                UiTransform::from_translation(Val2::percent(-50., -50.)),
                 ZIndex(2)
             ),],
         ))
         .id();
     commands.entity(minimap).add_child(map_area);
-    wayfinding::setup(&mut commands, map_area);
-    let mut feature = |x: f32, z: f32, w: f32, h: f32, color: Color| {
-        let e = commands
-            .spawn((
-                Node {
-                    position_type: PositionType::Absolute,
-                    left: percent(50. + (x - w / 2.) / 1.16),
-                    top: percent(50. + (z - h / 2.) / 1.16),
-                    width: percent(w / 1.16),
-                    height: percent(h / 1.16),
-                    ..default()
-                },
-                BackgroundColor(color),
-            ))
-            .id();
-        commands.entity(map_area).add_child(e);
-        e
-    };
-    let path = Color::srgb(0.65, 0.57, 0.44);
-    feature(0., 0., 18., 56., path);
-    feature(-26., 0., 16.4, 56., path);
-    feature(23., 0., 22., 58., path);
-    feature(43., 0., 18., 90., Color::srgb(0.18, 0.39, 0.46));
-    for o in &content.world.objects {
-        let (w, h, c) = match o.prefab.as_str() {
-            "canal_bridge" => (19., 3.1, 0x876244),
-            "quay" => (3.25, 45., 0x997450),
-            "bamboo" => (3., 3., 0x527732),
-            "tree" | "palm" | "small_palm" => (6., 6., 0x315638),
-            "chedi" => (5., 5., 0xe6b447),
-            "bell_pavilion" => (4., 3., 0xf7c762),
-            "temple" => (14., 12., 0xe6b447),
-            "canal_stilt_house" | "teak_home" => (10., 9., 0x754833),
-            "market_stall" | "silk_stall" | "saffron_stall" | "herb_stall" => (6., 5., 0x844431),
-            _ => continue,
-        };
-        feature(
-            o.position[0],
-            o.position[2],
-            w,
-            h,
-            Color::srgb_u8((c >> 16) as u8, (c >> 8) as u8, c as u8),
-        );
-    }
-    for o in &content.world.objects {
-        if o.interaction.is_some() && o.patrol.is_none() {
-            feature(
-                o.position[0],
-                o.position[2],
-                3.,
-                3.,
-                Color::srgb(1., 0.83, 0.25),
-            );
-        }
-    }
+    wayfinding::setup(&mut commands, map_area, &assets, &content);
     for o in content.world.objects.iter().filter(|o| o.patrol.is_some()) {
         let id = commands
             .spawn((
                 ResidentMarker(o.id.clone()),
                 Node {
                     position_type: PositionType::Absolute,
-                    width: percent(3. / 1.16),
-                    height: percent(3. / 1.16),
+                    width: px(5),
+                    height: px(5),
                     border_radius: BorderRadius::all(px(6)),
                     ..default()
                 },
@@ -545,12 +493,12 @@ fn refresh_hud(
     network: Res<NetworkClient>,
     assets: Res<AssetServer>,
     player: Query<&Transform, With<Player>>,
-    mut marker: Query<&mut Node, With<MapMarker>>,
+    orbit: Res<crate::game::OrbitCamera>,
     residents: Query<
         (&crate::world::WorldInteractable, &Transform),
         With<crate::navigation::Patrol>,
     >,
-    mut dots: Query<(&ResidentMarker, &mut Node), Without<MapMarker>>,
+    mut dots: Query<(&ResidentMarker, &mut Node)>,
     mut prompt: Query<&mut Visibility, With<PromptPanel>>,
     mut fields: Query<(&Field, &mut Text)>,
     slots: Query<(&Slot, &RelativeCursorPosition)>,
@@ -676,19 +624,18 @@ fn refresh_hud(
             Visibility::Hidden
         });
     }
-    for (dot, mut node) in &mut dots {
-        if let Some((_, transform)) = residents.iter().find(|(npc, _)| npc.object_id == dot.0) {
-            let p = transform.translation;
-            node.left = percent(50. + (p.x - 1.5) / 1.16);
-            node.top = percent(50. + (p.z - 1.5) / 1.16);
-        }
-    }
-    if let (Ok(player), Ok(mut node)) = (player.single(), marker.single_mut()) {
-        let left = percent(47.7 + player.translation.x / 1.16);
-        let top = percent(47.35 + player.translation.z / 1.16);
-        if node.left != left || node.top != top {
-            node.left = left;
-            node.top = top;
+    if let Ok(here) = player.single() {
+        for (dot, mut node) in &mut dots {
+            if let Some((_, pose)) = residents.iter().find(|(npc, _)| npc.object_id == dot.0) {
+                wayfinding::place(
+                    &mut node,
+                    pose.translation.xz(),
+                    here.translation.xz(),
+                    orbit.yaw,
+                );
+            } else {
+                node.display = Display::None;
+            }
         }
     }
 }
@@ -699,12 +646,13 @@ struct PlayerDot(Entity);
 fn mark_players(
     mut commands: Commands,
     map: Single<Entity, With<WardMap>>,
+    here: Single<&Transform, With<Player>>,
+    orbit: Res<crate::game::OrbitCamera>,
     players: Query<(Entity, Ref<crate::network::RemotePlayer>, &Transform)>,
     mut markers: Query<(Entity, &PlayerDot, &mut Node)>,
 ) {
     let place = |node: &mut Node, position: Vec3| {
-        node.left = percent(50. + position.x / 1.16);
-        node.top = percent(50. + position.z / 1.16);
+        wayfinding::place(node, position.xz(), here.translation.xz(), orbit.yaw);
     };
     for (entity, player, transform) in &players {
         if !player.is_added() {

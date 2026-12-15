@@ -241,6 +241,11 @@ pub enum GameAction {
 
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct WorldDefinition {
+    pub bounds: [i32; 4],
+    #[serde(default)]
+    pub hills: Vec<Hill>,
+    #[serde(skip)]
+    pub spatial: std::sync::OnceLock<crate::navigation::SpatialIndex>,
     #[serde(default)]
     pub districts: Vec<District>,
     #[serde(default)]
@@ -251,7 +256,17 @@ pub struct WorldDefinition {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+pub struct Hill {
+    pub center: [f32; 2],
+    pub radius: f32,
+    pub summit: f32,
+    pub height: f32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
 pub struct District {
+    #[serde(default)]
+    pub city: bool,
     pub id: String,
     pub name: String,
     pub bounds: [f32; 4],

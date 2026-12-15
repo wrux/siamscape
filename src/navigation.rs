@@ -1,9 +1,75 @@
 use crate::content::WorldDefinition;
 use bevy_math::{IVec2, Rect, Vec2, Vec3, Vec3Swizzles};
-use std::{cmp::Reverse, collections::BinaryHeap};
+use std::{
+    cmp::Reverse,
+    collections::{BinaryHeap, HashMap},
+};
 
-const LIMIT: i32 = 58;
-const SIDE: usize = (2 * LIMIT + 1) as usize;
+pub const CHUNK: f32 = 128.;
+const CELL: f32 = 16.;
+
+pub fn chunk(p: Vec2) -> IVec2 {
+    (p / CHUNK + Vec2::splat(0.5)).floor().as_ivec2()
+}
+
+#[derive(Clone, Debug)]
+enum Shape {
+    Water(Rect),
+    Circle(Vec2, f32),
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct SpatialIndex(HashMap<IVec2, Vec<Shape>>);
+
+fn cells(a: Vec2, b: Vec2) -> impl Iterator<Item = IVec2> {
+    let min = (a.min(b) / CELL).floor().as_ivec2();
+    let max = (a.max(b) / CELL).floor().as_ivec2();
+    (min.y..=max.y).flat_map(move |y| (min.x..=max.x).map(move |x| IVec2::new(x, y)))
+}
+
+impl WorldDefinition {
+    pub fn clamp_point(&self, p: Vec2) -> Vec2 {
+        let [x, z, r, b] = self.bounds.map(|v| v as f32);
+        p.clamp(Vec2::new(x, z), Vec2::new(r, b))
+    }
+
+    pub fn height(&self, p: Vec2) -> f32 {
+        self.hills
+            .iter()
+            .map(|h| {
+                let d = (p - Vec2::from_array(h.center)).abs().max_element();
+                h.height * ((h.radius - d) / (h.radius - h.summit)).clamp(0., 1.)
+            })
+            .fold(0., f32::max)
+    }
+
+    fn index(&self) -> &SpatialIndex {
+        self.spatial.get_or_init(|| {
+            let mut grid = SpatialIndex::default();
+            for &[x, z, w, h] in &self.blocked {
+                let r = Rect::new(x, z, w, h);
+                for cell in cells(r.min, r.max) {
+                    grid.0.entry(cell).or_default().push(Shape::Water(r));
+                }
+            }
+            for o in &self.objects {
+                if o.collision_radius <= 0. {
+                    continue;
+                }
+                let p = Vec3::from_array(o.position).xz();
+                let radius = o.collision_radius + 0.42;
+                for cell in cells(p - Vec2::splat(radius), p + Vec2::splat(radius)) {
+                    grid.0
+                        .entry(cell)
+                        .or_default()
+                        .push(Shape::Circle(p, radius));
+                }
+            }
+            grid
+        })
+    }
+}
+
 const SPEED: f32 = 4.2;
 
 #[cfg_attr(feature = "client", derive(bevy::prelude::Resource))]
@@ -20,101 +86,148 @@ pub fn walkable(world: &WorldDefinition, point: [f32; 2]) -> bool {
 }
 
 fn clear(world: &WorldDefinition, a: Vec2, b: Vec2) -> bool {
-    if b.abs().max_element() > LIMIT as f32 {
+    if !b.is_finite() || world.clamp_point(b) != b {
         return false;
     }
-    for [x, z, w, h] in &world.blocked {
-        let rect = Rect::new(*x, *z, *w, *h);
-        if rect.contains(b) {
-            return false;
-        }
-        if a.x != b.x {
-            for edge in [*x, *w] {
-                let t = (edge - a.x) / (b.x - a.x);
-                if (0.0..=1.0).contains(&t) && (*z..=*h).contains(&a.lerp(b, t).y) {
-                    return false;
-                }
-            }
-        }
-        if a.y != b.y {
-            for edge in [*z, *h] {
-                let t = (edge - a.y) / (b.y - a.y);
-                if (0.0..=1.0).contains(&t) && (*x..=*w).contains(&a.lerp(b, t).x) {
-                    return false;
-                }
-            }
-        }
-    }
     let segment = b - a;
-    for o in &world.objects {
-        if o.collision_radius <= 0.0 {
+    let index = world.index();
+    for cell in cells(a, b) {
+        let Some(shapes) = index.0.get(&cell) else {
             continue;
-        }
-        let center = Vec3::from_array(o.position).xz();
-        let t = ((center - a).dot(segment) / segment.length_squared().max(1e-8)).clamp(0., 1.);
-        if center.distance_squared(a + t * segment) < (o.collision_radius + 0.42).powi(2) {
-            return false;
+        };
+        for shape in shapes {
+            match *shape {
+                Shape::Circle(center, radius) => {
+                    let t = ((center - a).dot(segment) / segment.length_squared().max(1e-8))
+                        .clamp(0., 1.);
+                    if center.distance_squared(a + t * segment) < radius * radius {
+                        return false;
+                    }
+                }
+                Shape::Water(r) => {
+                    let (mut lo, mut hi) = (0.0_f32, 1.0_f32);
+                    for axis in 0..2 {
+                        if segment[axis] == 0. {
+                            if a[axis] < r.min[axis] || a[axis] > r.max[axis] {
+                                hi = -1.;
+                            }
+                        } else {
+                            let u = (r.min[axis] - a[axis]) / segment[axis];
+                            let v = (r.max[axis] - a[axis]) / segment[axis];
+                            lo = lo.max(u.min(v));
+                            hi = hi.min(u.max(v));
+                        }
+                    }
+                    if lo <= hi {
+                        return false;
+                    }
+                }
+            }
         }
     }
     true
-}
-
-fn tile(i: usize) -> Vec2 {
-    Vec2::new((i % SIDE) as f32, (i / SIDE) as f32) - Vec2::splat(LIMIT as f32)
 }
 
 impl Route {
     pub fn plan(&mut self, world: &WorldDefinition, start: Vec2, goal: Vec2) {
         self.goal = Some(goal);
         self.points.clear();
-        let mut costs = vec![u32::MAX; SIDE * SIDE];
-        let mut parent = vec![usize::MAX; SIDE * SIDE];
+        if !start.is_finite() || !goal.is_finite() {
+            return;
+        }
+        let mut goal = world.clamp_point(goal);
+        // A click on a river or wall should stop at the bank, not explore the entire continent.
+        for _ in 0..4 {
+            let Some([l, t, r, b]) = world
+                .blocked
+                .iter()
+                .copied()
+                .find(|&[l, t, r, b]| Rect::new(l, t, r, b).contains(goal))
+            else {
+                break;
+            };
+            let candidates = [
+                Vec2::new(l - 0.06, goal.y),
+                Vec2::new(r + 0.06, goal.y),
+                Vec2::new(goal.x, t - 0.06),
+                Vec2::new(goal.x, b + 0.06),
+            ];
+            goal = candidates
+                .into_iter()
+                .min_by(|a, b| {
+                    (a.distance(goal) + a.distance(start) * 0.12)
+                        .total_cmp(&(b.distance(goal) + b.distance(start) * 0.12))
+                })
+                .unwrap();
+        }
+        let tolerance = world
+            .index()
+            .0
+            .get(&(goal / CELL).floor().as_ivec2())
+            .into_iter()
+            .flatten()
+            .filter_map(|s| match s {
+                Shape::Circle(p, r) => Some(r - p.distance(goal)),
+                _ => None,
+            })
+            .fold(0.0_f32, f32::max);
+        // Sparse octile A*. A local click allocates only visited tiles, independent of world size.
+        let mut nodes = HashMap::<IVec2, (u32, Option<IVec2>)>::new();
         let mut open = BinaryHeap::new();
-        let heuristic = |p: Vec2| (p.distance(goal) * 10.) as u32;
-        let origin = start.round().as_ivec2() + IVec2::splat(LIMIT);
+        // On regional walks favour progress toward the destination over exploring
+        // every equally short approach to a distant bridge. Local routes retain
+        // the unweighted octile heuristic for precise movement around stalls.
+        let long_walk = start.distance(goal) > CHUNK;
+        let key = |p: IVec2, cost: u32| {
+            let d = (p.as_vec2() - goal).abs();
+            let h = (d.max_element() * 10. + d.min_element() * 4.) as u32;
+            Reverse((
+                cost + h + if long_walk { h / 3 } else { 0 },
+                h,
+                cost,
+                p.x,
+                p.y,
+            ))
+        };
+        let origin = start.round().as_ivec2();
         for dz in -1..=1 {
             for dx in -1..=1 {
                 let p = origin + IVec2::new(dx, dz);
-                if p.min_element() < 0 || p.max_element() >= SIDE as i32 {
-                    continue;
-                }
-                let i = p.x as usize + p.y as usize * SIDE;
-                if clear(world, start, tile(i)) {
-                    let cost = (tile(i).distance(start) * 10.) as u32;
-                    costs[i] = cost;
-                    open.push(Reverse((cost + heuristic(tile(i)), cost, i)));
+                if clear(world, start, p.as_vec2()) {
+                    let cost = (p.as_vec2().distance(start) * 10.) as u32;
+                    nodes.insert(p, (cost, None));
+                    open.push(key(p, cost));
                 }
             }
         }
-        // Stop at the closest accessible edge for clicks on solid objects.
-        let tolerance = world
-            .objects
-            .iter()
-            .filter(|o| o.collision_radius > 0.)
-            .map(|o| o.collision_radius + 0.42 - Vec3::from_array(o.position).xz().distance(goal))
-            .fold(0.0_f32, f32::max);
         let mut best = start.distance(goal);
-        let mut end = usize::MAX;
-        while let Some(Reverse((_, cost, i))) = open.pop() {
-            if cost != costs[i] {
+        let mut end = None;
+        while let Some(Reverse((_, _, cost, x, y))) = open.pop() {
+            let i = IVec2::new(x, y);
+            if nodes[&i].0 != cost {
                 continue;
             }
-            let p = tile(i);
+            let p = i.as_vec2();
             let d = p.distance(goal);
             if d < best {
                 best = d;
-                end = i;
+                end = Some(i)
             }
             if d <= tolerance + 1.45 {
-                let mut stop = goal;
-                if tolerance > 0. {
-                    stop = p + (goal - p).normalize_or_zero() * (d - tolerance - 0.015).max(0.);
-                }
+                let stop = if tolerance > 0. {
+                    p + (goal - p).normalize_or_zero() * (d - tolerance - 0.015).max(0.)
+                } else {
+                    goal
+                };
                 if clear(world, p, stop) {
                     self.points.push(stop);
-                    end = i;
+                    end = Some(i);
                     break;
                 }
+            }
+            // Bound work for completely enclosed or unreachable clicks.
+            if nodes.len() > 32000 {
+                break;
             }
             for (dx, dz, price) in [
                 (-1, 0, 10),
@@ -126,23 +239,18 @@ impl Route {
                 (-1, 1, 14),
                 (1, 1, 14),
             ] {
-                let q = p + Vec2::new(dx as f32, dz as f32);
-                if q.abs().max_element() > LIMIT as f32 {
-                    continue;
-                }
-                let j = (i as i32 + dx + dz * SIDE as i32) as usize;
+                let j = i + IVec2::new(dx, dz);
                 let next = cost + price;
-                if next >= costs[j] || !clear(world, p, q) {
+                if nodes.get(&j).is_some_and(|n| next >= n.0) || !clear(world, p, j.as_vec2()) {
                     continue;
                 }
-                costs[j] = next;
-                parent[j] = i;
-                open.push(Reverse((next + heuristic(q), next, j)));
+                nodes.insert(j, (next, Some(i)));
+                open.push(key(j, next));
             }
         }
-        while end != usize::MAX {
-            self.points.push(tile(end));
-            end = parent[end];
+        while let Some(i) = end {
+            self.points.push(i.as_vec2());
+            end = nodes[&i].1;
         }
         if self.points.len() >= 2 && clear(world, start, self.points[self.points.len() - 2]) {
             self.points.pop();
@@ -298,7 +406,76 @@ mod patrol_tests {
         let leg = start.distance(path.points[0]) / path.speed;
         path.advance(2. * leg - 1. + path.pause + 0.1);
         assert_eq!(path.position, start);
+        world.spatial.take();
         world.blocked.push([39., -1., 40., 1.]);
         assert!(Patrol::new(&world, &npc).is_err());
+    }
+}
+
+#[cfg(test)]
+mod region_tests {
+    use super::*;
+    fn region() -> WorldDefinition {
+        ron::from_str(include_str!("../assets/definitions/world.ron")).unwrap()
+    }
+    #[test]
+    fn city_pairs_are_connected_without_skipping_collisions() {
+        let world = region();
+        let cities: Vec<_> = world.districts.iter().filter(|d| d.city).collect();
+        assert_eq!(cities.len(), 10);
+        for a in &cities {
+            for b in &cities {
+                if a.id == b.id {
+                    continue;
+                }
+                let mut route = Route::default();
+                let start = Vec2::from_array(a.entry);
+                let goal = Vec2::from_array(b.entry);
+                route.plan(&world, start, goal);
+                let mut p = start;
+                for &next in route.points.iter().rev() {
+                    assert!(
+                        clear(&world, p, next),
+                        "{} -> {} collision at {next}",
+                        a.id,
+                        b.id
+                    );
+                    p = next;
+                }
+                assert!(
+                    p.distance(goal) < 0.1,
+                    "{} -> {} stopped at {p}, goal {goal}",
+                    a.id,
+                    b.id
+                );
+            }
+        }
+    }
+    #[test]
+    fn moat_walls_bridges_and_summit() {
+        let w = region();
+        let p = Vec2::new(-256., -512.);
+        for axis in [Vec2::X, Vec2::Y, -Vec2::X, -Vec2::Y] {
+            assert!(clear(&w, p + axis * 24., p + axis * 45.));
+            let offset = axis.perp() * 8.;
+            for radius in [30., 37.] {
+                assert!(!walkable(&w, (p + axis * radius + offset).to_array()));
+            }
+        }
+        let peak = Vec2::new(128., -523.);
+        assert_eq!(w.height(peak + Vec2::Y * 5.), 10.);
+        assert_eq!(w.height(peak + Vec2::Y * 14.), 5.);
+        assert_eq!(w.height(peak + Vec2::Y * 23.), 0.);
+        assert!(clear(&w, peak + Vec2::Y * 25., peak + Vec2::Y * 5.));
+    }
+    #[test]
+    fn negative_chunk_boundaries_and_outer_limits() {
+        assert_eq!(chunk(Vec2::new(-64., 63.99)), IVec2::ZERO);
+        assert_eq!(chunk(Vec2::new(-64.1, 64.)), IVec2::new(-1, 1));
+        let world = region();
+        assert!(!walkable(&world, [-577., 0.]));
+        assert!(!walkable(&world, [0., 577.]));
+        assert!(!walkable(&world, [321., 0.]));
+        assert!(!walkable(&world, [0., -833.]));
     }
 }

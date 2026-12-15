@@ -163,6 +163,7 @@ impl LampArt {
     pub fn spawn(
         &self,
         commands: &mut Commands,
+        group: Entity,
         parent: Entity,
         root: &Transform,
         lamps: &[LampDefinition],
@@ -224,6 +225,7 @@ impl LampArt {
             ));
             if lamp.reflection {
                 commands.spawn((
+                    ChildOf(group),
                     Reflection,
                     Mesh3d(self.ripple.clone()),
                     mat,

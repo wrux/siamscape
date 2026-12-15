@@ -317,7 +317,7 @@ fn read_client(
                         });
                         break;
                     };
-                    player.position = [x, 0., z];
+                    player.position = [x, world.height(Vec2::new(x, z)), z];
                     player.account_id = character.id;
                     player.name = character.name;
                     player.state = character.state;
@@ -416,8 +416,8 @@ fn read_client(
                     ClientMessage::Join { .. } => unreachable!(),
                     ClientMessage::MoveTo { destination } => {
                         if destination.iter().all(|value| value.is_finite())
-                            && destination[0].abs() <= 58.0
-                            && destination[2].abs() <= 58.0
+                            && world.clamp_point(Vec3::from_array(destination).xz())
+                                == Vec3::from_array(destination).xz()
                         {
                             actions::cancel(work, player_id);
                             player.destination = Some([destination[0], 0.0, destination[2]]);
@@ -644,7 +644,7 @@ fn step_world(state: &mut SharedState, world: &WorldDefinition) {
             player.destination.map(|p| Vec3::from_array(p).xz()),
             TICK_RATE.as_secs_f32(),
         );
-        player.position = [next.x, 0., next.y];
+        player.position = [next.x, world.height(next), next.y];
         if player.route.finished() {
             player.destination = None;
         }
@@ -681,6 +681,7 @@ mod spawn_tests {
         assert_eq!(spawn_point(&world, None, saved), saved);
         assert_eq!(spawn_point(&world, Some("unknown"), saved), saved);
         assert_eq!(spawn_point(&world, Some("canal"), saved), Some([43., 0.]));
+        world.spatial.take();
         world.blocked.push([42., -1., 44., 1.]);
         assert_eq!(spawn_point(&world, Some("canal"), saved), saved);
     }
@@ -689,17 +690,19 @@ mod spawn_tests {
     fn changed_map_or_invalid_save_uses_safe_market_entry() {
         let mut world: WorldDefinition =
             ron::from_str(include_str!("../../assets/definitions/world.ron")).unwrap();
+        world.spatial.take();
         world.blocked.push([-28., -1., -26., 1.]);
         for bad in [
             [-27., 0.],
             [44., 10.],
             [-21., 10.],
-            [80., 0.],
+            [5000., 0.],
             [f32::NAN, 2.],
         ] {
             assert_eq!(spawn_point(&world, None, Some(bad)), Some([0., 12.]));
         }
-        world.blocked.push([-58., -58., 58., 58.]);
+        world.spatial.take();
+        world.blocked.push(world.bounds.map(|v| v as f32));
         assert_eq!(spawn_point(&world, None, None), None);
     }
 }

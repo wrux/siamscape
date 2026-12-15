@@ -467,6 +467,16 @@ fn sync_players(
         }
     }
 
+    // Distant players remain online without allocating character rigs or labels.
+    if let Some(here) = client.position {
+        remote_positions.retain(|id, (p, _, _)| {
+            let near = Vec3::from_array(*p).distance_squared(here) < 90. * 90.;
+            if !near {
+                present.remove(id);
+            }
+            near
+        });
+    }
     for (mut remote, mut target, mut name) in remote_query.iter_mut() {
         if let Some((position, username, outfit)) = remote_positions.get(&remote.0) {
             if &remote.1 != outfit {
@@ -544,7 +554,9 @@ fn place_names(
         if text.0 != name.as_str() {
             text.0 = name.to_string();
         }
-        if let Ok(at) = camera.world_to_viewport(view, transform.translation() + Vec3::Y * 2.6) {
+        if transform.translation().distance_squared(view.translation()) < 42. * 42.
+            && let Ok(at) = camera.world_to_viewport(view, transform.translation() + Vec3::Y * 2.6)
+        {
             node.display = Display::Flex;
             node.left = px(at.x / scale.0 - 6. - name.as_str().chars().count() as f32 * 4.);
             node.top = px(at.y / scale.0 - 20.);
