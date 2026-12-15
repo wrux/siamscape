@@ -79,6 +79,14 @@ Edit `tools/region.py` for city layout, roads and landmarks. `tools/terrain.py` 
 2. Detail Chiang Mai and Luang Prabang first, with distinct architecture, local residents and useful destinations.
 3. Expand the other cities in groups, connecting their resources, stories and trading routes to Bangkok.
 
+### A Star at Noon
+
+[Visit Kite Meadow](http://localhost:4174/?start=kite_meadow) halfway between Bangkok and Mill Bend. Talk to Fon beside the road. Cut bamboo near the granary and lift a sheet of mulberry paper from the screen across the road. Click the striped workshop to bind a star kite for 24 Fletching XP. The workshop also supports batches of up to ten.
+
+Launch from either reel for 18 Agility XP. The west reel flies a scarlet star and the east reel flies a jade star. The kite stays aloft for 18 seconds for nearby players. If another player is using the reel, keep your kite and try the other one. Return to Fon for 14 baht and 36 Fletching XP. The quest can be repeated.
+
+Run `python3 tools/region.py` to rebuild the meadow and maps from `tools/kite_meadow.py`. Prefabs with a `depleted_model` can declare `recovery_parts` using the same models, pivots and animation settings as `idle_parts`. These parts follow the shared recovery timer and disappear when the station is ready again.
+
 ### The Mill Catch
 
 [Visit Mill Bend](http://localhost:4174/?start=mill_bend) on the southern road where the trail turns west towards Hatyai. On the world map search for **The Mill Catch** or **North Lift Net**. Ask Lek for work, raise either red-flagged net beside the waterwheel and return one prawn to him. An existing prawn alone cannot complete a fresh order.

@@ -472,6 +472,9 @@ mill_bend(prefabs, objects, districts, place, blocked_rect, rect, dot, tup)
 from salt_gardens import build as salt_gardens
 salt_gardens(prefabs, objects, districts, place, blocked_rect, rect, dot, tup)
 
+from kite_meadow import build as kite_meadow
+kite_meadow(prefabs, objects, districts, place, rect, dot, tup)
+
 # A north-up route chart. City names are live UI controls in the game.
 from atlas import draw_atlas
 atlas=draw_atlas(towns,roads)

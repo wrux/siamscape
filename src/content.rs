@@ -859,6 +859,8 @@ pub struct PrefabDefinition {
     #[serde(default)]
     pub idle_parts: Vec<IdlePart>,
     #[serde(default)]
+    pub recovery_parts: Vec<IdlePart>,
+    #[serde(default)]
     pub stock: Option<StockDefinition>,
     #[serde(default)]
     pub lamps: Vec<LampDefinition>,

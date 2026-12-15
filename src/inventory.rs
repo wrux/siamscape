@@ -509,7 +509,7 @@ mod tests {
         assert_eq!(find("bamboo", "sticky_rice"), ["roast_rice"]);
         assert_eq!(
             find("saa_paper", "bamboo"),
-            ["paint_parasol", "fold_lantern"]
+            ["bind_kite", "paint_parasol", "fold_lantern"]
         );
         assert!(find("saa_paper", "river_prawn").is_empty());
         assert!(find("bamboo", "bamboo").is_empty());

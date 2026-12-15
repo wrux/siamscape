@@ -213,20 +213,25 @@ fn main() -> ExitCode {
         {
             return fail(format!("Invalid stock for {}", prefab.id));
         }
-        if !prefab.idle_parts.is_empty()
+        if (!prefab.idle_parts.is_empty() || !prefab.recovery_parts.is_empty())
             && (prefab.model.is_none()
                 || prefab.character.is_some()
                 || prefab.cutaway_model.is_some()
-                || prefab.depleted_model.is_some()
-                || prefab.idle_parts.iter().any(|p| {
-                    !p.period.is_finite()
-                        || p.period <= 0.
-                        || p.spin_axis.is_some_and(|axis| {
-                            p.radians != [0.; 3]
-                                || !bevy_math::Vec3::from_array(axis).is_normalized()
-                        })
-                        || p.pivot.iter().chain(&p.radians).any(|v| !v.is_finite())
-                }))
+                || (!prefab.idle_parts.is_empty() && prefab.depleted_model.is_some())
+                || (!prefab.recovery_parts.is_empty() && prefab.depleted_model.is_none())
+                || prefab
+                    .idle_parts
+                    .iter()
+                    .chain(&prefab.recovery_parts)
+                    .any(|p| {
+                        !p.period.is_finite()
+                            || p.period <= 0.
+                            || p.spin_axis.is_some_and(|axis| {
+                                p.radians != [0.; 3]
+                                    || !bevy_math::Vec3::from_array(axis).is_normalized()
+                            })
+                            || p.pivot.iter().chain(&p.radians).any(|v| !v.is_finite())
+                    }))
         {
             return fail(format!("Invalid idle parts for {}", prefab.id));
         }
@@ -234,7 +239,13 @@ fn main() -> ExitCode {
         for path in prefab
             .model
             .iter()
-            .chain(prefab.idle_parts.iter().map(|p| &p.model))
+            .chain(
+                prefab
+                    .idle_parts
+                    .iter()
+                    .chain(&prefab.recovery_parts)
+                    .map(|p| &p.model),
+            )
             .chain(prefab.depleted_model.iter())
             .chain(prefab.cutaway_model.iter())
             .chain(prefab.stock.iter().flat_map(|s| [&s.full, &s.empty]))

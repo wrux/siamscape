@@ -7,7 +7,7 @@ assert.ok(process.env.SIAMSCAPE_ACCOUNTS_DB?.includes('test'));
 const host='127.0.0.1:'+(process.env.SIAMSCAPE_WEB_PORT||4174);
 const origin='http://'+host;
 const sockets=[];
-const timer=setTimeout(()=>{throw Error('Southern road timeout');},95000);
+const timer=setTimeout(()=>{throw Error('Southern road timeout');},150000);
 
 function read(socket,type,accept=()=>true) {
   return new Promise(resolve=>{
@@ -48,6 +48,49 @@ async function join(name,cookie,start='mill_bend') {
 }
 const name='Wheel'+Date.now();
 try {
+  const kiteName='Star'+Date.now();
+  const west=await join(kiteName,undefined,'kite_meadow');
+  const east=await join('Ribbon'+Date.now(),undefined,'kite_meadow');
+  assert.equal((await west.act('fon','accept_kite')).quest_steps.kite_fair,0);
+  assert.match((await west.act('fon','finish_kite')).journal.at(-1),/Launch a star/);
+  for(const actor of [west,east]){
+    await actor.walk(5,128);
+    await read(actor.socket,'snapshot',p=>!p.work.some(w=>w.object_id==='kite_paper'));
+    assert.equal((await actor.act('kite_paper','lift_paper')).inventory.saa_paper,1);
+    await actor.walk(-4.8,128.5);
+    await read(actor.socket,'snapshot',p=>!p.work.some(w=>w.object_id==='kite_bamboo'));
+    assert.equal((await actor.act('kite_bamboo','cut_bamboo')).inventory.bamboo,1);
+    await actor.walk(2.7,126);
+    const bound=await actor.act('kite_table','bind_kite');
+    assert.deepEqual(bound.inventory,{paper_kite:1});
+    assert.equal(bound.skill_xp.fletching,24);
+    await actor.walk(-2.4,124);
+  }
+  const flight=await west.act('kite_west','fly_kite');
+  assert.equal(flight.quest_steps.kite_fair,1);
+  assert.equal(flight.skill_xp.agility,18);
+  assert.ok(!flight.inventory.paper_kite);
+  const shared=await read(east.socket,'snapshot');
+  assert.ok(shared.work.some(w=>w.object_id==='kite_west' && w.owner===null && w.remaining>15));
+  const blocked=await east.act('kite_west','fly_kite');
+  assert.match(blocked.journal.at(-1),/Try again/);
+  assert.equal(blocked.inventory.paper_kite,1);
+  await east.walk(2.4,123);
+  assert.equal((await east.act('kite_east','fly_kite')).skill_xp.agility,18);
+  const reward=await west.act('fon','finish_kite');
+  assert.equal(reward.completions.kite_fair,1);
+  assert.equal(reward.inventory.baht,14);
+  assert.equal(reward.skill_xp.fletching,60);
+  const gone=once(west.socket,'close');
+  west.socket.close();
+  await gone;
+  const returned=await join(kiteName,west.cookie,'kite_meadow');
+  assert.equal(returned.state.completions.kite_fair,1);
+  assert.equal(returned.state.skill_xp.fletching,60);
+  assert.equal((await returned.act('fon','accept_kite')).quest_steps.kite_fair,0);
+  await read(returned.socket,'snapshot',p=>!p.work.some(w=>w.object_id==='kite_west'));
+  console.log('Kite Meadow workshop, shared flight, occupied reel, saved quest and replay passed.');
+
   const a=await join(name), b=await join('Net'+Date.now());
   async function checkCatchGesture(actor, unlocked) {
     actor.send({type:'emote',kind:'reel',yaw:0.5});

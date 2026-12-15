@@ -269,6 +269,12 @@ fn stream(
                             .id();
                         commands.entity(root).add_child(child);
                         if depleted {
+                            spawn_parts(
+                                &mut commands,
+                                &asset_server,
+                                child,
+                                &prefab.recovery_parts,
+                            );
                             art.spawn(
                                 &mut commands,
                                 group,
@@ -419,20 +425,7 @@ pub(crate) fn spawn_prefab_visual(
     } else if let Some(model) = &prefab.model {
         let scene = asset_server.load(GltfAssetLabel::Scene(0).from_asset(model.clone()));
         commands.entity(root).insert(WorldAssetRoot(scene));
-        for part in &prefab.idle_parts {
-            let scene = asset_server.load(GltfAssetLabel::Scene(0).from_asset(part.model.clone()));
-            commands.spawn((
-                ChildOf(root),
-                WorldAssetRoot(scene),
-                Transform::from_translation(Vec3::from_array(part.pivot)),
-                IdlePart {
-                    spin_axis: part.spin_axis.map(Vec3::from_array),
-                    amplitude: Vec3::from_array(part.radians),
-                    speed: std::f32::consts::TAU / part.period,
-                    offset: (root.index().index() % 113) as f32 * 2.4,
-                },
-            ));
-        }
+        spawn_parts(commands, asset_server, root, &prefab.idle_parts);
     } else if let Some(sprite) = &prefab.sprite {
         let [width, height] = prefab.sprite_size.unwrap_or([4.0, 4.0]);
         let sprite_material = materials.add(StandardMaterial {
@@ -546,6 +539,28 @@ fn spawn_box(
         MeshMaterial3d(material),
         Transform::from_translation(at),
     ));
+}
+
+fn spawn_parts(
+    commands: &mut Commands,
+    asset_server: &AssetServer,
+    root: Entity,
+    parts: &[crate::content::IdlePart],
+) {
+    for part in parts {
+        let scene = asset_server.load(GltfAssetLabel::Scene(0).from_asset(part.model.clone()));
+        commands.spawn((
+            ChildOf(root),
+            WorldAssetRoot(scene),
+            Transform::from_translation(Vec3::from_array(part.pivot)),
+            IdlePart {
+                spin_axis: part.spin_axis.map(Vec3::from_array),
+                amplitude: Vec3::from_array(part.radians),
+                speed: std::f32::consts::TAU / part.period,
+                offset: (root.index().index() % 113) as f32 * 2.4,
+            },
+        ));
+    }
 }
 
 // Decorative parts rotate about their own model origin. The root remains
