@@ -131,6 +131,23 @@ The [Friends List](https://oldschool.runescape.wiki/w/Friends_List) also acts as
 3. Turn Private off and attempt another reply. Check that the message never appears in Nearby. Restore Private and start a fresh conversation.
 4. Open the exchange counter. Browse a listing and back out before confirming. A listing belongs to the counter and should never appear as a personal invitation.
 
+### Trading through the HUD
+
+The same word describes two different flows. In a busy market, first check whether the player is responding to a **person** or reviewing a **listing**.
+
+| Stage | Direct trade in OSRS | Chatuchak Exchange in Siamscape |
+| --- | --- | --- |
+| Start | Right-click a player. The recipient clicks a request in chat. A busy recipient may be unavailable. | Open the counter. Browse shows lots from other players, including offline sellers. |
+| Review | The pack changes its menu to offer quantities. Both players see both offers and how much space remains. Removing items draws attention to the change. | Sell sets a quantity and one price for the lot. The guide button recalculates that total from the item's configured price. |
+| Consent | Both players accept, then review exact counts on a separate screen before committing. A decline ends the session for both. | Listing puts the goods at the counter. Buy opens a review with the whole price, effective unit cost and balance after purchase. Back leaves the listing alone. |
+| Follow up | The Trade channel helps isolate the conversation. Request visibility can be limited to friends. | Game chat reports a sale. My offers holds the proceeds until collected. |
+
+The [trading walkthrough](https://oldschool.runescape.wiki/w/Trading#Player-to-player_trading) explains the two approvals. The [chat filters](https://oldschool.runescape.wiki/w/Chat_interface) control who can send requests. In contrast, the [Grand Exchange](https://oldschool.runescape.wiki/w/Grand_exchange) matches compatible offers and can fill part of an order. Chatuchak sells whole lots. Its guide prices come from content definitions and stay fixed as players trade.
+
+**Try the arithmetic.** Set three items to five baht total. Both sides see about 1.67 baht each. A buyer with eight baht sees three left. Only five baht changes hands. Changing the quantity to two keeps the price at five and updates the comparison to 2.50 each. **Use guide total** reprices the current quantity without posting the listing.
+
+**Design implication for nearby trades.** Opening a request should only open the review. If either offer changes, clear both approvals and mark the changed slot until reviewed. Keep exact counts visible during confirmation. A stale click on a replaced request must never transfer an item. Siamscape currently supports the exchange only.
+
 ### Checking friends-only delivery
 
 Right-click **Private** and select **Receive from friends only**. The tab shows **PM friends**. This affects incoming direct messages and invitations. The server checks the sender’s character identity every time, even if both players already exchanged messages or belong to the same group. A pending invitation expires if the leader no longer qualifies. Messages in an existing group continue. Off closes contacts and leaves the group.

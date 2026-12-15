@@ -131,6 +131,22 @@ fn button(p: &mut ChildSpawnerCommands, text: &str, action: Action, active: bool
         children![label(text, 17., if active { GOLD } else { CREAM })],
     ));
 }
+// Offers settle in whole baht for the entire lot. Round only the comparison.
+fn unit_quote(total: u32, quantity: u32) -> String {
+    let cents = (total * 100 + quantity / 2) / quantity;
+    let prefix = if (total * 100) % quantity == 0 {
+        ""
+    } else {
+        "About "
+    };
+    let fraction = if cents % 100 == 0 {
+        String::new()
+    } else {
+        format!(".{:02}", cents % 100)
+    };
+    format!("{prefix}{}{fraction} baht each", cents / 100)
+}
+
 fn draw(
     p: &mut ChildSpawnerCommands,
     m: &Market,
@@ -234,8 +250,27 @@ fn draw(
                     }
                 });
             }
+            p.spawn(row()).with_children(|p| {
+                p.spawn(label(&unit_quote(*price, *n), 17., GOLD));
+                if let Some(guide) = db
+                    .game
+                    .items
+                    .iter()
+                    .find(|i| i.id == *id)
+                    .and_then(|i| i.market_price)
+                    .and_then(|v| v.checked_mul(*n))
+                    .filter(|v| (1..=MAX_PRICE).contains(v))
+                {
+                    button(
+                        p,
+                        &format!("Use guide total   {guide} baht"),
+                        Show(List(id.clone(), *n, guide)),
+                        false,
+                    );
+                }
+            });
             p.spawn(label(
-                "The counter holds your goods until sold or cancelled.",
+                "Changing quantity keeps the total fixed. Goods are held until sold or cancelled.",
                 16.,
                 CREAM,
             ));
@@ -255,6 +290,16 @@ fn draw(
                 goods(p, &o.item, o.quantity);
                 p.spawn(label(&format!("{} baht total", o.price), 18., GOLD));
             });
+            p.spawn(row()).with_children(|p| {
+                p.spawn(label(&unit_quote(o.price, o.quantity), 17., GOLD));
+                if let Some(left) = count("baht").checked_sub(o.price) {
+                    p.spawn(label(
+                        &format!("After purchase   {} baht", guide::number(left.into())),
+                        17.,
+                        CREAM,
+                    ));
+                }
+            });
             if count("baht") >= o.price {
                 button(
                     p,
@@ -263,7 +308,14 @@ fn draw(
                     true,
                 );
             } else {
-                p.spawn(label("You need more baht to buy this lot.", 17., GOLD));
+                p.spawn(label(
+                    &format!(
+                        "You need {} more baht for this lot.",
+                        o.price - count("baht")
+                    ),
+                    17.,
+                    GOLD,
+                ));
             }
             button(p, "Back", Show(Browse), false);
         }
@@ -562,6 +614,15 @@ pub(crate) fn update(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unit_prices_distinguish_exact_and_rounded_lots() {
+        assert_eq!(unit_quote(9999, 1), "9999 baht each");
+        assert_eq!(unit_quote(6, 3), "2 baht each");
+        assert_eq!(unit_quote(3, 2), "1.50 baht each");
+        assert_eq!(unit_quote(5, 3), "About 1.67 baht each");
+        assert_eq!(unit_quote(1, 99), "About 0.01 baht each");
+    }
 
     #[test]
     fn sale_updates_only_the_sellers_row_without_closing_the_current_page() {
