@@ -3,6 +3,7 @@
     bounds: (-576,-832,320,576),
     // Interchangeable workstations for guided visits. Manual clicks stay exact.
     station_groups: [
+        ["tea_south", "tea_north"],
         ["west_post", "east_post"],
         ["saa_east", "saa_south"],
         ["grain_0", "grain_1"],
@@ -330,6 +331,10 @@
         (id: "coconut_19", name: "Coconut Palm", prefab: "small_palm", position: (-30.0, 0.0, 6.0), yaw: 13.299999999999999, interaction: None, collision_radius: 0.48),
         (id: "coconut_20", name: "Coconut Palm", prefab: "palm", position: (-28.0, 0.0, 19.0), yaw: 14.0, interaction: None, collision_radius: 0.48),
         (id: "coconut_21", name: "Coconut Palm", prefab: "palm", position: (-20.0, 0.0, 22.0), yaw: 14.7, interaction: None, collision_radius: 0.48),
+        (id: "paan", name: "Paan", prefab: "outfit-jade", position: (-130.4,0.,-760.6), yaw: 0.67, collision_radius: 0., interaction: Some("talk_paan"), examine: Some("The ferry keeper is listening for the sound of oars.")),
+        (id: "tea_south", name: "South Tea Bush", prefab: "tea_bush", position: (-121.,0.,-764.), yaw: -0.8, collision_radius: 1.44, interaction: Some("pick_tea"), examine: Some("The pale tips are ready to pick when they rise above the dark leaves.")),
+        (id: "tea_north", name: "North Tea Bush", prefab: "tea_bush", position: (-121.,0.,-772.), yaw: -2.3, collision_radius: 1.44, interaction: Some("pick_tea"), examine: Some("A low terrace overlooking the ferry crossing.")),
+        (id: "tea_kettle", name: "Riverside Kettle", prefab: "tea_stove", position: (-134.,0.,-765.), yaw: 1.05, collision_radius: 1.6, interaction: Some("brew_tea"), examine: Some("A brass kettle with two celadon cups. One bunch of shoots makes two servings.")),
     // BEGIN REGION objects
         (id: "region_0", name: "Country 3", prefab: "country-3", position: (-512.0,0.0,-768.0), yaw: 0.0, collision_radius: 0.0),
         (id: "region_1", name: "Small Palm", prefab: "small_palm", position: (-559.84,0.0,-743.869), yaw: 1.672, collision_radius: 0.87),

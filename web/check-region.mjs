@@ -581,6 +581,49 @@ async function checkOwlWatch(){
   console.log('Owl patrol ordering, shared roost, mid-watch resume, saved count and replay passed.');
 }
 
+async function checkFerryTea(){
+  const actor=await join('sipsongbana'),other=await join('sipsongbana');
+  async function act(who,object_id,interaction_id){
+    who.socket.send(JSON.stringify({type:'interact',object_id,interaction_id}));
+    return (await read(who.socket,'player_state')).state;
+  }
+  assert.equal((await act(actor,'paan','accept_tea')).quests.ferry_tea,'started');
+  const empty=await act(actor,'paan','serve_tea');
+  assert.equal(empty.quests.ferry_tea,'started');
+  assert.deepEqual(empty.inventory,{});
+  await Promise.all([actor,other].map(who=>walk(who,-123,-764)));
+  assert.equal((await act(actor,'tea_south','pick_tea')).inventory.tea_tips,1);
+  const blocked=await act(other,'tea_south','pick_tea');
+  assert.match(blocked.journal.at(-1),/Try again/);
+  assert.deepEqual(blocked.inventory,{});
+  await walk(other,-123,-772);
+  assert.equal((await act(other,'tea_north','pick_tea')).inventory.tea_tips,1);
+  other.socket.close();
+  await walk(actor,-131.8,-765);
+  const brewed=await act(actor,'tea_kettle','brew_tea');
+  assert.deepEqual(brewed.inventory,{river_tea:2});
+  assert.deepEqual(brewed.skill_xp,{herblore:14,street_wok:18});
+  await walk(actor,-128,-760);
+  const paid=await act(actor,'paan','serve_tea');
+  assert.equal(paid.completions.ferry_tea,1);
+  assert.deepEqual(paid.inventory,{river_tea:1,baht:6});
+  assert.equal(paid.skill_xp.herblore,38);
+  actor.socket.close();
+  await once(actor.socket,'close');
+  const saved=await join(null,actor.cookie,actor.name);
+  assert.equal(saved.state.completions.ferry_tea,1);
+  assert.deepEqual(saved.state.inventory,paid.inventory);
+  assert.equal((await act(saved,'paan','accept_tea')).quests.ferry_tea,'started');
+  saved.socket.send(JSON.stringify({type:'toggle_run'}));
+  await walk(saved,-128,-746);
+  saved.socket.send(JSON.stringify({type:'restore_energy',item_id:'river_tea'}));
+  const used=(await read(saved.socket,'player_state')).state;
+  assert.deepEqual(used.inventory,{baht:6});
+  assert.match(used.journal.at(-1),/drink River Tea/);
+  saved.socket.close();
+  console.log('Ferry tea, alternate harvest, shared cooldown, saved reward, repeat order and drinking passed.');
+}
+
 async function checkSilkLanding(){
   const actor=await join('ayutthaya'), observer=await join('ayutthaya');
   async function act(who,object_id,interaction_id){
@@ -826,7 +869,7 @@ try {
   assert.ok(!capital.players.some(p=>p.id===actors.hatyai.id));
   console.log('Ten simultaneous starts and distant city filtering passed.');
   await checkTravel(actors);
-  await Promise.all([checkMagpieRun(),checkDrumRun(),checkOwlWatch(),checkSilkLanding(),checkParasolLane(),checkGestures(),checkResidentTravel(),checkHatyai(),checkRun(actors['chiang-rai']),checkGathering(actors.bagan),checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
+  await Promise.all([checkFerryTea(),checkMagpieRun(),checkDrumRun(),checkOwlWatch(),checkSilkLanding(),checkParasolLane(),checkGestures(),checkResidentTravel(),checkHatyai(),checkRun(actors['chiang-rai']),checkGathering(actors.bagan),checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
 } finally {
   clearTimeout(timer);
   for(const socket of sockets)socket.close();

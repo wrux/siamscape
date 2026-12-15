@@ -7,7 +7,7 @@
         (id: "agility", name: "Agility", icon: Some("ui/agility.png"), hint: "Try the festival drum circuit in Chiang Rai or practise at Bangkok's training bag.", color: "#7c8c5a"),
         (id: "smithing", name: "Smithing", icon: Some("ui/smithing.png"), hint: "Smelt copper at the kiln. Right-click it to cast a bell.", color: "#ac864a"),
         (id: "defence", name: "Defence", icon: Some("ui/defence.png"), hint: "Defence reduces incoming damage by one at level 4 and every three levels after that.", color: "#b66c3b"),
-        (id: "herblore", name: "Herblore", icon: Some("ui/herblore.png"), hint: "Bring holy basil from a green market stall to the herbal mortar.", color: "#7c8c5a"),
+        (id: "herblore", name: "Herblore", icon: Some("ui/herblore.png"), hint: "Pick tea in Sipsongbana or grind holy basil at the herbal mortar.", color: "#7c8c5a"),
         (id: "fishing", name: "Fishing", icon: Some("ui/fish.png"), hint: "Check the striped traps along the canal. Sell your catch to a prawn trader.", color: "#ac864a"),
         (id: "archery", name: "Ranged", icon: Some("ui/archery.png"), hint: "Look for the straw target south of the market.", color: "#b66c3b"),
         (id: "streetwise", name: "Thieving", icon: Some("ui/streetwise.png"), hint: "Swipe basil at green stalls or right-click the Chatuchak Exchange to start the Magpie Run.", color: "#7c8c5a"),
@@ -73,6 +73,8 @@
         (id: "raw_silk", market_price: Some(3), icon: Some("ui/raw-silk.png"), name: "Raw Silk", description: "Dye at the vats or weave with blue silk.", color: "#ffdb88", stackable: true),
         (id: "river_silk", market_price: Some(6), icon: Some("ui/river-silk.png"), name: "Blue Silk", description: "Weave with raw silk on the River Loom.", color: "#52cabe", stackable: true),
         (id: "river_sash", equipment: Some((slot: Waist, model: "models/river-belt.glb", guard: 0)), market_price: Some(12), icon: Some("ui/river-sash.png"), name: "River Sash", description: "Show Sai the pattern in Ayutthaya.", color: "#7198ff", stackable: true),
+        (id: "tea_tips", market_price: Some(3), icon: Some("ui/tea-tips.png"), name: "Tea Shoots", description: "Steep at the riverside kettle in Sipsongbana.", color: "#95cf45", stackable: true),
+        (id: "river_tea", run_energy: Some(20), energy_action: Drink, market_price: Some(4), icon: Some("ui/river-tea.png"), name: "River Tea", description: "Drink for 20% run energy or serve at the ferry.", color: "#79dad2", stackable: true),
     ],
     quests: [
         (id: "silk_balm", name: "Silk and Basil", summary: "Ask Bua at Woven Shawls.",
@@ -224,8 +226,41 @@
                 (id: "return", at: Some("exchange_counter"), action: Some("magpie_finish"), name: "Exchange", description: "Return the three tokens to the Chatuchak Exchange."),
             ],
         ),
+        (id: "ferry_tea", name: "Tea for the Ferry", repeatable: true,
+            summary: "Find Paan near the river crossing in Sipsongbana.",
+            start_at: Some("paan"),
+            supplies: [
+                (item: "tea_tips", at: "tea_south"),
+                (item: "river_tea", at: "tea_kettle", needs: ["tea_tips"]),
+            ],
+            steps: [
+                (id: "serve", at: Some("paan"), needs: ["river_tea"], name: "Bring Paan a cup", description: "Pick shoots by the east bank. Steep them in the brass kettle across the lane. Bring one cup to Paan."),
+            ],
+        ),
     ],
     interactions: [
+        (id: "talk_paan", prompt: "Talk to Paan", dialogue: Some((speaker: "Paan", text: "When the boatmen pull in they always ask the same question. Is the tea ready? I can hear the oars already.", choices: [
+            (label: "I'll brew a pot.", reply: Act("accept_tea"), when: Some(("ferry_tea","new"))),
+            (label: "Here's a cup for the boatmen.", reply: Act("serve_tea"), when: Some(("ferry_tea","started"))),
+            (label: "Another crossing, another pot?", reply: Act("accept_tea"), when: Some(("ferry_tea","completed"))),
+            (label: "Which leaves do I pick?", reply: Ask("Look for pale shoots above the dark leaves beside the river. The brass kettle is west of the lane. One bunch makes two cups.")),
+        ]))),
+        (id: "accept_tea", prompt: "Take a tea order", actions: [StartQuest(quest_id: "ferry_tea"), ShowMessage(text: "Paan needs a cup of River Tea. Pick shoots at either riverside bush.")]),
+        (id: "pick_tea", prompt: "Pick tea shoots", motion: Gather, duration_ms: 1850, recovery_ms: 8000, working: Some("Picking tea"), actions: [
+            GiveItem(item_id: "tea_tips", amount: 1), GrantExperience(skill_id: "herblore", amount: 14),
+        ]),
+        (id: "brew_tea", prompt: "Steep tea shoots", motion: Stir, duration_ms: 2400, rounds: 10, working: Some("Steeping tea"), actions: [
+            ConsumeItem(item_id: "tea_tips", amount: 1), GiveItem(item_id: "river_tea", amount: 2),
+            GrantExperience(skill_id: "street_wok", amount: 18), ShowMessage(text: "You pour two cups of River Tea."),
+        ]),
+        (id: "serve_tea", prompt: "Serve River Tea", actions: [
+            AdvanceQuest(quest_id: "ferry_tea", step_id: "serve", required_message: Some("Ask Paan for a tea order first."), on_advance: [
+                ConsumeItem(item_id: "river_tea", amount: 1),
+                GiveItem(item_id: "baht", amount: 6),
+                GrantExperience(skill_id: "herblore", amount: 24),
+                ShowMessage(text: "Paan pays 6 baht. The next ferry will need tea too."),
+            ]),
+        ]),
         (id: "magpie_start", prompt: "Start Magpie Run", actions: [
             StartQuest(quest_id: "magpie_run"),
             ShowMessage(text: "Collect three brass tokens! Click the timer for each stop."),

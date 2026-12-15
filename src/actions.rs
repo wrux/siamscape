@@ -676,7 +676,8 @@ pub fn restore_energy(
     let before = run.energy;
     run.energy = (before + f32::from(amount)).min(100.);
     state.journal.push(format!(
-        "You apply {}. Run energy rises to {}%.",
+        "You {} {}. Run energy rises to {}%.",
+        item.energy_action.label().to_lowercase(),
         item.name,
         run.energy.floor() as u8
     ));

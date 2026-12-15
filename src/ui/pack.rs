@@ -348,7 +348,7 @@ pub(super) fn update(
             if let Some(amount) = item.run_energy {
                 if client.run.energy < 100. {
                     choices.push((
-                        format!("Apply (+{amount}% run energy)"),
+                        format!("{} (+{amount}% run energy)", item.energy_action.label()),
                         Choice::RestoreEnergy(item.id.clone()),
                     ));
                 } else {

@@ -170,6 +170,10 @@
         body: "models/outfit-lotus.glb", arm: "models/outfit-lotus-arm.glb",
         thigh: "models/lining.glb", shin: "models/calf.glb",
     )), pick_size: Some((1.0,2.4,0.7)), parts: []),
+    (id: "tea_bush", model: Some("models/tea-bush.glb"), depleted_model: Some("models/tea-picked.glb"), pick_size: Some((3.1,1.98,2.36)), parts: []),
+    (id: "tea_stove", model: Some("models/tea-stove.glb"), pick_size: Some((3.1,2.65,2.2)), lamps: [
+        (kind: Flame, position: (0.,0.48,0.98), size: 0.28, lumens: 12000.),
+    ], parts: []),
     (id: "market_stall", lamps: [
         (kind: Paper, position: (-2.5200,2.4000,1.9100), size: 0.76, lumens: 55000.0),
         (kind: Paper, position: (2.5200,2.4000,1.9100), size: 0.76, lumens: 55000.0),

@@ -109,8 +109,26 @@ pub enum EquipmentSlot {
     Waist,
 }
 
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+pub enum EnergyAction {
+    #[default]
+    Apply,
+    Drink,
+}
+
+impl EnergyAction {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Apply => "Apply",
+            Self::Drink => "Drink",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize)]
 pub struct ItemDefinition {
+    #[serde(default)]
+    pub energy_action: EnergyAction,
     #[serde(default)]
     pub equipment: Option<Equipment>,
     #[serde(default)]

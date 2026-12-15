@@ -46,7 +46,7 @@ These links put your character at a city entrance on login. Use a separate chara
 | [Chiang Rai](http://127.0.0.1:4173/?start=chiang-rai&name=Explorer) | Festival plaza and the timed Drum Run |
 | [Bagan](http://127.0.0.1:4173/?start=bagan&name=Explorer) | Dry plain with brick sanctuaries west of the northern crossroads |
 | [Luang Prabang](http://127.0.0.1:4173/?start=luang-prabang&name=Explorer) | Meet Kham, follow the lanterns to the paper screens and light the summit lamp |
-| [Sipsongbana](http://127.0.0.1:4173/?start=sipsongbana&name=Explorer) | Northern hub inspired by Jinghong, with a broad river and stilt houses |
+| [Sipsongbana](http://127.0.0.1:4173/?start=sipsongbana&name=Explorer) | Pick tea by the crossing, brew two cups and serve Paan at the ferry |
 | [Hatyai](http://127.0.0.1:4173/?start=hatyai&name=Explorer) | Follow peacock tracks through the palm market and bind a fan for Naree |
 
 ### Streaming and authoring
@@ -82,6 +82,14 @@ Open the Thieving guide in Skills for directions. Right-click the stalls for the
 | 10 | Blue Silk | Indigo Textiles | 42 |
 
 For a timed quest using an existing shop, add the checkpoint interaction to the object's alternatives and set the step's `action` to its ID in `gameplay.ron`. The validator checks that the action advances that exact step and includes a message for visits out of order. Timed checkpoints without an override use the object's usual action.
+
+### Tea for the Ferry
+
+Visit [Sipsongbana](http://127.0.0.1:4173/?start=sipsongbana) and speak to Paan, just northwest of the Lotus Chest. Pick pale shoots from either bush on the east side of the lane. Picking earns 14 Herblore XP. A picked bush stays dark for eight seconds for everyone. The second bush has its own supply.
+
+Steep a bunch at the brass kettle on the west side for two cups of River Tea and 18 Cooking XP. Serve one cup to Paan for 6 baht and 24 Herblore XP. The order is repeatable. Right-click a spare cup and choose **Drink** to recover up to 20 percentage points of run energy. A full energy bar leaves the cup in your pack. The shoots and tea can also be traded at Chatuchak.
+
+The quest and supplies are defined in `gameplay.ron`. Use `energy_action: Drink` on a consumable with `run_energy` to change its inventory action and journal message. Other energy items default to **Apply**. Run `python3 tools/ferry_tea.py` to rebuild the garden, stove and icons.
 
 ### The Drum Run
 
