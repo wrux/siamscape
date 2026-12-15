@@ -1,4 +1,11 @@
 use super::*;
+#[derive(Resource, Default)]
+pub(super) struct Tracking {
+    quest: Option<usize>,
+    pub point: Option<Vec2>,
+    pub name: String,
+}
+
 const SIZE: usize = 3;
 const SELECTED: Color = Color::srgb(0.39, 0.19, 0.09);
 
@@ -8,6 +15,8 @@ pub(super) enum Entry {
     Next,
     Title(usize),
     Detail,
+    Track,
+    Walk,
 }
 
 fn button(p: &mut ChildSpawnerCommands, entry: Entry, title: &str) {
@@ -15,13 +24,21 @@ fn button(p: &mut ChildSpawnerCommands, entry: Entry, title: &str) {
         entry,
         RelativeCursorPosition::default(),
         Node {
-            padding: UiRect::axes(px(7), px(5)),
+            padding: UiRect::axes(px(6), px(3)),
             border: UiRect::all(px(1)),
             ..default()
         },
         BorderColor::all(Color::srgb(0.53, 0.36, 0.18)),
         BackgroundColor(INK),
-        label(title, 15., CREAM),
+        label(
+            title,
+            if matches!(entry, Entry::Track | Entry::Walk) {
+                13.
+            } else {
+                15.
+            },
+            CREAM,
+        ),
     ));
 }
 pub(super) fn setup(commands: &mut Commands, pane: Entity, count: usize) {
@@ -41,7 +58,15 @@ pub(super) fn setup(commands: &mut Commands, pane: Entity, count: usize) {
         for i in 0..count.min(SIZE) {
             button(p, Entry::Title(i), "");
         }
-        p.spawn((Entry::Detail, label("", 14., CREAM)));
+        p.spawn(Node {
+            column_gap: px(5),
+            ..default()
+        })
+        .with_children(|row| {
+            button(row, Entry::Track, "Track");
+            button(row, Entry::Walk, "Walk");
+        });
+        p.spawn((Entry::Detail, label("", 13., CREAM)));
     });
 }
 pub(super) fn update(
@@ -52,6 +77,14 @@ pub(super) fn update(
     menu: Res<crate::pointer::Menu>,
     mut feedback: ResMut<crate::cursor::Feedback>,
     mut selected: Local<usize>,
+    mut tracking: ResMut<Tracking>,
+    mut target: ResMut<crate::game::MoveTarget>,
+    mut pending: ResMut<crate::game::PendingInteraction>,
+    player: Single<&Transform, With<Player>>,
+    residents: Query<
+        (&crate::world::WorldInteractable, &Transform),
+        With<crate::navigation::Patrol>,
+    >,
     mut entries: Query<(
         &Entry,
         &mut Text,
@@ -61,6 +94,31 @@ pub(super) fn update(
     )>,
 ) {
     let quests = &content.game.quests;
+    let state = &session.state;
+    let destination = |index: usize| {
+        let q = quests.get(index)?;
+        let id = q.destination(
+            state.quests.get(&q.id).map(String::as_str),
+            state.quest_steps.get(&q.id).copied().unwrap_or_default(),
+            &state.inventory,
+        )?;
+        let obj = content.world.objects.iter().find(|obj| obj.id == id)?;
+        let point = residents
+            .iter()
+            .find(|(npc, _)| npc.object_id == id)
+            .map_or(Vec3::from_array(obj.position), |(_, t)| t.translation);
+        Some((obj.name.as_str(), point))
+    };
+    if let Some(index) = tracking.quest {
+        if let Some((name, point)) = destination(index) {
+            tracking.point = Some(point.xz());
+            if tracking.name != name {
+                tracking.name = name.into();
+            }
+        } else {
+            *tracking = default();
+        }
+    }
     if *page != Page::Quests || quests.is_empty() {
         return;
     }
@@ -77,13 +135,67 @@ pub(super) fn update(
                     Entry::Previous => (current + pages - 1) % pages * SIZE,
                     Entry::Next => (current + 1) % pages * SIZE,
                     Entry::Title(i) => (current * SIZE + i).min(quests.len() - 1),
+                    Entry::Track | Entry::Walk => {
+                        if matches!(entry, Entry::Track) && tracking.quest == Some(*selected) {
+                            *tracking = default();
+                        } else if let Some((name, point)) = destination(*selected) {
+                            *tracking = Tracking {
+                                quest: Some(*selected),
+                                point: Some(point.xz()),
+                                name: name.into(),
+                            };
+                            if matches!(entry, Entry::Walk) {
+                                pending.0 = None;
+                                let stop = crate::navigation::approach(
+                                    &content.world,
+                                    player.translation.xz(),
+                                    point.xz(),
+                                );
+                                target.0 = Some(Vec3::new(stop.x, point.y, stop.y));
+                            }
+                        }
+                        break;
+                    }
                     Entry::Detail => continue,
                 };
                 break;
             }
         }
     }
+    let selected_target = destination(*selected);
     for (entry, mut text, mut color, mut node, button) in &mut entries {
+        if matches!(entry, Entry::Track | Entry::Walk) {
+            let Some((name, _)) = selected_target else {
+                if node.display != Display::None {
+                    node.display = Display::None;
+                }
+                continue;
+            };
+            if node.display != Display::Flex {
+                node.display = Display::Flex;
+            }
+            let pinned = matches!(entry, Entry::Track) && tracking.quest == Some(*selected);
+            let value = if matches!(entry, Entry::Walk) {
+                format!("Walk: {name}")
+            } else if pinned {
+                "Unpin".into()
+            } else {
+                "Track".into()
+            };
+            if text.0 != value {
+                text.0 = value;
+            }
+            if let Some((cursor, mut bg)) = button {
+                bg.set_if_neq(BackgroundColor(if cursor.cursor_over() {
+                    SELECTED
+                } else if pinned {
+                    Color::srgb(0.05, 0.34, 0.29)
+                } else {
+                    INK
+                }));
+            }
+            continue;
+        }
         let index = match entry {
             Entry::Title(i) => *selected / SIZE * SIZE + i,
             Entry::Detail => *selected,

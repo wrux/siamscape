@@ -20,6 +20,10 @@ Press **R** or click the energy gauge next to the minimap to switch between walk
 
 For a boost on the road, prepare **Basil Balm** at the herbal mortar west of Chatuchak. Open the pack with **2**, right-click the jar and choose **Apply**. Each jar restores up to 30 percentage points of run energy. At full energy the jar stays in your pack. Left-click still selects it for delivery to Bua. Items opt in with `run_energy: Some(30)` in `gameplay.ron` (1–100).
 
+Press **3** to open the quest journal. Choose a quest and click **Track** to pin the next destination. A turquoise diamond follows the target on the rotating minimap and stays on the rim when the target is far away. Press **M** to see the nearest city highlighted in teal. Click its name to teleport there, then use **Walk** in the journal to approach the target. Walking also pins the quest. Click the resident or object yourself when you arrive.
+
+The marker updates as you collect ingredients and complete steps. If you spend a required item, it points you back to its source. **Unpin** removes the marker. The pin lasts for this session or until completion. Your quest progress is saved separately.
+
 These links put your character at a city entrance on login. Use a separate character name to leave your regular save where it is. The routes and distances are compressed for play. Bangkok retains the detailed starting district. The other nine cities are rough layouts for testing travel, sight lines and scale.
 
 | Start | What to look for |
@@ -249,6 +253,8 @@ For a lantern, add `lamps: [(kind: Paper, position: (0., 2.4, 1.), size: 0.76, l
 For a tall prefab, define `sight_boxes` in local coordinates. Each box uses `(bottom_center_x, bottom_y, bottom_center_z, width, height, depth)`. When a box blocks the view of the player, the client shows the optional `cutaway_model` or hides the scenery until the camera clears it. An optional `cutaway_pick_box` uses the same coordinates for clicking the exposed counter. Collision and server state stay unchanged. Rebuild the model pairs with `python3 tools/ward.py` and `python3 tools/market.py`.
 
 Set `duration_ms` on an interaction to reserve the object for that action until the player finishes. Set `working` to a progress label and `recovery_ms` to the delay before reuse. A prefab can supply a `depleted_model` GLB to display during recovery. Reservations and recovery are shared among connected players. They reset when the world server restarts.
+
+Journal guidance is optional. In `gameplay.ron`, set a quest’s `start_at` and each step’s `at` to world object IDs wrapped in `Some(...)`. List the item IDs required by the step in `needs`. Define each item once in that quest’s `supplies` list with its `item`, source object `at` and any ingredients in `needs`. List ingredients before the recipes that use them. Each ingredient check requires one item. See `first_load` for an example. The validator checks references and ordering. Quest rewards and progress remain governed by server interactions.
 
 An interaction can open a conversation with `dialogue: Some((speaker: "Bua", text: "...", choices: [...]))`. Each choice has a label and either an `Ask("...")` reply for local dialogue or an `Act("interaction_id")` reply for a gameplay action. A choice can include `when: Some(("silk_balm", "started"))`. The states are `new`, `started` and `completed`. The server validates the chosen action against the object, quest state and distance. Keep rewards inside the relevant quest step. See `talk_08` in gameplay.ron.
 

@@ -431,7 +431,13 @@ pub(crate) fn update(
                                 .iter()
                                 .find(|(npc, _)| npc.object_id == obj.id)
                                 .map_or(Vec3::from_array(obj.position), |(_, t)| t.translation);
-                            target.0 = Some(position);
+                            let Ok(here) = player.single() else { continue };
+                            let stop = crate::navigation::approach(
+                                &db.world,
+                                here.translation.xz(),
+                                position.xz(),
+                            );
+                            target.0 = Some(Vec3::new(stop.x, position.y, stop.y));
                             pending.0 = None;
                             guide.selected = None;
                         }

@@ -11,6 +11,7 @@ pub(crate) struct North;
 pub(crate) enum Mark {
     Heading,
     Compass,
+    Quest,
     LongTrail(usize),
     Destination,
     Trail(usize),
@@ -77,6 +78,37 @@ fn chart_node(uv: Vec2) -> Node {
         top: percent(uv.y * 100.),
         ..default()
     }
+}
+
+fn quest_pin() -> impl Bundle {
+    (
+        Mark::Quest,
+        Node {
+            position_type: PositionType::Absolute,
+            display: Display::None,
+            width: px(14),
+            height: px(14),
+            border: UiRect::all(px(2)),
+            border_radius: BorderRadius::all(px(3)),
+            ..default()
+        },
+        UiTransform {
+            translation: Val2::percent(-50., -50.),
+            rotation: Rot2::degrees(45.),
+            ..default()
+        },
+        BorderColor::all(Color::srgb(0.38, 1., 0.88)),
+        ZIndex(4),
+        children![(
+            Node {
+                width: percent(100),
+                height: percent(100),
+                border: UiRect::all(px(2)),
+                ..default()
+            },
+            BorderColor::all(Color::srgb(0.025, 0.22, 0.23))
+        )],
+    )
 }
 
 pub(super) fn setup(
@@ -210,6 +242,7 @@ pub(super) fn setup(
     ));
 
     commands.entity(map).with_children(|p| {
+        p.spawn(quest_pin());
         for i in 0..DOTS {
             p.spawn((
                 Mark::Trail(i),
@@ -284,6 +317,7 @@ pub(super) fn setup(
 }
 
 pub(super) fn update(
+    tracking: Res<journal::Tracking>,
     route: Res<Route>,
     target: Res<MoveTarget>,
     orbit: Res<OrbitCamera>,
@@ -319,19 +353,35 @@ pub(super) fn update(
         MapControl::City(id) if cursor.cursor_over() => Some(id),
         _ => None,
     });
+    let nearest = tracking.point.and_then(|point| {
+        db.world.districts.iter().filter(|d| d.city).min_by(|a, b| {
+            Vec2::from_array(a.entry)
+                .distance_squared(point)
+                .total_cmp(&Vec2::from_array(b.entry).distance_squared(point))
+        })
+    });
     for (control, mut color) in &mut labels {
         if let MapControl::City(id) = control {
             let fill = if hovered == Some(id) {
                 Color::srgb(0.48, 0.17, 0.06)
+            } else if nearest.is_some_and(|city| &city.id == id) {
+                Color::srgb(0.035, 0.38, 0.32)
             } else {
                 INK
             };
             color.set_if_neq(BackgroundColor(fill));
         }
     }
-    let caption = match hovered.and_then(|id| db.world.districts.iter().find(|d| &d.id == id)) {
-        Some(city) => format!("Teleport to {}   |   Right-click to walk", city.name),
-        None => format!(
+    let caption = match (
+        hovered.and_then(|id| db.world.districts.iter().find(|d| &d.id == id)),
+        nearest,
+    ) {
+        (Some(city), _) => format!("Teleport to {}   |   Right-click to walk", city.name),
+        (None, Some(city)) => format!(
+            "Quest: {}   |   Via {}   |   Click city to teleport",
+            tracking.name, city.name
+        ),
+        (None, None) => format!(
             "Click a city to teleport   |   Chunk {}, {}   |   {} loaded",
             key.x,
             key.y,
@@ -361,6 +411,12 @@ pub(super) fn update(
                 }
                 continue;
             }
+            Mark::Quest => tracking.point.map(|point| {
+                // Keep distant objectives on the rim along the rotated bearing.
+                let delta = point - here;
+                let ratio = (rotation * delta * SCALE).abs() / (SIZE * 0.5 - Vec2::splat(11.));
+                here + delta / ratio.max_element().max(1.)
+            }),
             Mark::Compass => Some(here - Vec2::Y * 36.),
             Mark::Heading => Some(here + forward * 5.5),
             Mark::Destination => target.0.map(|p| p.xz()),

@@ -360,7 +360,47 @@ fn main() -> ExitCode {
             }
         }
     }
+    let targets: HashSet<_> = world
+        .objects
+        .iter()
+        .filter(|o| o.interaction.is_some())
+        .map(|o| o.id.as_str())
+        .collect();
     for quest in &game.quests {
+        let mut known = HashSet::new();
+        if quest
+            .start_at
+            .as_ref()
+            .is_some_and(|id| !targets.contains(id.as_str()))
+        {
+            return fail(format!("Unknown starting point for {}", quest.id));
+        }
+        for supply in &quest.supplies {
+            if !targets.contains(supply.at.as_str())
+                || !item_ids.contains(supply.item.as_str())
+                || supply.needs.iter().any(|id| !known.contains(id.as_str()))
+                || !known.insert(supply.item.as_str())
+            {
+                return fail(format!(
+                    "Invalid or out-of-order supply {} in {}",
+                    supply.item, quest.id
+                ));
+            }
+        }
+        for step in &quest.steps {
+            if step
+                .at
+                .as_ref()
+                .is_some_and(|id| !targets.contains(id.as_str()))
+                || step.needs.iter().any(|id| !known.contains(id.as_str()))
+                || (step.at.is_none() && !step.needs.is_empty())
+            {
+                return fail(format!(
+                    "Invalid destination or supplies in {}/{}",
+                    quest.id, step.id
+                ));
+            }
+        }
         if has_duplicate(quest.steps.iter().map(|step| step.id.as_str())) {
             return fail(format!("Quest '{}' has duplicate step IDs.", quest.id));
         }
@@ -392,4 +432,93 @@ fn load<T: serde::de::DeserializeOwned>(path: PathBuf) -> Result<T, String> {
 fn fail(error: String) -> ExitCode {
     eprintln!("Content error: {error}");
     ExitCode::FAILURE
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bevy_math::{Vec2, Vec3, Vec3Swizzles};
+    use std::collections::HashMap;
+
+    #[test]
+    fn quest_guidance_follows_the_pack_and_saved_step() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../../assets/definitions/gameplay.ron")).unwrap();
+        let q = game.quests.iter().find(|q| q.id == "first_load").unwrap();
+        let mut pack = HashMap::new();
+        assert_eq!(q.destination(None, 0, &pack), Some("nim"));
+        assert_eq!(q.destination(Some("started"), 0, &pack), Some("grain_0"));
+        pack.insert("sticky_rice".into(), 1);
+        assert_eq!(q.destination(Some("started"), 0, &pack), Some("culm_0"));
+        pack.insert("bamboo".into(), 1);
+        assert_eq!(q.destination(Some("started"), 0, &pack), Some("hearth_0"));
+        pack.clear();
+        pack.insert("khao_lam".into(), 1);
+        assert_eq!(q.destination(Some("started"), 1, &pack), Some("nim"));
+        pack.clear();
+        assert_eq!(q.destination(Some("started"), 1, &pack), Some("grain_0"));
+        assert_eq!(q.destination(Some("completed"), 1, &pack), None);
+        let supper = game
+            .quests
+            .iter()
+            .find(|q| q.id == "orchard_supper")
+            .unwrap();
+        pack.insert("coconut_milk".into(), 1);
+        assert_eq!(
+            supper.destination(Some("started"), 2, &pack),
+            Some("trap_1")
+        );
+        pack.insert("river_prawn".into(), 1);
+        assert_eq!(
+            supper.destination(Some("started"), 2, &pack),
+            Some("curry_pot")
+        );
+    }
+
+    #[test]
+    fn all_journal_destinations_are_in_reach_from_every_city() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../../assets/definitions/gameplay.ron")).unwrap();
+        let world: WorldDefinition =
+            ron::from_str(include_str!("../../assets/definitions/world.ron")).unwrap();
+        let mut targets = HashSet::new();
+        for q in &game.quests {
+            targets.insert(q.start_at.as_ref().unwrap());
+            for step in &q.steps {
+                targets.insert(step.at.as_ref().unwrap());
+            }
+            for source in &q.supplies {
+                targets.insert(&source.at);
+            }
+        }
+        for id in targets {
+            let obj = world.objects.iter().find(|o| o.id == *id).unwrap();
+            let goal = Vec3::from_array(obj.position).xz();
+            let range = game
+                .interactions
+                .iter()
+                .find(|i| Some(&i.id) == obj.interaction.as_ref())
+                .unwrap()
+                .range(obj.collision_radius);
+            for city in world.districts.iter().filter(|d| d.city) {
+                let mut route = navigation::Route::default();
+                let start = Vec2::from_array(city.entry);
+                let approach = navigation::approach(&world, start, goal);
+                route.plan(&world, start, approach);
+                let end = route.points.first().copied().unwrap_or(start);
+                if obj.collision_radius == 0. && navigation::walkable(&world, goal.to_array()) {
+                    assert!(
+                        end.distance(goal) > 1.,
+                        "{} to {id} overlaps the target",
+                        city.name
+                    );
+                }
+                assert!(
+                    end.distance(goal) <= range,
+                    "{} to {id} stopped at {end:?}, expected {goal:?} within {range}",
+                    city.name
+                );
+            }
+        }
+    }
 }

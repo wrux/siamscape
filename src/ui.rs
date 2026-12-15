@@ -19,6 +19,7 @@ impl Plugin for UiPlugin {
         app.init_resource::<dialogue::Conversation>()
             .init_resource::<market::Market>()
             .init_resource::<Page>()
+            .init_resource::<journal::Tracking>()
             .init_resource::<pack::Selection>()
             .init_resource::<guide::Guide>()
             .add_systems(Update, mark_players.after(crate::game::move_player))

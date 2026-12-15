@@ -133,6 +133,22 @@ pub(crate) fn clear(world: &WorldDefinition, a: Vec2, b: Vec2) -> bool {
     true
 }
 
+/// For journal and skill guide walks, leave space to see and click the
+/// resident. Solid scenery already has a stopping radius in Route::plan.
+pub fn approach(world: &WorldDefinition, start: Vec2, goal: Vec2) -> Vec2 {
+    if !clear(world, goal, goal) {
+        return goal;
+    }
+    let toward_player = (start - goal).normalize_or(Vec2::Y);
+    for turns in [0, 1, -1, 2, -2, 3, -3, 4] {
+        let point = goal + bevy_math::Rot2::degrees(45. * turns as f32) * toward_player * 1.45;
+        if clear(world, goal, point) {
+            return point;
+        }
+    }
+    goal
+}
+
 impl Route {
     pub fn plan(&mut self, world: &WorldDefinition, start: Vec2, goal: Vec2) {
         self.goal = Some(goal);

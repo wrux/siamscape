@@ -65,11 +65,59 @@ pub struct QuestDefinition {
     pub name: String,
     pub summary: String,
     #[serde(default)]
+    pub start_at: Option<String>,
+    #[serde(default)]
+    pub supplies: Vec<QuestSupply>,
+    #[serde(default)]
     pub steps: Vec<QuestStepDefinition>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
+pub struct QuestSupply {
+    pub item: String,
+    pub at: String,
+    #[serde(default)]
+    pub needs: Vec<String>,
+}
+
+impl QuestDefinition {
+    // Supplies are authored in production order. Only visit earlier entries
+    // so a bad recipe can never trap the client in a loop.
+    pub fn destination(
+        &self,
+        status: Option<&str>,
+        step: usize,
+        inventory: &HashMap<String, u32>,
+    ) -> Option<&str> {
+        match status {
+            None => return self.start_at.as_deref(),
+            Some("started") => (),
+            _ => return None,
+        }
+        let step = self.steps.get(step)?;
+        let mut at = step.at.as_deref();
+        let mut needs = &step.needs;
+        let mut sources = self.supplies.as_slice();
+        while let Some(id) = needs
+            .iter()
+            .find(|id| inventory.get(*id).copied().unwrap_or(0) == 0)
+        {
+            let index = sources.iter().position(|source| source.item == *id)?;
+            let source = &sources[index];
+            at = Some(&source.at);
+            needs = &source.needs;
+            sources = &sources[..index];
+        }
+        at
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
 pub struct QuestStepDefinition {
+    #[serde(default)]
+    pub at: Option<String>,
+    #[serde(default)]
+    pub needs: Vec<String>,
     pub id: String,
     pub name: String,
     pub description: String,
