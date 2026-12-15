@@ -62,6 +62,14 @@ try {
   const player=pos.players.find(p=>p.id===initial.player_id);
   assert.equal(player.position[0],43);
   assert.ok(player.run.energy>=54 && player.run.energy<100);
+  assert.equal(initial.state.left_clicks,undefined);
+  const prefer=(client,object,choice)=>client.socket.send(JSON.stringify({type:'set_left_click',object,choice}));
+  const batch={action:'fish_prawns',repeat:true};
+  prefer(initial,'trap_1',batch);
+  assert.deepEqual((await read(initial.socket,'player_state')).state.left_clicks,{trap_1:batch});
+  prefer(initial,'weave_1',batch);
+  prefer(initial,'trap_1',{action:'track',repeat:true});
+  prefer(initial,'unknown',batch);
   assert.equal(initial.state.tab_hud,undefined);
   const tab_hud={digits:[2,1,3,4,5,6,0],bottom:true,spells:'utility',ready_only:true};
   const setTabs=settings=>initial.socket.send(JSON.stringify({type:'set_tab_hud',settings}));
@@ -86,6 +94,7 @@ try {
   assert.deepEqual(progress.map_pin,map_pin);
   assert.deepEqual(progress.xp_hud,xp_hud);
   assert.deepEqual(progress.tab_hud,tab_hud);
+  assert.deepEqual(progress.left_clicks,{trap_1:batch});
   assert.deepEqual(progress.skill_xp,saved.skill_xp);
   assert.deepEqual(progress.training_goal,['fishing',2,60]);
   initial.socket.send(JSON.stringify({type:'toggle_run'}));
@@ -107,6 +116,10 @@ try {
   const resetTabs=(await read(resumed.socket,'player_state')).state;
   assert.equal(resetTabs.tab_hud,undefined);
   assert.deepEqual(resetTabs.xp_hud,xp_hud);
+  assert.deepEqual(resetTabs.left_clicks,{trap_1:batch});
+  prefer(resumed,'trap_1',null);
+  assert.equal((await read(resumed.socket,'player_state')).state.left_clicks,undefined);
+  console.log('Station defaults, invalid actions, reconnect and reset passed.');
   console.log('Tab layout, remapping, invalid bindings, reconnect and independent reset passed.');
   const replacement=credentials().password;
   const closedAgain=once(resumed.socket,'close');

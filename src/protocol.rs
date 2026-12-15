@@ -69,6 +69,10 @@ pub enum ClientMessage {
         object_id: String,
         order: Option<ShopOrder>,
     },
+    SetLeftClick {
+        object: String,
+        choice: Option<LeftClick>,
+    },
     SetTabHud {
         settings: TabHud,
     },
@@ -448,7 +452,58 @@ pub enum PrivateMode {
     Off,
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LeftClick {
+    pub action: String,
+    pub repeat: bool,
+}
+
+impl LeftClick {
+    // Only ordinary station menu actions can become permanent defaults.
+    pub fn definition<'a>(
+        &self,
+        game: &'a crate::content::GameDefinitions,
+        object: &'a crate::content::WorldObjectDefinition,
+    ) -> Option<&'a crate::content::InteractionDefinition> {
+        let primary = object.interaction.as_deref()?;
+        game.menu_actions(object, primary)
+            .find(|d| d.id == self.action && (!self.repeat || d.repeatable()))
+    }
+}
+
 impl PlayerGameState {
+    pub fn preferred_action<'a>(
+        &self,
+        game: &'a crate::content::GameDefinitions,
+        object: &'a crate::content::WorldObjectDefinition,
+        primary: &str,
+    ) -> Option<(&'a crate::content::InteractionDefinition, u8)> {
+        // A temporary quest checkpoint always takes precedence.
+        if object.interaction.as_deref() != Some(primary) {
+            return None;
+        }
+        let pref = self.left_clicks.get(&object.id)?;
+        let def = pref.definition(game, object)?;
+        let rounds = if pref.repeat {
+            def.repeat_count(&self.inventory).max(1)
+        } else {
+            1
+        };
+        Some((def, rounds))
+    }
+
+    pub fn set_left_click(&mut self, object: String, choice: Option<LeftClick>) -> bool {
+        if let Some(choice) = choice {
+            if self.left_clicks.get(&object) == Some(&choice) {
+                return false;
+            }
+            self.left_clicks.insert(object, choice);
+            true
+        } else {
+            self.left_clicks.remove(&object).is_some()
+        }
+    }
+
     pub fn private_mode(&self) -> PrivateMode {
         if self.private_chat_off {
             PrivateMode::Off
@@ -474,6 +529,8 @@ pub struct SocialEntry {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct PlayerGameState {
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub left_clicks: HashMap<String, LeftClick>,
     #[serde(default, skip_serializing_if = "TabHud::is_default")]
     pub tab_hud: TabHud,
     #[serde(default, skip_serializing_if = "Option::is_none")]

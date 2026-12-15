@@ -35,7 +35,7 @@ The [Choose Option guide](https://oldschool.runescape.wiki/w/Choose_Option) desc
 
 The [official client and mobile controls](https://oldschool.runescape.wiki/w/Old_School_RuneScape_Mobile#Menu_Entry_Swapper) go a step further. Players can promote another available action to the default, hide some common entries and increase row spacing. This changes which action gets the easiest input. It gives no extra permission to perform that action.
 
-**Worked example at the canal**
+**Worked example at the canal with the original defaults**
 
 | Player input | Current Siamscape result | What to check |
 | --- | --- | --- |
@@ -45,9 +45,13 @@ The [official client and mobile controls](https://oldschool.runescape.wiki/w/Old
 | Click Stop during recovery | End the remaining work. | Keep the first catch and its XP. The trap keeps its shared recovery timer. |
 | Left-click a player standing in front of the trap over walkable ground | Walk to the ground under the pointer. | Right-click to inspect overlapping targets. A player crossing the view should never turn a walk into a social request. |
 
-The input paths are in [pointer.rs](../src/pointer.rs). A normal click resolves the front target directly. The menu separately builds rows for single actions, batches, guides, group sharing, examination and ground movement. These paths can drift apart as content grows.
+**Changing a station’s default**
 
-**Recommended first change.** Resolve the hover hint, click and first menu row from the same action. Test with a recipe that has enough ingredients for several rounds, then repeat with only one round available. If a preferred batch becomes unavailable, show the new default before the player clicks. A preference should never silently spend ingredients on a different recipe. Keep quest guidance to an available station separate from an active batch on a specific station.
+Choose **Change left-click...** and select **Check prawn trap (batch)**. The arrow in the settings menu marks the saved action. Hover the same trap and check that both the prompt and the first menu row show three rounds. The next trap retains its own setting. Choose **(default)** to restore a single catch.
+
+The [pointer handler](../src/pointer.rs) uses the [character’s preferred action](../src/protocol.rs) for hover, left-click and menu ordering. A recipe batch shrinks with available ingredients. With fewer than two rounds available the same recipe becomes a single attempt, subject to the usual requirements. Temporary checkpoint actions take priority. Item targeting and the nearby **E** shortcut keep their own rules.
+
+The [server](../src/bin/game-server.rs) validates each preference against the station’s ordinary menu before saving. Choosing a preference neither queues a job nor reserves a resource. The usual range, XP, inventory and shared recovery checks still apply when a player performs the action. Offline choices last until the session ends.
 
 ### Reading the map at two scales
 

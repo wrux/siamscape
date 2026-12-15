@@ -30,6 +30,8 @@ struct TargetPage {
 pub enum Choice {
     TargetPage(usize),
     Use(Vec3, WorldInteractable),
+    EditLeftClick(usize),
+    SetLeftClick(String, Option<crate::protocol::LeftClick>),
     MapRecipe(crate::navigation::Stop),
     StationGuide(usize, usize),
     SkillGuide(usize, crate::ui::guide::GuideTab),
@@ -369,6 +371,75 @@ pub(crate) fn hit_distance(ray: &Ray3d, transform: &GlobalTransform, size: Vec3)
         far = far.min(a.max(b));
     }
     (near <= far).then_some(near)
+}
+
+fn left_click_options(
+    content: &ContentDatabase,
+    session: &GameSession,
+    index: usize,
+) -> Vec<(String, Choice)> {
+    let object = &content.world.objects[index];
+    let mut options = Vec::new();
+    if let Some(primary) = object.interaction.as_deref() {
+        for def in content.game.menu_actions(object, primary) {
+            for repeat in [false, true] {
+                if repeat && !def.repeatable() {
+                    continue;
+                }
+                let reset = !repeat && def.id == primary;
+                let suffix = if reset {
+                    " (default)"
+                } else if repeat {
+                    " (batch)"
+                } else {
+                    ""
+                };
+                let pref = (!reset).then(|| crate::protocol::LeftClick {
+                    action: def.id.clone(),
+                    repeat,
+                });
+                let mark = if session.state.left_clicks.get(&object.id) == pref.as_ref() {
+                    "> "
+                } else {
+                    ""
+                };
+                options.push((
+                    format!("{mark}{}{suffix}", def.prompt),
+                    Choice::SetLeftClick(object.id.clone(), pref),
+                ));
+            }
+        }
+    }
+    options.push(("Cancel".into(), Choice::Cancel));
+    options
+}
+
+fn left_click(
+    db: &ContentDatabase,
+    session: &GameSession,
+    target: &WorldInteractable,
+) -> Option<(WorldInteractable, String)> {
+    if !session.state.left_clicks.contains_key(&target.object_id) {
+        return None;
+    }
+    let object = db.world.objects.iter().find(|o| o.id == target.object_id)?;
+    let (def, count) = session
+        .state
+        .preferred_action(&db.game, object, &target.interaction_id)?;
+    let repeat = count > 1;
+    let prompt = if repeat {
+        format!("{} x{count}", def.prompt)
+    } else {
+        def.prompt.clone()
+    };
+    Some((
+        WorldInteractable {
+            interaction_id: def.id.clone(),
+            repeat,
+            ..target.clone()
+        },
+        prompt,
+    ))
 }
 
 // Use the same session-bound choices for a character and its overhead labels.
@@ -913,6 +984,23 @@ pub fn point(
                 Choice::MapRecipe(stop) => {
                     tracking.pin_training(*stop);
                     atlas.display = Display::Flex;
+                }
+                Choice::EditLeftClick(index) => {
+                    let options = left_click_options(&content, &session, *index);
+                    let origin = menu.origin;
+                    let Ok(window) = windows.single() else { return };
+                    menu.open(
+                        &mut commands,
+                        window.size() / scale.0,
+                        origin / scale.0,
+                        "Choose left-click action",
+                        options,
+                    );
+                    menu.consumed = true;
+                    return;
+                }
+                Choice::SetLeftClick(object, choice) => {
+                    network.set_left_click(&mut session.state, object.clone(), choice.clone());
                 }
                 Choice::Use(pos, action) => {
                     feedback.mark(menu.origin, Intent::Use);
@@ -1530,6 +1618,17 @@ pub fn point(
             a.0.total_cmp(&b.0)
                 .then_with(|| a.2.object_id.cmp(&b.2.object_id))
         });
+    // Leave the entity untouched so quest checkpoints and item targeting keep
+    // their authored actions. All three pointer paths use the resolved default.
+    let preferred = hit.and_then(|(_, _, target, _)| left_click(&content, &session, target));
+    let hit = hit.map(|(depth, pos, target, entity)| {
+        (
+            depth,
+            pos,
+            preferred.as_ref().map_or(target, |(action, _)| action),
+            entity,
+        )
+    });
     feedback.interactive = hit.is_some();
     feedback.hovered = hit.map(|h| h.3);
     if let Some((_, _, action, _)) = hit
@@ -1555,6 +1654,11 @@ pub fn point(
             action.name,
             job.remaining.ceil().max(1.)
         ));
+    }
+    if let Some((action, prompt)) = &preferred
+        && feedback.hint.is_none()
+    {
+        feedback.hint = Some(format!("{prompt}\n{}  /  Right-click", action.name));
     }
     if let Some(id) = selection.0.as_deref() {
         if right {
@@ -1586,6 +1690,7 @@ pub fn point(
             let Some(first) = first else { return };
             let chosen = |id: &str| WorldInteractable {
                 interaction_id: id.to_owned(),
+                repeat: false,
                 ..action.clone()
             };
             if usable.peek().is_some() || item.confirm_use {
@@ -1703,6 +1808,29 @@ pub fn point(
             if count > 1 {
                 selected.repeat = true;
                 choices.push((format!("{title} x{count}"), Choice::Use(pos, selected)));
+            }
+        }
+        if let Some((def, count)) =
+            session
+                .state
+                .preferred_action(&content.game, object, &action.interaction_id)
+            && let Some(i) = choices.iter().position(|(_, choice)| match choice {
+                Choice::Use(_, a) => a.interaction_id == def.id && a.repeat == (count > 1),
+                _ => false,
+            })
+        {
+            choices[..=i].rotate_right(1);
+        }
+        if let Some(primary) = object.interaction.as_deref() {
+            let mut available = content.game.menu_actions(object, primary);
+            if available.next().is_some_and(|def| def.repeatable())
+                || available.next().is_some()
+                || session.state.left_clicks.contains_key(&object.id)
+            {
+                choices.push((
+                    "Change left-click...".into(),
+                    Choice::EditLeftClick(station),
+                ));
             }
         }
         if let Some(&skill) = content.game.station_skills(object, &session.state).first() {

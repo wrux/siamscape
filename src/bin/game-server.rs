@@ -888,6 +888,17 @@ fn read_client(
                             changed_state = true;
                         }
                     }
+                    ClientMessage::SetLeftClick { object, choice } => {
+                        if let Some(pref) = &choice
+                            && !world
+                                .objects
+                                .iter()
+                                .any(|o| o.id == object && pref.definition(&game, o).is_some())
+                        {
+                            continue;
+                        }
+                        changed_state = player.state.set_left_click(object, choice);
+                    }
                     ClientMessage::SetTabHud { settings } => {
                         if !settings.valid() {
                             continue;

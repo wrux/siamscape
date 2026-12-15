@@ -1939,6 +1939,36 @@ mod skill_tests {
     }
 
     #[test]
+    fn saved_batch_tracks_stock_and_yields_to_quest_checkpoints() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let world: crate::content::WorldDefinition =
+            ron::from_str(include_str!("../assets/definitions/world.ron")).unwrap();
+        let table = world.objects.iter().find(|o| o.id == "weave_1").unwrap();
+        let mut state = PlayerGameState::default();
+        let pref = crate::protocol::LeftClick {
+            action: "weave_basket".into(),
+            repeat: true,
+        };
+        state.set_left_click(table.id.clone(), Some(pref));
+        for (stock, expected) in [(20, 10), (4, 4), (1, 1), (0, 1)] {
+            state.inventory.insert("bamboo".into(), stock);
+            let (action, rounds) = state
+                .preferred_action(&game, table, "weave_basket")
+                .unwrap();
+            assert_eq!(action.id, "weave_basket");
+            assert_eq!(rounds, expected);
+        }
+        assert!(state.preferred_action(&game, table, "checkpoint").is_none());
+        state.set_left_click(table.id.clone(), None);
+        assert!(
+            state
+                .preferred_action(&game, table, "weave_basket")
+                .is_none()
+        );
+    }
+
+    #[test]
     fn checkpoint_menu_preserves_normal_actions_and_hides_inactive_tokens() {
         let game: GameDefinitions =
             ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();

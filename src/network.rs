@@ -130,6 +130,19 @@ impl NetworkClient {
         }
     }
 
+    pub fn set_left_click(
+        &self,
+        state: &mut PlayerGameState,
+        object: String,
+        choice: Option<crate::protocol::LeftClick>,
+    ) {
+        if !self.connected {
+            state.set_left_click(object, choice);
+        } else if let Some(tx) = &self.outbound {
+            let _ = tx.send(ClientMessage::SetLeftClick { object, choice });
+        }
+    }
+
     pub fn set_tab_hud(&self, state: &mut PlayerGameState, settings: crate::protocol::TabHud) {
         if !self.connected {
             state.tab_hud = settings;
