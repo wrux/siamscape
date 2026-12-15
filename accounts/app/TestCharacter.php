@@ -14,14 +14,19 @@ final class TestCharacter
         return env('SIAMSCAPE_TEST_ACCOUNT', false) === true;
     }
 
+    public static function savedAccount(Request $request): ?object
+    {
+        $digest = Access::digest($request, 'demo');
+        return $digest ? DB::table('game_accounts')
+            ->where('owner_hash', 'demo:'.substr($digest, 0, 58))->first(['id', 'username']) : null;
+    }
+
     public static function login(Request $request)
     {
         abort_unless(self::enabled(), 404);
         Access::limit('test-login', 60);
         return DB::transaction(function () use ($request) {
-            $digest = Access::digest($request, 'demo');
-            $token = $digest ? $request->cookie(Access::cookie('demo')) : null;
-            $account = $digest ? DB::table('game_accounts')->where('owner_hash', 'demo:'.substr($digest, 0, 58))->first() : null;
+            $account = self::savedAccount($request);
             if (!$account) {
                 $token = bin2hex(random_bytes(32));
                 $owner = 'demo:'.substr(hash('sha256', $token), 0, 58);
@@ -38,6 +43,7 @@ final class TestCharacter
                     'progress' => $seed, 'created_at' => now(), 'updated_at' => now(),
                 ]);
             } else {
+                $token = $request->cookie(Access::cookie('demo'));
                 $id = $account->id;
                 $username = $account->username;
             }

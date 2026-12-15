@@ -35,6 +35,7 @@ async function enter(device='') {
 }
 
 try {
+  assert.equal((await api(origin,'session')).test_saved,false);
   const first=await enter();
   assert.equal(first.state.inventory.baht,2500);
   assert.equal(Object.keys(first.state.inventory).length,16);
@@ -52,6 +53,8 @@ try {
   first.socket.close();
   await closed;
   await api(origin,'logout',{},first.cookie);
+  assert.equal((await api(origin,'session',{},first.browser)).test_saved,true);
+  assert.equal((await api(origin,'session')).test_saved,false);
   const second=await enter();
   assert.notEqual(first.id,second.id);
   assert.equal(second.state.inventory.holy_basil,30);

@@ -24,6 +24,7 @@ Route::post('/{action}', function (Request $request, string $action) {
         return response()->json([
             'username' => $account?->username, 'characters' => $characters,
             'test_available' => TestCharacter::enabled(), 'demo' => $demo,
+            'test_saved' => !$account && TestCharacter::enabled() && TestCharacter::savedAccount($request) !== null,
         ])
             ->header('Cache-Control', 'no-store');
     }

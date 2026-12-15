@@ -64,7 +64,9 @@ export async function chooseCharacter() {
         panel.querySelector('form').insertAdjacentHTML('afterend',`
           <button type="button" id="demo">
             <img src="/assets/ui/pack.png" alt="" width="34" height="34">
-            <span>Play test account<small>16 items · 21 trained skills · 2,500 baht</small></span>
+            <span>${session.test_saved
+              ? 'Resume test account<small>Mali Test · Continue with your saved progress</small>'
+              : 'Play test account<small>16 item types · 21 trained skills · 2,500 baht</small>'}</span>
           </button>`);
         bind('#demo',async()=>play(await request('demo')));
       }
