@@ -743,6 +743,13 @@ fn read_client(
                             changed_state = true;
                         }
                     }
+                    ClientMessage::SetTabHud { settings } => {
+                        if !settings.valid() {
+                            continue;
+                        }
+                        changed_state = player.state.tab_hud != settings;
+                        player.state.tab_hud = settings;
+                    }
                     ClientMessage::SetXpHud { settings } => {
                         if let protocol::XpSource::Skill(id) = &settings.source
                             && !game.skills.iter().any(|skill| skill.id == *id)

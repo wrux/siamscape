@@ -20,5 +20,5 @@
         "firemaking": 4500, "runecraft": 6100, "fletching": 3550, "warden": 2160, "hunter": 6000
     },
     "quests": {}, "quest_steps": {}, "flags": {},
-    "journal": ["Welcome to the test world. Press 2 for your pack or 1 for your skills."]
+    "journal": ["Welcome to the test world. Right-click a tab to change its shortcut."]
 }

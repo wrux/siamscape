@@ -134,6 +134,14 @@ impl NetworkClient {
         }
     }
 
+    pub fn set_tab_hud(&self, state: &mut PlayerGameState, settings: crate::protocol::TabHud) {
+        if !self.connected {
+            state.tab_hud = settings;
+        } else if let Some(tx) = &self.outbound {
+            let _ = tx.send(ClientMessage::SetTabHud { settings });
+        }
+    }
+
     pub fn set_xp_hud(&self, state: &mut PlayerGameState, settings: crate::protocol::XpHud) {
         if !self.connected {
             state.xp_hud = settings;
@@ -797,7 +805,11 @@ fn reset_controls(
     *feedback = default();
 }
 
-fn apply_game_state(session: &mut GameSession, state: PlayerGameState) {
+fn apply_game_state(session: &mut GameSession, mut state: PlayerGameState) {
+    // A manually edited local save can contain invalid key indices.
+    if !state.tab_hud.valid() {
+        state.tab_hud.digits = crate::protocol::TabHud::default().digits;
+    }
     session.state = state;
 }
 

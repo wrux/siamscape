@@ -269,7 +269,9 @@ Only the latest marker appears. It lasts 12 seconds and clears when you disconne
 
 ## HUD
 
-Open **Skills** with **1**. Read the current value above the slash and your base level below it. During a bout, Hitpoints and Prayer show current and maximum resources. Hover for XP details or click for the training guide. The footer shows your total level and XP. Use **2** for the pack, **3** for quests, **4** for Combat, **5** for worn equipment, **6** for Prayer and **7** for the spellbook. See the [HUD reference and design notes](docs/hud.md).
+With the default shortcuts, open **Skills** with **1**. Read the current value above the slash and your base level below it. During a bout, Hitpoints and Prayer show current and maximum resources. Hover for XP details or click for the training guide. The footer shows your total level and XP. Use **2** for the pack, **3** for quests, **4** for Combat, **5** for worn equipment, **6** for Prayer and **7** for the spellbook. See the [HUD reference and design notes](docs/hud.md).
+
+Right-click any side-panel tab to change its number key or move the whole row of tabs to the bottom. Select an unused digit to assign it, or choose an assigned digit to swap shortcuts. Hover a tab to see its current key. **Reset tab settings** restores the top row and default keys without changing XP preferences. Character saves include both settings when connected. Offline changes last for the session. Chat and dialogue retain their own number input.
 
 The interface uses [Alegreya Sans](https://github.com/google/fonts/tree/main/ofl/alegreyasans) under the [SIL Open Font License](assets/fonts/OFL.txt). Run `python3 tools/lacquer.py` with Pillow to regenerate the wood, parchment, brass trim and buttons.
 

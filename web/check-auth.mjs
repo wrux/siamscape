@@ -62,6 +62,13 @@ try {
   const player=pos.players.find(p=>p.id===initial.player_id);
   assert.equal(player.position[0],43);
   assert.ok(player.run.energy>=54 && player.run.energy<100);
+  assert.equal(initial.state.tab_hud,undefined);
+  const tab_hud={digits:[2,1,3,4,5,6,0],bottom:true};
+  const setTabs=settings=>initial.socket.send(JSON.stringify({type:'set_tab_hud',settings}));
+  setTabs(tab_hud);
+  assert.deepEqual((await read(initial.socket,'player_state')).state.tab_hud,tab_hud);
+  setTabs({digits:[1,1,3,4,5,6,7]});
+  setTabs({digits:[10,2,3,4,5,6,7]});
   assert.equal(initial.state.xp_hud,undefined);
   const legacyHud={visible:true,source:{skill:'fishing'},mute_drops:true};
   initial.socket.send(JSON.stringify({type:'set_xp_hud',settings:legacyHud}));
@@ -78,6 +85,7 @@ try {
   const progress=(await read(initial.socket,'player_state')).state;
   assert.deepEqual(progress.map_pin,map_pin);
   assert.deepEqual(progress.xp_hud,xp_hud);
+  assert.deepEqual(progress.tab_hud,tab_hud);
   assert.deepEqual(progress.skill_xp,saved.skill_xp);
   assert.deepEqual(progress.training_goal,['fishing',2,60]);
   initial.socket.send(JSON.stringify({type:'toggle_run'}));
@@ -95,6 +103,11 @@ try {
   const resumed=await join(fresh.ticket);
   assert.deepEqual(resumed.state,{...progress,run_enabled:true});
   assert.equal((await read(resumed.socket,'snapshot')).players.find(p=>p.id===resumed.player_id).run.enabled,true);
+  resumed.socket.send(JSON.stringify({type:'set_tab_hud',settings:{}}));
+  const resetTabs=(await read(resumed.socket,'player_state')).state;
+  assert.equal(resetTabs.tab_hud,undefined);
+  assert.deepEqual(resetTabs.xp_hud,xp_hud);
+  console.log('Tab layout, remapping, invalid bindings, reconnect and independent reset passed.');
   const replacement=credentials().password;
   const closedAgain=once(resumed.socket,'close');
   const changed=await call('password',{current_password:user.password,password:replacement},second.cookie);

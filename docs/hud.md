@@ -68,7 +68,7 @@ Add a category in the combat list in gameplay.ron. Give it a stable ID, a displa
 
 The [interface overview](https://oldschool.runescape.wiki/w/Interface) and [settings reference](https://oldschool.runescape.wiki/w/Settings) describe several other panels and layout choices.
 
-- **Layout and controls.** Fixed and resizable layouts arrange the side controls differently. The modern resizable arrangement attaches controls to the lower edge. Background transparency, key bindings, audio and chat settings belong to player preferences. Siamscape currently scales the HUD with the window and uses fixed numeric shortcuts.
+- **Layout and controls.** Fixed and resizable layouts arrange the side controls differently. The modern resizable arrangement attaches controls to the lower edge. Background transparency, key bindings, audio and chat settings belong to player preferences. Siamscape scales the HUD with the window. Right-click a tab to move the strip above or below the panel and reassign its number key.
 - **Character and quests.** Account statistics, quest status and area achievements are separate views. Quest colours progress from red to yellow to green. The prototype has a paged journal with quest details, destination tracking and walking. Area achievements and an account statistics page are still absent.
 - **Equipment.** The reference separates eleven worn slots from carried inventory. This game supports Hands, Back and Waist. A worn item stays in the pack and has a coloured marker. Removing gear keeps it in inventory. Press **5** for the live character preview. Click the model to rotate it and right-click a slot to change gear. The preview and the world share a character rig. Power and Guard use the same calculation as a fresh bout. During a bout the footer shows the values fixed at its start.
 - **Magic.** A spellbook communicates availability before the player acts. A spell with a level requirement above the player's level appears disabled. Open the spellbook with **7**. Dim tiles indicate a level or ingredient requirement. Hover for the exact quantities and click an available spell to cast.
@@ -137,6 +137,8 @@ Press **2** to open the pack. Hover for the quantity and description, right-clic
 - [Logout and world switching](https://oldschool.runescape.wiki/w/World_switching) · The logout panel also lets a player change worlds and mark favourites. Siamscape currently uses one game server.
 - [Music](https://oldschool.runescape.wiki/w/Music_Player) · Location unlocks tracks, which can later be selected manually. The list distinguishes unlocked tracks from those still to discover.
 
-### Priorities for the next HUD pass
+### Tab shortcuts
 
-1. Add layout and shortcut preferences alongside the saved XP display settings. Check that pressing a bound key while entering text only types that character.
+The seven tabs default to Skills (1), Inventory (2), Quest journal (3), Combat options (4), Worn equipment (5), Prayer (6) and Spellbook (7). All ten number-row keys are available. Choosing a key already in use swaps the two tabs. The selected key is highlighted in green. The character keeps these choices and the position of the strip across sign-ins.
+
+Changing a key also updates tab hints, Prayer prompts, the combat spell shortcut, the Magic guide and the food reminder while sparring. Chat consumes typed digits and dialogue keeps its numbered responses. Press Escape to dismiss the settings menu.

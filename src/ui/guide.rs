@@ -183,11 +183,14 @@ fn activities(
                             info = format!("Right-click {} / {}", obj.name, area);
                         }
                         if def.bout.is_some() {
-                            info.push_str(if id == "sak_yant" {
-                                "  /  Win with autocast [7]"
+                            if id == "sak_yant" {
+                                info.push_str(&format!(
+                                    "  /  Win with autocast [{}]",
+                                    Page::Spells.digit(&session.state.tab_hud)
+                                ));
                             } else {
-                                "  /  Win bout"
-                            });
+                                info.push_str("  /  Win bout");
+                            }
                         }
                         if let Some(style) = style {
                             info.push_str(&format!("  /  {}", style.name));

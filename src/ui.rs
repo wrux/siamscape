@@ -8,6 +8,7 @@ mod orbs;
 mod portrait;
 mod prayer;
 pub(crate) mod spellbook;
+mod tabs;
 mod xp_panel;
 pub(crate) use journal::Tracking;
 pub(crate) mod market;
@@ -25,6 +26,7 @@ pub struct UiPlugin;
 impl Plugin for UiPlugin {
     fn build(&self, app: &mut App) {
         portrait::install(app);
+        app.add_systems(Update, tabs::layout.after(switch_page));
         app.add_systems(Update, combat::update.after(switch_page))
             .init_resource::<wayfinding::ChartState>()
             .add_systems(
@@ -466,6 +468,7 @@ fn setup_ui(
     let panel = commands
         .spawn((
             RelativeCursorPosition::default(),
+            tabs::Cabinet,
             children![frame("hud-cabinet")],
             Node {
                 right: px(12),
@@ -476,10 +479,15 @@ fn setup_ui(
         ))
         .id();
     let tabs = commands
-        .spawn(Node {
-            column_gap: px(1),
-            ..default()
-        })
+        .spawn((
+            tabs::Strip,
+            Node {
+                column_gap: px(1),
+                position_type: PositionType::Absolute,
+                left: px(14),
+                ..default()
+            },
+        ))
         .id();
     commands.entity(panel).add_child(tabs);
     for (page, icon) in [
@@ -718,7 +726,10 @@ struct SlotIcon(usize);
 fn switch_page(
     talk: Res<dialogue::Conversation>,
     guide: Res<guide::Guide>,
-    menu: Res<crate::pointer::Menu>,
+    mut menu: ResMut<crate::pointer::Menu>,
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    session: Res<GameSession>,
     mouse: Res<ButtonInput<MouseButton>>,
     time: Res<Time>,
     mut preview: Local<Option<bool>>,
@@ -736,41 +747,33 @@ fn switch_page(
         let index = (time.elapsed_secs() / 4.0 + 0.5) as usize;
         page.set_if_neq([Page::Skills, Page::Pack, Page::Quests][index.saturating_sub(1) % 3]);
     }
-    for (key, choice) in [
-        (KeyCode::Digit1, Page::Skills),
-        (KeyCode::Digit2, Page::Pack),
-        (KeyCode::Digit3, Page::Quests),
-        (KeyCode::Digit4, Page::Combat),
-        (KeyCode::Digit5, Page::Gear),
-        (KeyCode::Digit6, Page::Prayer),
-        (KeyCode::Digit7, Page::Spells),
-    ] {
-        if keys.just_pressed(key) {
-            *page = choice;
+    let hud = session.state.tab_hud;
+    if !menu.consumed && menu.root.is_none() {
+        for choice in tabs::PAGES {
+            if keys.just_pressed(tabs::KEYS[choice.digit(&hud) as usize]) {
+                page.set_if_neq(choice);
+            }
         }
-    }
-    for (interaction, tab, _) in &tabs {
-        if !menu.consumed && interaction.cursor_over() && mouse.just_pressed(MouseButton::Left) {
-            page.set_if_neq(tab.0);
+        for (interaction, tab, _) in &tabs {
+            if !interaction.cursor_over() {
+                continue;
+            }
+            feedback.interactive = true;
+            feedback.hint = Some(format!(
+                "{}  [{}]  /  Right-click for tab settings",
+                tab.0.title(),
+                tab.0.digit(&hud)
+            ));
+            if mouse.just_pressed(MouseButton::Left) {
+                page.set_if_neq(tab.0);
+            } else if mouse.just_pressed(MouseButton::Right) {
+                menu.root = Some(tabs::settings(&mut commands, &assets, tab.0, hud));
+                menu.consumed = true;
+            }
         }
     }
     for (interaction, tab, mut image) in &mut tabs {
         trim.paint(&mut image, tab.0 == *page, interaction.cursor_over());
-        if interaction.cursor_over() && !menu.consumed && menu.root.is_none() {
-            feedback.interactive = true;
-            feedback.hint = Some(
-                match tab.0 {
-                    Page::Combat => "Combat options  [4]",
-                    Page::Skills => "Skills  [1]",
-                    Page::Pack => "Inventory  [2]",
-                    Page::Gear => "Worn equipment  [5]",
-                    Page::Prayer => "Prayer  [6]",
-                    Page::Spells => "Spellbook  [7]",
-                    Page::Quests => "Quest journal  [3]",
-                }
-                .into(),
-            );
-        }
     }
     for (pane, mut node) in &mut panes {
         let display = if *page == pane.0 {

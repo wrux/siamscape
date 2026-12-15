@@ -163,7 +163,10 @@ fn update(
                     .iter()
                     .any(|i| i.healing.is_some() && session.state.inventory.contains_key(&i.id))
                 {
-                    "[2] Pack   |   Click food to heal".into()
+                    format!(
+                        "[{}] Pack   |   Click food to heal",
+                        crate::ui::Page::Pack.digit(&session.state.tab_hud)
+                    )
                 } else {
                     "Bring a meal from the wok to heal".into()
                 }

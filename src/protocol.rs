@@ -62,6 +62,9 @@ pub enum GroupAction {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ClientMessage {
+    SetTabHud {
+        settings: TabHud,
+    },
     Group {
         action: GroupAction,
     },
@@ -332,6 +335,59 @@ impl XpHud {
     }
 }
 
+/// Digits in Skills, Pack, Quests, Combat, Gear, Prayer, Spells order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TabHud {
+    pub digits: [u8; 7],
+    pub bottom: bool,
+}
+impl Default for TabHud {
+    fn default() -> Self {
+        Self {
+            digits: [1, 2, 3, 4, 5, 6, 7],
+            bottom: false,
+        }
+    }
+}
+impl TabHud {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+    pub fn valid(&self) -> bool {
+        self.digits
+            .iter()
+            .enumerate()
+            .all(|(i, d)| *d <= 9 && !self.digits[..i].contains(d))
+    }
+    #[cfg(any(feature = "client", test))]
+    pub fn bind(mut self, tab: usize, digit: u8) -> Self {
+        if let Some(other) = self.digits.iter().position(|&d| d == digit) {
+            self.digits.swap(tab, other);
+        } else {
+            self.digits[tab] = digit;
+        }
+        self
+    }
+}
+#[cfg(test)]
+#[test]
+fn tab_shortcuts_swap_and_reuse_free_numbers() {
+    let mut layout = TabHud::default();
+    for tab in 0..7 {
+        for digit in 0..=9 {
+            let before = layout;
+            layout = layout.bind(tab, digit);
+            assert!(layout.valid());
+            assert_eq!(layout.digits[tab], digit);
+            assert_eq!(layout.bind(tab, before.digits[tab]), before);
+        }
+    }
+    assert!(!layout.bind(0, 10).valid());
+    layout.digits[2] = layout.digits[3];
+    assert!(!layout.valid());
+}
+
 pub const IGNORE_LIMIT: u8 = 16;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -345,6 +401,8 @@ pub struct Ignored {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct PlayerGameState {
+    #[serde(default, skip_serializing_if = "TabHud::is_default")]
+    pub tab_hud: TabHud,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub autocast: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

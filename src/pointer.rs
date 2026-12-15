@@ -35,6 +35,7 @@ pub enum Choice {
     Ignore(u64),
     Unignore(u8),
     Greet(u64),
+    Tabs(crate::protocol::TabHud),
     Xp(crate::protocol::XpHud),
     ResetSessionXp,
     Face(f32),
@@ -429,6 +430,7 @@ pub fn point(
                     feedback.mark(menu.origin, Intent::Use);
                     session.state.journal.push(text.clone());
                 }
+                Choice::Tabs(settings) => network.set_tab_hud(&mut session.state, *settings),
                 Choice::Xp(settings) => network.set_xp_hud(&mut session.state, settings.clone()),
                 Choice::ResetSessionXp => gains.0.earned = 0,
                 Choice::Face(yaw) => orbit.yaw = *yaw,

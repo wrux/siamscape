@@ -300,7 +300,10 @@ pub(super) fn update(
                     if click {
                         *page = Page::Spells;
                     }
-                    "Choose a combat spell [7]".into()
+                    format!(
+                        "Choose a combat spell [{}]",
+                        Page::Spells.digit(&state.tab_hud)
+                    )
                 }
             }
             Control::Style(_) if spell.is_some() && bout.is_some() => {

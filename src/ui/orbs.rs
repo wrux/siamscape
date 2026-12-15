@@ -157,9 +157,15 @@ pub(super) fn update(
         let verb = if active { "Disable" } else { "Enable" };
         feedback.hint = Some(match kind {
             Health => format!("Bout health  {current} / {max}"),
-            Prayer if bout.is_none() => format!("{prayer_name}  /  Open Prayer [6]"),
+            Prayer if bout.is_none() => format!(
+                "{prayer_name}  /  Open Prayer [{}]",
+                Page::Prayer.digit(&session.state.tab_hud)
+            ),
             Prayer if current == 0 => "No charges left this bout".into(),
-            Prayer if current < cost => "Choose a cheaper prayer [6]".into(),
+            Prayer if current < cost => format!(
+                "Choose a cheaper prayer [{}]",
+                Page::Prayer.digit(&session.state.tab_hud)
+            ),
             Prayer => {
                 format!("{verb} {prayer_name} [P]  {current} / {max}   /   Right-click to choose")
             }
