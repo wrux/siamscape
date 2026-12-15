@@ -258,3 +258,45 @@ Clear ground supports a straight walk to the exact click. Around obstacles, the 
 The red minimap flag follows the route endpoint. Its tooltip sums the remaining path segments, then estimates how long the walk will take at current run energy. The estimate changes when you toggle running, exhaust energy or take another route. It excludes time spent interacting on arrival.
 
 Right-click the flag to stop, or press Escape with no menu, chat draft or item selection active. This clears the queued action and tells the server to stop the route. A tracked quest or training pin stays visible so you can resume later.
+
+## How HUD controls work together
+
+The [OSRS interface overview](https://oldschool.runescape.wiki/w/Interface) is a useful inventory of panels. The following walkthroughs cover behaviour that a screenshot misses. The Siamscape examples describe the current desktop client. Suggested changes are marked separately.
+
+### Combat options → skill gains → XP counter
+
+[Combat Options](https://oldschool.runescape.wiki/w/Attack_style) remembers a style per equipment category. In ordinary OSRS melee training, each point of damage gives 4 XP in the chosen skill and about 1.33 Hitpoints XP. Controlled training gives about 1.33 XP in each of Attack, Strength, Defence and Hitpoints. Changing the selection during a fight affects subsequent hits.
+
+In Siamscape, the server reads the active style when the reward is issued. A mid-bout switch can therefore redirect the entire style reward. Damage badges show health lost. They do not confirm an XP gain. The following examples use the rewards for winning against Somchai in [gameplay.ron](../assets/definitions/gameplay.ron).
+
+| Selection at payout | Attack | Strength | Defence | Magic | Hitpoints | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Hook | 0 | 34 | 0 | 0 | 12 | 46 |
+| Balanced | 12 | 11 | 11 | 0 | 12 | 46 |
+| Autocast | 0 | 0 | 0 | 34 | 12 | 46 |
+
+The [XP drop controls](https://oldschool.runescape.wiki/w/Update%3AXP_Drops%2C_Jad_Pet_%26_Slayer) can combine simultaneous gains into one number with several icons. The current [gain display](../src/ui/gains.rs) shows up to four individual rows. One Balanced win can occupy all four.
+
+**Suggested first change.** Offer a compact grouped drop with four icons and +46 for the Balanced example. Keep each skill's XP, level-up announcement and goal progress independent. Group by reward event so two actions delivered in the same network update remain distinguishable. A reconnect should restore totals without replaying a reward.
+
+### Finding an available action
+
+| Intent | OSRS behaviour | Siamscape comparison |
+| --- | --- | --- |
+| Show only useful spells | The [spellbook](https://oldschool.runescape.wiki/w/Spellbook) has separate filters for spell type, level, supplies and other requirements. The tab menu enables filtering and a button inside the book edits it. | Dim tiles and hover text explain missing requirements. There is no castable-only filter. Keep a visible way to restore all spells if a filter hides every tile. |
+| Prepare an action while safe | Right-click the [Prayer orb](https://oldschool.runescape.wiki/w/Prayer) to configure a set and left-click to activate it. | Siamscape saves one quick prayer. Opening setup and spending charges are separate actions. |
+| Resume unfinished quests | [Settings](https://oldschool.runescape.wiki/w/Settings) can hide completed quests or change their colour. | The Character view opens filtered quest lists. An active replay can also count toward lifetime completion. |
+| Find a past reward | [Character Summary](https://oldschool.runescape.wiki/w/Character_Summary) links counts to detailed records. [Collection log](https://oldschool.runescape.wiki/w/Collection_log) search results link back to categories. | Quest counts already open the journal. A future collection record would need acquisition history since trading away an item changes the pack. |
+
+### Chat, privacy and account boundaries
+
+The [Chat Interface](https://oldschool.runescape.wiki/w/Chat_Interface) supports filtering public messages by words and clearing private history through the Private button. [Settings](https://oldschool.runescape.wiki/w/Settings) separately controls whether split private messages remain visible when chat is hidden. These operations have different consequences.
+
+| Action | Expected scope for Siamscape |
+| --- | --- |
+| Change channel view | Change visible lines and preserve the draft recipient. Already supported. |
+| Filter by words | Proposed local view preference. Removing the filter should reveal retained messages again. |
+| Clear private history | Proposed local action. Also remove private lines from All. Leave the other player's history alone. |
+| Disable private contact | Existing server preference. Check delivery and friend presence from a second character. |
+
+The [logout interface](https://oldschool.runescape.wiki/w/Logout_button) also offers a world list with two favourites. A world switch changes the server session while retaining the account. Siamscape currently has a browser sign-out control and one world per server. Travelling between cities stays within that world.
