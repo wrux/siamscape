@@ -87,6 +87,8 @@ pub struct CombatCategory {
 }
 #[derive(Clone, Debug, Deserialize)]
 pub struct Style {
+    #[serde(default)]
+    pub icon: Option<String>,
     pub id: String,
     pub name: String,
     pub skill: String,

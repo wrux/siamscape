@@ -16,6 +16,7 @@ pub(super) enum Caption {
     Equipment,
     Level,
     Category,
+    Progress,
     Stats,
     Training,
     Guide,
@@ -37,7 +38,8 @@ fn button(
         control,
         Control::Style(_) | Control::Spell { compact: false } | Control::Strike { compact: false }
     );
-    let icon = square || equipment;
+    let auto = matches!(control, Control::Auto);
+    let icon = square || equipment || auto;
     parent
         .spawn((
             control,
@@ -54,7 +56,7 @@ fn button(
                 } else {
                     FlexDirection::Row
                 },
-                column_gap: px(if equipment { 2 } else { 10 }),
+                column_gap: px(if equipment { 2 } else { 5 }),
                 ..default()
             },
         ))
@@ -62,10 +64,14 @@ fn button(
             if icon {
                 b.spawn((
                     Icon(control),
-                    ImageNode::default(),
+                    if auto {
+                        ImageNode::new(assets.load("ui/style-auto.png"))
+                    } else {
+                        ImageNode::default()
+                    },
                     Node {
-                        width: px(30),
-                        height: px(30),
+                        width: px(if square { 42 } else { 30 }),
+                        height: px(if square { 42 } else { 30 }),
                         ..default()
                     },
                 ));
@@ -90,8 +96,14 @@ fn button(
             }
             b.spawn((
                 Caption::Button(control),
-                lettering(assets, "", 16., CREAM, true),
-                bevy::text::LineHeight::Px(17.),
+                lettering(
+                    assets,
+                    "",
+                    if square { 18. } else { 16. },
+                    if square || auto { GOLD } else { CREAM },
+                    true,
+                ),
+                bevy::text::LineHeight::Px(18.),
                 TextLayout::justify(Justify::Center),
             ));
         });
@@ -112,7 +124,9 @@ pub(super) fn setup(
         ..default()
     };
     commands.entity(fight).with_children(|parent| {
-        parent.spawn(center()).with_children(|p| {
+        let mut layout = center();
+        layout.row_gap = px(4);
+        parent.spawn(layout).with_children(|p| {
             p.spawn((
                 Caption::Equipment,
                 lettering(assets, "", 22., GOLD, true),
@@ -144,12 +158,29 @@ pub(super) fn setup(
                 ..default()
             })
             .with_children(|row| {
-                button(row, assets, Control::Auto, 253., 36.);
-                button(row, assets, Control::Spell { compact: true }, 98., 36.);
-                button(row, assets, Control::Strike { compact: true }, 98., 36.);
+                button(row, assets, Control::Auto, 253., 46.);
+                button(row, assets, Control::Spell { compact: true }, 98., 46.);
+                button(row, assets, Control::Strike { compact: true }, 98., 46.);
             });
             button(p, assets, Control::Special, 253., 30.);
-            p.spawn((Caption::Category, lettering(assets, "", 16., GOLD, true)));
+            p.spawn((
+                Caption::Category,
+                lettering(assets, "", 16., GOLD, true),
+                bevy::text::LineHeight::Px(16.),
+            ));
+            p.spawn((
+                Caption::Progress,
+                lettering(assets, "", 16., CREAM, true),
+                bevy::text::LineHeight::Px(16.),
+                Node {
+                    width: px(253),
+                    height: px(23),
+                    padding: UiRect::top(px(3)),
+                    ..default()
+                },
+                TextLayout::justify(Justify::Center),
+                BackgroundColor(Color::srgba(0.06, 0.035, 0.025, 0.65)),
+            ));
         });
     });
     commands.entity(gear).with_children(|parent| {
@@ -247,6 +278,7 @@ pub(super) fn update(
             .collect::<Vec<_>>()
             .join(" / ")
     };
+    let mut preview = None;
     let mut input = None;
     let mut change = None;
     let mut guide = None;
@@ -332,6 +364,7 @@ pub(super) fn update(
             }
             Control::Style(n) => {
                 let s = &kit.styles[n];
+                preview = Some(s);
                 if active && state.manual_combat && bout.is_some() {
                     if click {
                         input = Some(CombatInput::Strike);
@@ -446,6 +479,10 @@ pub(super) fn update(
     }
     for (icon, mut art, mut vis) in &mut icons {
         let path = match icon.0 {
+            Control::Auto => continue,
+            Control::Style(n) if kit.styles.get(n).is_some_and(|s| s.icon.is_some()) => {
+                kit.styles[n].icon.as_ref()
+            }
             Control::Style(n) if kit.styles.get(n).is_some_and(|s| !s.share_with.is_empty()) => {
                 if art
                     .image
@@ -467,6 +504,7 @@ pub(super) fn update(
                     .icon
                     .as_ref()
             }),
+            Control::Strike { .. } if style.icon.is_some() => style.icon.as_ref(),
             Control::Strike { .. } => skill(
                 kit.styles
                     .iter()
@@ -495,6 +533,31 @@ pub(super) fn update(
             Caption::Equipment => worn(EquipmentSlot::Hands)
                 .map_or_else(|| kit.name.clone(), |item| item.name.clone()),
             Caption::Level => format!("Combat level   {}", state.combat_level()),
+            Caption::Progress => {
+                let shown = preview.unwrap_or(style);
+                let magic = spell.is_some() && preview.is_none();
+                if !magic && !shown.share_with.is_empty() {
+                    training(shown)
+                } else {
+                    let id = if magic { "sak_yant" } else { &shown.skill };
+                    let name = db
+                        .game
+                        .skills
+                        .iter()
+                        .find(|s| s.id == id)
+                        .map_or(id, |s| s.name.as_str());
+                    let (level, left) =
+                        level_progress(state.skill_xp.get(id).copied().unwrap_or_default());
+                    match left {
+                        Some(xp) => format!(
+                            "{name}  {level}    /    {} XP to {}",
+                            super::guide::number(xp),
+                            level + 1
+                        ),
+                        None => format!("{name}  {level}    /    Max level"),
+                    }
+                }
+            }
             Caption::Stats => {
                 let (power, guard) = crate::actions::bout_stats(state, &db.game);
                 let (hp, _) = crate::actions::bout_capacity(state);
@@ -524,16 +587,10 @@ pub(super) fn update(
             Caption::Category => format!("Category   /   {}", kit.name),
             Caption::Button(control) => match control {
                 Control::Style(n) => {
-                    if let Some(s) = skill(n) {
-                        let label = if kit.styles[n].share_with.is_empty() {
-                            s.name.as_str()
-                        } else {
-                            "Shared XP"
-                        };
-                        format!("{}\n{label}", kit.styles[n].name)
-                    } else {
+                    let Some(entry) = kit.styles.get(n) else {
                         continue;
-                    }
+                    };
+                    entry.name.clone()
                 }
                 Control::Spell { compact: true } => match spell {
                     Some(_) if state.manual_combat && bout.is_some() => {
@@ -546,16 +603,12 @@ pub(super) fn update(
                     Some(_) if state.manual_combat && bout.is_some() => {
                         if queued { "Queued" } else { "Cast" }.into()
                     }
-                    Some(s) => format!("{}\nMagic", s.name),
-                    None => "Spellbook\nMagic".into(),
+                    Some(s) => s.name.clone(),
+                    None => "Spellbook".into(),
                 },
                 Control::Strike { .. } => if queued { "Queued" } else { "Strike" }.into(),
-                Control::Auto if compact_action => format!(
-                    "Auto retaliate ({})",
-                    if state.manual_combat { "Off" } else { "On" }
-                ),
                 Control::Auto => format!(
-                    "Auto retaliate   ({})",
+                    "Auto retaliate\n({})",
                     if state.manual_combat { "Off" } else { "On" }
                 ),
                 Control::Special => format!(

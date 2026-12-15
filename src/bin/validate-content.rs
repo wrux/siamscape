@@ -146,6 +146,12 @@ fn main() -> ExitCode {
         .iter()
         .filter_map(|s| s.icon.as_ref())
         .chain(game.items.iter().filter_map(|i| i.icon.as_ref()))
+        .chain(
+            game.combat
+                .iter()
+                .flat_map(|c| &c.styles)
+                .filter_map(|s| s.icon.as_ref()),
+        )
         .chain(game.prayers.iter().map(|p| &p.icon))
         .chain(game.combat_spells.iter().map(|s| &s.icon))
         .chain(

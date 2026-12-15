@@ -423,6 +423,8 @@ Set `requirement: Some(("fishing", 2))` on an interaction in gameplay.ron to gat
 
 Press **4** to choose which skill to train. Punch, Kick and Block train Attack, Strength and Defence respectively. Equip Muay Thai Wraps from the pack to switch to Jab, Hook, Guard and Balanced. Press **5** to take the wraps off. Each category remembers its last selection.
 
+The strip below the combat category shows the selected skill, its level and XP to the next level. Hover another style to preview it. Move away to see your current choice again. Balanced lists the three skills sharing the reward. Each style can define an optional `icon` in `gameplay.ron`. Run `python3 tools/styles.py` with Pillow to rebuild the combat sprites.
+
 **Balanced** divides melee XP across Attack, Strength and Defence. The heavy bag gives 4 XP to each, plus 5 Hitpoints XP. A win against Somchai gives 12 Attack, 11 Strength, 11 Defence and 12 Hitpoints XP. Check the Skills guide for each share. With four styles visible, Spellbook and the manual turn button share the row beside Auto retaliate.
 
 Auto retaliate starts on. With it off, click Strike or Cast for each turn after the opener. The green special bar on the wraps arms an extra four points of damage for one turn per bout. Click it again before your turn to cancel. A melee win grants XP to the style selected at the finish and separate Hitpoints XP. The wraps special is unavailable while autocasting.
