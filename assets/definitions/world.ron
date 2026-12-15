@@ -15,6 +15,7 @@
         (id: "temple", name: "Wat Saphan", bounds: (-58., -58., -18., 58.), entry: (-24.,0.)),
         (id: "market", name: "Chatuchak Market", bounds: (-18., -58., 28., 58.), entry: (0.,12.)),
     // BEGIN REGION districts
+        (id: "parasol", name: "Parasol Lane", bounds: (-264.,-518.,-248.,-486.), entry: (-256.,-498.)),
         (id: "rice_lane", name: "Rice Road", bounds: (-293.,-464.,-233.,-414.), entry: (-256.,-458.)),
         (id: "bangkok", name: "Bangkok", city: true, bounds: (-60.0,-60.0,60.0,60.0), entry: (0.0,12.0)),
         (id: "ayutthaya", name: "Ayutthaya", city: true, bounds: (-60.0,-188.0,60.0,-68.0), entry: (0.0,-114.0)),
@@ -86,6 +87,10 @@
         (143.58,-493.52,144.42,-492.68),
         (150.58,-500.92,151.42,-500.08),
         (150.58,-493.52,151.42,-492.68),
+        (-259.87,-491.27,-259.33,-490.73),
+        (-252.67,-491.27,-252.13,-490.73),
+        (-259.87,-506.27,-259.33,-505.73),
+        (-252.67,-506.27,-252.13,-505.73),
     // END REGION
     ],
     objects: [
@@ -2218,6 +2223,14 @@
         (id: "market_prints", name: "Bird Tracks", prefab: "bird-trail", position: (-132.0,0.0,522.0), yaw: 0.0, collision_radius: 0.0, interaction: Some("read_prints"), examine: Some("Three long toes point towards the canal.")),
         (id: "canal_bird", name: "Peacock", prefab: "peacock", position: (-149.0,0.0,521.0), yaw: 0.58, collision_radius: 0.85, interaction: Some("find_plumes"), examine: Some("A peacock spreads his train in the shade of a palm.")),
         (id: "fan_table", name: "Fan Bench", prefab: "fan-table", position: (-124.0,0.0,522.0), yaw: -0.55, collision_radius: 1.18, interaction: Some("make_fan"), examine: Some("A silk binding holds the feathers in an arc.")),
+        (id: "region_1905", name: "Parasol Gateway", prefab: "parasol-gateway", position: (-256.0,0.0,-491.0), yaw: 0.0, collision_radius: 0.0),
+        (id: "region_1906", name: "Parasol Gateway", prefab: "parasol-gateway", position: (-256.0,0.0,-506.0), yaw: 0.0, collision_radius: 0.0),
+        (id: "dara", name: "Dara", prefab: "outfit-marigold", position: (-258.5,0.0,-500.0), yaw: 1.13, collision_radius: 0.0, interaction: Some("talk_dara"), examine: Some("There are flecks of crimson paint on her sleeves.")),
+        (id: "paper_lane", name: "Paper Screen", prefab: "saa-rack", position: (-251.6,0.0,-501.0), yaw: -1.24, collision_radius: 1.2, interaction: Some("lift_paper"), examine: Some("Petals lie pressed into the drying paper.")),
+        (id: "lane_culms", name: "Bamboo", prefab: "bamboo", position: (-251.3,0.0,-504.2), yaw: 0.0, collision_radius: 0.79, interaction: Some("cut_bamboo"), examine: Some("The slender stems bend without splitting.")),
+        (id: "shade_bench", name: "Parasol Bench", prefab: "parasol-bench", position: (-260.55,0.0,-503.3), yaw: 1.06, collision_radius: 1.19, interaction: Some("paint_parasol"), examine: Some("Clay pots of vermilion and gold stand beside a half-painted canopy.")),
+        (id: "west_post", name: "West Parasol Stand", prefab: "parasol-post", position: (-259.8,0.0,-515.5), yaw: 0.0, collision_radius: 0.58, interaction: Some("open_parasol"), examine: Some("A brass socket holds a parasol above the square.")),
+        (id: "east_post", name: "East Parasol Stand", prefab: "parasol-post", position: (-252.2,0.0,-515.5), yaw: 0.0, collision_radius: 0.58, interaction: Some("open_parasol"), examine: Some("A brass socket holds a parasol above the square.")),
     // END REGION
     ],
 )

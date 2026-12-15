@@ -167,7 +167,7 @@ pub fn point(
     let right = buttons.just_pressed(MouseButton::Right);
     feedback.interactive = false;
     feedback.hovered = None;
-    feedback.item_hint = None;
+    feedback.hint = None;
     if keys.any_just_pressed([
         KeyCode::Escape,
         KeyCode::KeyE,
@@ -445,6 +445,15 @@ pub fn point(
         .min_by(|a, b| a.0.total_cmp(&b.0));
     feedback.interactive = hit.is_some();
     feedback.hovered = hit.map(|h| h.3);
+    if let Some((_, _, action, _)) = hit
+        && let Some(job) = session.busy(&content, &action.object_id, &action.interaction_id)
+    {
+        feedback.hint = Some(format!(
+            "{}  /  {}\nRight-click for options",
+            action.name,
+            job.availability()
+        ));
+    }
     if let Some(id) = selection.0.as_deref() {
         if right {
             selection.0 = None;
@@ -468,7 +477,7 @@ pub fn point(
                     &u.def.prompt
                 }
             });
-            feedback.item_hint = Some(format!("Use {} on {}\n{}", item.name, action.name, hint));
+            feedback.hint = Some(format!("Use {} on {}\n{}", item.name, action.name, hint));
             if !left {
                 return;
             }
@@ -526,7 +535,7 @@ pub fn point(
         && selection.0.is_none()
     {
         feedback.interactive = true;
-        feedback.item_hint = Some(format!("{}  /  Right-click for options", name));
+        feedback.hint = Some(format!("{}  /  Right-click for options", name));
     }
     if !left && !right {
         return;

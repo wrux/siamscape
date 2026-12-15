@@ -43,6 +43,9 @@
         (id: "bird-trail", model: Some("models/bird-trail.glb"), pick_size: Some((2.1,0.77,1.55)),  parts: []),
         (id: "fan-table", model: Some("models/fan-table.glb"), pick_size: Some((2.65,2.37,1.38)),  parts: []),
         (id: "peacock", model: Some("models/peacock.glb"), pick_size: Some((2.75,2.62,1.7)), depleted_model: Some("models/peacock-rest.glb"), parts: []),
+        (id: "parasol-gateway", model: Some("models/parasol-gateway.glb"), cutaway_model: Some("models/parasol-gateway-low.glb"), sight_boxes: [(0.,3.6,0.,8.,1.8,1.9)], lamps: [(kind: Paper, position: (-2.95,2.68,0.15), size: 0.81, lumens: 59000.), (kind: Paper, position: (2.95,2.68,0.15), size: 0.81, lumens: 59000.)], parts: []),
+        (id: "parasol-bench", model: Some("models/parasol-bench.glb"), pick_size: Some((2.76,2.18,1.5)), parts: []),
+        (id: "parasol-post", model: Some("models/parasol-post.glb"), depleted_model: Some("models/parasol-open.glb"), recovery_lamps: [(kind: Paper, position: (0.,1.93,0.), size: 0.58, lumens: 48000.)], pick_size: Some((1.16,1.42,1.16)), parts: []),
     // END REGION
     (id: "ploy", character: Some((
         long_skirt: true,

@@ -427,6 +427,17 @@ pub fn begin(
     begin_action(game, work, player, object, def, state, false)
 }
 
+pub fn blocking_job<'a>(
+    game: &GameDefinitions,
+    work: &'a [Work],
+    player: u64,
+    object: &str,
+    def: &InteractionDefinition,
+) -> Option<&'a Work> {
+    work.iter()
+        .find(|w| !w.yielding() && w.object_id == object && occupies(game, w, def, player))
+}
+
 pub fn begin_action(
     game: &GameDefinitions,
     work: &mut Vec<Work>,
@@ -450,10 +461,7 @@ pub fn begin_action(
     if total == 0 {
         return Start::Unavailable("You need more ingredients for this recipe.".into());
     }
-    if let Some(job) = work
-        .iter()
-        .find(|w| !w.yielding() && w.object_id == object && occupies(game, w, def, player))
-    {
+    if let Some(job) = blocking_job(game, work, player, object, def) {
         return match job.owner {
             Some(id) if id == player => Start::Waiting,
             Some(_) => Start::Unavailable("Someone else is already working here.".into()),

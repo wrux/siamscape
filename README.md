@@ -16,7 +16,7 @@ Press **M** or click **REGION MAP** to open the north-up travel chart. The red p
 
 Scroll over the chart to zoom into the terrain under the cursor. **+** or **=** starts at your character. **−** zooms out. Use the **arrow keys** to pan and **Home** to return to the illustrated overview. Closing the chart also resets zoom. The camera keeps its angle and distance.
 
-At zoom levels 2–5, hover a dot for its name. Gold dots mark interactions and orange dots mark patrolling residents. Left-click a dot to teleport within reach or right-click to walk there. A distant patrol appears at its starting position until you are close enough for live updates. The server resolves the actual location for teleporting, and walks adjust as you approach. Click the object in the world to interact.
+At zoom levels 2–5, hover a dot for its name. Gold dots mark interactions and orange dots mark patrolling residents. Grey dots indicate nearby activity or recovery. Hover for availability. Left-click a dot to teleport within reach or right-click to walk there. A distant patrol appears at its starting position until you are close enough for live updates. The server resolves the actual location for teleporting, and walks adjust as you approach. Click the object in the world to interact.
 
 The corner map stays centred on the player and rotates with the camera. Click it to travel in the direction shown. Click **N** above the minimap to face north. The map shows nearby players, residents, interactions, bridges and the next stretch of your route.
 
@@ -36,7 +36,7 @@ These links put your character at a city entrance on login. Use a separate chara
 | [Ayutthaya](http://127.0.0.1:4173/?start=ayutthaya&name=Explorer) | Brick towers on an island with four crossings |
 | [Sukhothai](http://127.0.0.1:4173/?start=sukhothai&name=Explorer) | Sanctuary court between four ponds |
 | [Lamphun](http://127.0.0.1:4173/?start=lamphun&name=Explorer) | Temple, flowering trees and riverside houses |
-| [Chiang Mai](http://127.0.0.1:4173/?start=chiang-mai&name=Explorer) | Start south of the moat and walk north through the city gate |
+| [Chiang Mai](http://127.0.0.1:4173/?start=chiang-mai&name=Explorer) | Walk north through the south gate to the parasol workshop and temple square |
 | [Chiang Rai](http://127.0.0.1:4173/?start=chiang-rai&name=Explorer) | Temple avenue leading to a northern river |
 | [Bagan](http://127.0.0.1:4173/?start=bagan&name=Explorer) | Dry plain with brick sanctuaries west of the northern crossroads |
 | [Luang Prabang](http://127.0.0.1:4173/?start=luang-prabang&name=Explorer) | Meet Kham, follow the lanterns to the paper screens and light the summit lamp |
@@ -56,6 +56,17 @@ Edit `tools/region.py` for city layout, roads and landmarks. `tools/terrain.py` 
 1. Playtest distances and gateways with multiple characters. Refine the terrain between cities, especially the long southern route and river connections.
 2. Detail Chiang Mai and Luang Prabang first, with distinct architecture, local residents and useful destinations.
 3. Expand the other cities in groups, connecting their resources, stories and trading routes to Bangkok.
+
+### A Patch of Sky
+
+Enter [Parasol Lane](http://127.0.0.1:4173/?start=parasol&name=Painter) or cross Chiang Mai’s southern bridge and walk north beneath the coloured parasols. Speak to Dara in marigold on the west side of the lane.
+
+1. Lift mulberry paper from the screen and cut bamboo on the east side. You can also bring these materials from other towns.
+2. Paint a paper parasol at the bench beside Dara. The bench supports batches of up to ten and completed parasols can be traded at Chatuchak.
+3. Go north through the arch. Display the parasol on either stand in the square. The journal marks the west stand. If someone is using it, the east stand works too.
+4. Return to Dara for 22 baht and 29 Crafting XP. Starting with no supplies, gathering and crafting locally and completing the quest grants 83 Crafting XP in total.
+
+An open parasol stays in the shared square for 45 seconds. Its lantern lights up after dusk. Each stand recovers independently. The quest remembers your display even after the parasol disappears or you log out.
 
 ### Borrowed Colours
 

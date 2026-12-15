@@ -79,6 +79,31 @@ pub struct GameSession {
     pub work: Vec<crate::protocol::Work>,
 }
 
+impl GameSession {
+    pub fn busy(
+        &self,
+        db: &ContentDatabase,
+        object: &str,
+        interaction: &str,
+    ) -> Option<&crate::protocol::Work> {
+        if self.work.is_empty() {
+            return None;
+        }
+        let def = db.game.interactions.iter().find(|d| d.id == interaction)?;
+        crate::actions::blocking_job(&db.game, &self.work, self.actor, object, def)
+    }
+}
+
+impl crate::protocol::Work {
+    pub fn availability(&self) -> String {
+        if self.owner.is_some() {
+            "In use".to_string()
+        } else {
+            format!("Ready in {:.0}s", self.remaining.ceil())
+        }
+    }
+}
+
 pub fn setup_player(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -440,17 +465,14 @@ pub fn interact(
             .iter()
             .find(|action| action.id == target.interaction_id)
             .map(|action| {
-                if let Some(job) = session.work.iter().find(|w| {
-                    !w.yielding()
-                        && w.object_id == target.object_id
-                        && crate::actions::occupies(&content.game, w, action, session.actor)
-                }) {
-                    let status = if job.owner.is_none() {
-                        "Ready in"
-                    } else {
-                        "In use"
-                    };
-                    format!("{}   {status} {:.0}s", target.name, job.remaining.ceil())
+                if let Some(job) = crate::actions::blocking_job(
+                    &content.game,
+                    &session.work,
+                    session.actor,
+                    &target.object_id,
+                    action,
+                ) {
+                    format!("{}   {}", target.name, job.availability())
                 } else {
                     format!("[E]  {}", action.prompt)
                 }

@@ -14,7 +14,7 @@ pub enum Intent {
 pub struct Feedback {
     pub interactive: bool,
     pub hovered: Option<Entity>,
-    pub item_hint: Option<String>,
+    pub hint: Option<String>,
     click: Option<(Vec2, Intent, f32)>,
 }
 
@@ -114,7 +114,7 @@ fn render(
     mut previous: Local<Option<Option<Entity>>>,
     cross: Single<(&mut Node, &mut ImageNode, &mut Visibility), With<Cross>>,
 ) {
-    if let Some(hint) = &state.item_hint {
+    if let Some(hint) = &state.hint {
         *previous = None;
         let (mut text, mut visibility) = hover.into_inner();
         if text.0 != *hint {

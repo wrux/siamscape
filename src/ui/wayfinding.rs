@@ -91,6 +91,7 @@ pub(crate) struct ChartState {
     pub site: Option<(usize, Vec2)>,
     cursor: Option<Vec2>,
     scroll: f32,
+    availability: Option<String>,
 }
 
 pub(super) fn navigate(
@@ -105,6 +106,7 @@ pub(super) fn navigate(
     player: Single<&Transform, With<Player>>,
     db: Res<ContentDatabase>,
     network: Res<NetworkClient>,
+    session: Res<GameSession>,
 ) {
     let bounds = map_rect(&db.world);
     let old = state.view.level;
@@ -181,6 +183,7 @@ pub(super) fn navigate(
         surface.1.rect = rect;
     }
     state.site = None;
+    state.availability = None;
     if view.level < 2 && old < 2 {
         return;
     }
@@ -216,10 +219,18 @@ pub(super) fn navigate(
     }
     for (site, node, mut color) in &mut sites {
         if node.display != Display::None {
+            let obj = &db.world.objects[site.0];
+            let busy = obj
+                .interaction
+                .as_deref()
+                .and_then(|id| session.busy(&db, &obj.id, id));
             color.set_if_neq(BackgroundColor(
                 if state.site.is_some_and(|(i, _)| i == site.0) {
+                    state.availability = busy.map(|job| job.availability());
                     Color::WHITE
-                } else if db.world.objects[site.0].patrol.is_some() {
+                } else if busy.is_some() {
+                    Color::srgb(0.56, 0.56, 0.57)
+                } else if obj.patrol.is_some() {
                     Color::srgb(1., 0.55, 0.22)
                 } else {
                     GOLD
@@ -596,7 +607,12 @@ pub(super) fn update(
     let pin_hovered = controls
         .iter()
         .any(|(control, c)| matches!(control, MapControl::Objective) && c.cursor_over());
-    let caption = if pin_hovered {
+    let caption = if let (Some((i, _)), Some(status)) = (state.site, &state.availability) {
+        format!(
+            "{}  /  {status}   |   Click to teleport",
+            db.world.objects[i].name
+        )
+    } else if pin_hovered {
         format!("Teleport to {}   |   Right-click to walk", tracking.name)
     } else if let Some((i, _)) = state.site {
         format!(

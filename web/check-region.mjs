@@ -406,6 +406,61 @@ async function checkGathering(actor) {
   console.log('Batch weaving, partial cancellation, ingredient limits and saved XP passed.');
 }
 
+async function checkParasolLane(){
+  const actor=await join('chiang-mai'), other=await join('chiang-mai');
+  async function act(who,object_id,interaction_id){
+    who.socket.send(JSON.stringify({type:'interact',object_id,interaction_id}));
+    return (await read(who.socket,'player_state')).state;
+  }
+  async function paint(who){
+    await walk(who,-253.4,-501);
+    assert.deepEqual((await act(who,'paper_lane','lift_paper')).inventory,{saa_paper:1});
+    await walk(who,-252.8,-504.2);
+    await act(who,'lane_culms','cut_bamboo');
+    await walk(who,-258.8,-503);
+    const made=await act(who,'shade_bench','paint_parasol');
+    assert.deepEqual(made.inventory,{paper_parasol:1});
+    assert.equal(made.skill_xp.crafting,42);
+    await walk(who,-258.5,-515.5);
+  }
+  await Promise.all([actor,other].map(async who=>{
+    await walk(who,-257,-500);
+    const start=await act(who,'dara','accept_shade');
+    assert.equal(start.quest_steps.patch_of_sky,0);
+  }));
+  assert.match((await act(actor,'dara','report_shade')).journal.at(-1),/either stand/);
+  await paint(actor);
+  const displayed=await act(actor,'west_post','open_parasol');
+  assert.deepEqual(displayed.inventory,{});
+  assert.equal(displayed.quest_steps.patch_of_sky,1);
+  const visible=await read(other.socket,'snapshot');
+  assert.ok(visible.work.some(w=>w.object_id==='west_post' && w.owner===null && w.remaining>0));
+  while((await read(other.socket,'snapshot')).work.some(w=>w.object_id==='lane_culms')){}
+  await paint(other);
+  const busy=await act(other,'west_post','open_parasol');
+  assert.match(busy.journal.at(-1),/Try again/);
+  assert.deepEqual(busy.inventory,{paper_parasol:1});
+  await walk(other,-253.6,-515.5);
+  const second=await act(other,'east_post','open_parasol');
+  assert.equal(second.quest_steps.patch_of_sky,1);
+  const both=await read(actor.socket,'snapshot');
+  assert.equal(both.work.filter(w=>['east_post','west_post'].includes(w.object_id)).length,2);
+  for(const who of [actor,other]){
+    await walk(who,-257,-500);
+    const reward=await act(who,'dara','report_shade');
+    assert.equal(reward.quests.patch_of_sky,'completed');
+    assert.equal(reward.skill_xp.crafting,83);
+    assert.deepEqual(reward.inventory,{baht:22});
+    who.socket.close();
+    await once(who.socket,'close');
+    const resumed=await join(null,who.cookie,who.name);
+    assert.equal(resumed.state.quests.patch_of_sky,'completed');
+    assert.deepEqual(resumed.state.inventory,{baht:22});
+    assert.equal(resumed.state.skill_xp.crafting,83);
+  }
+  console.log('Parasol Lane crafting, shared displays, occupied stand and independent saved rewards passed.');
+}
+
 async function checkHatyai(){
   const actor=await join('hatyai');
   const observer=await join('hatyai');
@@ -541,7 +596,7 @@ try {
   assert.ok(!capital.players.some(p=>p.id===actors.hatyai.id));
   console.log('Ten simultaneous starts and distant city filtering passed.');
   await checkTravel(actors);
-  await Promise.all([checkGestures(),checkResidentTravel(),checkHatyai(),checkRun(actors['chiang-rai']),checkGathering(actors.bagan),checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
+  await Promise.all([checkParasolLane(),checkGestures(),checkResidentTravel(),checkHatyai(),checkRun(actors['chiang-rai']),checkGathering(actors.bagan),checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
 } finally {
   clearTimeout(timer);
   for(const socket of sockets)socket.close();

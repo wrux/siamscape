@@ -423,6 +423,9 @@ lantern_lane(prefabs, objects, place, dot, rect, blocked_rect, tup)
 from peacock import build as peacock_market
 peacock_market(prefabs, objects, dot, tup)
 
+from parasol import build as parasol_lane
+parasol_lane(prefabs, objects, districts, place, dot, rect, blocked_rect, tup)
+
 # A north-up route chart. City names are live UI controls in the game.
 from atlas import draw_atlas
 atlas=draw_atlas(towns,roads)
