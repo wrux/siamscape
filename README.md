@@ -265,6 +265,8 @@ SIAMSCAPE_WEB_PORT=4174 node web/check.mjs
 
 ## Comparing skills
 
+When players overlap each other or a stall, right-click once and use **Prev** and **Next** to cycle through the targets under the cursor. The closest one appears first. Check the name at the top before choosing an action. With no item selected, left-clicking a player walks to the ground under the cursor.
+
 Right-click a player within 24 units and choose **Compare skills**. Green highlights the higher level in each pair. The server sends a snapshot of their skill levels only to you. Click anywhere or press Escape to close. The panel also closes when they leave range or sign out.
 
 ## Walking together

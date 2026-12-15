@@ -15,10 +15,18 @@ pub struct Menu {
     pub(crate) root: Option<Entity>,
     pub(crate) origin: Vec2,
     pub consumed: bool,
+    pages: Vec<TargetPage>,
+    anchor: Vec2,
 }
 
-#[derive(Component)]
+struct TargetPage {
+    title: String,
+    choices: Vec<(String, Choice)>,
+}
+
+#[derive(Component, Clone)]
 pub enum Choice {
+    TargetPage(usize),
     Use(Vec3, WorldInteractable),
     MapRecipe(crate::navigation::Stop),
     SetWorn(String, bool),
@@ -49,6 +57,7 @@ const HOVER: Color = Color::srgb(0.47, 0.19, 0.09);
 
 impl Menu {
     pub(crate) fn close(&mut self, commands: &mut Commands) {
+        self.pages.clear();
         if let Some(root) = self.root.take() {
             commands.entity(root).despawn();
         }
@@ -62,15 +71,53 @@ impl Menu {
         title: &str,
         choices: Vec<(String, Choice)>,
     ) {
-        let height = ROW * (choices.len() + 1) as f32 + 10.;
+        self.open_targets(
+            commands,
+            bounds,
+            cursor,
+            vec![TargetPage {
+                title: title.into(),
+                choices,
+            }],
+        );
+    }
+
+    fn open_targets(
+        &mut self,
+        commands: &mut Commands,
+        bounds: Vec2,
+        cursor: Vec2,
+        pages: Vec<TargetPage>,
+    ) {
+        // Reserve room for the longest list so the arrows never jump between clicks.
+        let longest = pages
+            .iter()
+            .map(|p| p.choices.len())
+            .max()
+            .unwrap_or_default();
+        let height = ROW * (longest + 1 + usize::from(pages.len() > 1)) as f32 + 10.;
         let left = (cursor.x - WIDTH * 0.5).clamp(0., (bounds.x - WIDTH).max(0.));
         let top = (cursor.y - 10.).clamp(0., (bounds.y - height).max(0.));
+        self.anchor = Vec2::new(left, top);
+        self.pages = pages;
+        self.show_page(commands, 0);
+    }
+
+    fn show_page(&mut self, commands: &mut Commands, index: usize) {
+        let Some(page) = self.pages.get(index) else {
+            return;
+        };
+        if let Some(root) = self.root.take() {
+            commands.entity(root).despawn();
+        }
+        let count = self.pages.len();
+        let height = ROW * (page.choices.len() + 1 + usize::from(count > 1)) as f32 + 10.;
         let root = commands
             .spawn((
                 Node {
                     position_type: PositionType::Absolute,
-                    left: px(left),
-                    top: px(top),
+                    left: px(self.anchor.x),
+                    top: px(self.anchor.y),
                     width: px(WIDTH),
                     height: px(height),
                     flex_direction: FlexDirection::Column,
@@ -93,19 +140,51 @@ impl Menu {
             parent.spawn((
                 row.clone(),
                 BackgroundColor(Color::srgb(0.09, 0.05, 0.04)),
-                children![label(title, 14., GOLD)],
+                children![label(&page.title, 14., GOLD)],
             ));
-            for (text, choice) in choices {
+            if count > 1 {
+                parent
+                    .spawn((
+                        Node {
+                            justify_content: JustifyContent::SpaceBetween,
+                            ..row.clone()
+                        },
+                        BackgroundColor(Color::srgb(0.24, 0.15, 0.09)),
+                    ))
+                    .with_children(|strip| {
+                        let button = |title: &'static str, dest| {
+                            (
+                                Choice::TargetPage(dest),
+                                RelativeCursorPosition::default(),
+                                Node {
+                                    width: px(72),
+                                    justify_content: JustifyContent::Center,
+                                    ..row.clone()
+                                },
+                                BackgroundColor(Color::NONE),
+                                children![label(title, 14., GOLD)],
+                            )
+                        };
+                        strip.spawn(button("< Prev", (index + count - 1) % count));
+                        strip.spawn(label(
+                            &format!("Target {} / {count}", index + 1),
+                            13.,
+                            Color::WHITE,
+                        ));
+                        strip.spawn(button("Next >", (index + 1) % count));
+                    });
+            }
+            for (text, choice) in &page.choices {
                 let action = matches!(&choice, Choice::Use(..));
                 parent
                     .spawn((
-                        choice,
+                        choice.clone(),
                         row.clone(),
                         RelativeCursorPosition::default(),
                         BackgroundColor(Color::NONE),
                     ))
                     .with_children(|row| {
-                        row.spawn(label(&text, 14., Color::srgb(1., 0.95, 0.81)));
+                        row.spawn(label(text, 14., Color::srgb(1., 0.95, 0.81)));
                         if action {
                             row.spawn((
                                 ActionBadge::default(),
@@ -447,6 +526,11 @@ pub fn point(
                 continue;
             }
             match choice {
+                Choice::TargetPage(index) => {
+                    menu.show_page(&mut commands, *index);
+                    menu.consumed = true;
+                    return;
+                }
                 Choice::Message(id, name) => chat.message(*id, name.clone()),
                 Choice::Ignore(id) => network.ignore(*id),
                 Choice::Unignore(slot) => network.unignore(*slot),
@@ -811,6 +895,10 @@ pub fn point(
         let p = content.world.clamp_point(p.xz());
         Vec3::new(p.x, 0., p.y)
     });
+    // Hover and left-click need only the nearest hit. Collect the rest only
+    // when opening a menu, where each overlapping target gets its own page.
+    let mut objects = Vec::new();
+    let mut players = Vec::new();
     let hit = targets
         .iter()
         .filter_map(|(entity, transform, action, sight, visibility)| {
@@ -825,7 +913,15 @@ pub fn point(
             };
             hit.map(|d| (d, transform.translation(), action, entity))
         })
-        .min_by(|a, b| a.0.total_cmp(&b.0));
+        .inspect(|hit| {
+            if right {
+                objects.push(*hit);
+            }
+        })
+        .min_by(|a, b| {
+            a.0.total_cmp(&b.0)
+                .then_with(|| a.2.object_id.cmp(&b.2.object_id))
+        });
     feedback.interactive = hit.is_some();
     feedback.hovered = hit.map(|h| h.3);
     if let Some((_, _, action, _)) = hit
@@ -927,19 +1023,29 @@ pub fn point(
             hit_distance(&ray, pose, Vec3::new(1., 2.4, 1.))
                 .map(|distance| (distance, p.id, name.as_str()))
         })
-        .min_by(|a, b| a.0.total_cmp(&b.0));
-    if let Some((dist, _, name)) = other
-        && hit.is_none_or(|h| dist < h.0)
+        .inspect(|hit| {
+            if right {
+                players.push(*hit);
+            }
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    let front_player = other.filter(|p| hit.is_none_or(|h| p.0 < h.0));
+    if let Some((_, _, name)) = front_player
         && selection.0.is_none()
     {
         feedback.interactive = true;
-        feedback.hint = Some(format!("{}  /  Right-click for options", name));
+        let verb = if ground.is_some() {
+            "Walk here  /  "
+        } else {
+            ""
+        };
+        feedback.hint = Some(format!("{verb}{name}\nRight-click for options"));
     }
     if !left && !right {
         return;
     }
     if left {
-        if let Some((_, pos, action, _)) = hit {
+        if let Some((_, pos, action, _)) = hit.filter(|_| front_player.is_none()) {
             feedback.mark(pointer, Intent::Use);
             target.set(Some(pos));
             pending.0 = Some(action.clone());
@@ -950,16 +1056,30 @@ pub fn point(
         }
         return;
     }
-    let mut choices = Vec::new();
-    let mut title = "Choose an action";
-    if let Some((_, pos, action, _)) = hit
-        && let Some(object) = content
+    let mut ground_actions = Vec::new();
+    if let Some(pos) = ground {
+        ground_actions.push(("Walk here".into(), Choice::Walk(pos)));
+        if network.can_mark()
+            && here.translation.xz().distance(pos.xz()) <= crate::protocol::CHAT_RANGE
+            && crate::navigation::walkable(&content.world, pos.xz().to_array())
+        {
+            ground_actions.push(("Mark for nearby players".into(), Choice::Rally(pos.xz())));
+        }
+    }
+
+    objects.sort_by(|a, b| a.2.object_id.cmp(&b.2.object_id));
+    players.sort_by_key(|p| p.1);
+    let mut pages = Vec::new();
+    for (depth, pos, action, _) in objects {
+        let Some(object) = content
             .world
             .objects
             .iter()
             .find(|o| o.id == action.object_id)
-    {
-        title = &object.name;
+        else {
+            continue;
+        };
+        let mut choices = Vec::new();
         for def in content.game.menu_actions(object, &action.interaction_id) {
             let mut selected = action.clone();
             selected.interaction_id.clone_from(&def.id);
@@ -974,11 +1094,17 @@ pub fn point(
         if let Some(text) = &object.examine {
             choices.push(("Examine".into(), Choice::Examine(text.clone())));
         }
+        choices.extend(ground_actions.iter().cloned());
+        pages.push((
+            depth,
+            TargetPage {
+                title: object.name.clone(),
+                choices,
+            },
+        ));
     }
-    if let Some((_, id, name)) = other {
-        if hit.is_none() {
-            title = name;
-        }
+    for (depth, id, name) in players {
+        let mut choices = ground_actions.clone();
         if !session.state.private_chat_off {
             choices.push((format!("Message {name}"), Choice::Message(id, name.into())));
             if chat.members.first().is_none_or(|m| m.0 == session.actor)
@@ -1012,24 +1138,38 @@ pub fn point(
             choices.push((format!("Follow {name}"), Choice::Follow(Some(id))));
         }
         choices.push((format!("Ignore {name}"), Choice::Ignore(id)));
+        pages.push((
+            depth,
+            TargetPage {
+                title: name.into(),
+                choices,
+            },
+        ));
     }
-    if let Some(pos) = ground {
-        choices.push(("Walk here".into(), Choice::Walk(pos)));
-        if network.can_mark()
-            && here.translation.xz().distance(pos.xz()) <= crate::protocol::CHAT_RANGE
-            && crate::navigation::walkable(&content.world, pos.xz().to_array())
-        {
-            choices.push(("Mark for nearby players".into(), Choice::Rally(pos.xz())));
-        }
+    if pages.is_empty() {
+        pages.push((
+            0.,
+            TargetPage {
+                title: "Choose an action".into(),
+                choices: ground_actions,
+            },
+        ));
     }
-    choices.push(("Cancel".into(), Choice::Cancel));
+    // Stable sort preserves the same tie-break as hover (objects, then players).
+    pages.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let pages = pages
+        .into_iter()
+        .map(|(_, mut page)| {
+            page.choices.push(("Cancel".into(), Choice::Cancel));
+            page
+        })
+        .collect();
     menu.origin = pointer;
-    menu.open(
+    menu.open_targets(
         &mut commands,
         window.size() / scale.0,
         pointer / scale.0,
-        title,
-        choices,
+        pages,
     );
 }
 

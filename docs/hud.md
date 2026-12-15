@@ -149,6 +149,10 @@ Changing a key also updates tab hints, Prayer prompts, the combat spell shortcut
 
 The [Choose Option guide](https://oldschool.runescape.wiki/w/Choose_Option) describes a menu ordered by priority, with the default click at the top. Treat availability as a property of the action. At Chatuchak, two silk actions share stock but the conversation stays available. Siamscape shows the shared countdown on hover and a red cover on the counter, even if the camera has hidden the awning.
 
+Crowded locations use one page per target. The page order follows the distance along the camera ray, with stable IDs breaking ties. The arrows stay in one place even when the next target has more actions. The list captures the original click, so a player walking across it cannot redirect an action to a different character. Reopen the menu to pick up new arrivals.
+
+To check this in a local multiplayer session, have two players stand together at (6, −6) near Indigo Textiles. From the lane, rotate until the players overlap the counter. Right-click their silhouettes. Compare skills on the second player page, then reopen and use **Prev** from the first page to talk to Kiet. A normal left-click over the foreground player should show the white walk marker.
+
 Right-click a station and leave its menu open. The right column updates as other players use it. Gold shows **In use** or the remaining seconds. When the resource returns, a green skill level means you meet the level requirement. **Need** in red identifies a higher requirement. Recipes may still require materials. The row keeps its position while its status changes.
 
 Other details from the same wiki guide help distinguish actions in a crowded market.
