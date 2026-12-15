@@ -73,7 +73,10 @@ fn main() -> ExitCode {
         return fail("Combat categories require unique IDs and an unarmed default.".into());
     }
     for c in &game.combat {
-        if !(1..=4).contains(&c.styles.len())
+        if c.power_skill
+            .as_ref()
+            .is_some_and(|id| !skill_ids.contains(id.as_str()))
+            || !(1..=4).contains(&c.styles.len())
             || has_duplicate(c.styles.iter().map(|s| s.id.as_str()))
             || c.styles
                 .iter()

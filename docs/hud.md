@@ -241,14 +241,18 @@ Right-click a skill tile for shortcuts. **View XP table** jumps to the current l
 
 The [Combat Options panel](https://oldschool.runescape.wiki/w/Attack_style) can have three or four styles. The category determines which choices exist. A fourth option can share training across skills or provide another style for the same skill. The panel remembers a selection per category. The [Skills panel](https://oldschool.runescape.wiki/w/Stats) connects those choices to progression through XP tooltips, unlock lists and requirement checks. Hovering total level gives an aggregate XP figure.
 
-Each melee hit trains the skills below. Fixed rewards such as Hitpoints remain independent of the style.
+Equipment changes which skills a practice bout trains. Fixed rewards such as Hitpoints remain independent of the style.
 
-| Skill trained | Unarmed | Hand wraps |
-| --- | --- | --- |
-| Attack | Punch | Jab |
-| Strength | Kick | Hook |
-| Defence | Block | Guard |
-| Attack, Strength and Defence | — | Balanced |
+| Skill trained | Unarmed | Hand wraps | Festival bands |
+| --- | --- | --- | --- |
+| Attack | Punch | Jab | — |
+| Strength | Kick | Hook | — |
+| Defence | Block | Guard | — |
+| Attack, Strength and Defence | — | Balanced | — |
+| Ranged | — | — | Glide |
+| Ranged and Defence | — | — | Shelter |
+
+The optional `power_skill` on a combat category uses that skill for power. Without it, Attack and Strength determine power together. Changing the power skill during a bout updates power for the next hit and keeps the starting Guard. The `ring` animation follows the shared turn clock. Run `python3 tools/festival_bands.py` to rebuild the wrist model and three icons.
 
 To check the whole interaction, choose Hook, remove the wraps, select Block and put the wraps back on. Hook should be selected again. After winning a bout, check the Strength gain against the skill tooltip and the total XP change against all the gains combined.
 

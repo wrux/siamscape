@@ -9,7 +9,7 @@
         (id: "defence", name: "Defence", icon: Some("ui/defence.png"), hint: "Defence reduces incoming damage by one at level 4 and every three levels after that.", color: "#b66c3b"),
         (id: "herblore", name: "Herblore", icon: Some("ui/herblore.png"), hint: "Pick tea in Sipsongbana or grind holy basil at the herbal mortar.", color: "#7c8c5a"),
         (id: "fishing", name: "Fishing", icon: Some("ui/fish.png"), hint: "Check canal traps in Bangkok or raise the lift nets at Mill Bend on the southern road.", color: "#ac864a"),
-        (id: "archery", name: "Ranged", icon: Some("ui/archery.png"), hint: "Practise at the straw target in Bangkok or borrow festival rings in Lamphun.", color: "#b66c3b"),
+        (id: "archery", name: "Ranged", icon: Some("ui/archery.png"), hint: "Get festival bands from Somchai for Ranged bouts, or borrow rings in Lamphun.", color: "#b66c3b"),
         (id: "streetwise", name: "Thieving", icon: Some("ui/streetwise.png"), hint: "Swipe basil at green stalls or right-click the Chatuchak Exchange to start the Magpie Run.", color: "#7c8c5a"),
         (id: "street_wok", name: "Cooking", icon: Some("ui/hud-pot.png"), hint: "Take holy basil to the market wok. Mae Som needs a meal for the evening bell.", color: "#ac864a"),
         (id: "prayer", name: "Prayer", icon: Some("ui/prayer.png"), hint: "Choose a prayer on the Prayer tab. Press P to toggle it during a bout. Gain a charge at level 3 and every two levels after that.", color: "#b66c3b"),
@@ -47,6 +47,10 @@
             (id: "guard", motion: guard, name: "Guard", icon: Some("ui/style-guard.png"), skill: "defence"),
             (id: "balanced", motion: mixed, name: "Balanced", icon: Some("ui/style-balanced.png"), skill: "muay_thai", share_with: ["strength", "defence"]),
         ]),
+        (id: "festival", name: "Festival rings", power_skill: Some("archery"), styles: [
+            (id: "glide", motion: ring, name: "Glide", icon: Some("ui/ring-glide.png"), skill: "archery"),
+            (id: "shelter", motion: ring, name: "Shelter", icon: Some("ui/ring-cover.png"), skill: "archery", share_with: ["defence"]),
+        ]),
     ],
     items: [
         (id: "sea_salt", market_price: Some(3), icon: Some("ui/sea-salt.png"), name: "Sea Salt", description: "White crystals from the southern pans. Toast with sticky rice.", color: "#d1ece3", stackable: true),
@@ -68,6 +72,7 @@
         (id: "holy_basil", market_price: Some(2), icon: Some("ui/holy_basil.png"), name: "Holy Basil", description: "Fresh bai krapow from the market.", color: "#648b4d", stackable: true),
         (id: "baht", confirm_use: true, icon: Some("ui/baht.png"), name: "Baht", description: "A small handful of old Siamese coins.", color: "#d6ac4a", stackable: true),
         (id: "boxing_wraps", equipment: Some((slot: Hands, combat: Some("wraps"), model: "models/crimson-wraps.glb", guard: 1)), icon: Some("ui/boxing_wraps.png"), name: "Muay Thai Wraps", description: "Crimson cotton wraps. Wear for +1 Guard in practice bouts.", color: "#dfd4bd", stackable: false),
+        (id: "festival_bands", equipment: Some((slot: Hands, combat: Some("festival"), model: "models/festival-bands.glb")), icon: Some("ui/festival-bands.png"), name: "Festival Bands", description: "Jade silk cuffs. Wear to train Ranged with rings of light.", color: "#29c7ad", stackable: false),
         (id: "saa_paper", market_price: Some(3), icon: Some("ui/saa-paper.png"), name: "Mulberry Paper", description: "Use for a boat lantern or a paper parasol.", color: "#ffe0ac", stackable: true),
         (id: "boat_lantern", market_price: Some(9), icon: Some("ui/boat-lantern.png"), name: "Boat Lantern", description: "Light on the hill in Luang Prabang.", color: "#dd4736", stackable: true),
         (id: "shed_plumes", market_price: Some(4), icon: Some("ui/shed-plumes.png"), name: "Shed Plumes", description: "Bind these at the fan bench in Hatyai.", color: "#39beb6", stackable: true),
@@ -833,8 +838,14 @@
             GiveItem(item_id: "baht", amount: 2),
             ShowMessage(text: "The clerk pays you and lets you keep a sprig of basil."),
         ]),
+        (id: "buy_bands", prompt: "Buy festival bands (8 baht)", actions: [
+            ConsumeItem(item_id: "baht", amount: 8),
+            GiveItem(item_id: "festival_bands", amount: 1),
+            ShowMessage(text: "Wear the Festival Bands and choose Glide or Shelter in Combat."),
+        ]),
         (id: "gym_help", prompt: "Ask about sparring", actions: [
             ShowMessage(text: "You take turns until one health bar runs out."),
+            ShowMessage(text: "Festival Bands train Ranged. Choose Shelter to share XP with Defence."),
             ShowMessage(text: "Choose a combat spell in the Spellbook before a bout. Press P in a bout to toggle your prayer."),
             ShowMessage(text: "Open your pack during a bout and click a meal to heal."),
             ShowMessage(text: "Walk away to stop. Health and charges reset each bout."),
@@ -1065,7 +1076,7 @@
             SetFlag(name: "read_temple_notice", value: true),
         ]),
         (id: "practice_bag", motion: Drill, duration_ms: 1800, recovery_ms: 0, working: Some("Training"), prompt: "Train on the heavy bag", actions: [
-            ShowMessage(text: "You practice a measured elbow strike. The old bag swings."),
+            ShowMessage(text: "The old bag swings back and forth."),
             GrantStyleExperience(amount: 12),
             GrantExperience(skill_id: "vitality", amount: 5),
         ]),

@@ -93,6 +93,8 @@ pub struct CombatCategory {
     pub name: String,
     pub styles: Vec<Style>,
     #[serde(default)]
+    pub power_skill: Option<String>,
+    #[serde(default)]
     pub special: u16,
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, Deserialize)]
@@ -104,6 +106,7 @@ pub enum StyleMotion {
     Hook,
     Guard,
     Mixed,
+    Ring,
 }
 
 #[derive(Clone, Debug, Deserialize)]

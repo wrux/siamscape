@@ -9,7 +9,7 @@ struct Gait {
     previous: Option<Vec2>,
     motion: Motion,
     action_time: f32,
-    toss: Option<(Vec3, f32)>,
+    toss: Option<Toss>,
     idle_offset: f32,
     stance: Stance,
     work: f32,
@@ -68,10 +68,33 @@ fn toss_swing(t: f32) -> f32 {
     f * f * (3. - 2. * f) * (1. - ((t - 0.38) / 0.47).clamp(0., 1.))
 }
 
-fn ring_pose(landing: Vec3, progress: f32) -> Transform {
+#[derive(Clone, Copy)]
+struct Toss {
+    landing: Vec3,
+    progress: f32,
+    practice: bool,
+}
+
+fn ring_pose(
+    Toss {
+        landing,
+        progress,
+        practice,
+    }: Toss,
+) -> Transform {
     let flight = ((progress - 0.33) / 0.56).clamp(0., 1.);
     let swing = toss_swing(progress.min(0.33));
     let hand = Vec3::new(0.35, 0.82 + 0.81 * swing, -0.16 + 1.02 * swing);
+    if practice {
+        // Smaller light rings travel on a low arc and dissolve at contact.
+        let mut point = hand.lerp(landing, flight);
+        point.y += 1.4 * flight * (1. - flight);
+        return Transform::from_translation(point)
+            .with_rotation(
+                Quat::from_rotation_z(flight * 2.4) * Quat::from_rotation_x(0.55 + flight),
+            )
+            .with_scale(Vec3::splat(0.57 * ((1. - progress) / 0.11).clamp(0., 1.)));
+    }
     // The hoop must clear the finial before it drops onto the collar.
     let mut point = hand.lerp(landing, (flight / 0.83).min(1.));
     point.y = hand.y.lerp(landing.y, flight) + 7.8 * flight * (1. - flight);
@@ -92,13 +115,13 @@ fn animate_rings(
 ) {
     for (actor, gait, children) in &actors {
         let ring = children.and_then(|children| children.iter().find(|e| rings.contains(*e)));
-        let Some((goal, t)) = gait.toss else {
+        let Some(toss) = gait.toss else {
             if let Some(entity) = ring {
                 commands.entity(entity).despawn();
             }
             continue;
         };
-        let pose = ring_pose(goal, t);
+        let pose = ring_pose(toss);
         if let Some(entity) = ring {
             *rings.get_mut(entity).unwrap() = pose;
         } else {
@@ -448,6 +471,7 @@ fn track_motion(
                     StyleMotion::Straight
                 };
                 match motion {
+                    StyleMotion::Ring => {}
                     StyleMotion::Kick => kick = side * swing_weight(job.remaining, 0.52),
                     StyleMotion::Hook => hook = side * swing_weight(job.remaining, 0.39),
                     StyleMotion::Guard => {
@@ -473,27 +497,53 @@ fn track_motion(
         gait.hook += (hook - gait.hook) * blend;
         gait.cover += (cover - gait.cover) * blend;
         gait.toss = None;
-        if let Some(job) = job.filter(|j| j.bout.is_none())
+        if let Some(job) = job.filter(|_| actor.is_some())
             && let Some(def) = content
                 .game
                 .interactions
                 .iter()
                 .find(|d| d.id == job.interaction_id)
         {
-            gait.motion = def.motion;
-            // Shared job time anchors looping gestures on all clients.
-            let elapsed = (def.duration_ms as f32 * 0.001 - job.remaining).max(0.);
-            gait.action_time = (gait.action_time + dt).clamp(elapsed, elapsed + 0.05);
-            if def.motion == Motion::Toss
-                && let Some(point) = target
-            {
-                let landing = Vec3::new(point.x, content.world.height(point) + 1.51, point.y);
-                let local = transform.rotation.inverse() * (landing - transform.translation);
-                gait.toss = Some((local, gait.action_time / (def.duration_ms as f32 * 0.001)));
+            let ring_turn = bout.is_some_and(|b| {
+                b.spell.is_none() && b.motion == StyleMotion::Ring && b.will_strike()
+            });
+            let ring_drill = bout.is_none()
+                && def.motion == Motion::Drill
+                && def
+                    .actions
+                    .iter()
+                    .any(|a| matches!(a, crate::content::GameAction::GrantStyleExperience { .. }))
+                && remote
+                    .map_or(&session.state.worn, |p| &p.worn)
+                    .iter()
+                    .filter_map(|id| content.game.equipment(id)?.combat.as_deref())
+                    .any(|id| {
+                        content.game.combat.iter().any(|kit| {
+                            kit.id == id && kit.styles.iter().all(|s| s.motion == StyleMotion::Ring)
+                        })
+                    });
+            if bout.is_none() || ring_turn {
+                let duration =
+                    def.bout.as_ref().map_or(def.duration_ms, |b| b.turn_ms) as f32 * 0.001;
+                let elapsed = (duration - job.remaining).max(0.);
+                gait.action_time = (gait.action_time + dt).clamp(elapsed, elapsed + 0.05);
+                let practice = ring_turn || ring_drill;
+                gait.motion = if practice { Motion::Toss } else { def.motion };
+                if gait.motion == Motion::Toss
+                    && let Some(point) = target
+                {
+                    let height = if practice { 1.24 } else { 1.51 };
+                    let landing = Vec3::new(point.x, content.world.height(point) + height, point.y);
+                    gait.toss = Some(Toss {
+                        landing: transform.rotation.inverse() * (landing - transform.translation),
+                        progress: gait.action_time / duration.max(0.001),
+                        practice,
+                    });
+                }
             }
         }
         let casting = job.is_some_and(|j| actor.is_some_and(|id| j.casting_for(id)));
-        let working = if (target.is_some() || casting) && bout.is_none() {
+        let working = if (target.is_some() || casting) && (bout.is_none() || gait.toss.is_some()) {
             1.
         } else {
             0.
@@ -684,7 +734,7 @@ impl Stance {
         let wave = (g.action_time * 6.).sin();
         let circle = (g.action_time * 6.).cos();
         let action = g.work;
-        let guard = g.guard;
+        let guard = g.guard * (1. - action);
         let drill = if g.motion == Motion::Drill {
             action
         } else {
@@ -759,7 +809,7 @@ impl Stance {
                 Motion::Study => (-0.69, -1.33 + 0.06 * wave, 0.47),
                 Motion::Gather => (-0.91 + 0.41 * wave, -0.72 + 0.27 * wave, 0.36),
                 Motion::Toss if side > 0. => {
-                    let t = g.toss.map_or(1., |(_, t)| t);
+                    let t = g.toss.map_or(1., |t| t.progress);
                     let swing = toss_swing(t);
                     (0.37 - 1.95 * swing, -0.37 - 0.12 * swing, 0.21)
                 }
@@ -832,6 +882,22 @@ fn pose(actors: Query<&Gait>, mut joints: Query<(&Joint, &mut Transform)>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn light_ring_reaches_the_trainer_and_fades_by_the_hit() {
+        let landing = Vec3::new(0., 1.24, 1.8);
+        let pose = |progress| {
+            ring_pose(Toss {
+                landing,
+                progress,
+                practice: true,
+            })
+        };
+        assert!(pose(0.61).translation.y > pose(0.33).translation.y);
+        assert!(pose(0.9).translation.distance(landing) < 0.001);
+        assert!(pose(0.9).scale.x > 0.);
+        assert_eq!(pose(1.).scale, Vec3::ZERO);
+    }
 
     #[test]
     fn animated_styles_keep_the_support_foot_planted() {

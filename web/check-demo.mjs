@@ -354,6 +354,54 @@ try {
   assert.deepEqual(resumedHit.state.skill_xp,partial.skill_xp);
   assert.deepEqual(resumedHit.state.inventory,interrupted.state.inventory);
   console.log('Disconnect after one hit preserves earned XP without victory loot.');
+  const festival=await enter('','gym');
+  const purchase={type:'interact',object_id:'somchai',interaction_id:'buy_bands'};
+  const bought=(await festival.request(purchase,'player_state')).state;
+  assert.equal(bought.inventory.baht,festival.state.inventory.baht-8);
+  assert.equal(bought.inventory.festival_bands,1);
+  await wear(festival,'boxing_wraps');
+  await combat(festival,armOpener(true));
+  const dressed=(await wear(festival,'festival_bands')).state;
+  assert.deepEqual(dressed.worn,['festival_bands']);
+  assert.equal(dressed.opening_special,undefined);
+  await choose(festival,'festival','shelter');
+  let sawRing=false;
+  function watchRing(raw){
+    const packet=JSON.parse(raw);
+    if(packet.type!=='snapshot')return;
+    const actor=packet.players.find(p=>p.id===festival.player_id);
+    const bout=packet.work.find(w=>w.owner===festival.player_id)?.bout;
+    if(bout && actor?.worn?.includes('festival_bands')){
+      assert.equal(bout.special,0);
+      assert.equal(bout.motion,'ring');
+      assert.equal(bout.power,10);
+      sawRing=true;
+    }
+  }
+  second.socket.on('message',watchRing);
+  const startXp=festival.state.skill_xp;
+  const openingRing=(await festival.request({...purchase,interaction_id:'spar_green'},'player_state')).state;
+  assert.equal(openingRing.skill_xp.archery,startXp.archery+14);
+  assert.equal(openingRing.skill_xp.defence,startXp.defence+14);
+  const finishRing=await new Promise(resolve=>{
+    function onUpdate(raw){
+      const packet=JSON.parse(raw);
+      if(packet.type!=='player_state')return;
+      festival.socket.off('message',onUpdate);
+      resolve(packet.state);
+    }
+    festival.socket.on('message',onUpdate);
+  });
+  second.socket.off('message',watchRing);
+  assert.ok(sawRing);
+  assert.deepEqual(finishRing.skill_xp,{...startXp,archery:startXp.archery+17,
+    defence:startXp.defence+17,vitality:startXp.vitality+12});
+  await closeActor(festival);
+  const returning=await enter(festival.browser,'gym');
+  assert.deepEqual(returning.state.skill_xp,finishRing.skill_xp);
+  assert.equal(returning.state.combat_styles.festival,'shelter');
+  assert.deepEqual(returning.state.worn,['festival_bands']);
+  console.log('Festival purchase, visible ring turns, Ranged and Defence XP and saved gear passed.');
   console.log('Visible casts, cancellation, reagent costs, Magic XP and reconnect passed.');
   console.log('Equipment-specific style validation, saved choices and auto retaliate passed.');
   console.log('City storage, distance, private stacks, bulk deposit, equipment and saved totals passed.');

@@ -425,7 +425,7 @@ pub(super) fn update(
             }
             Control::Style(_) if spell.is_some() && bout.is_some() => {
                 feedback.interactive = false;
-                "Return to melee after this bout".into()
+                "Change styles after this bout".into()
             }
             Control::Style(n) => {
                 let s = &kit.styles[n];

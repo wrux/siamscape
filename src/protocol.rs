@@ -655,6 +655,8 @@ pub struct Bout {
     // Only the simulation needs to distinguish spent energy from missing gear.
     #[serde(skip)]
     pub special_spent: bool,
+    #[serde(skip)]
+    pub power_skill: Option<String>,
     pub charged: bool,
     pub health: u16,
     pub maximum: u16,

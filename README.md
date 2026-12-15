@@ -493,7 +493,7 @@ Set `requirement: Some(("fishing", 2))` on an interaction in gameplay.ron to gat
 
 | Location | Training |
 | --- | --- |
-| South market | The heavy bag trains your chosen melee skill and Hitpoints. Right-click for Strength, Defence or Agility drills. The straw target trains Ranged. |
+| South market | The heavy bag trains your selected equipment style and Hitpoints. Right-click for Strength, Defence or Agility drills. The straw target trains Ranged. |
 | Market stalls | Swipe basil for Thieving, then cook it at the Street Wok or take it to the temple mortar for Herblore. |
 | Canal | Gather bamboo for Woodcutting, weave it for Crafting, check traps for Fishing or look for tracks for Hunter. |
 | Temple grounds | Use the lotus shrine for Prayer. The writing desk offers Magic, Runecraft and Fletching. |
@@ -501,6 +501,8 @@ Set `requirement: Some(("fishing", 2))` on an interaction in gameplay.ron to gat
 | Slayer | Right-click the temple notice to take an assignment. Pacify the blue river spirit north of the board. Each assignment pays once and can be repeated. |
 
 Press **4** to choose which skill to train. Punch, Kick and Block train Attack, Strength and Defence respectively. Equip Muay Thai Wraps from the pack to switch to Jab, Hook, Guard and Balanced. Press **5** to take the wraps off. Each category remembers its last selection.
+
+For **Ranged**, right-click Somchai at the [Market Gym](http://localhost:4174/?start=gym) or Kru Dao at the Temple Gym. Buy Festival Bands for 8 baht. Open the pack with **2**, right-click the bands and choose **Wear**. In Combat, **Glide** gives all style XP to Ranged. **Shelter** splits it between Ranged and Defence. Both use a golden ring of light and gain one power every two Ranged levels after level 1. Against Somchai, Shelter awards 17 Ranged, 17 Defence and 12 Hitpoints XP. Switching from wraps clears their queued special. An active autocast takes priority until you select a style.
 
 The strip below the combat category shows the selected skill, its level and XP to the next level. Hover another style to preview it. Move away to see your current choice again. Balanced shows three meters in order from left to right for Attack, Strength and Defence. Each meter shows progress through the current level and turns gold at level 99. Right-click a style to inspect exact XP remaining and open a training guide without selecting the style.
 

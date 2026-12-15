@@ -622,7 +622,14 @@ pub fn bout_capacity(state: &PlayerGameState) -> (u16, u16) {
 pub fn bout_stats(state: &PlayerGameState, game: &GameDefinitions) -> (u16, u16) {
     let level =
         |id: &str| u16::from(level_progress(state.skill_xp.get(id).copied().unwrap_or(0)).0);
-    let power = 3 + (level("muay_thai") + level("strength") - 2) / 3;
+    let power = if let Some(id) = state
+        .combat(game)
+        .and_then(|(kit, _)| kit.power_skill.as_deref())
+    {
+        3 + (level(id) - 1) / 2
+    } else {
+        3 + (level("muay_thai") + level("strength") - 2) / 3
+    };
     let guard = (level("defence") - 1) / 3
         + state
             .worn
@@ -643,7 +650,15 @@ pub fn bout_stats(state: &PlayerGameState, game: &GameDefinitions) -> (u16, u16)
 impl Bout {
     pub fn sync_gear(&mut self, state: &PlayerGameState, game: &GameDefinitions) {
         let current = state.combat(game);
-        self.motion = current.map(|(_, s)| s.motion).unwrap_or_default();
+        let motion = current.map(|(_, s)| s.motion).unwrap_or_default();
+        // Gear changes can switch the offensive skill. Keep the starting
+        // defence and avoid recalculating attack power every network tick.
+        let power_skill = current.and_then(|(kit, _)| kit.power_skill.as_deref());
+        if self.spell.is_none() && power_skill != self.power_skill.as_deref() {
+            self.power_skill = power_skill.map(str::to_owned);
+            self.power = bout_stats(state, game).0;
+        }
+        self.motion = motion;
         let bonus = if self.spell.is_some() || self.special_spent {
             0
         } else {
@@ -673,6 +688,9 @@ impl Bout {
             queued: false,
             special: state.special_bonus(game),
             special_spent: false,
+            power_skill: state
+                .combat(game)
+                .and_then(|(kit, _)| kit.power_skill.clone()),
             charged: false,
             health: maximum,
             maximum,
@@ -2286,6 +2304,46 @@ mod skill_tests {
 mod combat_tests {
     use super::*;
     use crate::protocol::CombatInput::*;
+
+    #[test]
+    fn festival_bands_switch_power_and_share_only_the_style_reward() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let find = |id: &str| game.interactions.iter().find(|d| d.id == id).unwrap();
+        let mut state = PlayerGameState::default();
+        assert!(!apply_interaction(&mut state, &game, find("buy_bands")));
+        assert!(state.inventory.is_empty());
+        state.inventory.insert("baht".into(), 8);
+        assert!(apply_interaction(&mut state, &game, find("buy_bands")));
+        state.skill_xp.insert("archery".into(), LEVEL_XP[16]);
+        let mut bout = Bout::new(&state, &game, 12);
+        assert_eq!(bout.power, 3);
+        assert!(state.set_worn(&game, "festival_bands", true));
+        bout.sync_gear(&state, &game);
+        assert_eq!(bout.motion, crate::content::StyleMotion::Ring);
+        assert_eq!(bout.power, 11);
+        assert_eq!(bout.special, 0);
+        assert!(apply_interaction(&mut state, &game, find("practice_bag")));
+        assert_eq!(state.skill_xp["archery"], LEVEL_XP[16] + 12);
+        assert!(combat_input(
+            &game,
+            &mut state,
+            &mut [],
+            1,
+            Style {
+                category: "festival".into(),
+                style: "shelter".into()
+            }
+        ));
+        assert!(apply_interaction(&mut state, &game, find("spar_green")));
+        assert_eq!(state.skill_xp["archery"], LEVEL_XP[16] + 29);
+        assert_eq!(state.skill_xp["defence"], 17);
+        assert_eq!(state.skill_xp["vitality"], 17);
+        assert!(state.set_worn(&game, "festival_bands", false));
+        bout.sync_gear(&state, &game);
+        assert_eq!(bout.power, 3);
+        assert_eq!(bout.motion, crate::content::StyleMotion::Straight);
+    }
 
     #[test]
     fn shared_training_conserves_xp_and_respects_autocast() {
