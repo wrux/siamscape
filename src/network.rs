@@ -75,11 +75,17 @@ pub struct NetworkClient {
     last_input_sent: Option<Instant>,
     pub tick: Option<u64>,
     pub connected: bool,
+    pub following: Option<(u64, String)>,
     pub position: Option<Vec3>,
     pub npcs: HashMap<String, [f32; 2]>,
 }
 
 impl NetworkClient {
+    pub fn follow(&self, player_id: Option<u64>) {
+        if let Some(tx) = &self.outbound {
+            let _ = tx.send(ClientMessage::Follow { player_id });
+        }
+    }
     pub fn teleport(&self, city: String) {
         if let Some(tx) = &self.outbound {
             let _ = tx.send(ClientMessage::Teleport { city });
@@ -357,7 +363,11 @@ fn apply_server_messages(
             NetworkEvent::Message(ServerMessage::Market { offers, notice }) => {
                 market.receive(offers, notice)
             }
+            NetworkEvent::Message(ServerMessage::Following { leader }) => {
+                client.following = leader;
+            }
             NetworkEvent::Disconnected => {
+                client.following = None;
                 market.close();
                 talk.close();
                 *chat = default();
@@ -547,20 +557,30 @@ fn sync_players(
 struct Nameplate(Entity);
 
 fn place_names(
+    network: Res<NetworkClient>,
     scale: Res<UiScale>,
     mut commands: Commands,
     camera: Query<(&Camera, &GlobalTransform), With<crate::game::FollowCamera>>,
-    players: Query<(&GlobalTransform, &Name), With<RemotePlayer>>,
-    mut labels: Query<(Entity, &Nameplate, &mut Node, &mut Text)>,
+    players: Query<(&GlobalTransform, &Name, &RemotePlayer)>,
+    mut labels: Query<(Entity, &Nameplate, &mut Node, &mut Text, &mut TextColor)>,
 ) {
     let Ok((camera, view)) = camera.single() else {
         return;
     };
-    for (entity, label, mut node, mut text) in &mut labels {
-        let Ok((transform, name)) = players.get(label.0) else {
+    for (entity, label, mut node, mut text, mut color) in &mut labels {
+        let Ok((transform, name, remote)) = players.get(label.0) else {
             commands.entity(entity).despawn();
             continue;
         };
+        let leader = network
+            .following
+            .as_ref()
+            .is_some_and(|(id, _)| *id == remote.0);
+        color.set_if_neq(TextColor(if leader {
+            Color::srgb(0.5, 1., 0.62)
+        } else {
+            Color::srgb(1., 0.89, 0.52)
+        }));
         if text.0 != name.as_str() {
             text.0 = name.to_string();
         }

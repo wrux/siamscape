@@ -24,6 +24,8 @@ mod content;
 mod delivery;
 #[path = "../exchange.rs"]
 mod exchange;
+#[path = "../follow.rs"]
+mod follow;
 #[path = "../interest.rs"]
 mod interest;
 #[path = "../protocol.rs"]
@@ -45,6 +47,10 @@ struct SharedState {
 
 struct ServerPlayer {
     route: navigation::Route,
+    following: Option<follow::Trail>,
+    arrival: u64,
+    follow_update: Option<ServerMessage>,
+    last_follow: Option<Instant>,
     name: String,
     account_id: String,
     position: [f32; 3],
@@ -136,6 +142,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     player_id,
                     ServerPlayer {
                         route: Default::default(),
+                        following: None,
+                        arrival: 0,
+                        follow_update: None,
+                        last_follow: None,
                         name: format!("Wayfarer{player_id}"),
                         account_id: String::new(),
                         position: [0.0, 0.0, 12.0],
@@ -208,6 +218,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let mut private = std::mem::take(&mut player.updates);
                 private.extend(player.speech.drain(..));
                 private.extend(player.market.take());
+                private.extend(player.follow_update.take());
                 let packet = &packets[&interest::cell(player.position)];
                 if !player.outbox.publish(packet, private) {
                     disconnected.push(*id);
@@ -320,6 +331,10 @@ fn read_client(
                     println!("Player {player_id} joined as {}", player.name);
                     continue;
                 }
+                if let ClientMessage::Follow { player_id: leader } = message {
+                    request_follow(players, work, &world, player_id, leader);
+                    continue;
+                }
                 let Some(player) = players.get_mut(&player_id) else {
                     break;
                 };
@@ -346,6 +361,7 @@ fn read_client(
                                     <= 4.5
                         });
                         let (offers, notice) = if near {
+                            player.stop_following();
                             player.destination = None;
                             player.input = [0., 0.];
                             actions::cancel(work, player_id);
@@ -401,10 +417,12 @@ fn read_client(
                         }
                     }
                     ClientMessage::TogglePrayer => actions::toggle_prayer(work, player_id),
-                    ClientMessage::Join { .. } => unreachable!(),
+                    ClientMessage::Join { .. } | ClientMessage::Follow { .. } => unreachable!(),
                     ClientMessage::Teleport { city } => {
                         if let Some(point) = world.city_arrival(&city) {
                             actions::cancel(work, player_id);
+                            player.stop_following();
+                            player.arrival = player.arrival.wrapping_add(1);
                             player.route = navigation::Route::default();
                             player.input = [0.; 2];
                             player.destination = None;
@@ -417,6 +435,7 @@ fn read_client(
                                 == Vec3::from_array(destination).xz()
                         {
                             actions::cancel(work, player_id);
+                            player.stop_following();
                             player.destination = Some([destination[0], 0.0, destination[2]]);
                             player.input = [0.0, 0.0];
                         }
@@ -432,6 +451,7 @@ fn read_client(
                         }
                         player.input = direction;
                         if length > 0.0 {
+                            player.stop_following();
                             actions::cancel(work, player_id);
                             player.destination = None;
                         }
@@ -459,6 +479,7 @@ fn read_client(
                                     {
                                         continue;
                                     }
+                                    player.stop_following();
                                     player.destination = None;
                                     player.input = [0., 0.];
                                     if let Some(patrol) = patrols.get_mut(&object_id) {
@@ -629,11 +650,100 @@ fn sanitize_account_id(value: &str) -> String {
         .collect()
 }
 
+fn request_follow(
+    players: &mut HashMap<u64, ServerPlayer>,
+    work: &mut Vec<protocol::Work>,
+    world: &WorldDefinition,
+    id: u64,
+    leader: Option<u64>,
+) {
+    let Some(player) = players.get_mut(&id) else {
+        return;
+    };
+    if player.account_id.is_empty() {
+        return;
+    }
+    let Some(leader) = leader else {
+        player.stop_following();
+        return;
+    };
+    if player
+        .last_follow
+        .is_some_and(|at| at.elapsed() < Duration::from_millis(250))
+    {
+        return;
+    }
+    player.last_follow = Some(Instant::now());
+    let from = Vec3::from_array(player.position).xz();
+    let Some(other) = players.get(&leader) else {
+        return;
+    };
+    if other.account_id.is_empty() {
+        return;
+    }
+    // Reject circular chains before changing movement or cancelling work.
+    let mut cursor = Some(leader);
+    for _ in 0..32 {
+        let Some(next) = cursor else { break };
+        if next == id {
+            return;
+        }
+        cursor = players
+            .get(&next)
+            .and_then(|p| p.following.as_ref())
+            .map(|t| t.leader);
+    }
+    if cursor.is_some() {
+        return;
+    }
+    let Some(trail) = follow::Trail::start(
+        leader,
+        other.arrival,
+        from,
+        Vec3::from_array(other.position).xz(),
+        world,
+    ) else {
+        return;
+    };
+    let name = other.name.clone();
+    let player = players.get_mut(&id).unwrap();
+    actions::cancel(work, id);
+    player.route = Default::default();
+    player.input = [0.; 2];
+    player.destination = None;
+    player.following = Some(trail);
+    player.follow_update = Some(ServerMessage::Following {
+        leader: Some((leader, name)),
+    });
+}
+
 fn step_world(state: &mut SharedState, world: &WorldDefinition) {
     for patrol in state.patrols.values_mut() {
         patrol.advance(TICK_RATE.as_secs_f32());
     }
+    // Read every leader before moving anyone to keep chains independent of map order.
+    let leaders: HashMap<_, _> = state
+        .players
+        .values()
+        .filter_map(|p| {
+            let id = p.following.as_ref()?.leader;
+            let leader = state.players.get(&id)?;
+            Some((id, (leader.arrival, Vec3::from_array(leader.position).xz())))
+        })
+        .collect();
     for player in state.players.values_mut() {
+        if let Some(trail) = &mut player.following {
+            let here = Vec3::from_array(player.position).xz();
+            if let Some(&(arrival, to)) = leaders.get(&trail.leader)
+                && arrival == trail.arrival
+                && let Some(next) = trail.advance(world, here, to, TICK_RATE.as_secs_f32())
+            {
+                player.position = [next.x, world.height(next), next.y];
+            } else {
+                player.stop_following();
+            }
+            continue;
+        }
         let next = player.route.advance(
             world,
             Vec3::from_array(player.position).xz(),
@@ -649,6 +759,12 @@ fn step_world(state: &mut SharedState, world: &WorldDefinition) {
 }
 
 impl ServerPlayer {
+    fn stop_following(&mut self) {
+        if self.following.take().is_some() {
+            self.follow_update = Some(ServerMessage::Following { leader: None });
+        }
+    }
+
     fn queue_state(&mut self, player_id: u64) {
         self.updates.push(ServerMessage::PlayerState {
             player_id,

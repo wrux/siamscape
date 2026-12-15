@@ -131,6 +131,14 @@ SIAMSCAPE_WEB_PORT=4174 node web/check-region.mjs
 SIAMSCAPE_WEB_PORT=4174 node web/check.mjs
 ```
 
+## Walking together
+
+Right-click a nearby player's character and choose **Follow**. Their name turns green and the HUD shows who you are following. Press **Escape** with menus closed or right-click them again to stop. You can also click a destination, use WASD, or start an interaction to take control.
+
+The server accepts a leader within 24 units and rejects loops. It routes you to their starting point, then follows their steps at normal walking speed with a short gap. A leader who teleports or logs out leaves the follower behind. Following ends on reconnect and never changes your saved character profile.
+
+To test with two characters, open [the south gate](http://127.0.0.1:4173/?start=chiang-mai&name=Guide) and [Rice Road](http://127.0.0.1:4173/?start=rice_lane&name=Walker) in separate tabs. In the Rice Road tab, look north towards the gate. Right-click Guide and select Follow, then move Guide through the gate.
+
 ## Nearby chat
 
 Open the [temple gym](http://127.0.0.1:4173/?start=yard&name=Anan) and [temple courtyard](http://127.0.0.1:4173/?start=temple&name=Dao) in separate tabs. Cyan dots on the ward map show other players.
@@ -220,6 +228,7 @@ Run `python3 tools/skills.py` and `python3 tools/pointers.py` to regenerate the 
 - `src/ui.rs`: classic MMO-style HUD driven by current game state
 - `tools/hud.py` draws the HUD frames and inventory symbols in `assets/ui`. Regeneration requires Pillow. The game loads the supplied PNGs directly. An item's optional `icon` field selects its texture.
 - `src/protocol.rs` and `src/network.rs`: newline-delimited JSON client protocol and Bevy networking
+- `src/follow.rs` tracks the steps between a follower and their leader.
 - `src/interest.rs` groups dynamic objects by chunk and prepares local snapshots.
 - `src/delivery.rs` handles ordered snapshot and private message delivery on each connection.
 - `src/bin/game-server.rs`: authoritative movement, collision, player snapshots, interaction range checks, and content-defined player state changes

@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
+pub const FOLLOW_RANGE: f32 = 24.;
 pub const CHAT_LIMIT: usize = 80;
 pub const CHAT_DELAY_MS: u64 = 900;
 pub const CHAT_RANGE: f32 = 18.;
@@ -29,6 +30,9 @@ pub enum ClientMessage {
         #[serde(default)]
         start: Option<String>,
     },
+    Follow {
+        player_id: Option<u64>,
+    },
     Teleport {
         city: String,
     },
@@ -50,6 +54,9 @@ pub enum ServerMessage {
     Market {
         offers: Vec<Offer>,
         notice: String,
+    },
+    Following {
+        leader: Option<(u64, String)>,
     },
     JoinRejected {
         reason: String,

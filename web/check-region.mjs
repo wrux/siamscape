@@ -57,7 +57,39 @@ async function visibility(viewer, other, expected) {
   assert.equal(players.some(p=>p.id===other.id),expected,
     viewer.name+' observing '+other.name);
 }
-async function traverse(actor, neighbour) {
+function requestFollow(actor,player_id) {
+  actor.socket.send(JSON.stringify({type:'follow',player_id}));
+}
+async function follow(actor,leader) {
+  requestFollow(actor,leader?.id??null);
+  const result=await read(actor.socket,'following');
+  assert.equal(result.leader?.[0],leader?.id);
+}
+async function rejected(actor,leader) {
+  let changed=false;
+  const listen=msg=>{if(JSON.parse(msg).type==='following')changed=true;};
+  actor.socket.on('message',listen);
+  requestFollow(actor,leader.id);
+  for(let i=0;i<7;i++)await position(actor);
+  actor.socket.off('message',listen);
+  assert.equal(changed,false);
+}
+async function traverse(actor, neighbour, follower) {
+  await rejected(follower,actor);
+  await teleport(follower,'chiang-mai');
+  await rejected(follower,follower);
+  await follow(follower,actor);
+  await rejected(actor,follower);
+  let throughGate=false, passedRoad=false;
+  const trace=msg=>{
+    const m=JSON.parse(msg);
+    if(m.type!=='snapshot')return;
+    const [x,,z]=m.players.find(p=>p.id===follower.id).position;
+    if(z>=-479&&z<=-471)assert.ok(Math.abs(x+256)<2.51);
+    if(z < -505)throughGate=true;
+    if(z > -440)passedRoad=true;
+  };
+  follower.socket.on('message',trace);
   await visibility(neighbour,actor,true);
   let crossed=false;
   await walk(actor,-256,-511,([x,,z])=>{
@@ -69,12 +101,31 @@ async function traverse(actor, neighbour) {
   await walk(actor,-256,-405);
   await visibility(neighbour,actor,true);
   await visibility(actor,neighbour,true);
+  follower.socket.off('message',trace);
+  assert.ok(throughGate && passedRoad);
+  const [fx,,fz]=await position(follower);
+  assert.ok(Math.hypot(fx+256,fz+405)<2.1);
+  const stopped=read(follower.socket,'following');
   actor.socket.close();
   await once(actor.socket,'close');
+  assert.equal((await stopped).leader,null);
   const saved=await join(null,actor.cookie,actor.name);
   assert.deepEqual(await position(saved),[-256,0,-405]);
   await visibility(neighbour,actor,false);
   await visibility(neighbour,saved,true);
+  await follow(follower,saved);
+  const walking=read(follower.socket,'following');
+  await walk(follower,-256,-410);
+  assert.equal((await walking).leader,null);
+  await follow(follower,saved);
+  await follow(follower,null);
+  for(let i=0;i<7;i++)await position(follower);
+  await follow(follower,saved);
+  const jumped=read(follower.socket,'following');
+  await teleport(saved,'bagan');
+  assert.equal((await jumped).leader,null);
+  assert.ok((await position(follower))[2]>-411);
+  console.log('Follow crossed the bridge and chunk seam, and stopped on logout, walk, cancel and teleport.');
   console.log('Arrival, departure and reconnect visibility passed.');
   console.log('Crossed Chiang Mai moat, passed the southern gate and resumed in Lamphun.');
 }
@@ -188,7 +239,7 @@ try {
   assert.ok(!capital.players.some(p=>p.id===actors.hatyai.id));
   console.log('Ten simultaneous starts and distant city filtering passed.');
   await checkTravel(actors);
-  await Promise.all([checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun)]);
+  await Promise.all([checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
 } finally {
   clearTimeout(timer);
   for(const socket of sockets)socket.close();

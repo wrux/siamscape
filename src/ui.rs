@@ -611,18 +611,23 @@ fn refresh_hud(
                 .filter(|(item, n)| item.stackable || *n > 1)
                 .map(|(_, count)| count.to_string())
                 .unwrap_or_default(),
-            Field::Prompt => session.nearby.as_ref().cloned().unwrap_or_default(),
+            Field::Prompt => match &network.following {
+                Some((_, name)) => format!("Following {name}   [Esc] Stop"),
+                None => session.nearby.clone().unwrap_or_default(),
+            },
         };
         if text.0 != value {
             text.0 = value;
         }
     }
     if let Ok(mut visible) = prompt.single_mut() {
-        visible.set_if_neq(if session.nearby.is_some() && !talk.open() {
-            Visibility::Inherited
-        } else {
-            Visibility::Hidden
-        });
+        visible.set_if_neq(
+            if (session.nearby.is_some() || network.following.is_some()) && !talk.open() {
+                Visibility::Inherited
+            } else {
+                Visibility::Hidden
+            },
+        );
     }
     if let Ok(here) = player.single() {
         for (dot, mut node) in &mut dots {

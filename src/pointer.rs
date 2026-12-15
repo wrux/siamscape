@@ -21,6 +21,7 @@ pub enum Choice {
     Use(Vec3, WorldInteractable),
     Examine(String),
     Walk(Vec3),
+    Follow(Option<u64>),
     Cancel,
 }
 
@@ -126,7 +127,7 @@ pub fn point(
     keys: Res<ButtonInput<KeyCode>>,
     windows: Query<&Window>,
     scale: Res<UiScale>,
-    (panels, mut orbit, mut here, mut atlas, controls, network): (
+    (panels, mut orbit, mut here, mut atlas, controls, network, others): (
         Query<
             (
                 &RelativeCursorPosition,
@@ -140,6 +141,7 @@ pub fn point(
         Single<&mut Node, With<Atlas>>,
         Query<(&MapControl, &RelativeCursorPosition)>,
         Res<crate::network::NetworkClient>,
+        Query<(&crate::network::RemotePlayer, &GlobalTransform, &Name)>,
     ),
     cameras: Query<(&Camera, &GlobalTransform), With<FollowCamera>>,
     targets: Query<(
@@ -234,6 +236,12 @@ pub fn point(
         }
         return;
     }
+    if network.following.is_some()
+        && menu.root.is_none()
+        && keys.any_just_pressed([KeyCode::Escape, KeyCode::KeyE])
+    {
+        network.follow(None);
+    }
     if menu.root.is_some() {
         if keys.just_pressed(KeyCode::Escape) || buttons.pressed(MouseButton::Middle) {
             menu.close(&mut commands);
@@ -252,6 +260,13 @@ pub fn point(
                 continue;
             }
             match choice {
+                Choice::Follow(id) => {
+                    feedback.mark(menu.origin, Intent::Use);
+                    target.0 = None;
+                    pending.0 = None;
+                    selection.0 = None;
+                    network.follow(*id);
+                }
                 Choice::Walk(pos) => {
                     feedback.mark(menu.origin, Intent::Walk);
                     target.0 = Some(*pos);
@@ -422,6 +437,25 @@ pub fn point(
             selection.0 = None;
         }
     }
+    let other = others
+        .iter()
+        .filter_map(|(p, pose, name)| {
+            if pose.translation().distance_squared(here.translation)
+                > crate::protocol::FOLLOW_RANGE.powi(2)
+            {
+                return None;
+            }
+            hit_distance(&ray, pose, Vec3::new(1., 2.4, 1.))
+                .map(|distance| (distance, p.0, name.as_str()))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0));
+    if let Some((dist, _, name)) = other
+        && hit.is_none_or(|h| dist < h.0)
+        && selection.0.is_none()
+    {
+        feedback.interactive = true;
+        feedback.item_hint = Some(format!("{}  /  Right-click for options", name));
+    }
     if !left && !right {
         return;
     }
@@ -466,6 +500,20 @@ pub fn point(
         }
         if let Some(text) = &object.examine {
             choices.push(("Examine".into(), Choice::Examine(text.clone())));
+        }
+    }
+    if let Some((_, id, name)) = other {
+        if hit.is_none() {
+            title = name;
+        }
+        if network
+            .following
+            .as_ref()
+            .is_some_and(|(leader, _)| *leader == id)
+        {
+            choices.push(("Stop following".into(), Choice::Follow(None)));
+        } else {
+            choices.push((format!("Follow {name}"), Choice::Follow(Some(id))));
         }
     }
     if let Some(pos) = ground {

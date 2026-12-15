@@ -75,7 +75,7 @@ impl WorldDefinition {
     }
 }
 
-const SPEED: f32 = 4.2;
+pub(crate) const SPEED: f32 = 4.2;
 
 #[cfg_attr(feature = "client", derive(bevy::prelude::Resource))]
 #[derive(Default)]
@@ -90,7 +90,7 @@ pub fn walkable(world: &WorldDefinition, point: [f32; 2]) -> bool {
     p.is_finite() && clear(world, p, p)
 }
 
-fn clear(world: &WorldDefinition, a: Vec2, b: Vec2) -> bool {
+pub(crate) fn clear(world: &WorldDefinition, a: Vec2, b: Vec2) -> bool {
     if !b.is_finite() || world.clamp_point(b) != b {
         return false;
     }
