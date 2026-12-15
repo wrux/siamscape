@@ -1,7 +1,7 @@
 use crate::{
     game::{FollowCamera, GameSession, Player},
     network::{NetworkClient, RemotePlayer},
-    protocol::{CHAT_DELAY_MS, CHAT_LIMIT},
+    protocol::{CHAT_DELAY_MS, CHAT_LIMIT, Emote},
     ui::label,
 };
 use bevy::{
@@ -133,6 +133,7 @@ fn compose(
 
 #[derive(Component, Clone, Copy)]
 enum Part {
+    Gesture(Emote),
     Log,
     Nearby,
     Body,
@@ -174,7 +175,17 @@ pub fn panel() -> impl Bundle {
                     column_gap: px(6),
                     ..default()
                 },
-                children![tab(Part::Log), tab(Part::Nearby)]
+                children![
+                    tab(Part::Log),
+                    tab(Part::Nearby),
+                    Node {
+                        flex_grow: 1.,
+                        ..default()
+                    },
+                    tab(Part::Gesture(Emote::Wai)),
+                    tab(Part::Gesture(Emote::Wave)),
+                    tab(Part::Gesture(Emote::Cheer))
+                ]
             ),
             (
                 Node {
@@ -218,7 +229,9 @@ pub fn panel() -> impl Bundle {
 fn update_panel(
     mut chat: ResMut<Chat>,
     session: Res<GameSession>,
-    network: Res<NetworkClient>,
+    mut network: ResMut<NetworkClient>,
+    orbit: Res<crate::game::OrbitCamera>,
+    target: Res<crate::game::MoveTarget>,
     menu: Res<crate::pointer::Menu>,
     buttons: Res<ButtonInput<MouseButton>>,
     time: Res<Time<Real>>,
@@ -235,6 +248,17 @@ fn update_panel(
     if buttons.just_pressed(MouseButton::Left) && !menu.consumed {
         for (part, _, _, cursor, _) in &parts {
             if !cursor.is_some_and(|c| c.cursor_over()) {
+                continue;
+            }
+            if let Part::Gesture(kind) = part {
+                if target.point().is_none()
+                    && network.following.is_none()
+                    && !session.work.iter().any(|job| {
+                        job.owner == Some(session.actor) || job.gathering_for(session.actor)
+                    })
+                {
+                    network.emote(*kind, None, orbit.yaw);
+                }
                 continue;
             }
             chat.offset = 0;
@@ -269,6 +293,10 @@ fn update_panel(
     let start = end.saturating_sub(5);
     for (part, mut text, mut tint, cursor, bg) in &mut parts {
         let active = match part {
+            Part::Gesture(kind) => network
+                .gestures
+                .get(&session.actor)
+                .is_some_and(|g| g.kind == *kind),
             Part::Log => !chat.nearby,
             Part::Nearby => chat.nearby,
             Part::Input => chat.draft.is_some(),
@@ -294,6 +322,9 @@ fn update_panel(
         };
         tint.set_if_neq(TextColor(color));
         let value = match part {
+            Part::Gesture(Emote::Wai) => "Wai".into(),
+            Part::Gesture(Emote::Wave) => "Wave".into(),
+            Part::Gesture(Emote::Cheer) => "Cheer".into(),
             Part::Log if !chat.nearby && chat.offset > 0 => format!("Market log  -{}", chat.offset),
             Part::Log => "Market log".into(),
             Part::Nearby if chat.nearby && chat.offset > 0 => format!("Nearby  -{}", chat.offset),

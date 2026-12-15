@@ -165,6 +165,10 @@ The server accepts a leader within 24 units and rejects loops. It routes you to 
 
 To test with two characters, open [the south gate](http://127.0.0.1:4173/?start=chiang-mai&name=Guide) and [Rice Road](http://127.0.0.1:4173/?start=rice_lane&name=Walker) in separate tabs. In the Rice Road tab, look north towards the gate. Right-click Guide and select Follow, then move Guide through the gate.
 
+## Gestures
+
+Stand still and click **Wai**, **Wave** or **Cheer** above the chat log to face the camera and perform a gesture. Right-click another player within 24 units and choose **Wai to** to turn towards them and bow. Nearby players see the same gesture. Walking, teleporting, following or starting work ends it. Gestures are unavailable during work or travel and are never saved.
+
 ## Nearby chat
 
 Open the [temple gym](http://127.0.0.1:4173/?start=yard&name=Anan) and [temple courtyard](http://127.0.0.1:4173/?start=temple&name=Dao) in separate tabs. Cyan dots on the ward map show other players.

@@ -6,9 +6,56 @@ pub const CHAT_LIMIT: usize = 80;
 pub const CHAT_DELAY_MS: u64 = 900;
 pub const CHAT_RANGE: f32 = 18.;
 
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Emote {
+    Wai,
+    Wave,
+    Cheer,
+}
+
+impl Emote {
+    pub fn duration(self) -> f32 {
+        match self {
+            Self::Wai => 2.6,
+            Self::Wave => 2.25,
+            Self::Cheer => 2.4,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Gesture {
+    pub kind: Emote,
+    pub elapsed: f32,
+    pub yaw: f32,
+}
+
+impl Gesture {
+    pub fn new(kind: Emote, yaw: f32) -> Self {
+        Self {
+            kind,
+            elapsed: 0.,
+            yaw: yaw.rem_euclid(std::f32::consts::TAU),
+        }
+    }
+
+    pub fn advance(&mut self, dt: f32) -> bool {
+        self.elapsed += dt;
+        self.elapsed < self.kind.duration()
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ClientMessage {
+    Emote {
+        kind: Emote,
+        #[serde(default)]
+        toward: Option<u64>,
+        #[serde(default)]
+        yaw: f32,
+    },
     Market {
         object_id: String,
         order: MarketOrder,
@@ -143,6 +190,8 @@ pub struct PlayerGameState {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PlayerSnapshot {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gesture: Option<Gesture>,
     #[serde(default, skip_serializing_if = "Run::rested")]
     pub run: Run,
     #[serde(default, skip_serializing_if = "Option::is_none")]

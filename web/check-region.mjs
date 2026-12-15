@@ -142,6 +142,41 @@ async function teleport(actor,city) {
   }
   assert.fail('Teleport failed for '+city);
 }
+async function checkGestures() {
+  const a=await join('chiang-mai'), b=await join('chiang-mai'), far=await join('hatyai');
+  await walk(b,-256,-462);
+  const send=(kind,toward)=>a.socket.send(JSON.stringify({type:'emote',kind,toward,yaw:1.2}));
+  const pose=async viewer=>(await read(viewer.socket,'snapshot')).players.find(p=>p.id===a.id)?.gesture;
+  async function expectPose(kind) {
+    for(let n=0;n<10;n++){
+      const g=await pose(b);
+      if(g?.kind===kind)return g;
+    }
+    assert.fail('Missing gesture '+kind);
+  }
+  send('wai',a.id);
+  send('wai',far.id);
+  for(let n=0;n<3;n++)assert.equal(await pose(a),undefined);
+  send('wai',b.id);
+  const first=await expectPose('wai');
+  assert.equal(first.yaw,0);
+  await visibility(far,a,false);
+  send('wave');
+  const later=await pose(b);
+  assert.equal(later.kind,'wai');
+  assert.ok(later.elapsed>first.elapsed);
+  for(let n=0;n<65 && await pose(b);n++){}
+  assert.equal(await pose(a),undefined);
+  send('wave');
+  assert.equal((await expectPose('wave')).yaw,1.2);
+  await walk(a,-256,-465);
+  assert.equal(await pose(b),undefined);
+  send('cheer');
+  await expectPose('cheer');
+  await teleport(a,'hatyai');
+  assert.equal(await pose(a),undefined);
+  console.log('Nearby gestures, directed facing, expiry and movement cancellation passed.');
+}
 async function checkResidentTravel() {
   const actor=await join('hatyai');
   const observer=await join('bangkok');
@@ -326,6 +361,11 @@ async function checkGathering(actor) {
     const job=(await read(actor.socket,'snapshot')).work.find(w=>w.object_id==='culm_2');
     assert.equal(job.owner,null);
     assert.equal(job.gathering?.completed,n===3?undefined:n);
+    if(n===1){
+      actor.socket.send(JSON.stringify({type:'emote',kind:'cheer'}));
+      await position(actor);
+      assert.equal((await read(actor.socket,'snapshot')).players.find(p=>p.id===actor.id).gesture,undefined);
+    }
   }
   await walk(actor,-253.5,-437);
   start('culm_3');
@@ -501,7 +541,7 @@ try {
   assert.ok(!capital.players.some(p=>p.id===actors.hatyai.id));
   console.log('Ten simultaneous starts and distant city filtering passed.');
   await checkTravel(actors);
-  await Promise.all([checkResidentTravel(),checkHatyai(),checkRun(actors['chiang-rai']),checkGathering(actors.bagan),checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
+  await Promise.all([checkGestures(),checkResidentTravel(),checkHatyai(),checkRun(actors['chiang-rai']),checkGathering(actors.bagan),checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
 } finally {
   clearTimeout(timer);
   for(const socket of sockets)socket.close();

@@ -48,6 +48,7 @@ struct SharedState {
 }
 
 struct ServerPlayer {
+    gesture: Option<protocol::Gesture>,
     run: protocol::Run,
     route: navigation::Route,
     following: Option<follow::Trail>,
@@ -144,6 +145,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 state.lock().unwrap().players.insert(
                     player_id,
                     ServerPlayer {
+                        gesture: None,
                         run: Default::default(),
                         route: Default::default(),
                         following: None,
@@ -337,6 +339,44 @@ fn read_client(
                     println!("Player {player_id} joined as {}", player.name);
                     continue;
                 }
+                if let ClientMessage::Emote { kind, toward, yaw } = message {
+                    let Some(actor) = players.get(&player_id) else {
+                        break;
+                    };
+                    if actor.account_id.is_empty()
+                        || actor.gesture.is_some()
+                        || !yaw.is_finite()
+                        || actor.destination.is_some()
+                        || actor.input != [0.; 2]
+                        || actor.following.is_some()
+                        || work
+                            .iter()
+                            .any(|j| j.owner == Some(player_id) || j.gathering_for(player_id))
+                    {
+                        continue;
+                    }
+                    let facing = if let Some(id) = toward {
+                        let Some(other) = players.get(&id) else {
+                            continue;
+                        };
+                        let delta = (Vec3::from_array(other.position)
+                            - Vec3::from_array(actor.position))
+                        .xz();
+                        if id == player_id
+                            || other.account_id.is_empty()
+                            || delta.length() > protocol::FOLLOW_RANGE
+                        {
+                            continue;
+                        }
+                        delta.x.atan2(delta.y)
+                    } else {
+                        yaw
+                    };
+                    if let Some(actor) = players.get_mut(&player_id) {
+                        actor.gesture = Some(protocol::Gesture::new(kind, facing));
+                    }
+                    continue;
+                }
                 if let ClientMessage::Follow { player_id: leader } = message {
                     request_follow(players, work, &world, player_id, leader);
                     continue;
@@ -367,6 +407,7 @@ fn read_client(
                                     <= 4.5
                         });
                         let (offers, notice) = if near {
+                            player.gesture = None;
                             player.stop_following();
                             player.destination = None;
                             player.input = [0., 0.];
@@ -423,7 +464,9 @@ fn read_client(
                         }
                     }
                     ClientMessage::TogglePrayer => actions::toggle_prayer(work, player_id),
-                    ClientMessage::Join { .. } | ClientMessage::Follow { .. } => unreachable!(),
+                    ClientMessage::Join { .. }
+                    | ClientMessage::Follow { .. }
+                    | ClientMessage::Emote { .. } => unreachable!(),
                     ClientMessage::Teleport { .. }
                     | ClientMessage::TeleportTo { .. }
                     | ClientMessage::TeleportToResident { .. } => {
@@ -444,6 +487,7 @@ fn read_client(
                         };
                         if let Some(point) = arrival {
                             actions::cancel(work, player_id);
+                            player.gesture = None;
                             player.stop_following();
                             player.arrival = player.arrival.wrapping_add(1);
                             player.route = navigation::Route::default();
@@ -458,6 +502,7 @@ fn read_client(
                                 == Vec3::from_array(destination).xz()
                         {
                             actions::cancel(work, player_id);
+                            player.gesture = None;
                             player.stop_following();
                             player.destination = Some([destination[0], 0.0, destination[2]]);
                             player.input = [0.0, 0.0];
@@ -486,6 +531,7 @@ fn read_client(
                         }
                         player.input = direction;
                         if length > 0.0 {
+                            player.gesture = None;
                             player.stop_following();
                             actions::cancel(work, player_id);
                             player.destination = None;
@@ -526,6 +572,7 @@ fn read_client(
                                     {
                                         continue;
                                     }
+                                    player.gesture = None;
                                     player.stop_following();
                                     player.destination = None;
                                     player.input = [0., 0.];
@@ -759,6 +806,7 @@ fn request_follow(
     player.route = Default::default();
     player.input = [0.; 2];
     player.destination = None;
+    player.gesture = None;
     player.following = Some(trail);
     player.follow_update = Some(ServerMessage::Following {
         leader: Some((leader, name)),
@@ -781,6 +829,9 @@ fn step_world(state: &mut SharedState, world: &WorldDefinition) {
         .collect();
     for player in state.players.values_mut() {
         let dt = TICK_RATE.as_secs_f32();
+        if player.gesture.as_mut().is_some_and(|g| !g.advance(dt)) {
+            player.gesture = None;
+        }
         let movement_time = player.run.movement_time(dt);
         let here = Vec3::from_array(player.position).xz();
         let next = if let Some(trail) = &mut player.following {
@@ -790,6 +841,7 @@ fn step_world(state: &mut SharedState, world: &WorldDefinition) {
             {
                 next
             } else {
+                player.gesture = None;
                 player.stop_following();
                 here
             }

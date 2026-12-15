@@ -205,7 +205,7 @@ fn attach(
 }
 
 fn track_motion(
-    network: Res<crate::network::NetworkClient>,
+    mut network: ResMut<crate::network::NetworkClient>,
     time: Res<Time>,
     session: Res<crate::game::GameSession>,
     content: Res<crate::content::ContentDatabase>,
@@ -218,6 +218,7 @@ fn track_motion(
     )>,
 ) {
     let dt = time.delta_secs();
+    network.gestures.retain(|_, gesture| gesture.advance(dt));
     let mut positions = std::collections::HashMap::new();
     if session.work.iter().any(|job| job.bout.is_some()) {
         for (_, transform, local, remote, _) in actors.iter() {
@@ -324,6 +325,25 @@ fn track_motion(
         };
         gait.weight += (active - gait.weight) * (1. - (-18. * dt).exp());
         gait.stance = Stance::sample(&gait, time.elapsed_secs() + gait.idle_offset);
+        if local
+            && !network.connected
+            && (distance > 0.002
+                || job.is_some()
+                || session
+                    .work
+                    .iter()
+                    .any(|job| job.gathering_for(session.actor)))
+        {
+            network.gestures.clear();
+        }
+        if job.is_none()
+            && let Some(gesture) = actor.and_then(|id| network.gestures.get(&id))
+        {
+            transform.rotation = transform
+                .rotation
+                .slerp(Quat::from_rotation_y(gesture.yaw), 1. - (-12. * dt).exp());
+            gait.stance.gesture(*gesture);
+        }
     }
 }
 
@@ -373,6 +393,62 @@ struct Stance {
 }
 
 impl Stance {
+    fn gesture(&mut self, gesture: crate::protocol::Gesture) {
+        use crate::protocol::Emote;
+        let ease = |v: f32| {
+            let t = v.clamp(0., 1.);
+            t * t * (3. - 2. * t)
+        };
+        let t = gesture.elapsed;
+        let end = gesture.kind.duration() - t;
+        let weight = ease(t / 0.38) * ease(end / 0.38);
+        let beat = (t * 8.).sin();
+        match gesture.kind {
+            Emote::Wai => {
+                // Bring palms together before bowing, then straighten before releasing.
+                let bow = ease((t - 0.34) / 0.58) * ease((end - 0.34) / 0.58);
+                self.spine *= Quat::from_rotation_x(0.36 * bow);
+                self.neck *= Quat::from_rotation_x(0.18 * bow);
+            }
+            Emote::Wave => self.neck *= Quat::from_rotation_z(0.12 * weight),
+            Emote::Cheer => {
+                self.spine *= Quat::from_rotation_x(-0.09 * weight);
+                self.pelvis.y -= 0.034 * (1. - beat) * weight;
+            }
+        }
+        for (limb, side) in self.sides.iter_mut().zip([-1., 1.]) {
+            // Specify both directions relative to the torso, then solve the elbow locally.
+            let (arm, forearm) = match gesture.kind {
+                Emote::Wai => (
+                    Quat::from_rotation_arc(
+                        Vec3::NEG_Y,
+                        Vec3::new(-side * 0.046, -0.28, 0.19).normalize(),
+                    ),
+                    Quat::from_rotation_arc(
+                        Vec3::NEG_Y,
+                        Vec3::new(-side * 0.19, 0.255, 0.112).normalize(),
+                    ),
+                ),
+                Emote::Wave if side > 0. => continue,
+                Emote::Wave => (
+                    Quat::from_rotation_z(side * 1.55) * Quat::from_rotation_x(-0.37),
+                    Quat::from_rotation_z(side * (2.96 + 0.42 * (t * 10.).sin()))
+                        * Quat::from_rotation_x(-0.18),
+                ),
+                Emote::Cheer => {
+                    limb.leg = Leg::solve(0., self.pelvis.y - 0.165);
+                    (
+                        Quat::from_rotation_z(side * (2.23 + 0.23 * beat))
+                            * Quat::from_rotation_x(-0.29),
+                        Quat::from_rotation_z(side * 2.9) * Quat::from_rotation_x(-0.22),
+                    )
+                }
+            };
+            limb.shoulder = limb.shoulder.slerp(arm, weight);
+            limb.elbow = limb.elbow.slerp(arm.inverse() * forearm, weight);
+        }
+    }
+
     fn sample(g: &Gait, clock: f32) -> Self {
         let sway = (clock * 2.3).sin();
         let walk = g.weight * (1. - g.guard) * (1. - g.work);

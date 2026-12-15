@@ -23,6 +23,7 @@ pub enum Choice {
     Examine(String),
     Walk(Vec3),
     Follow(Option<u64>),
+    Greet(u64),
     Cancel,
 }
 
@@ -250,6 +251,7 @@ pub fn point(
                     }
                 } else {
                     crate::actions::cancel(&mut session.work, 0);
+                    network.gestures.clear();
                     here.translation = arrival;
                 }
             } else if let (Some(id), Some(goal)) = (resident, tracking.point) {
@@ -295,6 +297,10 @@ pub fn point(
                 continue;
             }
             match choice {
+                Choice::Greet(id) => {
+                    feedback.mark(menu.origin, Intent::Use);
+                    network.emote(crate::protocol::Emote::Wai, Some(*id), orbit.yaw);
+                }
                 Choice::Follow(id) => {
                     feedback.mark(menu.origin, Intent::Use);
                     target.set(None);
@@ -568,6 +574,7 @@ pub fn point(
         if hit.is_none() {
             title = name;
         }
+        choices.push((format!("Wai to {name}"), Choice::Greet(id)));
         if network
             .following
             .as_ref()

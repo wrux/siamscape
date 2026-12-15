@@ -67,6 +67,7 @@ fn move_remotes(time: Res<Time>, mut actors: Query<(&RemotePosition, &mut Transf
 #[derive(Resource, Default)]
 pub struct NetworkClient {
     pub run: crate::protocol::Run,
+    pub gestures: HashMap<u64, crate::protocol::Gesture>,
     outbound: Option<Sender<ClientMessage>>,
     inbound: Option<Mutex<Receiver<NetworkEvent>>>,
     local_player_id: Option<u64>,
@@ -82,6 +83,18 @@ pub struct NetworkClient {
 }
 
 impl NetworkClient {
+    pub fn emote(&mut self, kind: crate::protocol::Emote, toward: Option<u64>, yaw: f32) {
+        if self.connected {
+            if let Some(tx) = &self.outbound {
+                let _ = tx.send(ClientMessage::Emote { kind, toward, yaw });
+            }
+        } else if toward.is_none() {
+            self.gestures
+                .entry(0)
+                .or_insert_with(|| crate::protocol::Gesture::new(kind, yaw));
+        }
+    }
+
     pub fn toggle_run(&mut self) {
         if self.connected {
             if let Some(tx) = &self.outbound {
@@ -422,6 +435,7 @@ fn apply_server_messages(
                 client.connected = false;
                 client.position = None;
                 client.npcs.clear();
+                client.gestures.clear();
                 client.local_player_id = None;
                 client.last_destination = None;
                 client.last_input = [0.0, 0.0];
@@ -506,7 +520,11 @@ fn sync_players(
     let local_id = client.local_player_id;
     let mut remote_positions = HashMap::new();
     let mut present = HashSet::new();
+    client.gestures.clear();
     for snapshot in snapshots {
+        if let Some(g) = snapshot.gesture {
+            client.gestures.insert(snapshot.id, g);
+        }
         if Some(snapshot.id) == local_id {
             client.run = snapshot.run;
             if let Ok(mut local) = player.single_mut() {
