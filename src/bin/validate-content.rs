@@ -251,6 +251,15 @@ fn main() -> ExitCode {
                 return fail(format!("Invalid skill requirement for {}", interaction.id));
             }
         }
+        if interaction.rounds != 0
+            && (!interaction.repeatable()
+                || world
+                    .objects
+                    .iter()
+                    .any(|o| o.patrol.is_some() && game.offers(o, &interaction.id, |_| true)))
+        {
+            return fail(format!("Invalid gathering rounds for {}", interaction.id));
+        }
         if interaction.resource.as_ref().is_some_and(|s| {
             s.is_empty() || (interaction.duration_ms == 0 && interaction.bout.is_none())
         }) {

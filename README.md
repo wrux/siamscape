@@ -95,6 +95,8 @@ Open [Khlong Market](http://127.0.0.1:4173/?start=canal) to start on the canal b
 
 At the canal, click a bamboo trap under a striped red flag to catch a prawn and earn 15 Fishing XP. Right-click a trader in purple to sell the prawn for 3 baht. The catch takes 2.4 seconds. A grey flag marks a depleted trap for 7.2 seconds. A second player can use it once the striped flag returns.
 
+Right-click bamboo, a prawn trap or a mineable ore deposit and choose **x3** for three rounds. A normal click gathers once. Each round earns its own items and XP. After recovery, other players have one second to claim the resource before your next round starts. Press **Esc** with menus closed or walk away to stop. Completed rewards and shared recovery timers stay in place. Set `rounds` to 2–10 on a timed, renewable resource interaction in `gameplay.ron` to enable this option.
+
 Cut bamboo beside the west quay, click the weaving table by the bridge and right-click a fisher in orange to sell the basket for 6 baht. Gathering and weaving grant Woodcutting and Crafting XP respectively. Walking away cancels unfinished work.
 
 The first build needs Node.js 22 with npm, PHP 8.3 or newer with PDO SQLite and mbstring, Composer 2 and the following Rust tools. On macOS, `brew install php composer` supplies the PHP dependencies. The CLI version must match wasm-bindgen in Cargo.lock.

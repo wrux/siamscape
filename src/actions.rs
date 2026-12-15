@@ -309,7 +309,19 @@ pub enum Start {
 }
 
 pub fn cancel(work: &mut Vec<Work>, player: u64) {
-    work.retain(|job| job.owner != Some(player));
+    work.retain_mut(|job| {
+        if job.owner == Some(player) {
+            return false;
+        }
+        if job.gathering_for(player) {
+            if job.yielding() {
+                return false;
+            }
+            // A cancelled series must leave the shared resource depleted.
+            job.gathering = None;
+        }
+        true
+    });
 }
 
 pub fn occupies(game: &GameDefinitions, job: &Work, def: &InteractionDefinition) -> bool {
@@ -321,6 +333,7 @@ pub fn occupies(game: &GameDefinitions, job: &Work, def: &InteractionDefinition)
         })
 }
 
+#[cfg(test)]
 pub fn begin(
     game: &GameDefinitions,
     work: &mut Vec<Work>,
@@ -329,12 +342,27 @@ pub fn begin(
     def: &InteractionDefinition,
     state: &PlayerGameState,
 ) -> Start {
+    begin_action(game, work, player, object, def, state, false)
+}
+
+pub fn begin_action(
+    game: &GameDefinitions,
+    work: &mut Vec<Work>,
+    player: u64,
+    object: &str,
+    def: &InteractionDefinition,
+    state: &PlayerGameState,
+    repeat: bool,
+) -> Start {
+    if repeat && !def.repeatable() {
+        return Start::Unavailable("That action cannot be repeated.".into());
+    }
     if let Err(reason) = check_level(state, game, def) {
         return Start::Unavailable(reason);
     }
     if let Some(job) = work
         .iter()
-        .find(|w| w.object_id == object && occupies(game, w, def))
+        .find(|w| !w.yielding() && w.object_id == object && occupies(game, w, def))
     {
         return match job.owner {
             Some(id) if id == player => Start::Waiting,
@@ -346,7 +374,14 @@ pub fn begin(
     if def.duration_ms == 0 && def.bout.is_none() {
         return Start::Immediate;
     }
+    // An explicit click takes priority over a queued round during the open window.
+    work.retain(|j| !(j.yielding() && j.object_id == object && occupies(game, j, def)));
     work.push(Work {
+        gathering: repeat.then_some(crate::protocol::Gathering {
+            player,
+            completed: 0,
+            yielding: false,
+        }),
         bout: def.bout.as_ref().map(|b| Bout::new(state, b.health)),
         object_id: object.to_owned(),
         interaction_id: def.id.clone(),
@@ -368,13 +403,26 @@ pub fn advance(
         if job.remaining > 0.00001 {
             return true;
         }
-        let Some(owner) = job.owner else { return false };
         let Some(def) = game
             .interactions
             .iter()
             .find(|a| a.id == job.interaction_id)
         else {
             return false;
+        };
+        let Some(owner) = job.owner else {
+            let Some(series) = job.gathering.as_mut() else {
+                return false;
+            };
+            if series.yielding {
+                series.yielding = false;
+                job.owner = Some(series.player);
+                job.remaining = def.duration_ms as f32 / 1000.;
+            } else {
+                series.yielding = true;
+                job.remaining = 1.0;
+            }
+            return true;
         };
         let mut won = true;
         if let (Some(bout), Some(rules)) = (&mut job.bout, &def.bout) {
@@ -389,6 +437,12 @@ pub fn advance(
         if !complete(owner, &job.object_id, def, won) || def.recovery_ms == 0 {
             return false;
         }
+        if let Some(series) = &mut job.gathering {
+            series.completed += 1;
+            if series.completed >= def.rounds {
+                job.gathering = None;
+            }
+        }
         job.owner = None;
         job.remaining = def.recovery_ms as f32 / 1000.;
         true
@@ -398,6 +452,71 @@ pub fn advance(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gathering_pays_once_per_round_and_then_stops() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let trap = game
+            .interactions
+            .iter()
+            .find(|i| i.id == "fish_prawns")
+            .unwrap();
+        let mut jobs = Vec::new();
+        let mut state = PlayerGameState::default();
+        begin_action(&game, &mut jobs, 1, "trap", trap, &state, true);
+        for round in 1u32..=3 {
+            assert_eq!(jobs[0].owner, Some(1));
+            advance(&mut jobs, 2.4, &game, |_, _, def, won| {
+                finish(&mut state, &game, def, won)
+            });
+            assert_eq!(state.inventory["river_prawn"], round);
+            assert_eq!(state.skill_xp["fishing"], u64::from(round) * 15);
+            assert_eq!(jobs[0].owner, None);
+            advance(&mut jobs, 7.2, &game, |_, _, _, _| {
+                panic!("paid during recovery")
+            });
+            if round < 3 {
+                assert!(jobs[0].yielding());
+                advance(&mut jobs, 1., &game, |_, _, _, _| {
+                    panic!("paid during handoff")
+                });
+            }
+        }
+        assert!(jobs.is_empty());
+    }
+
+    #[test]
+    fn waiting_does_not_reserve_a_resource() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let trap = game
+            .interactions
+            .iter()
+            .find(|i| i.id == "fish_prawns")
+            .unwrap();
+        let state = PlayerGameState::default();
+        let mut jobs = Vec::new();
+        let single = game.interactions.iter().find(|i| i.rounds == 0).unwrap();
+        assert!(matches!(
+            begin_action(&game, &mut jobs, 1, "other", single, &state, true),
+            Start::Unavailable(_)
+        ));
+        begin_action(&game, &mut jobs, 1, "trap", trap, &state, true);
+        advance(&mut jobs, 2.4, &game, |_, _, _, _| true);
+        let mut stopped = jobs.clone();
+        cancel(&mut stopped, 1);
+        assert_eq!(stopped[0].remaining, jobs[0].remaining);
+        assert!(stopped[0].gathering.is_none());
+        advance(&mut jobs, 7.2, &game, |_, _, _, _| unreachable!());
+        let mut stopped = jobs.clone();
+        cancel(&mut stopped, 1);
+        assert!(stopped.is_empty());
+        begin(&game, &mut jobs, 2, "trap", trap, &state);
+        assert_eq!(jobs.len(), 1);
+        assert_eq!(jobs[0].owner, Some(2));
+        assert!(jobs[0].gathering.is_none());
+    }
 
     #[test]
     fn only_a_successful_action_starts_resource_recovery() {

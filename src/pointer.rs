@@ -236,6 +236,16 @@ pub fn point(
         }
         return;
     }
+    if keys.just_pressed(KeyCode::Escape)
+        && menu.root.is_none()
+        && session.work.iter().any(|w| w.gathering_for(session.actor))
+    {
+        if network.connected {
+            network.stop_gathering();
+        } else {
+            crate::actions::cancel(&mut session.work, 0);
+        }
+    }
     if network.following.is_some()
         && menu.root.is_none()
         && keys.any_just_pressed([KeyCode::Escape, KeyCode::KeyE])
@@ -495,7 +505,14 @@ pub fn point(
                         level
                     ));
                 }
-                choices.push((title, Choice::Use(pos, selected)));
+                choices.push((title.clone(), Choice::Use(pos, selected.clone())));
+                if def.repeatable() {
+                    selected.repeat = true;
+                    choices.push((
+                        format!("{title} x{}", def.rounds),
+                        Choice::Use(pos, selected),
+                    ));
+                }
             }
         }
         if let Some(text) = &object.examine {

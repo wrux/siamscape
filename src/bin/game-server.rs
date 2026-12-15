@@ -456,7 +456,13 @@ fn read_client(
                             player.destination = None;
                         }
                     }
+                    ClientMessage::StopGathering => {
+                        if work.iter().any(|job| job.gathering_for(player_id)) {
+                            actions::cancel(work, player_id);
+                        }
+                    }
                     ClientMessage::Interact {
+                        repeat,
                         object_id,
                         interaction_id,
                     } => {
@@ -474,6 +480,12 @@ fn read_client(
                                     .iter()
                                     .find(|definition| definition.id == interaction_id)
                                 {
+                                    if repeat
+                                        && (!definition.repeatable()
+                                            || patrols.contains_key(&object_id))
+                                    {
+                                        continue;
+                                    }
                                     if Vec3::from_array(player.position).xz().distance(pos)
                                         > definition.range(object.collision_radius)
                                     {
@@ -485,13 +497,14 @@ fn read_client(
                                     if let Some(patrol) = patrols.get_mut(&object_id) {
                                         patrol.hold(2.0 + definition.duration_ms as f32 / 1000.);
                                     }
-                                    match actions::begin(
+                                    match actions::begin_action(
                                         &game,
                                         work,
                                         player_id,
                                         &object_id,
                                         definition,
                                         &player.state,
+                                        repeat,
                                     ) {
                                         actions::Start::Waiting => continue,
                                         actions::Start::Unavailable(reason) => {

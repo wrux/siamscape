@@ -81,6 +81,12 @@ pub struct NetworkClient {
 }
 
 impl NetworkClient {
+    pub fn stop_gathering(&self) {
+        if let Some(tx) = &self.outbound {
+            let _ = tx.send(ClientMessage::StopGathering);
+        }
+    }
+
     pub fn follow(&self, player_id: Option<u64>) {
         if let Some(tx) = &self.outbound {
             let _ = tx.send(ClientMessage::Follow { player_id });
@@ -331,6 +337,7 @@ fn send_interactions(
             return;
         }
         let _ = outbound.send(ClientMessage::Interact {
+            repeat: target.repeat,
             object_id: target.object_id.clone(),
             interaction_id: target.interaction_id.clone(),
         });

@@ -143,7 +143,9 @@ fn render(
             {
                 description.push_str(&format!("\n{}", obj.name));
             }
-            let extras = obj.alternatives.len() + usize::from(obj.examine.is_some());
+            let extras = obj.alternatives.len()
+                + usize::from(def.repeatable())
+                + usize::from(obj.examine.is_some());
             if extras > 0 {
                 description.push_str(&format!("   +{extras} more"));
             }

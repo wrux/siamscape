@@ -319,7 +319,10 @@ fn advance_solo(
 }
 
 pub fn work_feedback(mut session: ResMut<GameSession>, content: Res<ContentDatabase>) {
-    if let Some(work) = session.work.iter().find(|w| w.owner == Some(session.actor))
+    if let Some(work) = session
+        .work
+        .iter()
+        .find(|w| w.owner == Some(session.actor) || w.gathering_for(session.actor))
         && let Some(def) = content
             .game
             .interactions
@@ -328,6 +331,22 @@ pub fn work_feedback(mut session: ResMut<GameSession>, content: Res<ContentDatab
     {
         if work.bout.is_some() {
             session.nearby = Some("Walk away to end the bout".into());
+            return;
+        }
+        if let Some(series) = &work.gathering {
+            let title = if work.yielding() {
+                "Resuming"
+            } else if work.owner.is_none() {
+                "Recovering"
+            } else {
+                def.working.as_deref().unwrap_or(&def.prompt)
+            };
+            session.nearby = Some(format!(
+                "{title}  {}/{}  {:.1}s  [Esc] Stop",
+                series.completed + 1,
+                def.rounds,
+                work.remaining
+            ));
             return;
         }
         session.nearby = Some(format!(
@@ -393,7 +412,8 @@ pub fn interact(
             .find(|action| action.id == target.interaction_id)
             .map(|action| {
                 if let Some(job) = session.work.iter().find(|w| {
-                    w.object_id == target.object_id
+                    !w.yielding()
+                        && w.object_id == target.object_id
                         && crate::actions::occupies(&content.game, w, action)
                 }) {
                     let status = if job.owner.is_none() {
@@ -468,7 +488,15 @@ pub fn interact(
         path.hold(2. + definition.duration_ms as f32 / 1000.);
     }
     let GameSession { work, state, .. } = &mut *session;
-    match crate::actions::begin(&content.game, work, 0, &target.object_id, definition, state) {
+    match crate::actions::begin_action(
+        &content.game,
+        work,
+        0,
+        &target.object_id,
+        definition,
+        state,
+        target.repeat,
+    ) {
         crate::actions::Start::Immediate => {
             crate::actions::apply_interaction(&mut session.state, &content.game, definition);
         }
@@ -524,6 +552,7 @@ mod tests {
             .add_systems(Update, interact);
         let destination = Vec3::X * 12.;
         let mut action = WorldInteractable {
+            repeat: false,
             radius: 0.,
             object_id: "vendor".into(),
             interaction_id: "talk".into(),

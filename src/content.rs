@@ -107,12 +107,24 @@ pub struct InteractionDefinition {
     #[serde(default)]
     pub recovery_ms: u32,
     #[serde(default)]
+    pub rounds: u8,
+    #[serde(default)]
     pub working: Option<String>,
     #[serde(default)]
     pub actions: Vec<GameAction>,
 }
 
 impl InteractionDefinition {
+    pub fn repeatable(&self) -> bool {
+        (2..=10).contains(&self.rounds)
+            && self.duration_ms > 0
+            && self.recovery_ms > 0
+            && self.resource.is_some()
+            && self.bout.is_none()
+            && !self.market
+            && self.dialogue.is_none()
+    }
+
     pub fn range(&self, radius: f32) -> f32 {
         if self.bout.is_some() {
             1.9

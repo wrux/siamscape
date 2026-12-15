@@ -317,7 +317,7 @@
         (id: "smelt", motion: Gather, prompt: "Smelt copper", duration_ms: 1800, recovery_ms: 0, working: Some("Smelting"), actions: [
             ConsumeItem(item_id: "copper", amount: 1), GrantExperience(skill_id: "smithing", amount: 23), GiveItem(item_id: "ingot", amount: 1),
         ]),
-        (id: "mine", motion: Gather, resource: Some("vein"), prompt: "Mine copper", duration_ms: 2400, recovery_ms: 5400, working: Some("Mining copper"), actions: [
+        (id: "mine", rounds: 3, motion: Gather, resource: Some("vein"), prompt: "Mine copper", duration_ms: 2400, recovery_ms: 5400, working: Some("Mining copper"), actions: [
             GrantExperience(skill_id: "mining", amount: 18), GiveItem(item_id: "copper", amount: 1),
         ]),
         (id: "brew", motion: Stir, prompt: "Prepare basil balm", duration_ms: 1800, recovery_ms: 0, working: Some("Grinding basil"), actions: [
@@ -378,7 +378,7 @@
             GrantExperience(skill_id: "street_wok", amount: 48),
             AdvanceQuest(quest_id: "basil_for_mae", step_id: "cook_the_dish"),
         ]),
-        (id: "cut_bamboo", motion: Gather, resource: Some("culms"), prompt: "Cut bamboo", duration_ms: 2400, recovery_ms: 9000, working: Some("Cutting bamboo"), actions: [
+        (id: "cut_bamboo", rounds: 3, motion: Gather, resource: Some("culms"), prompt: "Cut bamboo", duration_ms: 2400, recovery_ms: 9000, working: Some("Cutting bamboo"), actions: [
             GiveItem(item_id: "bamboo", amount: 1),
             GrantExperience(skill_id: "woodcraft", amount: 20),
             ShowMessage(text: "Use the bundle at a weaving table or a bamboo hearth."),
@@ -406,7 +406,7 @@
         (id: "trader_hint", prompt: "Talk to prawn trader", actions: [
             ShowMessage(text: "Trader: I pay 3 baht a prawn. Check the red flags, then right-click me to sell."),
         ]),
-        (id: "fish_prawns", motion: Lift, resource: Some("catch"), duration_ms: 2400, recovery_ms: 7200, working: Some("Checking trap"), prompt: "Check prawn trap", actions: [
+        (id: "fish_prawns", rounds: 3, motion: Lift, resource: Some("catch"), duration_ms: 2400, recovery_ms: 7200, working: Some("Checking trap"), prompt: "Check prawn trap", actions: [
             ShowMessage(text: "You lift the bamboo trap and shake out a river prawn."),
             GiveItem(item_id: "river_prawn", amount: 1),
             GrantExperience(skill_id: "fishing", amount: 15),

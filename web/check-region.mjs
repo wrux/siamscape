@@ -204,6 +204,31 @@ async function checkRiceRoad(actor,helper,distant) {
   assert.equal(resumed.state.skill_xp.street_wok,60);
   console.log('Rice Road shared harvest, recovery, recipe, quest and saved reward passed.');
 }
+async function checkGathering(actor) {
+  await teleport(actor,'chiang-mai');
+  await walk(actor,-253.5,-447);
+  const start=object_id=>actor.socket.send(JSON.stringify({type:'interact',object_id,interaction_id:'cut_bamboo',repeat:true}));
+  start('culm_2');
+  for(let n=1;n<=3;n++){
+    const {state}=await read(actor.socket,'player_state');
+    assert.equal(state.inventory.bamboo,n);
+    assert.equal(state.skill_xp.woodcraft,20*n);
+    const job=(await read(actor.socket,'snapshot')).work.find(w=>w.object_id==='culm_2');
+    assert.equal(job.owner,null);
+    assert.equal(job.gathering?.completed,n===3?undefined:n);
+  }
+  await walk(actor,-253.5,-437);
+  start('culm_3');
+  assert.equal((await read(actor.socket,'player_state')).state.inventory.bamboo,4);
+  actor.socket.send(JSON.stringify({type:'stop_gathering'}));
+  await position(actor);
+  const job=(await read(actor.socket,'snapshot')).work.find(w=>w.object_id==='culm_3');
+  assert.equal(job.owner,null);
+  assert.equal(job.gathering,undefined);
+  assert.ok(job.remaining>0);
+  console.log('Three gathering rounds and cancellation during shared recovery passed.');
+}
+
 async function climb(actor) {
   let climbing=false;
   const peak=await walk(actor,128,-518,([,height])=>{if(height>1&&height<9)climbing=true;});
@@ -239,7 +264,7 @@ try {
   assert.ok(!capital.players.some(p=>p.id===actors.hatyai.id));
   console.log('Ten simultaneous starts and distant city filtering passed.');
   await checkTravel(actors);
-  await Promise.all([checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
+  await Promise.all([checkGathering(actors.bagan),checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
 } finally {
   clearTimeout(timer);
   for(const socket of sockets)socket.close();

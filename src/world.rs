@@ -27,6 +27,7 @@ impl Plugin for WorldPlugin {
 
 #[derive(Component, Clone)]
 pub struct WorldInteractable {
+    pub repeat: bool,
     pub radius: f32,
     pub pick_size: Vec3,
     pub object_id: String,
@@ -279,6 +280,7 @@ fn stream(
                 }
                 if let Some(interaction_id) = &object.interaction {
                     commands.entity(root).insert(WorldInteractable {
+                        repeat: false,
                         pick_size: Vec3::from_array(prefab.pick_size.unwrap_or_else(|| {
                             prefab
                                 .sprite_size
@@ -538,7 +540,7 @@ fn show_resources(
         let depleted = session
             .work
             .iter()
-            .any(|w| w.owner.is_none() && w.object_id == target.object_id);
+            .any(|w| w.owner.is_none() && !w.yielding() && w.object_id == target.object_id);
         visibility.set_if_neq(if depleted == visual.depleted {
             Visibility::Inherited
         } else {

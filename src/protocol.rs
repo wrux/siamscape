@@ -42,7 +42,10 @@ pub enum ClientMessage {
     MoveInput {
         direction: [f32; 2],
     },
+    StopGathering,
     Interact {
+        #[serde(default)]
+        repeat: bool,
         object_id: String,
         interaction_id: String,
     },
@@ -105,9 +108,18 @@ pub struct PlayerSnapshot {
     pub position: [f32; 3],
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Gathering {
+    pub player: u64,
+    pub completed: u8,
+    pub yielding: bool,
+}
+
 // A reserved resource has an owner. A recovering one has no owner.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Work {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gathering: Option<Gathering>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bout: Option<Bout>,
     pub object_id: String,
@@ -161,4 +173,14 @@ pub struct Offer {
     pub price: u32,
     pub mine: bool,
     pub sold: bool,
+}
+
+impl Work {
+    pub fn yielding(&self) -> bool {
+        self.gathering.as_ref().is_some_and(|g| g.yielding)
+    }
+
+    pub fn gathering_for(&self, player: u64) -> bool {
+        self.gathering.as_ref().is_some_and(|g| g.player == player)
+    }
 }
