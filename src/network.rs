@@ -270,9 +270,9 @@ impl NetworkClient {
             let _ = outbound.send(ClientMessage::Unignore { slot });
         }
     }
-    pub fn private_chat(&self, enabled: bool) {
+    pub fn private_chat(&self, mode: crate::protocol::PrivateMode) {
         if let Some(outbound) = &self.outbound {
-            let _ = outbound.send(ClientMessage::SetPrivateChat { enabled });
+            let _ = outbound.send(ClientMessage::SetPrivateAudience { mode });
         }
     }
     pub fn group(&self, action: crate::protocol::GroupAction) {

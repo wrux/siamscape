@@ -89,6 +89,31 @@ fn resolve_peer(players: &HashMap<u64, ServerPlayer>, id: u64, peer: u64) -> Opt
         .filter(|p| !p.character.is_empty() && p.character != actor.account_id)
 }
 
+impl protocol::PlayerGameState {
+    pub fn set_private_mode(&mut self, mode: protocol::PrivateMode) -> bool {
+        let changed = self.private_mode() != mode;
+        self.private_chat_off = mode == protocol::PrivateMode::Off;
+        self.private_friends_only = mode == protocol::PrivateMode::Friends;
+        changed
+    }
+}
+
+// Apply the recipient's current policy before considering distance, group or prior contact.
+pub(crate) fn accepts_private(recipient: &ServerPlayer, sender: &ServerPlayer) -> bool {
+    !sender.state.private_chat_off
+        && !sender.ignores(&recipient.account_id)
+        && !recipient.ignores(&sender.account_id)
+        && match recipient.state.private_mode() {
+            protocol::PrivateMode::On => true,
+            protocol::PrivateMode::Friends => recipient
+                .state
+                .friends
+                .iter()
+                .any(|entry| entry.character == sender.account_id),
+            protocol::PrivateMode::Off => false,
+        }
+}
+
 fn mutual(a: &ServerPlayer, b: &ServerPlayer) -> bool {
     a.state.friends.iter().any(|f| f.character == b.account_id)
         && b.state.friends.iter().any(|f| f.character == a.account_id)
@@ -288,10 +313,7 @@ pub(crate) fn whisper(
     let recipient = players.get(&peer).filter(|other| {
         peer != sender
             && !other.account_id.is_empty()
-            && !actor.ignores(&other.account_id)
-            && !other.ignores(&actor.account_id)
-            && !actor.state.private_chat_off
-            && !other.state.private_chat_off
+            && accepts_private(other, actor)
             && (mutual(actor, other)
                 || actor.group.includes(peer)
                 || actor.contacts.contains(&peer) && other.contacts.contains(&sender)

@@ -654,6 +654,12 @@ fn update_panel(
             (
                 if session.state.private_chat_off {
                     "Private off"
+                } else if session.state.private_friends_only {
+                    if h.private_unread > 0 {
+                        "Friends"
+                    } else {
+                        "PM friends"
+                    }
                 } else {
                     "Private"
                 },
@@ -721,6 +727,8 @@ fn update_panel(
                     "Private messages are off."
                 } else if drafting {
                     "Press Enter to send or Escape to cancel."
+                } else if session.state.private_friends_only {
+                    "Only friends can message you or invite you to groups."
                 } else {
                     "Right-click a nearby player and choose Message."
                 },
@@ -798,6 +806,8 @@ fn update_panel(
     } else if chat.history.filter == Channel::Private {
         if session.state.private_chat_off {
             "Right-click Private to enable messages".into()
+        } else if session.state.private_friends_only && chat.reply.is_none() {
+            "Friends only   /   Right-click this tab to change privacy".into()
         } else if let Some(peer) = &chat.reply {
             format!(
                 "Enter to reply to {}   /   Click a message to reply",

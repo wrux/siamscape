@@ -568,6 +568,7 @@ fn read_client(
                     ClientMessage::RemoveFriend { .. }
                         | ClientMessage::Unignore { .. }
                         | ClientMessage::SetPrivateChat { .. }
+                        | ClientMessage::SetPrivateAudience { .. }
                 );
                 let mut changed_state = false;
 
@@ -757,9 +758,14 @@ fn read_client(
                         }
                     }
                     ClientMessage::SetPrivateChat { enabled } => {
-                        let off = !enabled;
-                        changed_state = player.state.private_chat_off != off;
-                        player.state.private_chat_off = off;
+                        changed_state = player.state.set_private_mode(if enabled {
+                            protocol::PrivateMode::On
+                        } else {
+                            protocol::PrivateMode::Off
+                        });
+                    }
+                    ClientMessage::SetPrivateAudience { mode } => {
+                        changed_state = player.state.set_private_mode(mode);
                     }
                     ClientMessage::Group { action } => {
                         groups::handle(players, player_id, action, &world);

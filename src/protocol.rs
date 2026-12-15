@@ -129,6 +129,9 @@ pub enum ClientMessage {
     SetPrivateChat {
         enabled: bool,
     },
+    SetPrivateAudience {
+        mode: PrivateMode,
+    },
     Say {
         text: String,
     },
@@ -437,6 +440,26 @@ fn tab_shortcuts_swap_and_reuse_free_numbers() {
     assert!(!layout.valid());
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PrivateMode {
+    On,
+    Friends,
+    Off,
+}
+
+impl PlayerGameState {
+    pub fn private_mode(&self) -> PrivateMode {
+        if self.private_chat_off {
+            PrivateMode::Off
+        } else if self.private_friends_only {
+            PrivateMode::Friends
+        } else {
+            PrivateMode::On
+        }
+    }
+}
+
 pub const FRIEND_LIMIT: u8 = 12;
 pub const IGNORE_LIMIT: u8 = 16;
 
@@ -463,6 +486,8 @@ pub struct PlayerGameState {
     pub friends: Vec<SocialEntry>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub private_chat_off: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub private_friends_only: bool,
     #[serde(default, skip_serializing_if = "XpHud::is_default")]
     pub xp_hud: XpHud,
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]

@@ -99,8 +99,7 @@ fn eligible(players: &Players, leader: u64, guest: u64) -> bool {
     leader != guest
         && !a.account_id.is_empty()
         && !b.account_id.is_empty()
-        && !a.state.private_chat_off
-        && !b.state.private_chat_off
+        && crate::social::accepts_private(b, a)
         && b.group.members.is_empty()
         && g.members.len() < GROUP_LIMIT
         && g.members.first().is_none_or(|&m| m == leader)

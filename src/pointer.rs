@@ -7,7 +7,7 @@ use crate::{
     content::ContentDatabase,
     cursor::{Feedback, Intent},
     game::{FollowCamera, GameSession, MoveTarget, PendingInteraction},
-    protocol::GroupAction,
+    protocol::{GroupAction, PrivateMode},
     ui::{WardMap, label, pack},
     world::WorldInteractable,
 };
@@ -45,7 +45,7 @@ pub enum Choice {
     Follow(Option<u64>),
     Compare(u64),
     Message(u64, String),
-    PrivateChat(bool),
+    PrivateChat(PrivateMode),
     SearchLog(Channel),
     ClearLog(Channel),
     OverheadOnly(bool),
@@ -871,7 +871,7 @@ pub fn point(
                 Choice::SearchLog(channel) => chat.search_log(*channel),
                 Choice::ClearLog(channel) => chat.clear_log(*channel),
                 Choice::OverheadOnly(enabled) => chat.set_overhead_only(*enabled),
-                Choice::PrivateChat(enabled) => network.private_chat(*enabled),
+                Choice::PrivateChat(mode) => network.private_chat(*mode),
                 Choice::Compare(id) => {
                     feedback.mark(menu.origin, Intent::Use);
                     network.compare(*id);
@@ -1203,17 +1203,18 @@ pub fn point(
         feedback.interactive = true;
         feedback.hint = Some("Right-click for friends, privacy and ignores".into());
         if right {
-            let off = session.state.private_chat_off;
+            let mode = session.state.private_mode();
             let ignored = &session.state.ignored;
-            let mut options = vec![(
-                (if off {
-                    "Turn private chat on"
-                } else {
-                    "Turn private chat off"
-                })
-                .into(),
-                Choice::PrivateChat(off),
-            )];
+            let mut options = Vec::new();
+            for (choice, label) in [
+                (PrivateMode::On, "Turn private chat on"),
+                (PrivateMode::Friends, "Receive from friends only"),
+                (PrivateMode::Off, "Turn private chat off"),
+            ] {
+                if mode != choice {
+                    options.push((label.into(), Choice::PrivateChat(choice)));
+                }
+            }
             options.push((
                 format!(
                     "Friends   ({}/{} online)",
@@ -1239,7 +1240,7 @@ pub fn point(
                 window.size() / scale.0,
                 pointer / scale.0,
                 &format!(
-                    "Chat   /   Ignored {} of {}",
+                    "{mode:?}  /  Ignored {}/{}",
                     ignored.len(),
                     crate::protocol::IGNORE_LIMIT
                 ),

@@ -38,7 +38,7 @@ The [Chat Interface](https://oldschool.runescape.wiki/w/Chat_interface) separate
 | Which history am I reading? | All combines streams subject to active filters. Individual views narrow the transcript. Several menus can clear just one history. | Right-click a channel to clear its local entries from that view and All. Clearing All empties every view. Drafts, reply targets and saved game events are preserved. |
 | Where will my words go? | The input has a send mode. All, Game and Trade normally default to public speech. Tab replies to the last private sender. | Shift+Enter opens a private reply. Keep the recipient visible through filter changes. If the recipient leaves, never fall back to Nearby. |
 | Where will speech appear? | Public chat can be hidden from the log while still appearing above characters. | Right-click Nearby and select **Show overhead only**. Future speech skips both the transcript and unread counter. Earlier messages remain readable. Ignore suppresses both surfaces. |
-| Who can contact me? | Private visibility and request filters restrict incoming contact. The Trade view handles requests. Group Ironman accounts use that space for Group messages. | Private has a saved on/off setting. The existing Group tab holds temporary party chat. Exchange purchases use a separate confirmation screen. |
+| Who can contact me? | Private visibility and request filters restrict incoming contact. The Trade view handles requests. Group Ironman accounts use that space for Group messages. | Private saves On, Friends or Off. Friends checks the recipient’s saved friend list for incoming messages and group invitations. The existing Group tab holds temporary party chat. Exchange purchases use a separate confirmation screen. |
 
 The [Friends List](https://oldschool.runescape.wiki/w/Friends_List) also acts as a presence display. A player can add a friend from a chat name, see their world and start a conversation. Private set to Off makes the player appear offline. Friends-only restricts who can reach them. In Siamscape, two guests can share a display name. The server stores friends by character identity. Both players must add each other and enable private chat for presence. Only the local list slot and a live session ID are sent in presence updates.
 
@@ -48,6 +48,12 @@ The [Friends List](https://oldschool.runescape.wiki/w/Friends_List) also acts as
 2. Send the draft. Check that it appears in Private and All for both players and creates no speech bubble. Reply with Shift+Enter from Game.
 3. Turn Private off and attempt another reply. Check that the message never appears in Nearby. Restore Private and start a fresh conversation.
 4. Open the exchange counter. Browse a listing and back out before confirming. A listing belongs to the counter and should never appear as a personal invitation.
+
+### Checking friends-only delivery
+
+Right-click **Private** and select **Receive from friends only**. The tab shows **PM friends**. This affects incoming direct messages and invitations. The server checks the sender’s character identity every time, even if both players already exchanged messages or belong to the same group. A pending invitation expires if the leader no longer qualifies. Messages in an existing group continue. Off closes contacts and leaves the group.
+
+For a multiplayer check, have two characters with identical names approach a third. Add one to the recipient’s list. Only that character can send private messages to the recipient in Friends mode. Online presence still requires both players to add each other. Removing a friend ends their access immediately. Selecting On restores the usual distance and contact rules.
 
 ### Feedback outside the active panel
 
