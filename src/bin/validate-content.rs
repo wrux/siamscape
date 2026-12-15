@@ -226,6 +226,9 @@ fn main() -> ExitCode {
                     .any(|p| {
                         !p.period.is_finite()
                             || p.period <= 0.
+                            || p.tether
+                                .as_ref()
+                                .is_some_and(|t| !t.valid() || p.spin_axis.is_some())
                             || p.spin_axis.is_some_and(|axis| {
                                 p.radians != [0.; 3]
                                     || !bevy_math::Vec3::from_array(axis).is_normalized()
@@ -244,7 +247,9 @@ fn main() -> ExitCode {
                     .idle_parts
                     .iter()
                     .chain(&prefab.recovery_parts)
-                    .map(|p| &p.model),
+                    .flat_map(|p| {
+                        std::iter::once(&p.model).chain(p.tether.iter().map(|t| &t.line))
+                    }),
             )
             .chain(prefab.depleted_model.iter())
             .chain(prefab.cutaway_model.iter())

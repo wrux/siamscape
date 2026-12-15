@@ -85,7 +85,7 @@ Edit `tools/region.py` for city layout, roads and landmarks. `tools/terrain.py` 
 
 Launch from either reel for 18 Agility XP. The west reel flies a scarlet star and the east reel flies a jade star. The kite stays aloft for 18 seconds for nearby players. If another player is using the reel, keep your kite and try the other one. Return to Fon for 14 baht and 36 Fletching XP. The quest can be repeated.
 
-Run `python3 tools/region.py` to rebuild the meadow and maps from `tools/kite_meadow.py`. Prefabs with a `depleted_model` can declare `recovery_parts` using the same models, pivots and animation settings as `idle_parts`. These parts follow the shared recovery timer and disappear when the station is ready again.
+Run `python3 tools/region.py` to rebuild the meadow and maps from `tools/kite_meadow.py`. Prefabs with a `depleted_model` can declare `recovery_parts` using the same models, pivots and animation settings as `idle_parts`. These parts follow the shared recovery timer and disappear when the station is ready again. For a tethered part, place the mesh origin at the attachment point and supply a line model spanning local Y from zero to one. The `tether` offsets `from` and `to` are measured from the pivot. Each kite spends 2.4 seconds climbing and 2.4 seconds descending within the 18-second flight. The line stretches to the attachment point while the sail keeps its shape. Arriving midway through a flight resumes the current phase.
 
 ### The Mill Catch
 

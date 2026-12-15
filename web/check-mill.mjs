@@ -88,7 +88,20 @@ try {
   assert.equal(returned.state.completions.kite_fair,1);
   assert.equal(returned.state.skill_xp.fletching,60);
   assert.equal((await returned.act('fon','accept_kite')).quest_steps.kite_fair,0);
-  await read(returned.socket,'snapshot',p=>!p.work.some(w=>w.object_id==='kite_west'));
+  // Compare both clients at one server tick after rejoining in mid-flight.
+  const syncTick=(await read(returned.socket,'snapshot')).tick+5;
+  const [late,watcher]=await Promise.all([returned,east].map(actor=>
+    read(actor.socket,'snapshot',p=>p.tick>=syncTick)));
+  assert.equal(late.tick,watcher.tick);
+  const reel=(snapshot,id)=>snapshot.work.find(w=>w.object_id===id);
+  for(const id of ['kite_west','kite_east']){
+    assert.ok(reel(late,id)?.remaining>0);
+    assert.equal(reel(late,id).remaining,reel(watcher,id).remaining);
+  }
+  assert.ok(reel(late,'kite_west').remaining<reel(late,'kite_east').remaining);
+  const landed=await read(returned.socket,'snapshot',p=>!reel(p,'kite_west'));
+  assert.ok(reel(landed,'kite_east')?.remaining>0);
+  console.log('Rejoining mid-flight restored both reel timers with independent landings.');
   console.log('Kite Meadow workshop, shared flight, occupied reel, saved quest and replay passed.');
 
   const a=await join(name), b=await join('Net'+Date.now());

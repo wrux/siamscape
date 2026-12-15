@@ -1,5 +1,5 @@
 """Kite makers on the south road. The flying models pivot at the reel."""
-from math import atan2, cos, hypot, pi, sin
+from math import cos, pi, sin
 from random import Random
 from PIL import Image, ImageDraw
 from geometry import OUT, box, face, gold, dark, lathe, rim, save, wood
@@ -12,15 +12,14 @@ def paper(c, *pts):
     face(c, *reversed(pts))
 
 
-def sail(name, color, accent, height, reach):
+def sail(name, color, accent):
     # A bowed, five-pointed star with a raised spine and gold edge binding.
-    box('e5c592', 0, height/2, -reach/2, .021, hypot(height, reach), .021,
-        pitch=-atan2(reach, height))
+    # The bridle knot is the origin. Wind moves the entire rigid sail.
     def pt(i, scale=1):
         a = i*pi/5
         r = (1.55 if i == 0 else 1.33) if i%2 == 0 else .69
         x, y = r*sin(a)*scale, r*cos(a)*scale
-        return x, height+y, -reach-.49*y+.24*(1-scale)
+        return x, y, -.49*y-.24*scale
     for i in range(10):
         for a, b, c in [(1,.92,amber),(.92,.85,dark),(.85,.38,color if i%2 else accent),
                         (.38,.29,cream),(.29,0,amber if i%2 else rose)]:
@@ -107,13 +106,17 @@ def build(prefabs,objects,districts,place,rect,dot,tup):
     flowers()
     post('kite-reel',True)
     post('kite-empty',False)
-    sail('kite-scarlet',rose,amber,3.5,3.2)
-    sail('kite-jade',jade,cream,4.1,3.5)
+    box('e5c592',0,.5,0,.021,1,.021)
+    save('kite-line')
+    sail('kite-scarlet',rose,amber)
+    sail('kite-jade',jade,cream)
     for name in ['kite-workshop','kite-flowers']:
         extra = 'pick_size: Some((2.5,2.4,1.4)),' if name=='kite-workshop' else ''
         prefabs.append(f'(id: "{name}", model: Some("models/{name}.glb"), {extra} parts: []),')
     for color in ['jade','scarlet']:
-        part=f'(model: "models/kite-{color}.glb", pivot: (0.,1.,0.), radians: (0.063,0.14,0.085), period: 5.6)'
+        reach = '(0.,4.1,-3.5)' if color == 'jade' else '(0.,3.5,-3.2)'
+        tether = f'(line: "models/kite-line.glb", from: (0.,1.25,-1.5), to: {reach}, seconds: 2.4, start_pitch: -0.62)'
+        part=f'(model: "models/kite-{color}.glb", pivot: (0.,1.,0.), radians: (0.063,0.14,0.085), period: 5.6, tether: Some({tether}))'
         prefabs.append(f'(id: "soaring-{color}", model: Some("models/kite-empty.glb"), idle_parts: [{part}], parts: []),')
         prefabs.append(f'(id: "launch-{color}", model: Some("models/kite-reel.glb"), depleted_model: Some("models/kite-empty.glb"), recovery_parts: [{part}], pick_size: Some((1.5,1.6,1.)), parts: []),')
     districts.insert(0,'(id: "kite_meadow", name: "Kite Meadow", bounds: (-21.,117.,21.,140.), entry: (0.,128.)),')

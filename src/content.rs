@@ -843,7 +843,34 @@ pub struct StockDefinition {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+pub struct Tether {
+    /// A unit-length line extending from the origin to local +Y.
+    pub line: String,
+    pub from: [f32; 3],
+    pub to: [f32; 3],
+    pub seconds: f32,
+    #[serde(default)]
+    pub start_pitch: f32,
+}
+
+impl Tether {
+    pub fn valid(&self) -> bool {
+        use bevy_math::Vec3;
+        let from = Vec3::from_array(self.from);
+        let to = Vec3::from_array(self.to);
+        self.seconds.is_finite()
+            && self.seconds > 0.
+            && self.start_pitch.is_finite()
+            && from.is_finite()
+            && to.is_finite()
+            && from.dot(to) > 0.
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
 pub struct IdlePart {
+    #[serde(default)]
+    pub tether: Option<Tether>,
     pub model: String,
     pub pivot: [f32; 3],
     #[serde(default)]

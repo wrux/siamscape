@@ -13,7 +13,7 @@ impl Plugin for WorldPlugin {
                 Update,
                 stream.after(crate::game::move_player).before(clear_view),
             )
-            .add_systems(Update, (drift, animate_parts))
+            .add_systems(Update, (drift, animate_parts.after(show_resources)))
             .add_systems(
                 Update,
                 show_resources
@@ -269,6 +269,9 @@ fn stream(
                             .id();
                         commands.entity(root).add_child(child);
                         if depleted {
+                            if !prefab.recovery_parts.is_empty() {
+                                commands.entity(child).insert(RecoveryClock::default());
+                            }
                             spawn_parts(
                                 &mut commands,
                                 &asset_server,
@@ -548,12 +551,30 @@ fn spawn_parts(
     parts: &[crate::content::IdlePart],
 ) {
     for part in parts {
+        if part.tether.as_ref().is_some_and(|rig| !rig.valid()) {
+            warn!("Skipping invalid tether on {}", part.model);
+            continue;
+        }
+        let tether = part.tether.as_ref().map(|t| {
+            let line = commands
+                .spawn((
+                    ChildOf(root),
+                    WorldAssetRoot(
+                        asset_server.load(GltfAssetLabel::Scene(0).from_asset(t.line.clone())),
+                    ),
+                    Transform::default(),
+                ))
+                .id();
+            (line, t.clone())
+        });
         let scene = asset_server.load(GltfAssetLabel::Scene(0).from_asset(part.model.clone()));
         commands.spawn((
             ChildOf(root),
             WorldAssetRoot(scene),
             Transform::from_translation(Vec3::from_array(part.pivot)),
             IdlePart {
+                tether,
+                pivot: Vec3::from_array(part.pivot),
                 spin_axis: part.spin_axis.map(Vec3::from_array),
                 amplitude: Vec3::from_array(part.radians),
                 speed: std::f32::consts::TAU / part.period,
@@ -567,26 +588,99 @@ fn spawn_parts(
 // fixed for pathfinding, picking and interaction distances.
 #[derive(Component)]
 struct IdlePart {
+    tether: Option<(Entity, crate::content::Tether)>,
+    pivot: Vec3,
     spin_axis: Option<Vec3>,
     amplitude: Vec3,
     speed: f32,
     offset: f32,
 }
 
-fn animate_parts(time: Res<Time>, mut parts: Query<(&IdlePart, &mut Transform)>) {
-    for (part, mut pose) in &mut parts {
-        let phase = time.elapsed_secs() * part.speed + part.offset;
+// Use server recovery time even if a chunk was streamed in mid-animation.
+// Interpolate up to one simulation tick between snapshots.
+#[derive(Component, Default)]
+struct RecoveryClock {
+    duration: f32,
+    sample: f32,
+    since_sample: f32,
+}
+
+impl RecoveryClock {
+    fn update(&mut self, duration: f32, remaining: f32, dt: f32) {
+        if self.sample != remaining || self.duration != duration {
+            self.duration = duration;
+            self.sample = remaining;
+            self.since_sample = 0.;
+        } else {
+            self.since_sample =
+                (self.since_sample + dt).min(crate::protocol::TICK_MS as f32 / 1000.);
+        }
+    }
+
+    fn elapsed(&self) -> f32 {
+        (self.duration - self.sample + self.since_sample).clamp(0., self.duration)
+    }
+
+    fn extension(&self, seconds: f32) -> f32 {
+        let t = self.elapsed();
+        let edge = seconds.min(self.duration * 0.5);
+        let u = (t.min(self.duration - t) / edge).clamp(0., 1.);
+        u * u * (3. - 2. * u)
+    }
+}
+
+fn tether_pose(
+    pivot: Vec3,
+    rig: &crate::content::Tether,
+    wind: Quat,
+    extension: f32,
+) -> (Transform, Transform) {
+    let delta = wind * Vec3::from_array(rig.from).lerp(Vec3::from_array(rig.to), extension);
+    let body = Transform::from_translation(pivot + delta)
+        .with_rotation(wind * Quat::from_rotation_x(rig.start_pitch * (1. - extension)));
+    let line = Transform::from_translation(pivot)
+        .with_rotation(Quat::from_rotation_arc(Vec3::Y, delta.normalize()))
+        .with_scale(Vec3::new(1., delta.length(), 1.));
+    (body, line)
+}
+
+fn animate_parts(
+    time: Res<Time>,
+    clocks: Query<&RecoveryClock>,
+    mut parts: Query<(&IdlePart, &ChildOf, &mut Transform)>,
+    mut lines: Query<&mut Transform, Without<IdlePart>>,
+) {
+    for (part, parent, mut pose) in &mut parts {
+        let clock = clocks.get(parent.parent()).ok();
+        let phase = if let Some(clock) = clock {
+            if clock.duration <= 0. {
+                continue;
+            }
+            clock.elapsed() * part.speed
+        } else {
+            time.elapsed_secs() * part.speed + part.offset
+        };
         if let Some(axis) = part.spin_axis {
             pose.rotation = Quat::from_axis_angle(axis, phase);
             continue;
         }
         let a = part.amplitude;
-        pose.rotation = Quat::from_euler(
+        let wind = Quat::from_euler(
             EulerRot::YXZ,
             a.y * phase.sin(),
             a.x * (phase * 2.).cos(),
             a.z * phase.cos(),
         );
+        if let Some((id, rig)) = &part.tether {
+            let extension = clock.map_or(1., |c| c.extension(rig.seconds));
+            let (body, line) = tether_pose(part.pivot, rig, wind, extension);
+            *pose = body;
+            if let Ok(mut cord) = lines.get_mut(*id) {
+                *cord = line;
+            }
+        } else {
+            pose.rotation = wind;
+        }
     }
 }
 
@@ -630,13 +724,28 @@ fn show_resources(
     content: Res<ContentDatabase>,
     session: Res<crate::game::GameSession>,
     targets: Query<&WorldInteractable>,
-    mut visuals: Query<(&ResourceVisual, &mut Visibility)>,
+    time: Res<Time>,
+    mut visuals: Query<(&ResourceVisual, &mut Visibility, Option<&mut RecoveryClock>)>,
 ) {
-    for (visual, mut visibility) in &mut visuals {
+    for (visual, mut visibility, clock) in &mut visuals {
         let Ok(target) = targets.get(visual.root) else {
             continue;
         };
-        let depleted = recovering(&session, &content, target).is_some();
+        let work = recovering(&session, &content, target);
+        let depleted = work.is_some();
+        if let Some(mut clock) = clock {
+            if let Some(job) = work {
+                let duration = content
+                    .game
+                    .interactions
+                    .iter()
+                    .find(|def| def.id == job.interaction_id)
+                    .map_or(0., |def| def.recovery_ms as f32 / 1000.);
+                clock.update(duration, job.remaining, time.delta_secs());
+            } else if clock.duration > 0. {
+                *clock = RecoveryClock::default();
+            }
+        }
         visibility.set_if_neq(if depleted == visual.depleted {
             Visibility::Inherited
         } else {
@@ -649,6 +758,42 @@ fn show_resources(
 mod sight_tests {
     use super::*;
     use crate::game::{FollowCamera, OrbitCamera, Player};
+
+    #[test]
+    fn flight_tracks_the_server_clock_and_keeps_both_ends_attached() {
+        let mut clock = RecoveryClock::default();
+        clock.update(18., 18., 0.);
+        assert_eq!(clock.extension(2.4), 0.);
+        clock.update(18., 16.8, 0.);
+        assert!((clock.extension(2.4) - 0.5).abs() < 0.001);
+        clock.update(18., 16.8, 3.);
+        assert!((clock.elapsed() - 1.25).abs() < 0.001);
+        clock.update(18., 7., 0.);
+        let mut late = RecoveryClock::default();
+        late.update(18., 7., 0.);
+        assert_eq!(late.elapsed(), clock.elapsed());
+        assert_eq!(late.extension(2.4), 1.);
+        clock.update(18., 1.2, 0.);
+        assert!((clock.extension(2.4) - 0.5).abs() < 0.001);
+        clock.update(18., 0., 0.);
+        assert_eq!(clock.extension(2.4), 0.);
+
+        let prefabs: Vec<PrefabDefinition> =
+            ron::from_str(include_str!("../assets/definitions/prefabs.ron")).unwrap();
+        for id in ["launch-jade", "launch-scarlet"] {
+            let part = &prefabs.iter().find(|p| p.id == id).unwrap().recovery_parts[0];
+            let rig = part.tether.as_ref().unwrap();
+            assert!(rig.valid());
+            let pivot = Vec3::from_array(part.pivot);
+            for i in 0..=24 {
+                let u = i as f32 / 24.;
+                let (sail, line) = tether_pose(pivot, rig, Quat::from_rotation_z(u * 0.1), u);
+                assert_eq!(sail.scale, Vec3::ONE);
+                assert_eq!(line.translation, pivot);
+                assert!(line.transform_point(Vec3::Y).distance(sail.translation) < 0.0001);
+            }
+        }
+    }
 
     #[test]
     fn stock_recovers_only_for_its_own_counter_and_resource() {
