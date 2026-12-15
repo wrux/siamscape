@@ -6,8 +6,13 @@ const timer = setTimeout(() => { throw Error('Route test timed out'); }, 60000);
 const move = (player,x,z) => player.send({type:'move_to',destination:[x,0,z]});
 const at = (packet,player) => packet.players.find(p=>p.id===player.id)?.position;
 try {
-  const [walker,stop,redirect,warp,...travellers] = await Promise.all(
-    Array.from({length:16},(_,i)=>join('Route '+i,undefined,'hatyai')));
+  // Stagger password hashing on the single PHP dev server. Synchronise only movement.
+  const players=[];
+  for(let i=0;i<16;i+=4) {
+    players.push(...await Promise.all(
+      Array.from({length:4},(_,j)=>join('Route '+(i+j),undefined,'hatyai'))));
+  }
+  const [walker,stop,redirect,warp,...travellers] = players;
   let last, tick;
   const intervals = [];
   walker.socket.on('message', bytes=>{
@@ -40,6 +45,26 @@ try {
   }
   console.log('16 walkers, stop, redirect and teleport passed. Snapshot gaps (ms)',
     {samples:intervals.length,max:Math.round(Math.max(...intervals))});
+
+  // The counter is solid. The first point in interaction range and the actual
+  // stopping point must both leave Mae Som visible to a nearby observer.
+  const [shopper,witness] = await Promise.all([
+    join('Shopper',undefined,'exchange'), join('Witness',undefined,'bangkok')
+  ]);
+  move(shopper,-8,10);
+  const inReach = packet => {
+    const pos=at(packet,shopper);
+    return pos && Math.hypot(pos[0]+8,pos[2]-10)<=4.4;
+  };
+  const first=at(await read(witness.socket,'snapshot',inReach),shopper);
+  const state=await shopper.act('stall_07','lift_basil');
+  assert.equal(state.skill_xp.streetwise,8);
+  const final=at(await read(witness.socket,'snapshot'),shopper);
+  for(const [x,,z] of [first,final]) {
+    assert.ok(Math.hypot(x+3.5,z-10)>=1.25,'Overlapped Mae Som at '+[x,z]);
+    assert.ok(Math.hypot(x+8,z-10)<=4.4);
+  }
+  console.log('Witness saw a clear approach to Fresh Limes. Thieving XP awarded.',{first,final});
 } finally {
   clearTimeout(timer);
   closePlayers();

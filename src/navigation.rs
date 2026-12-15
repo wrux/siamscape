@@ -27,6 +27,12 @@ fn cells(a: Vec2, b: Vec2) -> impl Iterator<Item = IVec2> {
     (min.y..=max.y).flat_map(move |y| (min.x..=max.x).map(move |x| IVec2::new(x, y)))
 }
 
+// Search alternating sides of the preferred angle in 1/32 turns.
+fn around(offset: Vec2, step: u32) -> Vec2 {
+    let angle = step.div_ceil(2) as f32 * if step % 2 == 0 { -11.25 } else { 11.25 };
+    bevy_math::Rot2::degrees(angle) * offset
+}
+
 impl WorldDefinition {
     pub fn city_arrival(&self, id: &str) -> Option<Vec3> {
         let [x, z] = self.districts.iter().find(|d| d.city && d.id == id)?.entry;
@@ -66,17 +72,24 @@ impl WorldDefinition {
     pub fn beside(&self, here: Vec2, goal: Vec2, radius: f32) -> Option<Vec3> {
         let distance = (radius + 0.56).max(1.45);
         let facing = (here - goal).normalize_or(Vec2::Y);
+        let mut fallback = None;
         // Some merchants stand inside the collision volume of their stall.
         for distance in [distance, 1.64, 2., 2.5, 3., 3.5, 4., 4.35] {
             for step in 0..32 {
-                let offset = ((step + 1) / 2) as f32 * if step % 2 == 0 { -1. } else { 1. };
-                let side = bevy_math::Rot2::degrees(offset * 11.25) * facing;
+                let side = around(facing, step);
                 if let Some(p) = self.arrival((goal + side * distance).to_array()) {
-                    return Some(p);
+                    if self.room_to_stand(p.xz()) {
+                        return Some(p);
+                    }
+                    fallback.get_or_insert(p);
                 }
             }
+            // Keep a usable, crowded spot over a wider ring outside action range.
+            if fallback.is_some() {
+                break;
+            }
         }
-        None
+        fallback
     }
 
     pub fn clamp_point(&self, p: Vec2) -> Vec2 {
@@ -186,13 +199,17 @@ pub fn approach(world: &WorldDefinition, start: Vec2, goal: Vec2) -> Vec2 {
         return goal;
     }
     let toward_player = (start - goal).normalize_or(Vec2::Y);
+    let mut fallback = None;
     for turns in [0, 1, -1, 2, -2, 3, -3, 4] {
         let point = goal + bevy_math::Rot2::degrees(45. * turns as f32) * toward_player * 1.45;
         if clear(world, goal, point) {
-            return point;
+            if world.room_to_stand(point) {
+                return point;
+            }
+            fallback.get_or_insert(point);
         }
     }
-    goal
+    fallback.unwrap_or(goal)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -365,7 +382,19 @@ impl Route {
                     goal
                 };
                 if clear(world, p, stop) {
-                    self.points.push(stop);
+                    // Keep the same reach at a counter. Slide the last step along
+                    // the rim only if its normal endpoint overlaps a resident.
+                    let landing = if tolerance > 0. && !world.room_to_stand(stop) {
+                        (1..=16)
+                            .map(|step| goal + around(stop - goal, step))
+                            .find(|&candidate| {
+                                world.room_to_stand(candidate) && clear(world, p, candidate)
+                            })
+                            .unwrap_or(stop)
+                    } else {
+                        stop
+                    };
+                    self.points.push(landing);
                     end = Some(i);
                     break;
                 }
@@ -634,8 +663,58 @@ mod patrol_tests {
 mod region_tests {
     use super::*;
     fn region() -> WorldDefinition {
-        ron::from_str(include_str!("../assets/definitions/world.ron")).unwrap()
+        let mut world: WorldDefinition =
+            ron::from_str(include_str!("../assets/definitions/world.ron")).unwrap();
+        let prefabs: Vec<crate::content::PrefabDefinition> =
+            ron::from_str(include_str!("../assets/definitions/prefabs.ron")).unwrap();
+        world.locate_residents(&prefabs);
+        world
     }
+    #[test]
+    fn fresh_limes_leaves_room_for_mae_som() {
+        let world = region();
+        let position = |id: &str| {
+            Vec3::from_array(world.objects.iter().find(|o| o.id == id).unwrap().position).xz()
+        };
+        let stall = position("stall_07");
+        let resident = position("mae_som");
+        assert!(!world.room_to_stand(resident));
+        assert!(world.arrival(resident.to_array()).is_some());
+        let mut route = Route::default();
+        for start in [
+            Vec2::new(2.3, 9.65),
+            Vec2::new(0., 10.),
+            Vec2::new(0., 12.),
+            Vec2::new(0., 8.),
+            Vec2::new(0., 0.),
+        ] {
+            let mut here = start;
+            let mut first = None;
+            for _ in 0..200 {
+                here = route.advance(&world, here, Vec2::ZERO, Some(stall), 0.05);
+                if here.distance(stall) <= 4.5 {
+                    first.get_or_insert(here);
+                }
+                if route.finished() {
+                    break;
+                }
+            }
+            for point in [
+                first.unwrap(),
+                here,
+                world.beside(start, stall, 3.8).unwrap().xz(),
+            ] {
+                assert!(
+                    point.distance(stall) <= 4.5 && world.room_to_stand(point),
+                    "from {start:?} stopped at {point:?}"
+                );
+            }
+            route = Route::default();
+        }
+        route.plan(&world, Vec2::new(0., 10.), resident);
+        assert_eq!(route.points.first(), Some(&resident));
+    }
+
     #[test]
     fn direct_walk_preserves_fractional_clicks_and_regular_trail_spacing() {
         let mut world = region();

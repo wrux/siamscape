@@ -751,6 +751,8 @@ pub struct WorldDefinition {
     pub hills: Vec<Hill>,
     #[serde(skip)]
     pub spatial: std::sync::OnceLock<crate::navigation::SpatialIndex>,
+    #[serde(skip)]
+    stationary_residents: Vec<bevy_math::Vec2>,
     #[serde(default)]
     pub districts: Vec<District>,
     #[serde(default)]
@@ -761,6 +763,27 @@ pub struct WorldDefinition {
 }
 
 impl WorldDefinition {
+    // Soft spacing only. Residents never block a lane or invalidate a saved position.
+    pub fn locate_residents(&mut self, prefabs: &[PrefabDefinition]) {
+        let people: std::collections::HashSet<_> = prefabs
+            .iter()
+            .filter(|p| p.character.is_some())
+            .map(|p| p.id.as_str())
+            .collect();
+        self.stationary_residents = self
+            .objects
+            .iter()
+            .filter(|o| o.patrol.is_none() && people.contains(o.prefab.as_str()))
+            .map(|o| bevy_math::Vec2::new(o.position[0], o.position[2]))
+            .collect();
+    }
+
+    pub fn room_to_stand(&self, point: bevy_math::Vec2) -> bool {
+        self.stationary_residents
+            .iter()
+            .all(|p| p.distance_squared(point) >= 1.25 * 1.25)
+    }
+
     // Compile small, local lists once. Distance ties follow content order.
     pub fn alternatives_for(&self, index: usize) -> &[usize] {
         let stations = self.stations.get_or_init(|| {
@@ -1063,6 +1086,7 @@ pub fn load_definitions(mut database: ResMut<ContentDatabase>) {
         debug!("District {} starts at {:?}", district.id, district.entry);
     }
     let prefabs: Vec<PrefabDefinition> = read_ron(base.join("prefabs.ron"));
+    database.world.locate_residents(&prefabs);
     database.prefabs = prefabs
         .into_iter()
         .map(|prefab| (prefab.id.clone(), prefab))

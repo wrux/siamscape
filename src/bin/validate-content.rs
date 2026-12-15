@@ -17,7 +17,7 @@ fn main() -> ExitCode {
         Ok(value) => value,
         Err(error) => return fail(error),
     };
-    let world = match load::<WorldDefinition>(base.join("world.ron")) {
+    let mut world = match load::<WorldDefinition>(base.join("world.ron")) {
         Ok(value) => value,
         Err(error) => return fail(error),
     };
@@ -26,6 +26,7 @@ fn main() -> ExitCode {
         Err(error) => return fail(error),
     };
 
+    world.locate_residents(&prefabs);
     let prefab_ids: HashSet<_> = prefabs.iter().map(|item| item.id.as_str()).collect();
     let item_ids: HashSet<_> = game.items.iter().map(|item| item.id.as_str()).collect();
     let skill_ids: HashSet<_> = game.skills.iter().map(|item| item.id.as_str()).collect();

@@ -144,7 +144,11 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets/definitions"));
     let source = fs::read_to_string(content_dir.join("world.ron"))?;
-    let world: WorldDefinition = ron::from_str(&source)?;
+    let mut world: WorldDefinition = ron::from_str(&source)?;
+    let prefabs: Vec<content::PrefabDefinition> =
+        ron::from_str(&fs::read_to_string(content_dir.join("prefabs.ron"))?)?;
+    world.locate_residents(&prefabs);
+    drop(prefabs);
     world.validate_stations()?;
     let world = Arc::new(world);
     let planner = routes::Planner::new(world.clone())?;
