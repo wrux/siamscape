@@ -581,6 +581,53 @@ async function checkOwlWatch(){
   console.log('Owl patrol ordering, shared roost, mid-watch resume, saved count and replay passed.');
 }
 
+async function checkSunGate(){
+  const actor=await join('bagan'),other=await join('bagan');
+  async function act(who,object_id,interaction_id){
+    who.socket.send(JSON.stringify({type:'interact',object_id,interaction_id}));
+    return (await read(who.socket,'player_state')).state;
+  }
+  const both=(x,z)=>Promise.all([actor,other].map(who=>walk(who,x,z)));
+  assert.equal((await act(actor,'mya','accept_sun')).quests.sun_gate,'started');
+  const early=await act(actor,'mya','report_sun');
+  assert.match(early.journal.at(-1),/Sun Tile/);
+  assert.deepEqual(early.inventory,{});
+  await both(-517,-631);
+  assert.equal((await act(actor,'clay_south','dig_clay')).inventory.red_clay,1);
+  assert.match((await act(other,'clay_south','dig_clay')).journal.at(-1),/Try again/);
+  await walk(other,-517,-636);
+  assert.equal((await act(other,'clay_north','dig_clay')).inventory.red_clay,1);
+  await walk(actor,-516.6,-641);
+  assert.deepEqual((await act(actor,'tablet_kiln','fire_tablet')).inventory,{blank_tablet:1});
+  await walk(actor,-507.4,-640);
+  assert.deepEqual((await act(actor,'sun_desk','inscribe_sun')).inventory,{sun_tile:1});
+  await both(-507.65,-633);
+  const lit=await act(actor,'sun_gate','set_sun');
+  assert.equal(lit.quest_steps.sun_gate,1);
+  assert.deepEqual(lit.inventory,{});
+  assert.deepEqual(lit.skill_xp,{mining:16,firemaking:18,runecraft:36});
+  const effect=(await read(other.socket,'snapshot')).work.find(w=>w.object_id==='sun_gate');
+  assert.equal(effect.owner,null);
+  assert.ok(effect.remaining>17);
+  assert.match((await act(other,'sun_gate','set_sun')).journal.at(-1),/Try again/);
+  other.socket.close();
+  await walk(actor,-512,-630);
+  const paid=await act(actor,'mya','report_sun');
+  assert.equal(paid.completions.sun_gate,1);
+  assert.deepEqual(paid.inventory,{baht:15});
+  assert.equal(paid.skill_xp.runecraft,68);
+  actor.socket.close();
+  await once(actor.socket,'close');
+  const saved=await join(null,actor.cookie,actor.name);
+  assert.equal(saved.state.completions.sun_gate,1);
+  assert.deepEqual(saved.state.inventory,paid.inventory);
+  const next=await act(saved,'mya','accept_sun');
+  assert.equal(next.quest_steps.sun_gate,0);
+  assert.equal(next.completions.sun_gate,1);
+  saved.socket.close();
+  console.log('Bagan clay beds, kiln, inscriptions, shared Sun Gate, saved rewards and repeat order passed.');
+}
+
 async function checkFerryTea(){
   const actor=await join('sipsongbana'),other=await join('sipsongbana');
   async function act(who,object_id,interaction_id){
@@ -869,7 +916,7 @@ try {
   assert.ok(!capital.players.some(p=>p.id===actors.hatyai.id));
   console.log('Ten simultaneous starts and distant city filtering passed.');
   await checkTravel(actors);
-  await Promise.all([checkFerryTea(),checkMagpieRun(),checkDrumRun(),checkOwlWatch(),checkSilkLanding(),checkParasolLane(),checkGestures(),checkResidentTravel(),checkHatyai(),checkRun(actors['chiang-rai']),checkGathering(actors.bagan),checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
+  await Promise.all([checkSunGate(),checkFerryTea(),checkMagpieRun(),checkDrumRun(),checkOwlWatch(),checkSilkLanding(),checkParasolLane(),checkGestures(),checkResidentTravel(),checkHatyai(),checkRun(actors['chiang-rai']),checkGathering(actors.bagan),checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
 } finally {
   clearTimeout(timer);
   for(const socket of sockets)socket.close();

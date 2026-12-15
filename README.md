@@ -46,7 +46,7 @@ These links put your character at a city entrance on login. Use a separate chara
 | [Lamphun](http://127.0.0.1:4173/?start=lamphun&name=Explorer) | Temple, flowering trees and riverside houses |
 | [Chiang Mai](http://127.0.0.1:4173/?start=chiang-mai&name=Explorer) | Walk north through the south gate to the parasol workshop and temple square |
 | [Chiang Rai](http://127.0.0.1:4173/?start=chiang-rai&name=Explorer) | Festival plaza and the timed Drum Run |
-| [Bagan](http://127.0.0.1:4173/?start=bagan&name=Explorer) | Dry plain with brick sanctuaries west of the northern crossroads |
+| [Bagan](http://127.0.0.1:4173/?start=bagan&name=Explorer) | Brick sanctuaries, pottery court and the Sun Gate |
 | [Luang Prabang](http://127.0.0.1:4173/?start=luang-prabang&name=Explorer) | Meet Kham, follow the lanterns to the paper screens and light the summit lamp |
 | [Sipsongbana](http://127.0.0.1:4173/?start=sipsongbana&name=Explorer) | Pick tea by the crossing, brew two cups and serve Paan at the ferry |
 | [Hatyai](http://127.0.0.1:4173/?start=hatyai&name=Explorer) | Follow peacock tracks through the palm market and bind a fan for Naree |
@@ -84,6 +84,16 @@ Open the Thieving guide in Skills for directions. Right-click the stalls for the
 | 10 | Blue Silk | Indigo Textiles | 42 |
 
 For a timed quest using an existing shop, add the checkpoint interaction to the object's alternatives and set the step's `action` to its ID in `gameplay.ron`. The validator checks that the action advances that exact step and includes a message for visits out of order. Timed checkpoints without an override use the object's usual action.
+
+### The Last Ray
+
+[Start in Bagan](http://127.0.0.1:4173/?start=bagan) and speak to Mya in gold beside the southern entrance. Choose **Show me how**. Track **The Last Ray** in the journal to follow each ingredient in turn.
+
+1. Dig Red Clay from either bed on the west side. The beds recover independently after eight seconds. Right-click to dig up to three times.
+2. Fire the clay at the Dome Kiln. Take the Clay Tablet across the square to the turquoise Sun Desk. The kiln and desk can each process up to ten items per batch.
+3. Fit the inscribed Sun Tile into the Sun Gate south of the desk. The light lasts 20 seconds for everyone nearby. Return to Mya for 15 baht and 32 Runecraft XP. The light can fade before you return.
+
+Making and fitting a tile earns 16 Mining, 18 Firemaking and 36 Runecraft XP before the quest reward. The three items are tradable. You can use the court independently of the quest and accept another order after completion. Rebuild the models and icons with `python3 tools/sun_gate.py`.
 
 ### Tea for the Ferry
 

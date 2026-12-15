@@ -2,7 +2,7 @@
     skills: [
         (id: "muay_thai", name: "Attack", icon: Some("ui/hud-fist.png"), hint: "Every three levels across Attack and Strength add one point to your sparring hits.", color: "#b66c3b"),
         (id: "vitality", name: "Hitpoints", icon: Some("ui/vitality.png"), hint: "Each level adds one health point at the start of a bout.", color: "#7c8c5a"),
-        (id: "mining", name: "Mining", icon: Some("ui/ore.png"), hint: "Find the copper outcrop south of the temple kiln.", color: "#ac864a"),
+        (id: "mining", name: "Mining", icon: Some("ui/ore.png"), hint: "Dig red clay in Bagan or find the copper outcrop south of Bangkok's temple kiln.", color: "#ac864a"),
         (id: "strength", name: "Strength", icon: Some("ui/strength.png"), hint: "Strength and Attack count together towards your sparring damage.", color: "#b66c3b"),
         (id: "agility", name: "Agility", icon: Some("ui/agility.png"), hint: "Try the festival drum circuit in Chiang Rai or practise at Bangkok's training bag.", color: "#7c8c5a"),
         (id: "smithing", name: "Smithing", icon: Some("ui/smithing.png"), hint: "Smelt copper at the kiln. Right-click it to cast a bell.", color: "#ac864a"),
@@ -14,11 +14,11 @@
         (id: "street_wok", name: "Cooking", icon: Some("ui/hud-pot.png"), hint: "Take holy basil to the market wok. Mae Som needs a meal for the evening bell.", color: "#ac864a"),
         (id: "prayer", name: "Prayer", icon: Some("ui/prayer.png"), hint: "Choose a prayer on the Prayer tab. Press P to toggle it during a bout. Gain a charge at level 3 and every two levels after that.", color: "#b66c3b"),
         (id: "crafting", name: "Crafting", icon: Some("ui/basket.png"), hint: "Weave baskets by the canal or paint paper parasols in Chiang Mai.", color: "#7c8c5a"),
-        (id: "firemaking", name: "Firemaking", icon: Some("ui/fire.png"), hint: "Right-click the copper kiln and choose to tend the fire.", color: "#ac864a"),
+        (id: "firemaking", name: "Firemaking", icon: Some("ui/fire.png"), hint: "Fire clay at the Bagan kiln or right-click Bangkok's copper kiln to tend the fire.", color: "#ac864a"),
         (id: "sak_yant", name: "Magic", icon: Some("ui/magic.png"), hint: "Open the Spellbook to choose a combat spell or cast charms. Study at the temple desk or help calm the river spirit.", color: "#b66c3b"),
         (id: "fletching", name: "Fletching", icon: Some("ui/feather.png"), hint: "Bind shed plumes at the fan bench in Hatyai or sort plumes at the temple desk.", color: "#7c8c5a"),
         (id: "woodcraft", name: "Woodcutting", icon: Some("ui/hud-tree.png"), hint: "Harvest bamboo along the canal to supply the weaving tables.", color: "#ac864a"),
-        (id: "runecraft", name: "Runecraft", icon: Some("ui/inscription.png"), hint: "Engrave copper bells at the temple writing desk.", color: "#b66c3b"),
+        (id: "runecraft", name: "Runecraft", icon: Some("ui/inscription.png"), hint: "Inscribe sun tiles at Bagan's turquoise desk or engrave copper bells in Bangkok.", color: "#b66c3b"),
         (id: "warden", name: "Slayer", icon: Some("ui/warden.png"), hint: "Take a Bangkok temple assignment or join Lin on pond watch in Sukhothai.", color: "#7c8c5a"),
         (id: "hunter", name: "Hunter", icon: Some("ui/hunter.png"), hint: "Read bird tracks in Hatyai or look for otter tracks at a Bangkok canal trap.", color: "#ac864a"),
     ],
@@ -73,6 +73,9 @@
         (id: "raw_silk", market_price: Some(3), icon: Some("ui/raw-silk.png"), name: "Raw Silk", description: "Dye at the vats or weave with blue silk.", color: "#ffdb88", stackable: true),
         (id: "river_silk", market_price: Some(6), icon: Some("ui/river-silk.png"), name: "Blue Silk", description: "Weave with raw silk on the River Loom.", color: "#52cabe", stackable: true),
         (id: "river_sash", equipment: Some((slot: Waist, model: "models/river-belt.glb", guard: 0)), market_price: Some(12), icon: Some("ui/river-sash.png"), name: "River Sash", description: "Show Sai the pattern in Ayutthaya.", color: "#7198ff", stackable: true),
+        (id: "red_clay", market_price: Some(3), icon: Some("ui/red-clay.png"), name: "Red Clay", description: "Fire at the domed kiln in Bagan.", color: "#e47d45", stackable: true),
+        (id: "blank_tablet", market_price: Some(6), icon: Some("ui/blank-tablet.png"), name: "Clay Tablet", description: "Inscribe at Bagan's turquoise desk.", color: "#d48c4d", stackable: true),
+        (id: "sun_tile", market_price: Some(10), icon: Some("ui/sun-tile.png"), name: "Sun Tile", description: "Fit into the Sun Gate in Bagan.", color: "#55bcb1", stackable: true),
         (id: "tea_tips", market_price: Some(3), icon: Some("ui/tea-tips.png"), name: "Tea Shoots", description: "Steep at the riverside kettle in Sipsongbana.", color: "#95cf45", stackable: true),
         (id: "river_tea", run_energy: Some(20), energy_action: Drink, market_price: Some(4), icon: Some("ui/river-tea.png"), name: "River Tea", description: "Drink for 20% run energy or serve at the ferry.", color: "#79dad2", stackable: true),
     ],
@@ -237,8 +240,50 @@
                 (id: "serve", at: Some("paan"), needs: ["river_tea"], name: "Bring Paan a cup", description: "Pick shoots by the east bank. Steep them in the brass kettle across the lane. Bring one cup to Paan."),
             ],
         ),
+        (id: "sun_gate", name: "The Last Ray", repeatable: true,
+            summary: "Find Mya in gold by the southern entry to Bagan.",
+            start_at: Some("mya"),
+            supplies: [
+                (item: "red_clay", at: "clay_south"),
+                (item: "blank_tablet", at: "tablet_kiln", needs: ["red_clay"]),
+                (item: "sun_tile", at: "sun_desk", needs: ["blank_tablet"]),
+            ],
+            steps: [
+                (id: "light", at: Some("sun_gate"), needs: ["sun_tile"], name: "Restore the light", description: "Dig clay to the west. Fire it at the kiln, inscribe the tablet at the blue desk and fit it into the gate."),
+                (id: "return", at: Some("mya"), name: "Return to Mya", description: "Tell Mya the sun has returned to the gate."),
+            ],
+        ),
     ],
     interactions: [
+        (id: "talk_mya", prompt: "Talk to Mya", dialogue: Some((speaker: "Mya", text: "My grandmother could catch the last ray of sunset in a tile. For a moment, even the shadows on the gate turned gold.", choices: [
+            (label: "Show me how.", reply: Act("accept_sun"), when: Some(("sun_gate","new"))),
+            (label: "I lit the gate.", reply: Act("report_sun"), when: Some(("sun_gate","started"))),
+            (label: "Let's catch another ray.", reply: Act("accept_sun"), when: Some(("sun_gate","completed"))),
+            (label: "How do I make a tile?", reply: Ask("Dig red clay west of the road. The kiln stands beyond the clay beds. Take the fired tablet across the square to the blue desk, then south to the gate.")),
+        ]))),
+        (id: "accept_sun", prompt: "Help Mya", actions: [StartQuest(quest_id: "sun_gate"),ShowMessage(text: "Mya: Look for red clay west of the road.")]),
+        (id: "dig_clay", prompt: "Dig red clay", motion: Gather, rounds: 3, duration_ms: 1800, recovery_ms: 8000, resource: Some("clay"), working: Some("Digging clay"), actions: [
+            GiveItem(item_id: "red_clay", amount: 1), GrantExperience(skill_id: "mining", amount: 16),
+        ]),
+        (id: "fire_tablet", prompt: "Fire a tablet", motion: Lift, rounds: 10, duration_ms: 2200, working: Some("Firing tablets"), actions: [
+            ConsumeItem(item_id: "red_clay", amount: 1), GiveItem(item_id: "blank_tablet", amount: 1),
+            GrantExperience(skill_id: "firemaking", amount: 18),
+        ]),
+        (id: "inscribe_sun", prompt: "Inscribe a sun tile", motion: Study, rounds: 10, duration_ms: 2400, working: Some("Inscribing sun tiles"), actions: [
+            ConsumeItem(item_id: "blank_tablet", amount: 1), GiveItem(item_id: "sun_tile", amount: 1),
+            GrantExperience(skill_id: "runecraft", amount: 24),
+        ]),
+        (id: "set_sun", prompt: "Fit a sun tile", motion: Lift, duration_ms: 1600, recovery_ms: 20000, resource: Some("sunlight"), working: Some("Setting the tile"), actions: [
+            ConsumeItem(item_id: "sun_tile", amount: 1), GrantExperience(skill_id: "runecraft", amount: 12),
+            ShowMessage(text: "Golden light spills across the paving stones."),
+            AdvanceQuest(quest_id: "sun_gate", step_id: "light", on_advance: []),
+        ]),
+        (id: "report_sun", prompt: "Return to Mya", actions: [
+            AdvanceQuest(quest_id: "sun_gate", step_id: "return", required_message: Some("Fit a Sun Tile into the gate first."), on_advance: [
+                GiveItem(item_id: "baht", amount: 15), GrantExperience(skill_id: "runecraft", amount: 32),
+                ShowMessage(text: "Mya: Just like hers. Keep these coins for your next firing."),
+            ]),
+        ]),
         (id: "talk_paan", prompt: "Talk to Paan", dialogue: Some((speaker: "Paan", text: "When the boatmen pull in they always ask the same question. Is the tea ready? I can hear the oars already.", choices: [
             (label: "I'll brew a pot.", reply: Act("accept_tea"), when: Some(("ferry_tea","new"))),
             (label: "Here's a cup for the boatmen.", reply: Act("serve_tea"), when: Some(("ferry_tea","started"))),

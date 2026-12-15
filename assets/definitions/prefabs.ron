@@ -170,6 +170,15 @@
         body: "models/outfit-lotus.glb", arm: "models/outfit-lotus-arm.glb",
         thigh: "models/lining.glb", shin: "models/calf.glb",
     )), pick_size: Some((1.0,2.4,0.7)), parts: []),
+    (id: "clay_bed", model: Some("models/red-clay.glb"), depleted_model: Some("models/clay-hollow.glb"), pick_size: Some((2.8,1.24,2.8)), parts: []),
+    (id: "tablet_kiln", model: Some("models/tablet-kiln.glb"), pick_size: Some((2.85,2.98,2.9)), lamps: [
+        (kind: Flame, position: (0.,0.63,1.6), size: 0.34, lumens: 18000.),
+    ], parts: []),
+    (id: "sun_desk", model: Some("models/sun-desk.glb"), pick_size: Some((3.14,2.25,1.61)), parts: []),
+    (id: "sun_gate", model: Some("models/sun-gate.glb"), depleted_model: Some("models/sun-awake.glb"), pick_size: Some((3.8,4.28,1.8)), recovery_lamps: [
+        (kind: Flame, position: (0.,1.76,0.59), size: 0.56, lumens: 76000.),
+        (kind: Flame, position: (0.,1.76,-0.59), size: 0.56, lumens: 76000.),
+    ], parts: []),
     (id: "tea_bush", model: Some("models/tea-bush.glb"), depleted_model: Some("models/tea-picked.glb"), pick_size: Some((3.1,1.98,2.36)), parts: []),
     (id: "tea_stove", model: Some("models/tea-stove.glb"), pick_size: Some((3.1,2.65,2.2)), lamps: [
         (kind: Flame, position: (0.,0.48,0.98), size: 0.28, lumens: 12000.),

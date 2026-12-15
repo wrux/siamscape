@@ -3,6 +3,7 @@
     bounds: (-576,-832,320,576),
     // Interchangeable workstations for guided visits. Manual clicks stay exact.
     station_groups: [
+        ["clay_south","clay_north"],
         ["tea_south", "tea_north"],
         ["west_post", "east_post"],
         ["saa_east", "saa_south"],
@@ -335,6 +336,12 @@
         (id: "tea_south", name: "South Tea Bush", prefab: "tea_bush", position: (-121.,0.,-764.), yaw: -0.8, collision_radius: 1.44, interaction: Some("pick_tea"), examine: Some("The pale tips are ready to pick when they rise above the dark leaves.")),
         (id: "tea_north", name: "North Tea Bush", prefab: "tea_bush", position: (-121.,0.,-772.), yaw: -2.3, collision_radius: 1.44, interaction: Some("pick_tea"), examine: Some("A low terrace overlooking the ferry crossing.")),
         (id: "tea_kettle", name: "Riverside Kettle", prefab: "tea_stove", position: (-134.,0.,-765.), yaw: 1.05, collision_radius: 1.6, interaction: Some("brew_tea"), examine: Some("A brass kettle with two celadon cups. One bunch of shoots makes two servings.")),
+        (id: "mya", name: "Mya", prefab: "outfit-marigold", position: (-514.,0.,-630.), yaw: 0.78, collision_radius: 0., interaction: Some("talk_mya"), examine: Some("Gold dust clings to the potter's hands.")),
+        (id: "clay_south", name: "South Clay Bed", prefab: "clay_bed", position: (-519.,0.,-631.), yaw: 0., collision_radius: 1.4, interaction: Some("dig_clay"), examine: Some("Soft red clay in a ring of dry earth.")),
+        (id: "clay_north", name: "North Clay Bed", prefab: "clay_bed", position: (-519.,0.,-636.), yaw: 1.45, collision_radius: 1.4, interaction: Some("dig_clay"), examine: Some("The potters use this bed when the south one runs low.")),
+        (id: "tablet_kiln", name: "Dome Kiln", prefab: "tablet_kiln", position: (-519.,0.,-641.), yaw: 0.83, collision_radius: 1.6, interaction: Some("fire_tablet"), examine: Some("The bricks hold their heat long after sunset.")),
+        (id: "sun_desk", name: "Sun Desk", prefab: "sun_desk", position: (-505.,0.,-640.), yaw: -0.8, collision_radius: 1.55, interaction: Some("inscribe_sun"), examine: Some("Three golden suns show the pattern to trace.")),
+        (id: "sun_gate", name: "Sun Gate", prefab: "sun_gate", position: (-505.,0.,-633.), yaw: -0.95, collision_radius: 1.9, interaction: Some("set_sun"), examine: Some("A square recess waits for an inscribed tile.")),
     // BEGIN REGION objects
         (id: "region_0", name: "Country 3", prefab: "country-3", position: (-512.0,0.0,-768.0), yaw: 0.0, collision_radius: 0.0),
         (id: "region_1", name: "Small Palm", prefab: "small_palm", position: (-559.84,0.0,-743.869), yaw: 1.672, collision_radius: 0.87),
