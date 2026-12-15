@@ -187,6 +187,13 @@ pub fn setup_world(
             shadow_maps_enabled: true,
             ..default()
         },
+        // WebGL uses a single shadow map. Keep its texels concentrated
+        // around the 7–26 m orbit and let distant scenery fade into fog.
+        bevy::light::CascadeShadowConfigBuilder {
+            maximum_distance: 48.,
+            ..default()
+        }
+        .build(),
         Transform::from_rotation(Quat::from_euler(EulerRot::XYZ, -0.92, -0.62, 0.0)),
     ));
     commands.insert_resource(GlobalAmbientLight {

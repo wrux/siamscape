@@ -23,6 +23,11 @@ def house(name,roof,paint):
         for dx in [-.3,0,.3]:
             box(rim,s*1.95+dx,2.82,1.77,.05,1.5,.05)
         box(rim,s*1.95,1.96,1.76,1.61,.105,.3)
+        for dx in (-.79,.79):
+            for row in range(9):
+                box('446457' if name=='teak' else '81442f',s*1.95+dx,2.18+.16*row,1.76,.41,.148,.092,pitch=-.23)
+        for j in range(13):
+            box('562d23',s*1.83,5.82,-3.07+.436*j,5.35,.075,.053,-s*pi/4)
         box(dark,s*2.05,2.04,3,2.25,.13,.16)
         for i in range(8):
             box(wood,s*(.99+i*.273),1.58,3,.08,1.,.08)
@@ -60,9 +65,14 @@ def palm(name,h):
             y=h+length*t*(1.18-.14*(i%5)-t)-abs(across)*.57
             return (.045*h+along*cos(a)-across*sin(a),y,along*sin(a)+across*cos(a))
         for side,color in [(-1,'47682c'),(1,'739439')]:
-            for k in range(7):
-                t,u=k/7,(k+1)/7
-                patch=[point(t,0),point(u,0),point(u,side),point(t,side)]
+            # Ragged, arching leaflets on a continuous midrib.
+            for k in range(13):
+                t,u=k/13,(k+1)/13
+                def tip(q):
+                    x,y,z=point(q,side)
+                    sweep=length*.11*sin(q*pi)
+                    return (x+sweep*cos(a),y-sweep*.72,z+sweep*sin(a))
+                patch=[point(t,0),point(u,0),tip(u-.011),tip(t)]
                 face(color,*patch)
                 face(color,*reversed(patch))
     for i in range(6):

@@ -1,7 +1,9 @@
 """Shared geometry and vertex-painted GLB export."""
 from math import sin, cos, pi, hypot, atan2
 from pathlib import Path
-import json, struct
+import json, struct, subprocess, tempfile
+from functools import cache
+from surfaces import apply_surface
 
 OUT = Path(__file__).resolve().parents[1] / 'assets/models'
 wood, dark, rim, gold = '884c2a','512e23','ad7040','e3a841'
@@ -20,6 +22,15 @@ def face(color, *points):
         normal = tuple(v/length for v in n)
         for p in (a,b,c):
             verts.append((*p,*normal,*rgb,1.0))
+
+def painted_face(palette, *points):
+    """Interpolate a world-space colour field across adjacent triangles."""
+    start=len(verts)
+    face('ffffff',*points)
+    for i in range(start,len(verts)):
+        v=verts[i]
+        rgb=tuple((n/255)**2.2 for n in palette(v[0],v[2]))
+        verts[i]=(*v[:6],*rgb,1.)
 
 def box(color,x,y,z,w,h,d,roll=0,pitch=0):
     points=[]
@@ -52,19 +63,63 @@ def save_with_cutaway(name, ceiling):
     verts.extend(low)
     save(name+'-low')
 
+@cache
+def baker():
+    src = Path(__file__).resolve().with_name('shade.rs')
+    binary = OUT.parents[1]/'target'/'model-shade'
+    binary.parent.mkdir(exist_ok=True)
+    if not binary.exists() or src.stat().st_mtime_ns > binary.stat().st_mtime_ns:
+        with tempfile.TemporaryDirectory(dir=binary.parent) as tmp:
+            exe = Path(tmp)/'shade'
+            subprocess.run(['rustc','--edition=2021','-O',src,'-o',exe],check=True)
+            exe.replace(binary)
+    return binary
+
+def finish(name):
+    # Average distinct normals across shallow creases. Leave corners, caps
+    # and the two sides of a leaf separate, even when positions coincide.
+    normals = {}
+    for v in verts:
+        normals.setdefault(v[:3],set()).add(v[3:6])
+    if name in ('wat-plaza','market-stonework','water-glints','meadow','quay-paving'):
+        visibility = [1.] * len(verts)
+    else:
+        xyz = b''.join(struct.pack('<3f',*v[:3]) for v in verts)
+        light = subprocess.check_output([baker()],input=xyz)
+        visibility = struct.unpack(f'<{len(verts)}f',light)
+    unique, ids, cache_normals = {}, [], {}
+    for v,light in zip(verts,visibility):
+        key = v[:6]
+        if key not in cache_normals:
+            a,b,c = v[3:6]
+            near = sorted((x,y,z) for x,y,z in normals[v[:3]] if x*a+y*b+z*c>.49)
+            total = tuple(map(sum,zip(*near)))
+            length = hypot(*total)
+            cache_normals[key] = tuple(round(x/length,6) for x in total)
+        vertex = (*v[:3],*cache_normals[key],*(x*light for x in v[6:9]),1.)
+        ids.append(unique.setdefault(vertex,len(unique)))
+    return list(unique), ids
+
 def save(name):
-    data=b''.join(struct.pack('<10f',*v) for v in verts)
-    accessors=[dict(bufferView=0,byteOffset=o,componentType=5126,count=len(verts),type=t)
+    points,ids = finish(name)
+    data=b''.join(struct.pack('<10f',*v) for v in points)
+    small=len(points)<65535
+    indices=struct.pack(f'<{len(ids)}'+('H' if small else 'I'),*ids)
+    blob=data+indices
+    accessors=[dict(bufferView=0,byteOffset=o,componentType=5126,count=len(points),type=t)
                for o,t in [(0,'VEC3'),(12,'VEC3'),(24,'VEC4')]]
-    accessors[0].update(min=[min(axis) for axis in list(zip(*verts))[:3]],
-                        max=[max(axis) for axis in list(zip(*verts))[:3]])
+    accessors.append(dict(bufferView=1,componentType=5123 if small else 5125,count=len(ids),type='SCALAR'))
+    axes=list(zip(*points))[:3]
+    accessors[0].update(min=list(map(min,axes)),max=list(map(max,axes)))
     doc=dict(asset=dict(version='2.0'),scene=0,scenes=[dict(nodes=[0])],
-             nodes=[dict(mesh=0,name=name)],buffers=[dict(byteLength=len(data))],
-             bufferViews=[dict(buffer=0,byteLength=len(data),byteStride=40,target=34962)],
-             accessors=accessors,materials=[dict(pbrMetallicRoughness=dict(metallicFactor=0,roughnessFactor=.91))],
-             meshes=[dict(primitives=[dict(attributes=dict(POSITION=0,NORMAL=1,COLOR_0=2),material=0)])])
+             nodes=[dict(mesh=0,name=name)],buffers=[dict(byteLength=len(blob))],
+             bufferViews=[dict(buffer=0,byteLength=len(data),byteStride=40,target=34962),
+                          dict(buffer=0,byteOffset=len(data),byteLength=len(indices),target=34963)],
+             accessors=accessors,materials=[dict(pbrMetallicRoughness=dict(metallicFactor=0,roughnessFactor=.84))],
+             meshes=[dict(primitives=[dict(attributes=dict(POSITION=0,NORMAL=1,COLOR_0=2),indices=3,material=0)])])
+    blob=apply_surface(name,doc,blob,points)
     header=json.dumps(doc).encode()
     header+=b' '*(-len(header)%4)
-    (OUT/(name+'.glb')).write_bytes(struct.pack('<4sIII4s',b'glTF',2,28+len(header)+len(data),len(header),b'JSON')+header+struct.pack('<I4s',len(data),b'BIN\0')+data)
+    blob+=bytes(-len(blob)%4)
+    (OUT/(name+'.glb')).write_bytes(struct.pack('<4sIII4s',b'glTF',2,28+len(header)+len(blob),len(header),b'JSON')+header+struct.pack('<I4s',len(blob),b'BIN\0')+blob)
     verts.clear()
-

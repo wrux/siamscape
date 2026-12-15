@@ -1,11 +1,11 @@
 """Build interchangeable character meshes around shoulder, hip and knee pivots."""
 from math import pi, sin, cos
-from geometry import box, lathe, face, save, gold
+from geometry import box, lathe, face, save, gold, verts
 
 hair, skin, linen, red = '231b22', 'b97045', 'f3dcaf', 'bf3926'
 
 def form(color, sections, sides=10):
-    """Join elliptical cross sections with flat facets, facing local +Z."""
+    """Join elliptical cross sections with shaded facets, facing local +Z."""
     last=None
     for y,w,d,z in sections:
         ring=[(w*sin((i+.5)*2*pi/sides), y, z+d*cos((i+.5)*2*pi/sides)) for i in range(sides)]
@@ -21,49 +21,112 @@ def form(color, sections, sides=10):
 def band(color,y,w,d,h):
     form(color,[(y,w,d,0),(y+h,w,d,0)])
 
-def head(vendor):
-    band(skin,1.63,.121,.125,.23)
-    form(skin,[(1.76,.112,.115,.054),(1.84,.188,.173,.034),
-               (2.03,.218,.205,.016),(2.16,.181,.182,0)])
+def oval(color,x,y,z,w,h,d,sides=10,tilt=0):
+    # Ellipsoids, tilted in the image plane for locks of hair and eyebrows.
+    start=len(verts)
+    form(color,[(h*sin(a),w*cos(a),d*cos(a),0)
+                for a in (-1.53,-.81,-.37,.15,.72,1.53)],sides)
+    for i in range(start,len(verts)):
+        u,v,t,a,b,c,*col=verts[i]
+        verts[i]=(x+u*cos(tilt)-v*sin(tilt),y+u*sin(tilt)+v*cos(tilt),z+t,
+                  a*cos(tilt)-b*sin(tilt),a*sin(tilt)+b*cos(tilt),c,*col)
+
+def head(vendor,name):
+    band(skin,1.62,.105,.106,.24)
+    # Chin, jaw, cheeks, temples and crown.
+    form(skin,[(1.744,.067,.087,.066),(1.78,.119,.146,.033),
+               (1.865,.158,.168,.024),(1.928,.183,.186,.014),
+               (2.007,.184,.182,.009),(2.085,.175,.176,.004),
+               (2.162,.135,.142,-.008),(2.196,.073,.081,-.01)],16)
     for s in [-1,1]:
-        box(skin,s*.207,1.935,.012,.057,.104,.063)
-        box(hair,s*.079,1.968,.211,.033,.045,.017)
-        box(hair,s*.082,2.017,.213,.074,.014,.017,s*.13)
+        oval(skin,s*.18,1.915,.005,.031,.058,.039,8,-s*.26)
+        oval('a45539',s*.198,1.915,.024,.012,.036,.018,6)
+        oval('603529',s*.073,1.939,.185,.043,.017,.009,8,s*.08)
+        oval('e3bc93',s*.073,1.936,.191,.036,.012,.009,8,s*.08)
+        oval('241622',s*.071,1.937,.198,.018,.018,.012,8)
+        oval('fff3d2',s*.069-.005,1.944,.209,.004,.004,.003,6)
+        oval(hair,s*.076,1.977,.183,.054,.011,.009,8,s*.13)
         if vendor:
-            box(gold,s*.212,1.875,.02,.032,.072,.026)
-    box('873f2e',0,1.849,.202,.069,.012,.014)
-    box('c17d51',0,1.921,.222,.035,.057,.046)
-    form(hair,[(2.04,.232,.223,.003),(2.154,.235,.219,-.013),
-               (2.229,.157,.181,-.025),(2.252,.075,.083,-.04)])
-    box(hair,0,2.012,-.131,.338,.236,.175)
+            oval(gold,s*.194,1.842,.013,.019,.047,.023,8)
+            oval('1a8075',s*.194,1.826,.028,.013,.022,.012,6)
+    oval('883e30',0,1.821,.181,.046,.009,.01)
+    oval('da8158',0,1.812,.179,.032,.006,.009)
+    form('c17b50',[(1.861,.021,.016,.193),(1.876,.034,.028,.203),
+                   (1.9,.022,.027,.206),(1.968,.014,.013,.186)],8)
+    # Swept crown with lower hairline at the nape.
+    for i in range(20):
+        def lock(k,t):
+            a=k*pi/10
+            base=1.93+.11*cos(a)
+            return (.201*cos(t)*sin(a),base+(2.227-base)*sin(t),
+                    -.021+.217*cos(t)*cos(a))
+        for t,u in [(0,.39),(.39,.8),(.8,1.17),(1.17,pi/2)]:
+            face(hair,lock(i,t),lock(i+1,t),lock(i+1,u),lock(i,u))
+    for s in (-1,1):
+        oval(hair,.162*s,2.013,.085,.036,.078,.037,8,-s*.25)
     if vendor:
-        lathe(hair,0,2.17,-.185,[(-.09,.098),(.05,.146),(.147,.088)])
-        box(gold,0,2.228,-.19,.419,.023,.024,.23)
+        oval(hair,0,2.191,-.159,.138,.121,.129,12)
+        box(gold,0,2.218,-.173,.392,.015,.017,.24)
+        for j in range(5):
+            oval('fff0bb',.16+.042*cos(1.257*j),2.24+.042*sin(1.257*j),-.112,.03,.029,.028,6)
+        oval(gold,.16,2.24,-.084,.023,.023,.018,6)
+    elif name in ('trainer','apprentice'):
+        for j in range(-2,3):
+            oval('42303a' if name=='trainer' else hair,j*.058,2.115,.124,.058,.104,.075,8,-.46)
+        if name=='trainer':
+            for s in [-1,1]:
+                oval('443134',s*.032,1.846,.184,.047,.014,.015,8,-s*.27)
     else:
-        band(red,2.046,.242,.231,.053)
-        band(gold,2.065,.244,.233,.009)
+        oval(hair,0,2.122,.044,.197,.13,.173,16)
+        for i in range(3):
+            oval(['2b2028','34232a','2e2028'][i],-.064+i*.068,2.134+.014*i,.12-i*.009,.068,.113,.083,10,-.94)
+        band(red,2.026,.21,.201,.05)
+        band('ffbd4d',2.045,.213,.203,.01)
+        oval(red,-.062,2.046,-.203,.054,.045,.053,8)
         for s in [-1,1]:
-            box(red,s*.088,1.958,-.236,.056,.316,.041,s*.45)
+            box(red,-.062+s*.059,1.94,-.22,.048,.253,.027,s*.45)
 
 def body(vendor, name=None, dye=None):
-    cloth=dye or ('236664' if vendor else '263960')
-    form(cloth,[(.978,.249,.175,0),(1.193,.224,.165,0),(1.5,.305,.204,.01),
-                (1.616,.327,.175,0),(1.701,.15,.141,0)])
+    cloth=dye or ('1e746c' if vendor else '254978')
+    sash='862b43' if vendor else 'c22c21'
+    # Tapered waist and fuller chest with soft shoulder seams.
+    form(cloth,[(.992,.235,.166,0),(1.128,.217,.148,0),(1.2,.245,.173,0),
+                (1.245,.231,.158,0),(1.43,.28,.178,.007),(1.529,.308,.191,.01),
+                (1.608,.316,.163,0),(1.653,.24,.145,0),(1.702,.113,.116,0)],16)
+    # Crossed lapels with fine piping follow the convex chest.
     for s in [-1,1]:
-        box('d9b16c',s*.07,1.606,.183,.036,.23,.025,-s*.64)
-    band(red if not vendor else '66283c',1.054,.269,.194,.121)
-    for y in [1.061,1.149]:
-        band(gold,y,.272,.198,.017)
-    box(gold,0,1.112,.192,.127,.09,.032)
-    box(red if not vendor else '66283c',.187,1.0,.158,.118,.344,.047,.14)
+        path=[(.105*s,1.684,.109),(.074*s,1.61,.17),(.034*s,1.562,.201),(0,1.516,.209)]
+        if s==1:
+            path.extend([(-.111,1.369,.176),(-.157,1.24,.142),(-.182,1.162,.14)])
+        for a,b in zip(path,path[1:]):
+            for w,z,col in [(.045,.004,'132743' if not vendor else '184448'),(.027,.009,'e8b45d'),(.013,.012,'a4592b')]:
+                def edge(point,d):
+                    x,y,t=point
+                    return (x+w*d,y,t+z+.006*s)
+                face(col,edge(a,-1),edge(b,-1),edge(b,1),edge(a,1))
+    form(sash,[(1.033,.251,.189,0),(1.067,.265,.193,0),(1.126,.25,.185,0),(1.174,.25,.18,0)],16)
+    for y,w,d in [(1.048,.262,.194),(1.144,.256,.187)]:
+        band(gold,y,w,d,.012)
+    for w,z,col in [(.092,.196,gold),(.066,.205,'71342b'),(.042,.214,'37ac99')]:
+        box(col,0,1.11,z,w,w,.014,pi/4)
+    for j in range(2):
+        length=.31+j*.105
+        box(sash,.169+j*.04,1.119-length/2,.177-j*.03,.109,length,.038,.19+j*.18)
+        for n in [0,.024]:
+            box(gold,.192+j*.084,1.154-length+n,.198-j*.03,.101,.012,.01,.19+j*.18)
     if vendor:
-        form('80344a',[(.187,.309,.225,0),(.65,.273,.2,0),(1.08,.259,.184,0)])
-        for y in [.205,.251,.366]:
-            band(gold,y,.315,.227,.02)
-    head(vendor)
+        form('80344a',[(.184,.337,.261,0),(.392,.31,.243,0),(.72,.291,.218,0),(1.066,.252,.184,0)],18)
+        for y,w,d in [(.202,.345,.27),(.245,.34,.265),(.365,.327,.253)]:
+            band(gold,y,w,d,.015)
+        for i in range(-3,4):
+            a=i*.32
+            box('f5b556',.322*sin(a),.311,.255*cos(a),.047,.047,.025,pi/4)
+    head(vendor,name)
     if name in ('fisher','merchant','porter','florist'):
         lathe('956537',0,2.115,0,[(0,.47),(.04,.49)],12)
-        lathe('e4b467',0,2.155,0,[(0,.49),(.29,.08)],12)
+        lathe('e4b467',0,2.155,0,[(0,.49),(.047,.41),(.268,.09),(.29,.035)],24)
+        for i in range(5):
+            lathe('b78242',0,2.169+.05*i,0,[(0,.475-i*.074),(.012,.46-i*.074)],24)
     if name=='porter':
         for s in [-1,1]:
             box('915431',s*.14,1.42,.174,.049,.53,.065,s*.1)
@@ -75,10 +138,14 @@ def body(vendor, name=None, dye=None):
 
     form(cloth,[(-.24,.107,.116,0),(-.065,.122,.122,0),(.048,.103,.104,0),(.089,.06,.068,0)])
     band(gold,-.23,.113,.12,.026)
-    form(skin,[(-.637,.063,.064,.062),(-.386,.091,.088,0),(-.202,.085,.092,0)])
+    form(skin,[(-.637,.059,.062,.077),(-.437,.082,.084,.019),(-.386,.081,.08,0),
+               (-.344,.078,.078,-.017),(-.282,.098,.1,0),(-.202,.093,.098,0)],12)
     for i in range(5):
         lathe(linen if not vendor else gold,0,-.579+i*.035,.052-i*.008,[(0,.078+i*.004),(.032,.08+i*.004)])
-    lathe(skin,0,-.65,.075,[(-.092,.052),(-.028,.082),(.062,.064)],8)
+    oval(skin,0,-.669,.087,.064,.092,.082,10)
+    oval(skin,0,-.654,.146,.052,.047,.04,8)
+    if not vendor:
+        band('a93221',-.247,.112,.123,.018)
     save(name+'-arm' if name else ('silk-sleeve' if vendor else 'wrapped-arm'))
 
 for vendor in [False,True]:
@@ -87,12 +154,15 @@ form('433555',[(-.51,.092,.1,0),(-.285,.144,.158,0),(-.08,.157,.17,0),(.077,.112
 band('ad412b',-.351,.143,.161,.064)
 band(gold,-.356,.145,.164,.018)
 save('trousers')
+form('552939',[(-.516,.07,.069,0),(-.22,.078,.081,0),(.02,.075,.082,0)],8)
+save('lining')
 form(skin,[(-.47,.064,.075,0),(-.254,.089,.104,-.019),(-.137,.102,.109,-.023),(.028,.085,.092,0)])
 for i in range(4):
     band(linen,-.435+.034*i,.087,.101,.031)
-box('543024',0,-.48,.052,.164,.086,.306)
-box('342126',0,-.521,.052,.17,.031,.31)
-box('a66535',0,-.438,.091,.17,.036,.083)
+form('43262a',[(-.538,.077,.147,.052),(-.513,.09,.162,.055),(-.489,.088,.159,.055)],14)
+oval(skin,0,-.464,.051,.083,.049,.151)
+oval('99512e',0,-.456,.079,.086,.058,.057)
+oval(gold,0,-.402,.079,.023,.009,.021,8)
 save('sandals')
 
 body(False,'fisher','bd572c')

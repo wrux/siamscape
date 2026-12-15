@@ -2,6 +2,35 @@
 from math import sin, cos, pi
 from geometry import face, box, lathe, save, save_with_cutaway, wood, dark, rim, gold
 
+def awning(cloth,trim):
+    # Canvas under tension, a scalloped valance, braid and dangling tassels.
+    for i in range(13):
+        x=(i-6)*.46
+        color=trim if i%3==1 else cloth
+        def sample(u,t):
+            p=x+.46*(u-.5)
+            fold=sin(pi*u)
+            sag=.135*(1-(p/3)**2)
+            if t<=1:
+                height=4.405-1.22*t-.117*sin(pi*t)-sag*t
+                return (p,height+.036*fold,2.18*t)
+            return (p,3.185-sag+.036*fold-(.256+.145*fold)*(t-1),
+                    2.18+.051*fold*(t-1))
+        profile=[0,.22,.5,.78,1,1.11,1.19,1.78,1.88,2]
+        for j in range(4):
+            u,v=j/4,(j+1)/4
+            for a,b in zip(profile,profile[1:]):
+                col=gold if a in (1.11,1.78) else color
+                patch=[sample(u,a),sample(u,b),sample(v,b),sample(v,a)]
+                face(col,*patch)
+                face('884a2b',*reversed(patch))
+        if i%3==1:
+            _,h,z=sample(.5,2)
+            lathe(gold,x,h,z,[(-.165,.046),(-.052,.012),(-.034,.035),(.014,.02)],7)
+    # The back slope is plain striped fabric.
+    for i in range(13):
+        box(trim if i%3==1 else cloth,(i-6)*.46,3.765,-1.09,.46,.08,2.51,pitch=-.5)
+
 def stall(name,cloth,trim,goods,silk=False):
     # Local +Z faces the lane. Tied posts, split bamboo wall and stepped plinth.
     for s in [-1,1]:
@@ -22,19 +51,18 @@ def stall(name,cloth,trim,goods,silk=False):
     for y in [.24,1.4,2.84]:
         box(dark,0,y,-1.38,5.34,.13,.18)
     box(dark,0,4.32,0,6.24,.19,.21)
-    for i in range(13):
-        x=(i-6)*.46
-        col=cloth if i%3!=1 else trim
-        for s in [-1,1]:
-            box(col,x,3.72,s*1.09,.461,.08,2.49,pitch=s*.5)
-            box(col,x,2.99,s*2.17,.457,.30,.07)
-            box(gold,x,2.88,s*2.17,.46,.04,.08)
+    awning(cloth,trim)
     box(dark,0,.55,1.23,4.93,1.14,1.12)
     for i in range(16):
         box([wood,rim,'9f6339'][i%3],(i-7.5)*.30,.56,1.805,.285,.96,.07)
     for y in [.14,1.03]:
         box(dark,0,y,1.85,4.95,.085,.1)
     box(rim,0,1.15,1.25,5.08,.13,1.36)
+    for i in range(9):
+        x=(i-4)*.51
+        box('69341f',x,.594,1.86,.306,.306,.025,pi/4)
+        box('c28343',x,.594,1.882,.229,.229,.023,pi/4)
+        box('683923',x,.594,1.897,.09,.09,.024,pi/4)
     for i,col in enumerate(goods):
         x=(i-2)*.93
         if silk:
@@ -48,11 +76,16 @@ def stall(name,cloth,trim,goods,silk=False):
             lathe('b37839',x,1.21,1.35,[(0,.31),(.23,.45),(.27,.44)])
             for y,r in [(.08,.37),(.24,.46)]:
                 lathe('edd080',x,1.21+y,1.35,[(0,r),(.033,r)])
-            for j in range(8):
+            for j in range(16):
+                a=j*pi/8
+                lathe('e4ab61',x+.435*cos(a),1.422,1.35+.435*sin(a),[(0,.018),(.071,.019)],5)
+            for j in range(12):
                 a=j*pi/3.5
-                radius=.29 if j<7 else 0
-                lathe(col,x+radius*cos(a),1.48+(j==7)*.11,1.35+radius*sin(a),
-                      [(-.09,.08),(0,.14),(.10,.09),(.125,.04)],7)
+                radius=.29 if j<7 else (.14 if j<11 else 0)
+                lathe(col,x+radius*cos(a),1.48+(.16 if j>=7 else 0)+(.15 if j==11 else 0),1.35+radius*sin(a),
+                      [(-.09,.08),(0,.14),(.10,.09),(.125,.04)],8)
+                if j>=7:
+                    box('657b2a',x+radius*cos(a)+.038,1.77+.15*(j==11),1.35+radius*sin(a),.14,.024,.067,.43)
     for x in [-2.52,2.52]:
         box(dark,x,2.81,1.91,.036,.56,.036)
         lathe('cf3921' if not silk else 'f78526',x,2.40,1.91,[(-.31,.14),(-.15,.262),(.15,.262),(.31,.14)])

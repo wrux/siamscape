@@ -252,6 +252,8 @@ pub struct PatrolDefinition {
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct CharacterRig {
+    #[serde(default)]
+    pub long_skirt: bool,
     pub body: String,
     pub arm: String,
     pub thigh: String,

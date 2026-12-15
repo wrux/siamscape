@@ -1,7 +1,7 @@
 """Vertex-painted canal scenery. All dimensions are in world units."""
 from math import pi,cos,sin,hypot
 from random import Random
-from geometry import box,lathe,face,save,wood,dark,rim,gold
+from geometry import box,lathe,face,painted_face,save,wood,dark,rim,gold
 
 rng=Random(36)
 boards=['8e603e','a77248','97673d','9c704c','835637']
@@ -120,10 +120,20 @@ def plants():
     save('lotus')
 
 def water():
+    # Intersecting wave trains with a darker band beside each quay.
+    def point(i,j):
+        x,z=i*.75,j*.45
+        return (x,-.017+.005*sin(1.63*x+4.9*z)+.004*cos(.8*x-3.25*z),z)
+    def tint(x,z):
+        shade=round(10*cos(z*.62+x*.68)+5*sin(z*5.87-x*1.16)-38*(abs(x)/9)**3)
+        return (64+shade,111+shade,104+shade)
+    for i in range(-12,12):
+        for j in range(-100,100):
+            painted_face(tint,point(i,j),point(i,j+1),point(i+1,j+1),point(i+1,j))
     for i in range(430):
         x,z=rng.uniform(-8.3,8.3),rng.uniform(-44,44)
         width=rng.uniform(.08,.71)
-        y=rng.uniform(-.025,-.016)
+        y=rng.uniform(-.007,-.004)
         face(rng.choice(['638b81','4e796f','829e90','44685e']),(x-width,y,z),(x,y,z+.044),(x+width,y,z),(x+.08,y,z-.037))
     save('water-glints')
 

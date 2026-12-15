@@ -166,7 +166,9 @@ cargo run --bin validate-content
 
 Run `python3 tools/market_lane.py` to rebuild the lantern garlands and inlaid stone paving. Run `python3 tools/market.py` to rebuild the four 3D market stalls and exchange counter. The exported GLB files are loaded directly by Bevy. Set `model` on a prefab to select a GLB scene and `pick_size` to define its local clickable width, height and depth. The herb stalls offer basil and Streetwise XP. To test the starter quest, speak to Mae Som, collect basil, cook at the street wok and return to Mae Som. Silk and fruit stalls offer browsing.
 
-Run `python3 tools/characters.py` for the player and vendor, and `python3 tools/ward.py` for houses and palms. All three generators use the standard library and share `tools/geometry.py`. Character prefabs supply body, arm, thigh and shin meshes. Local and remote characters animate based on movement in the world.
+Run `python3 tools/characters.py` for the player and vendor, and `python3 tools/ward.py` for houses and palms. The generators share `tools/geometry.py`, which indexes the geometry and smooths normals across shallow angles. Python 3.9+ and rustc are required to regenerate the models. The exporter compiles `tools/shade.rs` in target to bake ambient occlusion into the vertex colours. The game loads the supplied GLBs directly. Character prefabs supply body, arm, thigh and shin meshes. Local and remote characters animate based on movement in the world.
+
+Run `python3 tools/landscape.py` to rebuild the ground cover and quay paving. The shared `tools/surfaces.py` generates seamless stone and timber textures and embeds them in the GLB files. Use `long_skirt: true` with the narrow leg lining for characters in long garments.
 
 Run `python3 tools/canal.py` to regenerate the boats, quays, bridge, traps, ripples, lotus plants and orchard groves. A prefab with `floating: true` rolls and bobs in place.
 

@@ -10,6 +10,8 @@
     ],
     blocked: [(33.55,-45.4,52.45,-1.01),(33.55,1.01,52.45,45.4)],
     objects: [
+        (id: "meadow", name: "Orchard Grass", prefab: "meadow", position: (0.,0.,0.)),
+        (id: "quay_paving", name: "Khlong Walk", prefab: "quay_paving", position: (0.,0.,0.)),
         (id: "market_floor", name: "Lotus Court", prefab: "market_floor", position: (0.,0.,0.)),
         (id: "lights_0", name: "Lantern Garland", prefab: "festival_lights", position: (0.,0.,-20.)),
         (id: "lights_1", name: "Lantern Garland", prefab: "festival_lights", position: (0.,0.,-10.)),

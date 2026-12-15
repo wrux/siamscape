@@ -3,6 +3,7 @@ use bevy::prelude::*;
 
 #[derive(Component, Default)]
 struct Gait {
+    long_skirt: bool,
     previous: Option<Vec2>,
     work: f32,
     guard: f32,
@@ -37,7 +38,10 @@ pub fn install(app: &mut App) {
 }
 
 pub fn spawn(commands: &mut Commands, assets: &AssetServer, root: Entity, rig: &CharacterRig) {
-    commands.entity(root).insert(Gait::default());
+    commands.entity(root).insert(Gait {
+        long_skirt: rig.long_skirt,
+        ..default()
+    });
     let mut joint = |parent: Entity, path: &str, kind: Part, side: f32, offset: Vec3| {
         let pivot = commands
             .spawn((
@@ -62,14 +66,14 @@ pub fn spawn(commands: &mut Commands, assets: &AssetServer, root: Entity, rig: &
             &rig.arm,
             Part::Arm,
             side,
-            Vec3::new(side * 0.324, 1.58, 0.),
+            Vec3::new(side * 0.306, 1.58, 0.),
         );
         let hip = joint(
             body,
             &rig.thigh,
             Part::Thigh,
             side,
-            Vec3::new(side * 0.138, 1.035, 0.),
+            Vec3::new(side * if rig.long_skirt { 0.098 } else { 0.138 }, 1.035, 0.),
         );
         joint(hip, &rig.shin, Part::Shin, side, Vec3::new(0., -0.49, 0.));
     }
@@ -178,11 +182,12 @@ fn pose(time: Res<Time>, actors: Query<&Gait>, mut joints: Query<(&Joint, &mut T
         };
         let stride = gait.phase.sin() * joint.side * gait.weight;
         let bend = (gait.phase.cos() * joint.side).max(0.) * gait.weight;
+        let step = if gait.long_skirt { 0.215 } else { 1. };
         let reach = gait.work * (0.83 + 0.31 * (time.elapsed_secs() * 6.).sin());
         match joint.kind {
             Part::Body => {
                 t.translation.y = 0.07 + 0.012 * (time.elapsed_secs() * 2.4).sin()
-                    - gait.weight * 0.076 * gait.phase.sin().powi(2);
+                    - step * gait.weight * 0.076 * gait.phase.sin().powi(2);
                 t.translation.z = gait.strike.abs() * 0.24 - gait.recoil * 0.13;
                 t.rotation = Quat::from_rotation_y(
                     gait.phase.sin() * gait.weight * 0.095 - gait.strike * 0.65,
@@ -191,17 +196,20 @@ fn pose(time: Res<Time>, actors: Query<&Gait>, mut joints: Query<(&Joint, &mut T
                 );
             }
             Part::Arm => {
-                t.rotation = Quat::from_rotation_z(joint.side * 0.105)
-                    * Quat::from_rotation_x(
-                        stride * 0.55
-                            - 0.09
-                            - reach
-                            - gait.guard * 0.83
-                            - (gait.strike * joint.side).max(0.) * 0.67,
-                    )
+                t.rotation = Quat::from_rotation_z(
+                    joint.side * (0.12 + 0.025 * (time.elapsed_secs() * 2.4).sin()),
+                ) * Quat::from_rotation_x(
+                    stride * 0.55
+                        - 0.09
+                        - reach
+                        - gait.guard * 0.83
+                        - (gait.strike * joint.side).max(0.) * 0.67,
+                )
             }
-            Part::Thigh => t.rotation = Quat::from_rotation_x(-stride * 0.54 - bend * 0.31),
-            Part::Shin => t.rotation = Quat::from_rotation_x(bend * 0.85),
+            Part::Thigh => {
+                t.rotation = Quat::from_rotation_x(step * (-stride * 0.54 - bend * 0.31))
+            }
+            Part::Shin => t.rotation = Quat::from_rotation_x(step * bend * 0.85),
         }
     }
 }
