@@ -21,6 +21,7 @@ impl Plugin for WorldPlugin {
 
 #[derive(Component, Clone)]
 pub struct WorldInteractable {
+    pub radius: f32,
     pub pick_size: Vec3,
     pub object_id: String,
     pub interaction_id: String,
@@ -173,6 +174,7 @@ pub fn setup_world(
                         .map(|[w, h]| [w * 0.78, h, 0.45])
                         .unwrap_or([1.9, 2.5, 1.6])
                 })),
+                radius: object.collision_radius,
                 object_id: object.id.clone(),
                 interaction_id: interaction_id.clone(),
                 name: object.name.clone(),

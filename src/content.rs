@@ -71,8 +71,23 @@ pub struct QuestStepDefinition {
     pub description: String,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+pub enum Motion {
+    #[default]
+    Reach,
+    Weave,
+    Stir,
+    Lift,
+    Bow,
+    Drill,
+    Study,
+    Gather,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 pub struct InteractionDefinition {
+    #[serde(default)]
+    pub motion: Motion,
     #[serde(default)]
     pub dialogue: Option<Dialogue>,
     #[serde(default)]
@@ -93,6 +108,20 @@ pub struct InteractionDefinition {
     pub working: Option<String>,
     #[serde(default)]
     pub actions: Vec<GameAction>,
+}
+
+impl InteractionDefinition {
+    pub fn range(&self, radius: f32) -> f32 {
+        if self.bout.is_some() {
+            1.9
+        } else if self.duration_ms > 0 {
+            // Allow a hand's reach beyond the collision boundary, including
+            // clearance for the player and a small network margin.
+            (radius + 0.85).clamp(1.8, 4.5)
+        } else {
+            4.5
+        }
+    }
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -254,6 +283,12 @@ pub struct PatrolDefinition {
 pub struct CharacterRig {
     #[serde(default)]
     pub long_skirt: bool,
+    #[serde(default)]
+    pub head: Option<String>,
+    #[serde(default)]
+    pub forearm: Option<String>,
+    #[serde(default)]
+    pub foot: Option<String>,
     pub body: String,
     pub arm: String,
     pub thigh: String,

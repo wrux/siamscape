@@ -37,14 +37,14 @@ async function interact(socket, object_id, interaction_id) {
   const packet = await wait(socket, p => p.type === 'player_state' && p.player_id === socket.player);
   return packet.state;
 }
-async function walk(client, observer, destination) {
+async function walk(client, observer, destination, range=4.45) {
   send(client,{type:'move_to',destination});
   await wait(observer, msg => msg.type === 'snapshot' && msg.players.some(({id,position:p}) =>
-    id === client.player && Math.hypot(p[0]-destination[0],p[2]-destination[2]) < 4.45));
+    id === client.player && Math.hypot(p[0]-destination[0],p[2]-destination[2]) < range));
 }
 async function checkTraining(observer,name) {
   const student=await join('Temple'+name,'temple');
-  await walk(student,observer,[-25,0,-12]);
+  await walk(student,observer,[-25,0,-12],1.85);
   const refused=await interact(student,'river-spirit','pacify');
   assert.deepEqual(refused.skill_xp,{});
   assert.match(refused.journal.at(-1),/assignment/);
@@ -52,23 +52,23 @@ async function checkTraining(observer,name) {
   await interact(student,'notice_board','contract');
   const assigned=await interact(student,'notice_board','contract');
   assert.equal(assigned.flags.spirit_task,true);
-  await walk(student,observer,[-25,0,-12]);
+  await walk(student,observer,[-25,0,-12],1.85);
   const completed=await interact(student,'river-spirit','pacify');
   assert.equal(completed.flags.spirit_task,false);
   assert.equal(completed.skill_xp.warden,35);
   assert.equal(completed.inventory.baht,8);
-  await walk(student,observer,[-30,0,-2]);
+  await walk(student,observer,[-30,0,-2],1.85);
   await interact(student,'lotus-altar','pray');
-  await walk(student,observer,[-30,0,2]);
+  await walk(student,observer,[-30,0,2],1.85);
   for (const id of ['magic','inscribe','quill']) await interact(student,'scriptorium',id);
-  await walk(student,observer,[-21,0,10]);
+  await walk(student,observer,[-21,0,10],1.85);
   await interact(student,'ore-rock','mine');
-  await walk(student,observer,[-21,0,5]);
+  await walk(student,observer,[-21,0,5],1.85);
   await interact(student,'kiln','tend');
   await interact(student,'kiln','smelt');
   await walk(student,observer,[-8,0,10]);
   await interact(student,'stall_07','lift_basil');
-  await walk(student,observer,[-20,0,-5]);
+  await walk(student,observer,[-20,0,-5],1.85);
   const trained=await interact(student,'medicine','brew');
   assert.deepEqual(trained.inventory,{baht:8,ingot:1,balm:1});
   await walk(student,observer,[-8,0,10]);
@@ -124,7 +124,7 @@ async function checkSpeech(speaker, name, witness, distant) {
 async function checkMeals(player,observer) {
   await walk(player,observer,[-8,0,-10]);
   await interact(player,'stall_03','lift_basil');
-  await walk(player,observer,[-3.8,0,-3.8]);
+  await walk(player,observer,[-3.8,0,-3.8],1.7);
   const meal = await interact(player,'wok_station','cook_wok');
   assert.equal(meal.inventory.pad_kra_pao,1);
   const eat = {type:'eat',item_id:'pad_kra_pao'};
@@ -185,7 +185,7 @@ try {
   const repeat = await interact(player,'mae_som','greet_mae');
   assert.equal(repeat.quest_steps.basil_for_mae,1);
   assert.ok(!repeat.journal.some(line=>line.includes("Market check")));
-  await walk(player,observer,[-3.8,0,-3.8]);
+  await walk(player,observer,[-3.8,0,-3.8],1.7);
   const locked = await interact(player,'wok_station','prawn_wok');
   assert.match(locked.journal.at(-1),/level 2 Street Wok/);
   assert.deepEqual(locked.skill_xp,{});
@@ -194,7 +194,7 @@ try {
   assert.deepEqual(empty.skill_xp,{});
   await walk(player,observer,[-8,0,-10]);
   await interact(player,'stall_03','lift_basil');
-  await walk(player,observer,[-3.8,0,-3.8]);
+  await walk(player,observer,[-3.8,0,-3.8],1.7);
   const cooked = await interact(player,'wok_station','cook_wok');
   assert.deepEqual(cooked.inventory,{pad_kra_pao:1});
   await walk(player,observer,[-3.5,0,10]);
@@ -204,23 +204,23 @@ try {
   assert.deepEqual(finished.inventory,{baht:15});
   assert.equal(finished.skill_xp.street_wok,100);
   assert.ok(finished.journal.includes('Unlocked Fry basil prawns'));
-  await walk(player,observer,[-3.8,0,-3.8]);
+  await walk(player,observer,[-3.8,0,-3.8],1.7);
   const unlocked = await interact(player,'wok_station','prawn_wok');
   assert.match(unlocked.journal.at(-1),/Holy Basil/);
   assert.equal(unlocked.skill_xp.street_wok,100);
   const meals = checkMeals(player,observer);
   const angler = await join('Fish' + name,'canal');
   await wait(observer, msg => msg.type === 'snapshot' && msg.players.some(p => p.id===angler.player && p.position[0]===43));
-  await walk(angler, observer, [34.4,0,-8]);
+  await walk(angler, observer, [34.4,0,-8],1.7);
   const rival = await join('Rival'+name,'canal');
-  await walk(rival,observer,[34.4,0,-8]);
+  await walk(rival,observer,[34.4,0,-8],1.7);
   const trap = {type:'interact',object_id:'trap_0',interaction_id:'fish_prawns'};
   const reserved = id => wait(observer,p=>p.type==='snapshot' && p.work.some(w=>w.object_id==='trap_0' && w.owner===id));
   send(rival,trap);
   await reserved(rival.player);
   const busy = await interact(angler,'trap_0','fish_prawns');
   assert.match(busy.journal.at(-1),/already working/);
-  send(rival,{type:'move_to',destination:[32,0,-8]});
+  send(rival,{type:'move_to',destination:[33,0,-8]});
   await wait(observer,p=>p.type==='snapshot' && !p.work.some(w=>w.object_id==='trap_0'));
   const start = Date.now();
   const result = interact(angler,'trap_0','fish_prawns');
@@ -239,11 +239,11 @@ try {
   await interact(angler,'quay_npc_1','sell_prawn');
   const traded = await interact(angler,'quay_npc_1','sell_prawn');
   assert.deepEqual(traded.inventory,{baht:3});
-  await walk(angler,observer,[29,0,-7]);
+  await walk(angler,observer,[29,0,-7],1.7);
   const harvested = await interact(angler,'bamboo_0','cut_bamboo');
   assert.equal(harvested.skill_xp.woodcraft,20);
   assert.equal(harvested.inventory.bamboo,1);
-  await walk(angler,observer,[29.55,0,-2.6]);
+  await walk(angler,observer,[29.55,0,-2.6],1.8);
   const woven = await interact(angler,'weave_0','weave_basket');
   assert.equal(woven.skill_xp.crafting,24);
   assert.deepEqual(woven.inventory,{baht:3,basket:1});
@@ -255,9 +255,9 @@ try {
   assert.equal(refilled.inventory.river_prawn,1);
   console.log('Shared reservations, movement cancellation, depletion, recovery, crafting and trade passed.');
   await meals;
-  await walk(player,observer,[5.5,0,17]);
+  await walk(player,observer,[5.5,0,17],1.7);
   for (const id of ['practice_bag','guard','power','step']) await interact(player,'training_bag',id);
-  await walk(player,observer,[-3,0,17]);
+  await walk(player,observer,[-3,0,17],1.85);
   const practice=await interact(player,'range-target','target');
   const tracked=await interact(rival,'trap_0','track');
   await bridge;

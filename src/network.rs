@@ -33,7 +33,9 @@ impl Plugin for NetworkPlugin {
             .add_systems(
                 Update,
                 (
-                    apply_server_messages.before(crate::game::handle_camera),
+                    (apply_server_messages, move_remotes)
+                        .chain()
+                        .before(crate::game::handle_camera),
                     (send_movement, send_interactions)
                         .chain()
                         .after(crate::game::interact),
@@ -44,6 +46,23 @@ impl Plugin for NetworkPlugin {
 
 #[derive(Component)]
 pub(crate) struct RemotePlayer(pub u64);
+
+/// Server snapshots arrive every 50 ms. Keep the last target between
+/// packets and blend on render frames, snapping only across discontinuities.
+#[derive(Component)]
+struct RemotePosition(Vec3);
+
+fn move_remotes(time: Res<Time>, mut actors: Query<(&RemotePosition, &mut Transform)>) {
+    let blend = 1. - (-18. * time.delta_secs()).exp();
+    for (target, mut pose) in &mut actors {
+        let delta = target.0 - pose.translation;
+        if delta.length_squared() > 2.25 || delta.length_squared() < 0.000001 {
+            pose.translation = target.0;
+        } else {
+            pose.translation += delta * blend;
+        }
+    }
+}
 
 #[derive(Resource, Default)]
 pub struct NetworkClient {
@@ -306,7 +325,7 @@ fn apply_server_messages(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut player: Query<&mut Transform, (With<Player>, Without<RemotePlayer>)>,
-    mut remote_query: Query<(&RemotePlayer, &mut Transform, &mut Name)>,
+    mut remote_query: Query<(&RemotePlayer, &mut RemotePosition, &mut Name)>,
 ) {
     let messages = {
         let Some(inbound) = &client.inbound else {
@@ -408,7 +427,7 @@ fn sync_players(
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
     player: &mut Query<&mut Transform, (With<Player>, Without<RemotePlayer>)>,
-    remote_query: &mut Query<(&RemotePlayer, &mut Transform, &mut Name)>,
+    remote_query: &mut Query<(&RemotePlayer, &mut RemotePosition, &mut Name)>,
     snapshots: Vec<PlayerSnapshot>,
 ) {
     let local_id = client.local_player_id;
@@ -431,13 +450,12 @@ fn sync_players(
         }
     }
 
-    for (remote, mut transform, mut name) in remote_query.iter_mut() {
+    for (remote, mut target, mut name) in remote_query.iter_mut() {
         if let Some((position, username)) = remote_positions.get(&remote.0) {
             if name.as_str() != username {
                 *name = Name::new(username.clone());
             }
-            let destination = Vec3::from_array(*position);
-            transform.translation = transform.translation.lerp(destination, 0.45);
+            target.0 = Vec3::from_array(*position);
         }
     }
     for (id, (position, name)) in &remote_positions {
@@ -448,6 +466,7 @@ fn sync_players(
             .spawn((
                 Transform::from_translation(Vec3::from_array(*position)),
                 RemotePlayer(*id),
+                RemotePosition(Vec3::from_array(*position)),
                 Name::new(name.clone()),
             ))
             .id();
@@ -556,5 +575,38 @@ fn pump_browser(transport: Res<BrowserTransport>) {
             continue;
         };
         let _ = transport.incoming.send(event);
+    }
+}
+
+#[cfg(test)]
+mod motion_tests {
+    use super::*;
+
+    #[test]
+    fn remote_blending_runs_between_packets_and_skips_teleports() {
+        let mut app = App::new();
+        app.insert_resource(Time::<()>::default())
+            .add_systems(Update, move_remotes);
+        let actor = app
+            .world_mut()
+            .spawn((Transform::IDENTITY, RemotePosition(Vec3::X)))
+            .id();
+        let sample = |app: &mut App, ms: u64| {
+            app.world_mut()
+                .resource_mut::<Time>()
+                .advance_by(Duration::from_millis(ms));
+            app.update();
+            app.world().get::<Transform>(actor).unwrap().translation.x
+        };
+        let first = sample(&mut app, 16);
+        let next = sample(&mut app, 16);
+        assert!(first > 0. && next > first && next < 1.);
+        app.world_mut()
+            .get_mut::<Transform>(actor)
+            .unwrap()
+            .translation = Vec3::ZERO;
+        assert!((sample(&mut app, 32) - next).abs() < 0.00001);
+        app.world_mut().get_mut::<RemotePosition>(actor).unwrap().0 = Vec3::X * 20.;
+        assert_eq!(sample(&mut app, 16), 20.);
     }
 }

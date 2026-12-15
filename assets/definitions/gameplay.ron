@@ -120,7 +120,7 @@
         (id: "exchange", prompt: "Trade at Chatuchak Exchange", market: true, actions: [
             ShowMessage(text: "Player trading requires the online market server."),
         ]),
-        (id: "sort_goods", prompt: "Sort herbs for 2 baht", duration_ms: 4000, recovery_ms: 2000, working: Some("Sorting herbs"), actions: [
+        (id: "sort_goods", motion: Weave, prompt: "Sort herbs for 2 baht", duration_ms: 4000, recovery_ms: 2000, working: Some("Sorting herbs"), actions: [
             GiveItem(item_id: "holy_basil", amount: 1),
             GiveItem(item_id: "baht", amount: 2),
             ShowMessage(text: "The clerk pays you and lets you keep a sprig of basil."),
@@ -156,7 +156,7 @@
             SetFlag(name: "spirit_task", value: true),
             ShowMessage(text: "A river spirit is restless. Find the blue mask north of this board."),
         ]),
-        (id: "pacify", prompt: "Pacify river spirit", duration_ms: 3000, working: Some("Calming the spirit"), recovery_ms: 4800, actions: [
+        (id: "pacify", motion: Bow, prompt: "Pacify river spirit", duration_ms: 3000, working: Some("Calming the spirit"), recovery_ms: 4800, actions: [
             RequireFlag(name: "spirit_task", value: true, message: "Take an assignment from the temple notice board first."),
             SetFlag(name: "spirit_task", value: false),
             GrantExperience(skill_id: "sak_yant", amount: 15),
@@ -164,43 +164,43 @@
             GiveItem(item_id: "baht", amount: 8),
             ShowMessage(text: "The spirit settles. Return to the notice board for another task."),
         ]),
-        (id: "quill", prompt: "Sort feather plumes", duration_ms: 1800, recovery_ms: 0, working: Some("Sorting plumes"), actions: [
+        (id: "quill", motion: Weave, prompt: "Sort feather plumes", duration_ms: 1800, recovery_ms: 0, working: Some("Sorting plumes"), actions: [
             GrantExperience(skill_id: "fletching", amount: 13),
         ]),
-        (id: "inscribe", prompt: "Inscribe a seal", duration_ms: 1800, recovery_ms: 0, working: Some("Tracing a seal"), actions: [
+        (id: "inscribe", motion: Study, prompt: "Inscribe a seal", duration_ms: 1800, recovery_ms: 0, working: Some("Tracing a seal"), actions: [
             GrantExperience(skill_id: "runecraft", amount: 16),
         ]),
-        (id: "magic", prompt: "Study a charm", duration_ms: 1800, recovery_ms: 0, working: Some("Studying a charm"), actions: [
+        (id: "magic", motion: Study, prompt: "Study a charm", duration_ms: 1800, recovery_ms: 0, working: Some("Studying a charm"), actions: [
             GrantExperience(skill_id: "sak_yant", amount: 14),
         ]),
-        (id: "track", prompt: "Look for otter tracks", duration_ms: 2100, recovery_ms: 3600, working: Some("Reading tracks"), actions: [
+        (id: "track", motion: Study, prompt: "Look for otter tracks", duration_ms: 2100, recovery_ms: 3600, working: Some("Reading tracks"), actions: [
             GrantExperience(skill_id: "hunter", amount: 15), ShowMessage(text: "Wet paw prints lead down to the canal."),
         ]),
-        (id: "tend", prompt: "Tend the kiln", duration_ms: 1800, recovery_ms: 0, working: Some("Tending the fire"), actions: [
+        (id: "tend", motion: Gather, prompt: "Tend the kiln", duration_ms: 1800, recovery_ms: 0, working: Some("Tending the fire"), actions: [
             GrantExperience(skill_id: "firemaking", amount: 14),
         ]),
-        (id: "smelt", prompt: "Smelt copper", duration_ms: 1800, recovery_ms: 0, working: Some("Smelting"), actions: [
+        (id: "smelt", motion: Gather, prompt: "Smelt copper", duration_ms: 1800, recovery_ms: 0, working: Some("Smelting"), actions: [
             ConsumeItem(item_id: "copper", amount: 1), GrantExperience(skill_id: "smithing", amount: 23), GiveItem(item_id: "ingot", amount: 1),
         ]),
-        (id: "mine", prompt: "Mine copper", duration_ms: 2400, recovery_ms: 5400, working: Some("Mining copper"), actions: [
+        (id: "mine", motion: Gather, prompt: "Mine copper", duration_ms: 2400, recovery_ms: 5400, working: Some("Mining copper"), actions: [
             GrantExperience(skill_id: "mining", amount: 18), GiveItem(item_id: "copper", amount: 1),
         ]),
-        (id: "brew", prompt: "Prepare basil balm", duration_ms: 1800, recovery_ms: 0, working: Some("Grinding basil"), actions: [
+        (id: "brew", motion: Stir, prompt: "Prepare basil balm", duration_ms: 1800, recovery_ms: 0, working: Some("Grinding basil"), actions: [
             ConsumeItem(item_id: "holy_basil", amount: 1), GrantExperience(skill_id: "herblore", amount: 28), GiveItem(item_id: "balm", amount: 1),
         ]),
-        (id: "pray", prompt: "Pray at the shrine", duration_ms: 2400, recovery_ms: 0, working: Some("Offering a prayer"), actions: [
+        (id: "pray", motion: Bow, prompt: "Pray at the shrine", duration_ms: 2400, recovery_ms: 0, working: Some("Offering a prayer"), actions: [
             GrantExperience(skill_id: "prayer", amount: 18),
         ]),
         (id: "target", prompt: "Practise archery", duration_ms: 2400, recovery_ms: 0, working: Some("Target practice"), actions: [
             GrantExperience(skill_id: "archery", amount: 22),
         ]),
-        (id: "step", prompt: "Practise footwork", duration_ms: 1800, recovery_ms: 0, working: Some("Training footwork"), actions: [
+        (id: "step", motion: Drill, prompt: "Practise footwork", duration_ms: 1800, recovery_ms: 0, working: Some("Training footwork"), actions: [
             GrantExperience(skill_id: "agility", amount: 16),
         ]),
-        (id: "power", prompt: "Power drills", duration_ms: 1800, recovery_ms: 0, working: Some("Training power"), actions: [
+        (id: "power", motion: Drill, prompt: "Power drills", duration_ms: 1800, recovery_ms: 0, working: Some("Training power"), actions: [
             GrantExperience(skill_id: "strength", amount: 16),
         ]),
-        (id: "guard", prompt: "Practise guard", duration_ms: 1800, recovery_ms: 0, working: Some("Training guard"), actions: [
+        (id: "guard", motion: Drill, prompt: "Practise guard", duration_ms: 1800, recovery_ms: 0, working: Some("Training guard"), actions: [
             GrantExperience(skill_id: "defence", amount: 16),
         ]),
         (id: "talk_niran", prompt: "Talk to Niran", actions: [
@@ -222,33 +222,33 @@
         (id: "market_hint", prompt: "Talk to shopper", actions: [
             ShowMessage(text: "Shopper: The canal is east of here, through the gap between the houses."),
         ]),
-        (id: "cut_stand", requirement: Some(("woodcraft", 2)), resource: Some("culms"), prompt: "Cut mature culms", duration_ms: 3400, recovery_ms: 9000, working: Some("Bundling mature bamboo"), actions: [
+        (id: "cut_stand", motion: Gather, requirement: Some(("woodcraft", 2)), resource: Some("culms"), prompt: "Cut mature culms", duration_ms: 3400, recovery_ms: 9000, working: Some("Bundling mature bamboo"), actions: [
             GiveItem(item_id: "bamboo", amount: 2),
             GrantExperience(skill_id: "woodcraft", amount: 36),
         ]),
-        (id: "pair_baskets", requirement: Some(("crafting", 2)), prompt: "Weave a pair", duration_ms: 2600, working: Some("Weaving two baskets"), actions: [
+        (id: "pair_baskets", motion: Weave, requirement: Some(("crafting", 2)), prompt: "Weave a pair", duration_ms: 2600, working: Some("Weaving two baskets"), actions: [
             ConsumeItem(item_id: "bamboo", amount: 2),
             GiveItem(item_id: "basket", amount: 2),
             GrantExperience(skill_id: "crafting", amount: 52),
         ]),
-        (id: "haul_prawns", requirement: Some(("fishing", 2)), resource: Some("catch"), prompt: "Haul with basket", duration_ms: 3600, recovery_ms: 7200, working: Some("Lifting a full basket"), actions: [
+        (id: "haul_prawns", motion: Lift, requirement: Some(("fishing", 2)), resource: Some("catch"), prompt: "Haul with basket", duration_ms: 3600, recovery_ms: 7200, working: Some("Lifting a full basket"), actions: [
             ConsumeItem(item_id: "basket", amount: 1),
             GiveItem(item_id: "river_prawn", amount: 4),
             GrantExperience(skill_id: "fishing", amount: 45),
         ]),
-        (id: "prawn_wok", requirement: Some(("street_wok", 2)), prompt: "Fry basil prawns", duration_ms: 2200, working: Some("Frying basil prawns"), actions: [
+        (id: "prawn_wok", motion: Stir, requirement: Some(("street_wok", 2)), prompt: "Fry basil prawns", duration_ms: 2200, working: Some("Frying basil prawns"), actions: [
             ConsumeItem(item_id: "holy_basil", amount: 1),
             ConsumeItem(item_id: "river_prawn", amount: 1),
             GiveItem(item_id: "pad_kra_pao", amount: 2),
             GrantExperience(skill_id: "street_wok", amount: 48),
             AdvanceQuest(quest_id: "basil_for_mae", step_id: "cook_the_dish"),
         ]),
-        (id: "cut_bamboo", resource: Some("culms"), prompt: "Cut bamboo", duration_ms: 2400, recovery_ms: 9000, working: Some("Cutting bamboo"), actions: [
+        (id: "cut_bamboo", motion: Gather, resource: Some("culms"), prompt: "Cut bamboo", duration_ms: 2400, recovery_ms: 9000, working: Some("Cutting bamboo"), actions: [
             GiveItem(item_id: "bamboo", amount: 1),
             GrantExperience(skill_id: "woodcraft", amount: 20),
             ShowMessage(text: "Take the bundle to a weaving table beside the bridge."),
         ]),
-        (id: "weave_basket", prompt: "Weave basket", duration_ms: 1800, working: Some("Weaving basket"), actions: [
+        (id: "weave_basket", motion: Weave, prompt: "Weave basket", duration_ms: 1800, working: Some("Weaving basket"), actions: [
             ConsumeItem(item_id: "bamboo", amount: 1),
             GiveItem(item_id: "basket", amount: 1),
             GrantExperience(skill_id: "crafting", amount: 24),
@@ -271,7 +271,7 @@
         (id: "trader_hint", prompt: "Talk to prawn trader", actions: [
             ShowMessage(text: "Trader: I pay 3 baht a prawn. Check the red flags, then right-click me to sell."),
         ]),
-        (id: "fish_prawns", resource: Some("catch"), duration_ms: 2400, recovery_ms: 7200, working: Some("Checking trap"), prompt: "Check prawn trap", actions: [
+        (id: "fish_prawns", motion: Lift, resource: Some("catch"), duration_ms: 2400, recovery_ms: 7200, working: Some("Checking trap"), prompt: "Check prawn trap", actions: [
             ShowMessage(text: "You lift the bamboo trap and shake out a river prawn."),
             GiveItem(item_id: "river_prawn", amount: 1),
             GrantExperience(skill_id: "fishing", amount: 15),
@@ -311,7 +311,7 @@
             StartQuest(quest_id: "basil_for_mae"),
             AdvanceQuest(quest_id: "basil_for_mae", step_id: "speak_to_mae"),
         ]),
-        (id: "cook_wok", duration_ms: 1500, recovery_ms: 0, working: Some("Cooking"), prompt: "Cook Pad Kra Pao", actions: [
+        (id: "cook_wok", motion: Stir, duration_ms: 1500, recovery_ms: 0, working: Some("Cooking"), prompt: "Cook Pad Kra Pao", actions: [
             ConsumeItem(item_id: "holy_basil", amount: 1),
             ShowMessage(text: "You toss holy basil and pork through the hot wok."),
             GrantExperience(skill_id: "street_wok", amount: 25),
@@ -323,7 +323,7 @@
             StartQuest(quest_id: "basil_for_mae"),
             SetFlag(name: "read_temple_notice", value: true),
         ]),
-        (id: "practice_bag", duration_ms: 1800, recovery_ms: 0, working: Some("Training"), prompt: "Train on the heavy bag", actions: [
+        (id: "practice_bag", motion: Drill, duration_ms: 1800, recovery_ms: 0, working: Some("Training"), prompt: "Train on the heavy bag", actions: [
             ShowMessage(text: "You practice a measured elbow strike. The old bag swings."),
             GrantExperience(skill_id: "muay_thai", amount: 12),
             GrantExperience(skill_id: "vitality", amount: 5),

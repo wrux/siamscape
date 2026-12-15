@@ -1,10 +1,14 @@
-use crate::content::CharacterRig;
+use crate::content::{CharacterRig, Motion};
 use bevy::prelude::*;
 
 #[derive(Component, Default)]
 struct Gait {
     long_skirt: bool,
     previous: Option<Vec2>,
+    motion: Motion,
+    action_time: f32,
+    idle_offset: f32,
+    stance: Stance,
     work: f32,
     guard: f32,
     strike: f32,
@@ -22,7 +26,11 @@ struct Joint {
 }
 
 enum Part {
+    Hips,
     Body,
+    Head,
+    Forearm,
+    Foot,
     Arm,
     Thigh,
     Shin,
@@ -40,9 +48,10 @@ pub fn install(app: &mut App) {
 pub fn spawn(commands: &mut Commands, assets: &AssetServer, root: Entity, rig: &CharacterRig) {
     commands.entity(root).insert(Gait {
         long_skirt: rig.long_skirt,
+        idle_offset: (root.index().index() % 113) as f32 * 1.618,
         ..default()
     });
-    let mut joint = |parent: Entity, path: &str, kind: Part, side: f32, offset: Vec3| {
+    let mut joint = |parent: Entity, path: Option<&str>, kind: Part, side: f32, offset: Vec3| {
         let pivot = commands
             .spawn((
                 Joint {
@@ -55,27 +64,40 @@ pub fn spawn(commands: &mut Commands, assets: &AssetServer, root: Entity, rig: &
             ))
             .id();
         commands.entity(parent).add_child(pivot);
-        let scene = assets.load(GltfAssetLabel::Scene(0).from_asset(path.to_owned()));
-        commands.entity(pivot).with_child(WorldAssetRoot(scene));
+        if let Some(path) = path {
+            let scene = assets.load(GltfAssetLabel::Scene(0).from_asset(path.to_owned()));
+            commands.entity(pivot).with_child(WorldAssetRoot(scene));
+        }
         pivot
     };
-    let body = joint(root, &rig.body, Part::Body, 0., Vec3::ZERO);
+    let hips = joint(root, None, Part::Hips, 0., Vec3::Y * HIP);
+    let body = joint(hips, Some(&rig.body), Part::Body, 0., -Vec3::Y * HIP);
+    if let Some(path) = &rig.head {
+        joint(body, Some(path), Part::Head, 0., Vec3::Y * 1.69);
+    }
     for side in [-1., 1.] {
-        joint(
+        let arm = joint(
             body,
-            &rig.arm,
+            Some(&rig.arm),
             Part::Arm,
             side,
             Vec3::new(side * 0.306, 1.58, 0.),
         );
-        let hip = joint(
-            body,
-            &rig.thigh,
+        if let Some(path) = &rig.forearm {
+            joint(arm, Some(path), Part::Forearm, side, -Vec3::Y * 0.345);
+        }
+        let width = if rig.long_skirt { 0.098 } else { 0.138 };
+        let thigh = joint(
+            hips,
+            Some(&rig.thigh),
             Part::Thigh,
             side,
-            Vec3::new(side * if rig.long_skirt { 0.098 } else { 0.138 }, 1.035, 0.),
+            Vec3::X * side * width,
         );
-        joint(hip, &rig.shin, Part::Shin, side, Vec3::new(0., -0.49, 0.));
+        let shin = joint(thigh, Some(&rig.shin), Part::Shin, side, -Vec3::Y * THIGH);
+        if let Some(path) = &rig.foot {
+            joint(shin, Some(path), Part::Foot, side, -Vec3::Y * CALF);
+        }
     }
 }
 
@@ -110,7 +132,8 @@ fn track_motion(
         gait.since_step += dt;
         if distance > 0.002 && distance < 1.5 {
             gait.since_step = 0.;
-            gait.phase = (gait.phase + distance * 3.2) % std::f32::consts::TAU;
+            gait.phase = (gait.phase + distance * if gait.long_skirt { 6.5 } else { 3.2 })
+                % std::f32::consts::TAU;
             let facing = Quat::from_rotation_y(delta.x.atan2(delta.y));
             transform.rotation = transform.rotation.slerp(facing, 1. - (-19. * dt).exp());
         }
@@ -160,6 +183,18 @@ fn track_motion(
                 gait.recoil = pulse;
             }
         }
+        if let Some(job) = job.filter(|j| j.bout.is_none())
+            && let Some(def) = content
+                .game
+                .interactions
+                .iter()
+                .find(|d| d.id == job.interaction_id)
+        {
+            gait.motion = def.motion;
+            // Shared job time anchors looping gestures on all clients.
+            let elapsed = (def.duration_ms as f32 * 0.001 - job.remaining).max(0.);
+            gait.action_time = (gait.action_time + dt).clamp(elapsed, elapsed + 0.05);
+        }
         let working = if target.is_some() && bout.is_none() {
             1.
         } else {
@@ -172,44 +207,234 @@ fn track_motion(
             0.
         };
         gait.weight += (active - gait.weight) * (1. - (-18. * dt).exp());
+        gait.stance = Stance::sample(&gait, time.elapsed_secs() + gait.idle_offset);
     }
 }
 
-fn pose(time: Res<Time>, actors: Query<&Gait>, mut joints: Query<(&Joint, &mut Transform)>) {
+const HIP: f32 = 1.035;
+const THIGH: f32 = 0.49;
+const CALF: f32 = 0.44;
+
+#[derive(Default, Clone, Copy)]
+struct Leg {
+    hip: f32,
+    knee: f32,
+    ankle: f32,
+}
+
+impl Leg {
+    // Solve a two-link leg in the forward plane. Inverse ankle rotation
+    // keeps the sole level during contact, independent of torso motion.
+    fn solve(forward: f32, down: f32) -> Self {
+        let length = forward
+            .hypot(down)
+            .clamp(THIGH - CALF + 0.001, THIGH + CALF);
+        let knee = ((length * length - THIGH * THIGH - CALF * CALF) / (2. * THIGH * CALF))
+            .clamp(-1., 1.)
+            .acos();
+        let hip = -forward.atan2(down) - (CALF * knee.sin()).atan2(THIGH + CALF * knee.cos());
+        Self {
+            hip,
+            knee,
+            ankle: -hip - knee,
+        }
+    }
+}
+
+#[derive(Default, Clone, Copy)]
+struct Limb {
+    shoulder: Quat,
+    elbow: Quat,
+    leg: Leg,
+}
+
+#[derive(Default)]
+struct Stance {
+    pelvis: Vec3,
+    spine: Quat,
+    neck: Quat,
+    sides: [Limb; 2],
+}
+
+impl Stance {
+    fn sample(g: &Gait, clock: f32) -> Self {
+        let sway = (clock * 2.3).sin();
+        let walk = g.weight * (1. - g.guard) * (1. - g.work);
+        let stride = if g.long_skirt { 0.114 } else { 0.425 };
+        let wave = (g.action_time * 6.).sin();
+        let circle = (g.action_time * 6.).cos();
+        let action = g.work;
+        let guard = g.guard;
+        let drill = if g.motion == Motion::Drill {
+            action
+        } else {
+            0.
+        };
+        let attack = g.strike + drill * wave;
+        let shoot = attack.abs();
+        let lean = action
+            * match g.motion {
+                Motion::Bow => 0.23 + 0.16 * (1. - (g.action_time * 3.).cos()),
+                Motion::Lift => 0.30 + 0.25 * wave,
+                Motion::Study => 0.27,
+                Motion::Gather => 0.22 + 0.16 * wave,
+                Motion::Drill => 0.,
+                _ => 0.16 + 0.04 * wave,
+            };
+        let twist = 0.105 * g.phase.sin() * walk - attack * 0.56;
+        let pitch = 0.015 * sway + lean + shoot * 0.12 - g.recoil * 0.18 + walk * 0.07;
+        let spine = Quat::from_rotation_y(twist) * Quat::from_rotation_x(pitch);
+        let idle = 1. - walk.max(action).max(guard);
+        let neck = Quat::from_rotation_y(-twist * 0.86 + idle * 0.17 * (clock * 0.83).sin())
+            * Quat::from_rotation_x(-pitch * 0.48 + lean * 0.51 + 0.026 * sway + 0.11 * guard);
+        let travel = stride * g.phase.sin() * walk;
+        let stagger = 0.18 * (guard + drill);
+        let forward = travel + stagger;
+        let squat = if g.motion == Motion::Lift {
+            action * (0.09 + 0.08 * wave)
+        } else {
+            0.
+        };
+        let down = ((THIGH + CALF).powi(2) - forward.powi(2)).max(0.).sqrt()
+            - 0.012
+            - 0.006 * sway
+            - 0.065 * (guard + drill)
+            - squat;
+        let pelvis = Vec3::new(
+            -0.031 * g.phase.cos() * walk,
+            0.165 + down,
+            shoot * 0.11 - g.recoil * 0.075,
+        );
+        let sides = [-1., 1.].map(|side| {
+            let swing = (side * g.phase.cos()).max(0.);
+            let lift = swing.powi(2) * walk * if g.long_skirt { 0.043 } else { 0.15 };
+            let leg = Leg::solve(side * forward - pelvis.z, down - lift);
+            let reach = (side * attack).max(0.);
+            let (arm, bend, inward) = match g.motion {
+                Motion::Weave => (
+                    -0.71 + side * wave * 0.21,
+                    -0.82,
+                    0.41 + side * circle * 0.15,
+                ),
+                Motion::Stir if side > 0. => (
+                    -0.64 + 0.23 * circle,
+                    -0.55 + wave * 0.15,
+                    0.36 + 0.26 * wave,
+                ),
+                Motion::Stir => (-0.81, -0.36, 0.17),
+                Motion::Bow => (-0.44, -1.94, 0.86),
+                Motion::Lift => (-0.74 - 0.19 * wave, -0.84 + 0.65 * wave, 0.26),
+                Motion::Study => (-0.69, -1.33 + 0.06 * wave, 0.47),
+                Motion::Gather => (-0.91 + 0.41 * wave, -0.72 + 0.27 * wave, 0.36),
+                Motion::Drill => (0., 0., 0.),
+                Motion::Reach => (-1.02 - 0.33 * wave, -0.42, 0.28),
+            };
+            let relaxed = 1. - action.max(guard);
+            let ready = guard + drill;
+            let shoulder = Quat::from_rotation_y(-side * (0.2 * ready + 0.08 * action))
+                * Quat::from_rotation_z(side * (0.115 + 0.021 * sway + 0.09 * ready))
+                * Quat::from_rotation_x(
+                    relaxed * (0.084 + side * walk * g.phase.sin() * 0.46) + action * arm
+                        - ready * 0.62
+                        - reach * 0.89,
+                );
+            let elbow =
+                Quat::from_rotation_y(-side * (inward * action + 0.44 * ready - 0.23 * reach))
+                    * Quat::from_rotation_x(
+                        -relaxed * (0.24 + 0.28 * walk) + action * bend - 1.94 * ready
+                            + 1.82 * reach,
+                    );
+            Limb {
+                shoulder,
+                elbow,
+                leg,
+            }
+        });
+        Self {
+            pelvis,
+            spine,
+            neck,
+            sides,
+        }
+    }
+}
+
+fn pose(actors: Query<&Gait>, mut joints: Query<(&Joint, &mut Transform)>) {
     for (joint, mut t) in &mut joints {
         let Ok(gait) = actors.get(joint.actor) else {
             continue;
         };
-        let stride = gait.phase.sin() * joint.side * gait.weight;
-        let bend = (gait.phase.cos() * joint.side).max(0.) * gait.weight;
-        let step = if gait.long_skirt { 0.215 } else { 1. };
-        let reach = gait.work * (0.83 + 0.31 * (time.elapsed_secs() * 6.).sin());
+        let pose = &gait.stance;
+        let limb = pose.sides[usize::from(joint.side > 0.)];
         match joint.kind {
+            Part::Hips => t.translation = pose.pelvis,
             Part::Body => {
-                t.translation.y = 0.07 + 0.012 * (time.elapsed_secs() * 2.4).sin()
-                    - step * gait.weight * 0.076 * gait.phase.sin().powi(2);
-                t.translation.z = gait.strike.abs() * 0.24 - gait.recoil * 0.13;
-                t.rotation = Quat::from_rotation_y(
-                    gait.phase.sin() * gait.weight * 0.095 - gait.strike * 0.65,
-                ) * Quat::from_rotation_x(
-                    reach * 0.11 + gait.strike.abs() * 0.09 - gait.recoil * 0.2,
-                );
+                t.rotation = pose.spine;
+                t.translation = pose.spine * (-Vec3::Y * HIP);
             }
-            Part::Arm => {
-                t.rotation = Quat::from_rotation_z(
-                    joint.side * (0.12 + 0.025 * (time.elapsed_secs() * 2.4).sin()),
-                ) * Quat::from_rotation_x(
-                    stride * 0.55
-                        - 0.09
-                        - reach
-                        - gait.guard * 0.83
-                        - (gait.strike * joint.side).max(0.) * 0.67,
-                )
+            Part::Head => t.rotation = pose.neck,
+            Part::Arm => t.rotation = limb.shoulder,
+            Part::Forearm => t.rotation = limb.elbow,
+            Part::Thigh => t.rotation = Quat::from_rotation_x(limb.leg.hip),
+            Part::Shin => t.rotation = Quat::from_rotation_x(limb.leg.knee),
+            Part::Foot => t.rotation = Quat::from_rotation_x(limb.leg.ankle),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stance_keeps_support_foot_flat_at_ground_height() {
+        for long_skirt in [false, true] {
+            for i in 0..120 {
+                let phase = i as f32 * std::f32::consts::TAU / 120.;
+                let gait = Gait {
+                    weight: 1.,
+                    phase,
+                    long_skirt,
+                    ..default()
+                };
+                let pose = Stance::sample(&gait, phase);
+                for (side, limb) in [-1., 1.].into_iter().zip(pose.sides) {
+                    let leg = limb.leg;
+                    let ankle =
+                        pose.pelvis.y - THIGH * leg.hip.cos() - CALF * (leg.hip + leg.knee).cos();
+                    assert!((leg.hip + leg.knee + leg.ankle).abs() < 0.0001);
+                    assert!(ankle >= 0.1649);
+                    if phase.cos() * side <= 0. {
+                        assert!((ankle - 0.165).abs() < 0.0001);
+                    }
+                }
             }
-            Part::Thigh => {
-                t.rotation = Quat::from_rotation_x(step * (-stride * 0.54 - bend * 0.31))
-            }
-            Part::Shin => t.rotation = Quat::from_rotation_x(step * bend * 0.85),
+        }
+    }
+
+    #[test]
+    fn timed_actions_have_repeatable_distinct_gestures() {
+        let game: crate::content::GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let sample = |id: &str, clock| {
+            let motion = game
+                .interactions
+                .iter()
+                .find(|a| a.id == id)
+                .unwrap()
+                .motion;
+            let g = Gait {
+                motion,
+                work: 1.,
+                action_time: 0.43,
+                ..default()
+            };
+            Stance::sample(&g, clock).sides[1].elbow
+        };
+        let lift = sample("fish_prawns", 1.);
+        assert_eq!(lift, sample("haul_prawns", 7.));
+        for other in ["cook_wok", "pray", "weave_basket"] {
+            assert!(lift.angle_between(sample(other, 1.)) > 0.1);
         }
     }
 }

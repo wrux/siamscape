@@ -474,9 +474,8 @@ fn read_client(
                                     .iter()
                                     .find(|definition| definition.id == interaction_id)
                                 {
-                                    if definition.bout.is_some()
-                                        && Vec3::from_array(player.position).xz().distance(pos)
-                                            > 1.9
+                                    if Vec3::from_array(player.position).xz().distance(pos)
+                                        > definition.range(object.collision_radius)
                                     {
                                         continue;
                                     }

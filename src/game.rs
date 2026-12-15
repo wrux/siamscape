@@ -352,18 +352,23 @@ pub fn interact(
             .copied()
             .map(Vec2::from_array)
             .unwrap_or(transform.translation.xz());
-        let sparring = content
+        let range = content
             .game
             .interactions
             .iter()
-            .any(|def| def.id == target.interaction_id && def.bout.is_some());
-        let range = if sparring {
-            1.7
-        } else if current.is_some() {
-            INTERACT_RANGE - 0.4
-        } else {
-            INTERACT_RANGE
-        };
+            .find(|def| def.id == target.interaction_id)
+            .map_or(INTERACT_RANGE, |def| {
+                let margin = if current.is_some() {
+                    0.4
+                } else if def.bout.is_some() {
+                    0.2
+                } else if def.duration_ms > 0 {
+                    0.1
+                } else {
+                    0.
+                };
+                def.range(target.radius) - margin
+            });
         let d = position.distance(network.position.unwrap_or(player.translation).xz());
         (d <= range).then_some(d)
     };
@@ -468,6 +473,35 @@ mod tests {
     use super::*;
 
     #[test]
+    fn every_timed_station_can_be_approached_from_the_market() {
+        let world: crate::content::WorldDefinition =
+            ron::from_str(include_str!("../assets/definitions/world.ron")).unwrap();
+        let game: crate::content::GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let mut missed = vec![];
+        for object in &world.objects {
+            let range = object
+                .interaction
+                .iter()
+                .chain(&object.alternatives)
+                .filter_map(|id| game.interactions.iter().find(|i| i.id == *id))
+                .filter(|d| d.duration_ms > 0 || d.bout.is_some())
+                .map(|d| {
+                    d.range(object.collision_radius) - if d.bout.is_some() { 0.2 } else { 0.1 }
+                })
+                .reduce(f32::min);
+            let Some(range) = range else { continue };
+            let goal = Vec3::from_array(object.position).xz();
+            let mut route = Route::default();
+            let end = route.advance(&world, Vec2::new(0., 12.), Vec2::ZERO, Some(goal), 100.);
+            if goal.distance(end) > range {
+                missed.push((&object.id, goal.distance(end), range));
+            }
+        }
+        assert!(missed.is_empty(), "Unreachable stations: {missed:?}");
+    }
+
+    #[test]
     fn selected_action_waits_for_server_position_and_fires_once() {
         let mut app = App::new();
         app.init_resource::<ButtonInput<KeyCode>>()
@@ -481,6 +515,7 @@ mod tests {
             .add_systems(Update, interact);
         let destination = Vec3::X * 12.;
         let mut action = WorldInteractable {
+            radius: 0.,
             object_id: "vendor".into(),
             interaction_id: "talk".into(),
             name: "Vendor".into(),

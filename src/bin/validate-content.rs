@@ -89,10 +89,13 @@ fn main() -> ExitCode {
         }
     }
     for prefab in &prefabs {
-        let parts = prefab
-            .character
-            .iter()
-            .flat_map(|rig| [&rig.body, &rig.thigh, &rig.shin, &rig.arm]);
+        let parts = prefab.character.iter().flat_map(|rig| {
+            [&rig.body, &rig.thigh, &rig.shin, &rig.arm]
+                .into_iter()
+                .chain(&rig.head)
+                .chain(&rig.forearm)
+                .chain(&rig.foot)
+        });
         for path in prefab
             .model
             .iter()
@@ -184,6 +187,12 @@ fn main() -> ExitCode {
         }
     }
     for interaction in &game.interactions {
+        if interaction.motion != content::Motion::Reach && interaction.duration_ms == 0 {
+            return fail(format!(
+                "Work motion requires a timed action for {}",
+                interaction.id
+            ));
+        }
         if let Some(talk) = &interaction.dialogue {
             if talk.speaker.trim().is_empty()
                 || talk.text.trim().is_empty()
