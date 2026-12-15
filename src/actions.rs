@@ -406,11 +406,18 @@ pub fn combat_input(
     }
 }
 
+/// Full health and prayer charges for a fresh bout.
+pub fn bout_capacity(state: &PlayerGameState) -> (u16, u16) {
+    let level =
+        |id: &str| u16::from(level_progress(state.skill_xp.get(id).copied().unwrap_or(0)).0);
+    (11 + level("vitality"), 2 + (level("prayer") - 1) / 2)
+}
+
 impl Bout {
     fn new(state: &PlayerGameState, game: &GameDefinitions, health: u16) -> Self {
         let level =
             |id: &str| u16::from(level_progress(state.skill_xp.get(id).copied().unwrap_or(0)).0);
-        let maximum = 11 + level("vitality");
+        let (maximum, prayer) = bout_capacity(state);
         Self {
             manual: state.manual_combat,
             queued: false,
@@ -428,7 +435,7 @@ impl Bout {
                     .filter_map(|id| game.equipment(id))
                     .map(|e| u16::from(e.guard))
                     .sum::<u16>(),
-            prayer: 2 + (level("prayer") - 1) / 2,
+            prayer,
             protected: false,
             food_wait: 0,
             turn: 0,

@@ -4,15 +4,15 @@ The reference screenshots show a compact side panel and a fixed set of controls 
 
 | Area | Reference behaviour | Siamscape implementation |
 | --- | --- | --- |
-| [Interface](https://oldschool.runescape.wiki/w/Interface) | Inventory, skills, quests, equipment and combat share the side area. Other panels include prayer, magic, social controls and settings. | Five icon tabs share one cabinet. Hover for names and shortcuts. The prayer control lives in the bout panel. |
+| [Interface](https://oldschool.runescape.wiki/w/Interface) | Inventory, skills, quests, equipment and combat share the side area. Other panels include prayer, magic, social controls and settings. | Five icon tabs share one cabinet. Hover for names and shortcuts. The bout panel and the Prayer orb both control Lotus Ward. |
 | [Skills](https://oldschool.runescape.wiki/w/Skill) and [total level](https://oldschool.runescape.wiki/w/Stats) | The upper number shows the current value, the lower the underlying level. XP details are available on hover. | Three columns of seven. Hitpoints and Prayer show remaining and maximum resources in a bout. Elsewhere both numbers show skill level. Hover for the exact threshold, click for activities, travel and goals. The footer includes total XP. |
 | [Combat options](https://oldschool.runescape.wiki/w/Attack_style) | Gear category determines available styles and which skill gains XP. The last choice is remembered per category. | Unarmed and hand wraps each have three styles. The server validates the active category and uses the selected style when awarding the melee portion of training XP. Existing skill IDs remain stable. |
 | [Combat level](https://oldschool.runescape.wiki/w/Combat_level) | Combine the defensive base with the strongest contribution from melee, Ranged or Magic. Round down at the end. | Calculated from saved skill XP. New characters start at level 1 in Hitpoints. The gym grants additional health for a bout. |
 | [Auto retaliate](https://oldschool.runescape.wiki/w/Auto_Retaliate) | Controls automatic responses to an attack. | Bouts begin by mutual interaction. With automatic responses off, the opening turn still happens. Click Strike to queue each following turn. The wraps grant one special per bout. |
 | [Chat](https://oldschool.runescape.wiki/w/Chat_Interface) | Filters separate game messages, nearby speech, private conversations, channels and trade. The send channel may differ from the displayed filter. | All merges game events and nearby speech. Game and Nearby isolate each stream. Enter always addresses nearby players. The other channels do not exist yet. |
 | [Inventory](https://oldschool.runescape.wiki/w/Inventory_slot) | A 28-slot inventory limits what can be carried. | Four columns with 20 stacks per page. Preserves existing item storage, drag, swap, combinations and equipment. |
-| [Minimap](https://oldschool.runescape.wiki/w/Minimap) and [XP drops](https://oldschool.runescape.wiki/w/Update%3AXP_Drops%2C_Jad_Pet_%26_Slayer) | Compass, world map, XP control and status orbs share a corner. The orbs show health, Prayer, run energy and special energy. | Rotating local map, north reset, map travel, run gauge and automatic XP drops. Health and Prayer remain at the top of a bout, special energy in Combat. |
-| [Quick prayers](https://oldschool.runescape.wiki/w/Quick_prayers) | Choose a prayer set through a context menu and toggle it with a click. | One ward with a single button or P shortcut. No preset editor. |
+| [Minimap](https://oldschool.runescape.wiki/w/Minimap) and [XP drops](https://oldschool.runescape.wiki/w/Update%3AXP_Drops%2C_Jad_Pet_%26_Slayer) | Compass, world map, XP control and status orbs share a corner. The orbs show health, Prayer, run energy and special energy. | Rotating local map, north reset, map travel, four status orbs, optional total XP counter and automatic XP drops. |
+| [Quick prayers](https://oldschool.runescape.wiki/w/Quick_prayers) | Choose a prayer set through a context menu and toggle it with a click. | One ward with two click targets and a P shortcut. No preset editor. |
 
 ## Adding combat equipment
 
@@ -29,3 +29,55 @@ The [interface overview](https://oldschool.runescape.wiki/w/Interface) and [sett
 - **Social controls.** Friends, ignored players, clan membership, guest channels and activity groups have distinct controls. Private message permissions are separate from the current chat filter. Grouping can lead to an activity entrance and its chat channel. Siamscape offers local chat, skill comparison, follow, gestures and temporary meeting markers.
 - **Emotes and music.** Emotes select character animations. Music tracks are associated with locations. Siamscape places three gestures directly under the chat box and has no music browser.
 - **Temporary interfaces.** A dialogue or guide uses input while open. In Siamscape, Escape backs out of the active panel. Typing in chat suppresses gameplay shortcuts. The wheel over the chat log reviews history while the wheel over the world changes camera distance.
+
+## Desktop HUD interaction guide
+
+The [OSRS Wiki interface overview](https://oldschool.runescape.wiki/w/Interface) describes the standard game client. The following notes cover desktop controls. They exclude client plugins and mobile layouts.
+
+### Reading the corner of the screen
+
+The [minimap](https://oldschool.runescape.wiki/w/Minimap) communicates **position**, **destination** and **direction** separately. The player stays at the centre. A click sets a destination flag. An obstruction can prevent movement or shorten the route. A target outside the map can still have an arrow at the edge. The compass resets north on a click and offers all four cardinal directions on right-click. White dots identify players, yellow marks NPCs and red marks ground items. Friends and groups can override the ordinary player colour.
+
+The [world map](https://oldschool.runescape.wiki/w/World_map) supports wheel zoom, a key and place suggestions while typing. Siamscape has a separate region chart with city travel for testing. Instant city travel is a prototype convenience.
+
+| Control | Reference interaction | In Siamscape |
+| --- | --- | --- |
+| Hitpoints | The fill and digits reflect health. A status effect can change the background and enable a cure action. | Hover for remaining and maximum bout health. Outside combat this previews the next bout. |
+| Prayer | Left-click toggles the chosen set. Right-click opens setup. | Click during sparring to toggle Lotus Ward. The number counts charges. |
+| Run | Toggle movement mode and monitor remaining energy. | Click or press R. A lit rim indicates running. Hover when depleted for recovery guidance. |
+| Special | Show available energy and toggle the special when available. | Wraps supply one use per bout. 100 means ready and 0 means spent or unavailable. Click during a bout to arm or cancel before the next strike. |
+| XP | Click for a tracker. Setup controls placement, size, skills and goals. | Click to show or hide lifetime XP. The display preference lasts for this session. Gain notifications continue independently. |
+
+The [XP tracker update](https://oldschool.runescape.wiki/w/Update%3AXP_Drops%2C_Jad_Pet_%26_Slayer) distinguishes totals, goals and individual gains. A gain is temporary. A goal has an endpoint. A total remains useful when no action is in progress.
+
+### From a combat style to a skill guide
+
+The [Combat Options panel](https://oldschool.runescape.wiki/w/Attack_style) can have three or four styles. The category determines which choices exist. A fourth option can share training across skills or provide another style for the same skill. The panel remembers a selection per category. The [Skills panel](https://oldschool.runescape.wiki/w/Stats) connects those choices to progression through XP tooltips, unlock lists and requirement checks. Hovering total level gives an aggregate XP figure.
+
+Siamscape currently awards the following training XP on a successful bout. Fixed rewards such as Hitpoints remain independent of the style.
+
+| Skill trained | Unarmed | Hand wraps |
+| --- | --- | --- |
+| Attack | Punch | Jab |
+| Strength | Kick | Hook |
+| Defence | Block | Guard |
+
+To check the whole interaction, choose Hook, remove the wraps, select Block and put the wraps back on. Hook should be selected again. After winning a bout, check the Strength gain against the skill tooltip and the total XP change against all the gains combined.
+
+### How controls share the screen
+
+- [Mouse and keyboard](https://oldschool.runescape.wiki/w/Game_controls) · Left-click performs the default action. Right-click exposes alternatives. Shift-click can drop an item when enabled. [Settings](https://oldschool.runescape.wiki/w/Settings) can bind function keys to panels and let a second press close an open panel in the modern layout.
+- [Chat](https://oldschool.runescape.wiki/w/Chat_Interface) · The transcript sits above the input line. A filter determines which history is visible. Player names offer actions directly from that history, including reporting. Keep the outgoing audience visible when changing filters.
+- [Quest list](https://oldschool.runescape.wiki/w/Quest_List) · Red, yellow and green indicate unstarted, active and completed quests. Opening a row reveals its journal. A completed journal can still provide useful details. Show status in text as well as colour in Siamscape.
+- [Worn equipment](https://oldschool.runescape.wiki/w/Worn_equipment) · The slot view leads to equipment statistics, price checks, death information and follower controls. Swapping gear can change the available combat styles while the player stays in the equipment panel.
+- [Spellbook](https://oldschool.runescape.wiki/w/Spellbook) · The tab's context menu enables filters. Filtering determines which spells appear. Availability determines which visible spells can be used.
+- [Bank](https://oldschool.runescape.wiki/w/Bank) · The quantity selector changes the default deposit or withdrawal amount. A custom quantity can be reused. Placeholders reserve positions for empty stacks. These are useful extensions for the Lotus Chest.
+- [Logout and world switching](https://oldschool.runescape.wiki/w/World_switching) · The logout panel also lets a player change worlds and mark favourites. Siamscape currently uses one game server.
+- [Music](https://oldschool.runescape.wiki/w/Music_Player) · Location unlocks tracks, which can later be selected manually. The list distinguishes unlocked tracks from those still to discover.
+
+### Priorities for the next HUD pass
+
+1. Keep the existing destination flag visible at the map edge when a long route leaves the local view. Test a blocked tile, a moving target and a rotated camera.
+2. Add a compass context menu and an XP setup menu using the existing menu input rules. A menu selection should never also send a walk request.
+3. Make chat recipients explicit before adding private or group messages. Test changing filters midway through a draft.
+4. Save layout and shortcut preferences separately from character progression. Check that pressing a bound key while entering text only types that character.

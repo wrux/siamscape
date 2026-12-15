@@ -4,6 +4,7 @@ pub(crate) mod dialogue;
 mod gains;
 pub(crate) mod guide;
 mod journal;
+mod orbs;
 pub(crate) use journal::Tracking;
 pub(crate) mod market;
 pub(crate) mod pack;
@@ -45,7 +46,7 @@ impl Plugin for UiPlugin {
                     decorate_skills,
                     reconnect_notice,
                     trial_clock,
-                    update_run,
+                    orbs::update,
                     gains::update,
                     guide::update,
                     compare::render,
@@ -183,49 +184,6 @@ fn floating(width: f32, height: f32) -> Node {
         ..default()
     }
 }
-#[derive(Component)]
-struct EnergyFill;
-#[derive(Component)]
-struct RunLabel;
-fn update_run(
-    network: Res<NetworkClient>,
-    mut caption: Single<&mut Text, With<RunLabel>>,
-    mut bar: Single<&mut Node, With<EnergyFill>>,
-    mut controls: Query<(
-        &wayfinding::MapControl,
-        &RelativeCursorPosition,
-        &mut BackgroundColor,
-    )>,
-) {
-    let run = network.run;
-    let mode = if run.enabled {
-        "Run"
-    } else if run.energy < crate::protocol::Run::MIN_START {
-        "Rest"
-    } else {
-        "Walk"
-    };
-    let label = format!("[R] {mode} {}%", run.energy.floor() as u8);
-    if caption.0 != label {
-        caption.0 = label;
-    }
-    let width = percent(run.energy);
-    if bar.width != width {
-        bar.width = width;
-    }
-    for (control, cursor, mut bg) in &mut controls {
-        if matches!(control, wayfinding::MapControl::Run) {
-            let color = match (run.enabled, cursor.cursor_over()) {
-                (true, true) => Color::srgb(0.13, 0.43, 0.32),
-                (true, false) => Color::srgb(0.075, 0.31, 0.23),
-                (false, true) => Color::srgb(0.35, 0.19, 0.09),
-                _ => INK,
-            };
-            bg.set_if_neq(BackgroundColor(color));
-        }
-    }
-}
-
 #[derive(Component)]
 struct ReconnectNotice;
 
@@ -381,45 +339,7 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
             (Field::Connection, lettering(&assets, "", 14., CREAM, false))
         ],
     ));
-    commands.spawn((
-        wayfinding::MapControl::Run,
-        RelativeCursorPosition::default(),
-        Node {
-            position_type: PositionType::Absolute,
-            right: px(241),
-            top: px(13),
-            width: px(124),
-            height: px(47),
-            border: UiRect::all(px(2)),
-            border_radius: BorderRadius::all(px(8)),
-            flex_direction: FlexDirection::Column,
-            align_items: AlignItems::Center,
-            justify_content: JustifyContent::Center,
-            row_gap: px(5),
-            ..default()
-        },
-        BackgroundColor(INK),
-        BorderColor::all(GOLD),
-        children![
-            (RunLabel, lettering(&assets, "", 16., CREAM, true)),
-            (
-                Node {
-                    width: px(104),
-                    height: px(6),
-                    ..default()
-                },
-                BackgroundColor(Color::srgb(0.1, 0.05, 0.03)),
-                children![(
-                    EnergyFill,
-                    Node {
-                        height: percent(100),
-                        ..default()
-                    },
-                    BackgroundColor(GOLD)
-                )]
-            )
-        ],
-    ));
+    orbs::spawn(&mut commands, &assets);
     let minimap = commands
         .spawn((
             RelativeCursorPosition::default(),
@@ -822,6 +742,19 @@ fn switch_page(
         }
     }
 }
+fn total_xp(session: &GameSession, db: &ContentDatabase) -> String {
+    guide::number(db.game.skills.iter().fold(0u64, |sum, skill| {
+        sum.saturating_add(
+            session
+                .state
+                .skill_xp
+                .get(&skill.id)
+                .copied()
+                .unwrap_or_default(),
+        )
+    }))
+}
+
 fn level_from_xp(xp: u64) -> u8 {
     level_progress(xp).0
 }
@@ -889,7 +822,7 @@ fn refresh_hud(
                         if *upper {
                             b.prayer
                         } else {
-                            2 + (u16::from(base) - 1) / 2
+                            crate::actions::bout_capacity(&session.state).1
                         }
                     }
                     _ => u16::from(base),
@@ -903,14 +836,7 @@ fn refresh_hud(
                     .map(|s| u32::from(level_from_xp(xp(&s.id))))
                     .sum::<u32>()
             ),
-            Field::TotalXp => format!(
-                "{} XP",
-                guide::number(
-                    game.skills
-                        .iter()
-                        .fold(0u64, |sum, s| sum.saturating_add(xp(&s.id)))
-                )
-            ),
+            Field::TotalXp => format!("{} XP", total_xp(&session, &content)),
             Field::District => player
                 .single()
                 .ok()

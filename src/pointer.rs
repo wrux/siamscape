@@ -405,7 +405,7 @@ pub fn point(
     if menu.root.is_some() {
         return;
     }
-    if keys.just_pressed(KeyCode::KeyR) || (left && matches!(hover, Some((MapControl::Run, _)))) {
+    if keys.just_pressed(KeyCode::KeyR) {
         network.toggle_run();
         return;
     }

@@ -152,3 +152,26 @@ poly([(6,12),(8,9),(14,8),(15,6),(18,6),(19,8),(24,9),(26,12)],'#edbb5b')
 d.line((22,35,25,49),'#ffdc83',4)
 d.line((42,34,38,50),'#97541a',5)
 save(im,'pot')
+
+# Small cast bezels for the minimap. The coloured glass is clipped at runtime.
+for name, trim, face in [('orb','#c18a49','#332219'),('orb-over','#ffe2a2','#704020'),('orb-on','#5df2c5','#104839')]:
+    im=Image.new('RGBA',(168,84))
+    d=ImageDraw.Draw(im)
+    metals=['#100b09','#211409',trim,'#936339','#4c301c','#201510',face]
+    for i,c in enumerate(metals):
+        d.rounded_rectangle((i,10+i,124-i,73-i),32-i,c)
+    for i,c in enumerate(metals+['#291e14','#100d09']):
+        d.ellipse((84+i,i,167-i,83-i),c)
+    d.arc((88,4,163,79),202,302,'#fff0b4',2)
+    d.arc((88,4,163,79),18,132,'#623819',2)
+    d.polygon([(7,42),(13,36),(19,42),(13,48)],trim)
+    d.point((13,40),'#ffedc0')
+    save(im,name)
+im=Image.new('RGBA',(64,64))
+for y in range(64):
+    for x in range(64):
+        r=((x-31.5)**2+(y-31.5)**2)**.5/32
+        if r<1:
+            v=int(96+108*(1-r*r)+47*exp(-((y-13)**2+(x-20)**2)/136))
+            im.putpixel((x,y),(v,v,v,255))
+save(im,'glass')

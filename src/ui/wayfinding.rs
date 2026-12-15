@@ -25,7 +25,6 @@ const DOTS: usize = 64;
 pub(crate) enum MapControl {
     Checkpoint,
     Rally(Vec2),
-    Run,
     Toggle,
     City(String),
     Chart,
