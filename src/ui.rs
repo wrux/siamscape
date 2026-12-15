@@ -36,6 +36,7 @@ impl Plugin for UiPlugin {
             .add_systems(Update, batch::update.after(crate::game::work_feedback));
         app.add_systems(Update, tabs::layout.after(switch_page));
         app.add_systems(Update, show_unlocks.after(guide::update));
+        app.add_systems(Update, xp_panel::refresh_rate.after(guide::update));
         app.add_systems(Update, combat::update.after(switch_page))
             .init_resource::<wayfinding::ChartState>()
             .add_systems(

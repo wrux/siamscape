@@ -1090,7 +1090,7 @@ pub fn point(
                 Choice::Graphics(mode) => graphics.select(*mode),
                 Choice::Tabs(settings) => network.set_tab_hud(&mut session.state, *settings),
                 Choice::Xp(settings) => network.set_xp_hud(&mut session.state, settings.clone()),
-                Choice::ResetSessionXp => gains.0.earned = 0,
+                Choice::ResetSessionXp => gains.0.reset_session(),
                 Choice::Face(yaw) => orbit.yaw = *yaw,
                 Choice::Cancel => {}
             }

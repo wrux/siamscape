@@ -258,7 +258,7 @@ pub(super) fn setup(
 #[derive(PartialEq, Clone, Copy)]
 pub(super) enum Value {
     Total(u64),
-    Session(u64),
+    Session,
     Skill(usize, u64),
 }
 
@@ -313,12 +313,11 @@ pub(super) fn render(
     assets: Res<AssetServer>,
     session: Res<GameSession>,
     db: Res<ContentDatabase>,
-    tracking: Res<gains::Tracking>,
     mut shown: Local<Option<(Entity, Value, Layout)>>,
 ) {
     let settings = &session.state.xp_hud;
     let value = settings.visible.then(|| match &settings.source {
-        XpSource::Session => Value::Session(tracking.0.earned),
+        XpSource::Session => Value::Session,
         XpSource::Skill(id) => db
             .game
             .skills
@@ -379,13 +378,15 @@ pub(super) fn render(
         BorderColor::all(EDGE),
     ));
     panel.with_children(|p| match value {
-        Value::Session(xp) | Value::Total(xp) => {
-            let title = if matches!(value, Value::Session(_)) {
-                "Session XP"
-            } else {
-                "Total XP"
-            };
-            p.spawn(lettering(&assets, title, font, GOLD, true));
+        Value::Session => {
+            p.spawn(lettering(&assets, "Session XP", font, GOLD, true));
+            p.spawn((
+                SessionRate::new(None, None),
+                lettering(&assets, "", font, JADE, true),
+            ));
+        }
+        Value::Total(xp) => {
+            p.spawn(lettering(&assets, "Total XP", font, GOLD, true));
             p.spawn(lettering(
                 &assets,
                 &guide::number(xp),
@@ -458,4 +459,97 @@ pub(super) fn render(
         }
     });
     *shown = Some((root, value, layout));
+}
+
+// Update only the text. Rebuilding the tooltip each second would invalidate
+// its layout while the pointer is still over the same skill.
+#[derive(Component)]
+pub(super) struct SessionRate {
+    skill: Option<usize>,
+    remaining: Option<u64>,
+    last: Option<(u64, u64)>,
+}
+
+impl SessionRate {
+    pub(super) fn new(skill: Option<usize>, remaining: Option<u64>) -> Self {
+        Self {
+            skill,
+            remaining,
+            last: None,
+        }
+    }
+
+    fn caption(&self, gained: u64, seconds: u64) -> String {
+        let skill = self.skill.is_some();
+        let gain = guide::number(gained);
+        if gained == 0 || seconds < 60 {
+            return if skill {
+                format!("Session   +{gain} XP")
+            } else {
+                gain
+            };
+        }
+        let hourly =
+            ((u128::from(gained) * 3600) / u128::from(seconds)).min(u128::from(u64::MAX)) as u64;
+        let rate = if hourly == 0 {
+            "<1".into()
+        } else {
+            guide::number(hourly)
+        };
+        if !skill {
+            return format!("{gain}   /   {rate} XP/h");
+        }
+        let mut text = format!("+{gain} XP   /   {rate} XP/h");
+        if let Some(left) = self.remaining {
+            let eta = (u128::from(left) * u128::from(seconds)).div_ceil(u128::from(gained));
+            let duration = match eta {
+                0..=59 => format!("{eta}s"),
+                60..=3599 => format!("{}m", eta.div_ceil(60)),
+                3600..=86399 => format!("{}h {}m", eta / 3600, eta % 3600 / 60),
+                _ => format!("{}d", eta.div_ceil(86400)),
+            };
+            text.push_str(&format!("   /   ~{duration} left"));
+        }
+        text
+    }
+}
+
+pub(super) fn refresh_rate(
+    tracking: Res<gains::Tracking>,
+    mut rows: Query<(&mut SessionRate, &mut Text)>,
+) {
+    for (mut rate, mut text) in &mut rows {
+        let sample = tracking.0.session(rate.skill);
+        if rate.last != Some(sample) {
+            rate.last = Some(sample);
+            text.set_if_neq(Text::new(rate.caption(sample.0, sample.1)));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rate_uses_full_session_and_eta_uses_unrounded_gains() {
+        let row = SessionRate::new(Some(0), Some(83));
+        assert_eq!(row.caption(0, 120), "Session   +0 XP");
+        assert_eq!(row.caption(30, 59), "Session   +30 XP");
+        assert_eq!(
+            row.caption(30, 60),
+            "+30 XP   /   1,800 XP/h   /   ~3m left"
+        );
+        assert_eq!(row.caption(30, 120), "+30 XP   /   900 XP/h   /   ~6m left");
+        assert_eq!(
+            SessionRate::new(None, None).caption(30, 60),
+            "30   /   1,800 XP/h"
+        );
+        assert_eq!(
+            SessionRate::new(Some(0), None).caption(30, 60),
+            "+30 XP   /   1,800 XP/h"
+        );
+        assert!(row.caption(1, 7200).contains("<1 XP/h"));
+        assert!(row.caption(u64::MAX, 60).contains("XP/h"));
+    }
 }

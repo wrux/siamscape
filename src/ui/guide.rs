@@ -489,6 +489,10 @@ fn draw(
     let entries = db.game.unlocks(&skill.id);
     let next = entries.iter().position(|u| u.level() > level);
     if !view.dialog {
+        p.spawn((
+            xp_panel::SessionRate::new(Some(view.skill), remaining),
+            lettering(assets, "", 16., Color::srgb(0.47, 0.92, 0.85), true),
+        ));
         if let Some(i) = next {
             let first = entries[i];
             let more = entries[i + 1..]
@@ -998,7 +1002,7 @@ pub(super) fn update(
     let locate = |node: &mut Node| {
         if let Some(point) = pos {
             node.left = px((point.x - 344.).max(0.));
-            node.top = px((point.y - 64.).clamp(0., (window.height() / scale.0 - 204.).max(0.)));
+            node.top = px((point.y - 64.).clamp(0., (window.height() / scale.0 - 239.).max(0.)));
         }
     };
     if let Some((root, old)) = guide.overlay {

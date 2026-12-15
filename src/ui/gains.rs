@@ -31,7 +31,7 @@ pub(super) fn update(
     mut tracking: ResMut<Tracking>,
     mut panel: Local<Option<Entity>>,
     mut last_layout: Local<(u16, bool)>,
-    time: Res<Time>,
+    time: Res<Time<Real>>,
     session: Res<GameSession>,
     db: Res<ContentDatabase>,
     assets: Res<AssetServer>,

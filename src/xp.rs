@@ -5,6 +5,8 @@ pub struct Tracker {
     previous: Vec<u64>,
     pub recent: Vec<Reward>,
     pub earned: u64,
+    by_skill: Vec<u64>,
+    seconds: f64,
     // The guide and tracker use the same stable, level-sorted content order.
     // Entries at the same level can fall on different pages.
     unread: std::collections::BTreeMap<(usize, usize), String>,
@@ -30,6 +32,17 @@ impl Reward {
 }
 
 impl Tracker {
+    pub fn reset_session(&mut self) {
+        self.earned = 0;
+        self.by_skill.fill(0);
+        self.seconds = 0.;
+    }
+
+    pub fn session(&self, skill: Option<usize>) -> (u64, u64) {
+        let gained = skill.map_or(self.earned, |i| self.by_skill.get(i).copied().unwrap_or(0));
+        (gained, self.seconds as u64)
+    }
+
     pub fn has_unread(&self) -> bool {
         !self.unread.is_empty()
     }
@@ -71,8 +84,12 @@ impl Tracker {
             self.actor = Some(actor);
             self.previous.resize(skills.len(), 0);
             self.recent.clear();
-            self.earned = 0;
+            self.by_skill.resize(skills.len(), 0);
+            self.reset_session();
             self.unread.clear();
+        } else {
+            // Network messages can arrive several times in one frame with dt = 0.
+            self.seconds += f64::from(dt);
         }
         let mut changed = old_len != self.recent.len();
         let mut gains = Vec::new();
@@ -94,6 +111,7 @@ impl Tracker {
                 continue;
             }
             self.earned = self.earned.saturating_add(to - from);
+            self.by_skill[i] = self.by_skill[i].saturating_add(to - from);
             let old = level_progress(from).0;
             let new = level_progress(to).0;
             if old < new {
@@ -128,6 +146,34 @@ impl Tracker {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn session_tracks_individual_skills_across_idle_frames_and_muted_rewards() {
+        let game: crate::content::GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let fishing = game.skills.iter().position(|s| s.id == "fishing").unwrap();
+        let mut tracker = Tracker::default();
+        let mut state = crate::protocol::PlayerGameState::default();
+        state.xp_hud.mute_drops = true;
+        state.skill_xp.insert("fishing".into(), 1000);
+        tracker.observe(1, &state, &game, 0.);
+        state.skill_xp.insert("fishing".into(), 1020);
+        state.skill_xp.insert("mining".into(), 30);
+        tracker.observe(1, &state, &game, 0.);
+        tracker.observe(1, &state, &game, 60.);
+        assert_eq!(tracker.session(Some(fishing)), (20, 60));
+        assert_eq!(tracker.session(None), (50, 60));
+        assert!(tracker.recent.is_empty());
+        tracker.reset_session();
+        tracker.observe(1, &state, &game, 1.);
+        assert_eq!(tracker.session(Some(fishing)), (0, 1));
+        assert_eq!(tracker.session(None), (0, 1));
+        state.skill_xp.insert("fishing".into(), 1035);
+        tracker.observe(1, &state, &game, 2.);
+        assert_eq!(tracker.session(Some(fishing)), (15, 3));
+        tracker.observe(2, &state, &game, 0.);
+        assert_eq!(tracker.session(Some(fishing)), (0, 0));
+    }
+
     #[test]
     fn consecutive_rewards_expire_separately_and_skip_restored_saves() {
         let game: crate::content::GameDefinitions =
