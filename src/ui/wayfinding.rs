@@ -11,7 +11,9 @@ pub(crate) struct North;
 pub(crate) enum Mark {
     Heading,
     Compass,
-    Quest,
+    Pin,
+    ChartPin,
+    PinButtons,
     LongTrail(usize),
     Destination,
     Trail(usize),
@@ -25,6 +27,8 @@ pub(crate) enum MapControl {
     Toggle,
     City(String),
     Chart,
+    Objective,
+    ClearPin,
 }
 
 #[derive(Component)]
@@ -80,9 +84,9 @@ fn chart_node(uv: Vec2) -> Node {
     }
 }
 
-fn quest_pin() -> impl Bundle {
+fn pin(mark: Mark) -> impl Bundle {
     (
-        Mark::Quest,
+        mark,
         Node {
             position_type: PositionType::Absolute,
             display: Display::None,
@@ -149,6 +153,26 @@ pub(super) fn setup(
                 children![
                     label("THE RIVER KINGDOMS", 19., GOLD),
                     (
+                        Mark::PinButtons,
+                        Node {
+                            display: Display::None,
+                            column_gap: px(18),
+                            ..default()
+                        },
+                        children![
+                            (
+                                MapControl::Objective,
+                                RelativeCursorPosition::default(),
+                                label("Teleport to pin", 16., Color::srgb(0.38, 1., 0.88))
+                            ),
+                            (
+                                MapControl::ClearPin,
+                                RelativeCursorPosition::default(),
+                                label("Unpin", 16., CREAM)
+                            )
+                        ]
+                    ),
+                    (
                         MapControl::Toggle,
                         RelativeCursorPosition::default(),
                         label("Close [M]", 16., CREAM)
@@ -168,6 +192,11 @@ pub(super) fn setup(
                 },
             ))
             .with_children(|chart| {
+                chart.spawn((
+                    pin(Mark::ChartPin),
+                    MapControl::Objective,
+                    RelativeCursorPosition::default(),
+                ));
                 for i in 0..DOTS {
                     chart.spawn((
                         Mark::LongTrail(i),
@@ -242,7 +271,7 @@ pub(super) fn setup(
     ));
 
     commands.entity(map).with_children(|p| {
-        p.spawn(quest_pin());
+        p.spawn(pin(Mark::Pin));
         for i in 0..DOTS {
             p.spawn((
                 Mark::Trail(i),
@@ -372,21 +401,34 @@ pub(super) fn update(
             color.set_if_neq(BackgroundColor(fill));
         }
     }
-    let caption = match (
-        hovered.and_then(|id| db.world.districts.iter().find(|d| &d.id == id)),
-        nearest,
-    ) {
-        (Some(city), _) => format!("Teleport to {}   |   Right-click to walk", city.name),
-        (None, Some(city)) => format!(
-            "Quest: {}   |   Via {}   |   Click to teleport",
-            tracking.name, city.name
-        ),
-        (None, None) => format!(
-            "Click to teleport  /  Right-click to walk   |   {}, {}   |   {} loaded",
-            key.x,
-            key.y,
-            cache.count()
-        ),
+    let pin_hovered = controls
+        .iter()
+        .any(|(control, c)| matches!(control, MapControl::Objective) && c.cursor_over());
+    let caption = if pin_hovered {
+        format!("Teleport to {}   |   Right-click to walk", tracking.name)
+    } else {
+        match (
+            hovered.and_then(|id| db.world.districts.iter().find(|d| &d.id == id)),
+            nearest,
+        ) {
+            (Some(city), _) => format!("Teleport to {}   |   Right-click to walk", city.name),
+            (None, Some(city)) => format!(
+                "{}  /  {}   |   Near {}   |   Right-click to walk",
+                if matches!(tracking.source, Some(journal::Source::Quest(_))) {
+                    "Quest"
+                } else {
+                    "Training"
+                },
+                tracking.name,
+                city.name
+            ),
+            (None, None) => format!(
+                "Click to teleport  /  Right-click to walk   |   {}, {}   |   {} loaded",
+                key.x,
+                key.y,
+                cache.count()
+            ),
+        }
     };
     if status.0 != caption {
         status.0 = caption;
@@ -397,9 +439,26 @@ pub(super) fn update(
     let chart_stride = route.points.len().div_ceil(DOTS).max(8);
     for (mark, mut node) in &mut marks {
         let point = match mark {
-            Mark::LongTrail(i) => {
-                let sample = target.0.and_then(|_| route.points.get(i * chart_stride));
-                if let Some(&p) = sample {
+            Mark::PinButtons => {
+                let display = if tracking.point.is_some() {
+                    Display::Flex
+                } else {
+                    Display::None
+                };
+                if node.display != display {
+                    node.display = display;
+                }
+                continue;
+            }
+            Mark::LongTrail(_) | Mark::ChartPin => {
+                let sample = match mark {
+                    Mark::LongTrail(i) => target
+                        .0
+                        .and_then(|_| route.points.get(i * chart_stride))
+                        .copied(),
+                    _ => tracking.point,
+                };
+                if let Some(p) = sample {
                     let at = chart_node((p - bounds.min) / bounds.size());
                     if node.display != Display::Flex || node.left != at.left || node.top != at.top {
                         node.display = Display::Flex;
@@ -411,7 +470,7 @@ pub(super) fn update(
                 }
                 continue;
             }
-            Mark::Quest => tracking.point.map(|point| {
+            Mark::Pin => tracking.point.map(|point| {
                 // Keep distant objectives on the rim along the rotated bearing.
                 let delta = point - here;
                 let ratio = (rotation * delta * SCALE).abs() / (SIZE * 0.5 - Vec2::splat(11.));

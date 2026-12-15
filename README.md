@@ -20,7 +20,7 @@ Press **R** or click the energy gauge next to the minimap to switch between walk
 
 For a boost on the road, prepare **Basil Balm** at the herbal mortar west of Chatuchak. Open the pack with **2**, right-click the jar and choose **Apply**. Each jar restores up to 30 percentage points of run energy. At full energy the jar stays in your pack. Left-click still selects it for delivery to Bua. Items opt in with `run_energy: Some(30)` in `gameplay.ron` (1–100).
 
-Press **3** to open the quest journal. Choose a quest and click **Track** to pin the next destination. A turquoise diamond follows the target on the rotating minimap and stays on the rim when the target is far away. Press **M** to see the nearest city highlighted in teal. Click its name to teleport there, then use **Walk** in the journal to approach the target. Walking also pins the quest. Click the resident or object yourself when you arrive.
+Press **3** to open the quest journal. Choose a quest and click **Track** to pin the next destination. A turquoise diamond follows the target on the rotating minimap and stays on the rim when the target is far away. Press **M** and click the diamond or **Teleport to pin** to land beside the objective. Right-click either to walk there. The pin follows quest steps and missing ingredients. **Unpin** clears it. Walking from the journal also pins the quest. Click the resident or object yourself when you arrive.
 
 The marker updates as you collect ingredients and complete steps. If you spend a required item, it points you back to its source. **Unpin** removes the marker. The pin lasts for this session or until completion. Your quest progress is saved separately.
 
@@ -232,7 +232,7 @@ In **Silk and Basil**, accept Bua’s request, prepare one jar of balm at the he
 
 - The gold arrow changes to a gloved hand over an interaction. The label beneath the district shows the default action and how many additional interactions are available by right-click. A red X marks an action and a white X marks walking.
 - **Left click** on the ground or ward map to walk around obstacles. The white circle marks your position, the diamond shows where the camera faces and gold marks interactions. The dotted trail follows the current route toward the red destination flag. Click **N** to face north.
-- Open a skill guide and choose **Walk** beside a training method. This heads to the closest listed location by straight-line distance. Click the object on arrival to start training. Moving residents may have left the spot by the time you arrive.
+- Open a skill guide and choose **Map** beside a training method to pin the closest listed location by straight-line distance and open the chart. **Walk** goes there directly on foot. Quest reward entries use the next objective and show XP already earned once complete. There is one shared pin for quests and training. Click the object on arrival to start training. Moving residents may have left the spot by the time you arrive.
 - **Left click** a person or object to approach and use its default action.
 - **Right click** to see available actions. Left click a choice to select it. **Examine** prints a description in the journal. **Walk here** uses the ground under the pointer. Press **Escape** or click outside to dismiss the menu.
 - **Left / Right** rotate the camera. **Up / Down** raise and lower the viewing angle.

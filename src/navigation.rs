@@ -61,6 +61,25 @@ impl WorldDefinition {
         None
     }
 
+    // Keep enough space to see the target while landing within interaction
+    // range. Prefer the side facing the traveller, then try around the object.
+    #[cfg(any(feature = "client", test))]
+    pub fn beside(&self, here: Vec2, goal: Vec2, radius: f32) -> Option<Vec3> {
+        let distance = (radius + 0.56).max(1.45);
+        let facing = (here - goal).normalize_or(Vec2::Y);
+        // Some merchants stand inside the collision volume of their stall.
+        for distance in [distance, 1.64, 2., 2.5, 3., 3.5, 4., 4.35] {
+            for step in 0..32 {
+                let offset = ((step + 1) / 2) as f32 * if step % 2 == 0 { -1. } else { 1. };
+                let side = bevy_math::Rot2::degrees(offset * 11.25) * facing;
+                if let Some(p) = self.arrival((goal + side * distance).to_array()) {
+                    return Some(p);
+                }
+            }
+        }
+        None
+    }
+
     pub fn clamp_point(&self, p: Vec2) -> Vec2 {
         let [x, z, r, b] = self.bounds.map(|v| v as f32);
         p.clamp(Vec2::new(x, z), Vec2::new(r, b))
@@ -517,6 +536,33 @@ mod region_tests {
         assert_eq!(w.height(peak + Vec2::Y * 23.), 0.);
         assert!(clear(&w, peak + Vec2::Y * 25., peak + Vec2::Y * 5.));
     }
+    #[test]
+    fn training_and_quest_pins_land_on_walkable_ground_in_reach() {
+        let w = region();
+        let game: crate::content::GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        for o in &w.objects {
+            let Some(primary) = o.interaction.as_ref() else {
+                continue;
+            };
+            let goal = Vec3::from_array(o.position).xz();
+            for origin in [Vec2::ZERO, goal + Vec2::Y, goal - Vec2::Y] {
+                let p = w
+                    .beside(origin, goal, o.collision_radius)
+                    .unwrap_or_else(|| panic!("No landing by {}", o.id));
+                assert_eq!(Some(p), w.arrival(p.xz().to_array()));
+                for id in std::iter::once(primary).chain(&o.alternatives) {
+                    let def = game.interactions.iter().find(|d| &d.id == id).unwrap();
+                    assert!(
+                        p.xz().distance(goal) <= def.range(o.collision_radius),
+                        "Out of reach at {}",
+                        o.id
+                    );
+                }
+            }
+        }
+    }
+
     #[test]
     fn chart_landing_checks_water_height_and_bounds() {
         let world = region();

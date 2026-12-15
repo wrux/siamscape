@@ -1,7 +1,35 @@
 use super::*;
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Source {
+    Quest(usize),
+    Training(usize),
+}
+
+impl Source {
+    pub(super) fn object(
+        self,
+        db: &ContentDatabase,
+        state: &crate::protocol::PlayerGameState,
+    ) -> Option<usize> {
+        match self {
+            Self::Training(i) => Some(i),
+            Self::Quest(i) => {
+                let q = db.game.quests.get(i)?;
+                let id = q.destination(
+                    state.quests.get(&q.id).map(String::as_str),
+                    state.quest_steps.get(&q.id).copied().unwrap_or_default(),
+                    &state.inventory,
+                )?;
+                db.world.objects.iter().position(|o| o.id == id)
+            }
+        }
+    }
+}
+
 #[derive(Resource, Default)]
-pub(super) struct Tracking {
-    quest: Option<usize>,
+pub(crate) struct Tracking {
+    pub(super) source: Option<Source>,
+    pub radius: f32,
     pub point: Option<Vec2>,
     pub name: String,
 }
@@ -95,25 +123,20 @@ pub(super) fn update(
 ) {
     let quests = &content.game.quests;
     let state = &session.state;
-    let destination = |index: usize| {
-        let q = quests.get(index)?;
-        let id = q.destination(
-            state.quests.get(&q.id).map(String::as_str),
-            state.quest_steps.get(&q.id).copied().unwrap_or_default(),
-            &state.inventory,
-        )?;
-        let obj = content.world.objects.iter().find(|obj| obj.id == id)?;
+    let destination = |source: Source| {
+        let obj = content.world.objects.get(source.object(&content, state)?)?;
         let point = residents
             .iter()
-            .find(|(npc, _)| npc.object_id == id)
+            .find(|(npc, _)| npc.object_id == obj.id)
             .map_or(Vec3::from_array(obj.position), |(_, t)| t.translation);
-        Some((obj.name.as_str(), point))
+        Some((obj, point))
     };
-    if let Some(index) = tracking.quest {
-        if let Some((name, point)) = destination(index) {
+    if let Some(source) = tracking.source {
+        if let Some((obj, point)) = destination(source) {
             tracking.point = Some(point.xz());
-            if tracking.name != name {
-                tracking.name = name.into();
+            tracking.radius = obj.collision_radius;
+            if tracking.name != obj.name {
+                tracking.name.clone_from(&obj.name);
             }
         } else {
             *tracking = default();
@@ -136,13 +159,16 @@ pub(super) fn update(
                     Entry::Next => (current + 1) % pages * SIZE,
                     Entry::Title(i) => (current * SIZE + i).min(quests.len() - 1),
                     Entry::Track | Entry::Walk => {
-                        if matches!(entry, Entry::Track) && tracking.quest == Some(*selected) {
+                        if matches!(entry, Entry::Track)
+                            && tracking.source == Some(Source::Quest(*selected))
+                        {
                             *tracking = default();
-                        } else if let Some((name, point)) = destination(*selected) {
+                        } else if let Some((obj, point)) = destination(Source::Quest(*selected)) {
                             *tracking = Tracking {
-                                quest: Some(*selected),
+                                source: Some(Source::Quest(*selected)),
+                                radius: obj.collision_radius,
                                 point: Some(point.xz()),
-                                name: name.into(),
+                                name: obj.name.clone(),
                             };
                             if matches!(entry, Entry::Walk) {
                                 pending.0 = None;
@@ -162,10 +188,10 @@ pub(super) fn update(
             }
         }
     }
-    let selected_target = destination(*selected);
+    let selected_target = destination(Source::Quest(*selected));
     for (entry, mut text, mut color, mut node, button) in &mut entries {
         if matches!(entry, Entry::Track | Entry::Walk) {
-            let Some((name, _)) = selected_target else {
+            let Some((obj, _)) = selected_target else {
                 if node.display != Display::None {
                     node.display = Display::None;
                 }
@@ -174,9 +200,10 @@ pub(super) fn update(
             if node.display != Display::Flex {
                 node.display = Display::Flex;
             }
-            let pinned = matches!(entry, Entry::Track) && tracking.quest == Some(*selected);
+            let pinned =
+                matches!(entry, Entry::Track) && tracking.source == Some(Source::Quest(*selected));
             let value = if matches!(entry, Entry::Walk) {
-                format!("Walk: {name}")
+                format!("Walk: {}", obj.name)
             } else if pinned {
                 "Unpin".into()
             } else {

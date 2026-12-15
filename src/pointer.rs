@@ -117,11 +117,12 @@ pub(crate) fn hit_distance(ray: &Ray3d, transform: &GlobalTransform, size: Vec3)
 }
 
 pub fn point(
-    (guide, market, talk, mut selection): (
+    (guide, market, talk, mut selection, mut tracking): (
         Res<crate::ui::guide::Guide>,
         Res<crate::ui::market::Market>,
         Res<crate::ui::dialogue::Conversation>,
         ResMut<pack::Selection>,
+        ResMut<crate::ui::Tracking>,
     ),
     mut commands: Commands,
     buttons: Res<ButtonInput<MouseButton>>,
@@ -184,10 +185,15 @@ pub fn point(
         return;
     }
     let open = atlas.display != Display::None;
-    let hover = controls
-        .iter()
-        .filter(|(_, c)| c.cursor_over())
-        .min_by_key(|(kind, _)| matches!(kind, MapControl::Chart));
+    let hover =
+        controls
+            .iter()
+            .filter(|(_, c)| c.cursor_over())
+            .min_by_key(|(kind, _)| match kind {
+                MapControl::Objective | MapControl::ClearPin => 0,
+                MapControl::Chart => 2,
+                _ => 1,
+            });
     if hover.is_some() {
         feedback.interactive = true;
     }
@@ -202,6 +208,17 @@ pub fn point(
             let bounds = wayfinding::map_rect(&content.world);
             let world = &content.world;
             let (city, arrival) = match hover {
+                Some((MapControl::ClearPin, _)) => {
+                    *tracking = default();
+                    return;
+                }
+                Some((MapControl::Objective, _)) => {
+                    let Some(goal) = tracking.point else { return };
+                    (
+                        None,
+                        world.beside(here.translation.xz(), goal, tracking.radius),
+                    )
+                }
                 Some((MapControl::City(id), _)) => (Some(id.as_str()), world.city_arrival(id)),
                 Some((MapControl::Chart, cursor)) => {
                     let Some(uv) = cursor.normalized else { return };

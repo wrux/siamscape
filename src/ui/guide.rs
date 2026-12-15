@@ -1,3 +1,4 @@
+use super::journal::Source;
 use super::*;
 use crate::{
     actions::{LEVEL_XP, MAX_LEVEL},
@@ -12,6 +13,8 @@ pub(crate) struct Guide {
     training_page: usize,
     origin: Vec2,
     overlay: Option<(Entity, View)>,
+    // A batch may finish while a different skill's guide is open.
+    shown_quests: Vec<(Source, Option<usize>)>,
 }
 impl Guide {
     pub fn open(&self) -> bool {
@@ -29,11 +32,12 @@ struct View {
 }
 
 #[derive(Component, Clone, Copy)]
-pub(crate) enum Control {
+pub(super) enum Control {
     Close,
     Training(usize),
     Levels(usize),
-    Walk(usize),
+    Walk(Source),
+    Map(Source),
 }
 
 const EDGE: Color = Color::srgb(0.74, 0.53, 0.25);
@@ -96,7 +100,7 @@ struct Activity {
     info: String,
     xp: u64,
     level: u8,
-    object: usize,
+    source: Source,
 }
 
 fn activities(db: &ContentDatabase, id: &str, origin: Vec2) -> Vec<Activity> {
@@ -164,22 +168,24 @@ fn activities(db: &ContentDatabase, id: &str, origin: Vec2) -> Vec<Activity> {
                         if !products.is_empty() {
                             info.push_str(&format!("\nGives {}", products.join(", ")));
                         }
-                        let title = db
+                        let (title, source) = if let Some((i, q)) = db
                             .game
                             .quests
                             .iter()
-                            .find(|q| quest == Some(&q.id))
-                            .map_or_else(
-                                || def.prompt.clone(),
-                                |q| format!("Quest  /  {}", q.name),
-                            );
+                            .enumerate()
+                            .find(|(_, q)| quest == Some(&q.id))
+                        {
+                            (format!("Quest  /  {}", q.name), Source::Quest(i))
+                        } else {
+                            (def.prompt.clone(), Source::Training(object))
+                        };
                         let unlock = def.requirement.as_ref().map_or(1, |(_, level)| *level);
                         entries.push(Activity {
                             title,
                             info,
                             xp: *amount,
                             level: unlock,
-                            object,
+                            source,
                         });
                     }
                     _ => {}
@@ -190,7 +196,14 @@ fn activities(db: &ContentDatabase, id: &str, origin: Vec2) -> Vec<Activity> {
     entries.sort_by_key(|v| (v.level, v.xp));
     entries
 }
-fn draw(p: &mut ChildSpawnerCommands, view: View, db: &ContentDatabase, assets: &AssetServer) {
+fn draw(
+    p: &mut ChildSpawnerCommands,
+    view: View,
+    db: &ContentDatabase,
+    assets: &AssetServer,
+    state: &crate::protocol::PlayerGameState,
+    shown_quests: &mut Vec<(Source, Option<usize>)>,
+) {
     let skill = &db.game.skills[view.skill];
     let (level, remaining) = level_progress(view.xp);
     let (caption, percent) = progress(view.xp);
@@ -323,13 +336,24 @@ fn draw(p: &mut ChildSpawnerCommands, view: View, db: &ContentDatabase, assets: 
             info: where_to,
             xp,
             level: required,
-            object,
+            source,
         } in methods
             .into_iter()
             .skip(view.training_page * ACTIVITIES_PER_PAGE)
             .take(ACTIVITIES_PER_PAGE)
         {
             let locked = required > level;
+            let destination = source.object(db, state);
+            if matches!(source, Source::Quest(_)) {
+                shown_quests.push((source, destination));
+            }
+            let where_to = match source {
+                Source::Quest(_) => destination.map_or_else(
+                    || "Quest complete".into(),
+                    |i| format!("Next stop  /  {}", db.world.objects[i].name),
+                ),
+                Source::Training(_) => where_to,
+            };
             let title = format!("Lv {required}    {action}");
             p.spawn((
                 Node {
@@ -366,19 +390,29 @@ fn draw(p: &mut ChildSpawnerCommands, view: View, db: &ContentDatabase, assets: 
                     ..default()
                 },))
                     .with_children(|p| {
-                        p.spawn(label(
-                            &format!("+{} XP", number(xp)),
-                            16.,
-                            if locked { GOLD } else { GREEN },
-                        ));
-                        button(p, "Walk", Control::Walk(object), false);
+                        let xp_label = if destination.is_some() {
+                            format!("+{} XP", number(xp))
+                        } else {
+                            format!("{} XP earned", number(xp))
+                        };
+                        p.spawn(label(&xp_label, 16., if locked { GOLD } else { GREEN }));
+                        if destination.is_some() {
+                            p.spawn(Node {
+                                column_gap: px(5),
+                                ..default()
+                            })
+                            .with_children(|buttons| {
+                                button(buttons, "Map", Control::Map(source), false);
+                                button(buttons, "Walk", Control::Walk(source), false);
+                            });
+                        }
                     });
             });
         }
     }
 }
 
-pub(crate) fn update(
+pub(super) fn update(
     mut commands: Commands,
     mut guide: ResMut<Guide>,
     menu: Res<crate::pointer::Menu>,
@@ -387,12 +421,14 @@ pub(crate) fn update(
     keys: Res<ButtonInput<KeyCode>>,
     page: Res<Page>,
     db: Res<ContentDatabase>,
-    (session, player, mut target, mut pending, residents): (
+    (session, player, mut target, mut pending, residents, mut tracking, atlas): (
         Res<GameSession>,
         Query<&Transform, With<Player>>,
         ResMut<crate::game::MoveTarget>,
         ResMut<crate::game::PendingInteraction>,
         Query<(&crate::world::WorldInteractable, &Transform), With<crate::navigation::Patrol>>,
+        ResMut<Tracking>,
+        Single<Entity, With<wayfinding::Atlas>>,
     ),
     assets: Res<AssetServer>,
     window: Single<&Window>,
@@ -425,7 +461,15 @@ pub(crate) fn update(
                 feedback.interactive = true;
                 if click {
                     match *control {
-                        Control::Walk(index) => {
+                        Control::Map(source) => {
+                            tracking.source = Some(source);
+                            nodes.get_mut(*atlas).unwrap().display = Display::Flex;
+                            guide.selected = None;
+                        }
+                        Control::Walk(source) => {
+                            let Some(index) = source.object(&db, &session.state) else {
+                                continue;
+                            };
                             let obj = &db.world.objects[index];
                             let position = residents
                                 .iter()
@@ -480,7 +524,12 @@ pub(crate) fn update(
         }
     };
     if let Some((root, old)) = guide.overlay {
-        if Some(old) == view {
+        if Some(old) == view
+            && guide
+                .shown_quests
+                .iter()
+                .all(|(source, shown)| source.object(&db, &session.state) == *shown)
+        {
             if !old.dialog
                 && let Ok(mut node) = nodes.get_mut(root)
             {
@@ -490,6 +539,7 @@ pub(crate) fn update(
         }
         commands.entity(root).despawn();
         guide.overlay = None;
+        guide.shown_quests.clear();
     }
     let Some(view) = view else { return };
     let mut panel = Node {
@@ -515,13 +565,31 @@ pub(crate) fn update(
         ))
         .with_children(|p| {
             p.spawn((panel, BorderColor::all(EDGE), BackgroundColor(DARK)))
-                .with_children(|p| draw(p, view, &db, &assets));
+                .with_children(|p| {
+                    draw(
+                        p,
+                        view,
+                        &db,
+                        &assets,
+                        &session.state,
+                        &mut guide.shown_quests,
+                    )
+                });
         });
     } else {
         panel.position_type = PositionType::Absolute;
         locate(&mut panel);
         root.insert((panel, BorderColor::all(EDGE), BackgroundColor(DARK)))
-            .with_children(|p| draw(p, view, &db, &assets));
+            .with_children(|p| {
+                draw(
+                    p,
+                    view,
+                    &db,
+                    &assets,
+                    &session.state,
+                    &mut guide.shown_quests,
+                )
+            });
     }
     guide.overlay = Some((root.id(), view));
 }
@@ -566,7 +634,8 @@ mod tests {
             let start = Vec2::from_array(entry);
             for skill in &db.game.skills {
                 for entry in activities(&db, &skill.id, start) {
-                    let obj = &db.world.objects[entry.object];
+                    let index = entry.source.object(&db, &default()).unwrap();
+                    let obj = &db.world.objects[index];
                     let goal = Vec3::from_array(obj.position).xz();
                     let mut route = crate::navigation::Route::default();
                     route.plan(&db.world, start, goal);

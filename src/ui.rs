@@ -2,6 +2,7 @@ pub(crate) mod dialogue;
 mod gains;
 pub(crate) mod guide;
 mod journal;
+pub(crate) use journal::Tracking;
 pub(crate) mod market;
 pub(crate) mod pack;
 pub(crate) mod wayfinding;
@@ -34,9 +35,9 @@ impl Plugin for UiPlugin {
                     refresh_hud,
                     update_run,
                     gains::update,
+                    guide::update,
                     journal::update,
                     wayfinding::update,
-                    guide::update,
                     market::update,
                     dialogue::update,
                 )
