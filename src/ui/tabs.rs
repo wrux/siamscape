@@ -132,6 +132,7 @@ pub(super) fn settings(
     assets: &AssetServer,
     page: Page,
     hud: TabHud,
+    graphics: crate::lighting::Graphics,
 ) -> Entity {
     let row = || Node {
         column_gap: px(6),
@@ -195,6 +196,24 @@ pub(super) fn settings(
                         None,
                         hud.bottom == bottom,
                         Choice::Tabs(TabHud { bottom, ..hud }),
+                    );
+                }
+            });
+            use crate::lighting::Graphics;
+            p.spawn(lettering(assets, "Graphics", 17., GOLD, true));
+            p.spawn(row()).with_children(|r| {
+                for (name, mode) in [
+                    ("Full", Graphics::Full),
+                    ("Balanced", Graphics::Balanced),
+                    ("Fast", Graphics::Fast),
+                ] {
+                    button(
+                        r,
+                        assets,
+                        name,
+                        None,
+                        graphics == mode,
+                        Choice::Graphics(mode),
                     );
                 }
             });

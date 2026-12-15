@@ -11,6 +11,8 @@ use wasm_bindgen::prelude::*;
 extern "C" {
     pub(crate) fn siamRouteStart();
     pub(crate) fn siamRouteEnd(points: usize);
+    pub(crate) fn siamGraphics() -> u32;
+    pub(crate) fn siamSaveGraphics(mode: u32);
     fn siamBegin();
     fn siamLoading(loaded: u32, total: u32, waiting_for_server: bool);
     fn siamReady();

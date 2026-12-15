@@ -199,6 +199,11 @@ pub fn setup_player(
         Camera3d::default(),
         Transform::default(),
         FollowCamera,
+        // Cull beyond the opaque end of the fog, including a small margin.
+        Projection::Perspective(PerspectiveProjection {
+            far: 90.,
+            ..default()
+        }),
         DistanceFog {
             color: Color::srgb(0.71, 0.81, 0.84),
             falloff: FogFalloff::Linear {

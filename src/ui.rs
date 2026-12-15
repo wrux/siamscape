@@ -724,6 +724,7 @@ fn setup_ui(
 struct SlotIcon(usize);
 
 fn switch_page(
+    graphics: Res<crate::lighting::Graphics>,
     talk: Res<dialogue::Conversation>,
     guide: Res<guide::Guide>,
     mut menu: ResMut<crate::pointer::Menu>,
@@ -767,7 +768,13 @@ fn switch_page(
             if mouse.just_pressed(MouseButton::Left) {
                 page.set_if_neq(tab.0);
             } else if mouse.just_pressed(MouseButton::Right) {
-                menu.root = Some(tabs::settings(&mut commands, &assets, tab.0, hud));
+                menu.root = Some(tabs::settings(
+                    &mut commands,
+                    &assets,
+                    tab.0,
+                    hud,
+                    *graphics,
+                ));
                 menu.consumed = true;
             }
         }

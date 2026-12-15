@@ -43,6 +43,7 @@ pub enum Choice {
     Ignore(u64),
     Unignore(u8),
     Greet(u64),
+    Graphics(crate::lighting::Graphics),
     Tabs(crate::protocol::TabHud),
     Xp(crate::protocol::XpHud),
     ResetSessionXp,
@@ -321,6 +322,7 @@ pub fn point(
         private_tab,
         group_tab,
         chat_lines,
+        mut graphics,
     ): (
         Res<crate::ui::guide::Guide>,
         Res<crate::ui::market::Market>,
@@ -333,6 +335,7 @@ pub fn point(
         Single<&RelativeCursorPosition, With<crate::chat::PrivateTab>>,
         Single<&RelativeCursorPosition, With<crate::chat::GroupTab>>,
         Query<(&crate::chat::Line, &RelativeCursorPosition)>,
+        ResMut<crate::lighting::Graphics>,
     ),
     mut commands: Commands,
     buttons: Res<ButtonInput<MouseButton>>,
@@ -523,6 +526,17 @@ pub fn point(
             }));
             if cursor.cursor_over() {
                 feedback.interactive = true;
+                if let Choice::Graphics(mode) = choice {
+                    use crate::lighting::Graphics;
+                    feedback.hint = Some(
+                        match mode {
+                            Graphics::Full => "Smooth edges, shadows and full lighting",
+                            Graphics::Balanced => "Shadows and closer lighting",
+                            Graphics::Fast => "Nearby lights only, shadows off",
+                        }
+                        .into(),
+                    );
+                }
             }
             if !left || !cursor.cursor_over() {
                 continue;
@@ -613,6 +627,7 @@ pub fn point(
                     feedback.mark(menu.origin, Intent::Use);
                     session.state.journal.push(text.clone());
                 }
+                Choice::Graphics(mode) => graphics.select(*mode),
                 Choice::Tabs(settings) => network.set_tab_hud(&mut session.state, *settings),
                 Choice::Xp(settings) => network.set_xp_hud(&mut session.state, settings.clone()),
                 Choice::ResetSessionXp => gains.0.earned = 0,

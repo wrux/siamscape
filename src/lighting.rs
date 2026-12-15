@@ -9,12 +9,80 @@ use bevy::{
 };
 
 pub fn install(app: &mut App) {
-    app.init_resource::<Daylight>().add_systems(
-        PostUpdate,
-        (advance, illuminate)
-            .chain()
-            .before(TransformSystems::Propagate),
-    );
+    app.insert_resource(Graphics::load())
+        .init_resource::<Daylight>()
+        .add_systems(
+            PostUpdate,
+            (apply_graphics, advance, illuminate, daylight_effects)
+                .chain()
+                .before(TransformSystems::Propagate),
+        );
+}
+
+#[derive(Resource, Clone, Copy, PartialEq, Eq)]
+pub enum Graphics {
+    Full = 0,
+    Balanced = 1,
+    Fast = 2,
+}
+
+impl Graphics {
+    fn load() -> Self {
+        #[cfg(target_arch = "wasm32")]
+        match crate::browser::siamGraphics() {
+            1 => return Self::Balanced,
+            2 => return Self::Fast,
+            _ => (),
+        }
+        Self::Full
+    }
+
+    pub fn select(&mut self, mode: Self) {
+        if *self != mode {
+            *self = mode;
+            #[cfg(target_arch = "wasm32")]
+            crate::browser::siamSaveGraphics(mode as u32);
+        }
+    }
+
+    fn light_reach(self) -> f32 {
+        match self {
+            Self::Full => 24.,
+            Self::Balanced => 16.,
+            Self::Fast => 10.,
+        }
+    }
+}
+
+fn apply_graphics(
+    graphics: Res<Graphics>,
+    mut samples: Single<&mut Msaa, With<FollowCamera>>,
+    mut sun: Single<&mut DirectionalLight>,
+) {
+    if graphics.is_changed() {
+        **samples = if *graphics == Graphics::Full {
+            Msaa::Sample4
+        } else {
+            Msaa::Off
+        };
+        sun.shadow_maps_enabled = *graphics != Graphics::Fast;
+    }
+}
+
+// Transparent meshes still have a draw cost at zero alpha. Include new
+// chunks that stream in while the current light level stays unchanged.
+#[derive(Component)]
+struct NightEffect;
+
+fn daylight_effects(sky: Res<Daylight>, mut effects: Query<&mut Visibility, With<NightEffect>>) {
+    let visible = if sky.darkness > 0. {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    };
+    for mut visibility in &mut effects {
+        visibility.set_if_neq(visible);
+    }
 }
 
 #[derive(Default, Clone, Copy)]
@@ -206,6 +274,7 @@ impl LampArt {
                     (&self.pane, Vec3::ONE)
                 };
                 host.with_child((
+                    NightEffect,
                     Mesh3d(mesh.clone()),
                     mat.clone(),
                     NotShadowCaster,
@@ -218,6 +287,7 @@ impl LampArt {
                     inverse: root.rotation.inverse(),
                     offset: 0.38 * lamp.size,
                 },
+                NightEffect,
                 Mesh3d(self.glow.clone()),
                 mat.clone(),
                 NotShadowCaster,
@@ -227,6 +297,7 @@ impl LampArt {
                 commands.spawn((
                     ChildOf(group),
                     Reflection,
+                    NightEffect,
                     Mesh3d(self.ripple.clone()),
                     mat,
                     NotShadowCaster,
@@ -238,6 +309,7 @@ impl LampArt {
 }
 
 fn illuminate(
+    graphics: Res<Graphics>,
     sky: Res<Daylight>,
     time: Res<Time>,
     art: Res<LampArt>,
@@ -280,7 +352,8 @@ fn illuminate(
         }
     }
     for (power, mut light, mut visibility) in &mut lights {
-        let fade = ((24. - power.source.distance(player.translation)) / 7.).clamp(0., 1.);
+        let fade = ((graphics.light_reach() - power.source.distance(player.translation)) / 7.)
+            .clamp(0., 1.);
         let intensity = power.lumens * d * fade;
         if light.intensity != intensity {
             light.intensity = intensity;

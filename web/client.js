@@ -102,6 +102,15 @@ try {
   });
   window.siamRead = world.read;
   window.siamSend = world.send;
+  // Graphics preferences belong to this browser, independent of character saves.
+  window.siamGraphics = () => {
+    try { return Number(localStorage.getItem('siamscape.graphics')); }
+    catch { return 0; }
+  };
+  window.siamSaveGraphics = mode => {
+    try { localStorage.setItem('siamscape.graphics', String(mode)); }
+    catch { /* Storage is optional in private browsing. */ }
+  };
   window.siamRouteStart = window.siamRouteEnd = () => {};
   if (params.get('timings') === '1') {
     const { traceRoutes } = await import('./route-timings.mjs');
