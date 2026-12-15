@@ -22,7 +22,7 @@ The map key below the chart groups **Banks**, **Shops**, **Quests**, **Fishing**
 
 Select **Search** or press **/** while the chart is open. Type a city, district, quest title, resident, station or action. Combine terms such as `chest hatyai` or `dig clay`. Matching names take priority and nearby results come first within a match category. Distances are straight lines to the published location, so a walking route may be longer.
 
-Use **Up** and **Down** to browse all results. Click a result or press **Enter** to centre the map on a pink ring. This leaves your position, current route and tracked quest unchanged. A quest result points to its start. Use the journal to track your current step. **Escape** cancels search. **Home** clears the ring and restores the overview.
+Use **Up** and **Down** to browse all results. Click a result or press **Enter** to centre the map on a pink ring. This leaves your position, current route and tracked quest unchanged. Pink dots preview the walk to the ring. **On foot** shows the route length and estimated minutes and seconds at your current run energy. Right-click the ring to walk or left-click to teleport. A quest result points to its start. Use the journal to track your current step. **Escape** cancels search. **Home** clears the ring and restores the overview.
 
 Scroll over the chart to zoom into the terrain under the cursor. **+** or **=** starts at your character. **−** zooms out. Use the **arrow keys** to pan and **Home** to return to the illustrated overview. Closing the chart also resets zoom. The camera keeps its angle and distance.
 

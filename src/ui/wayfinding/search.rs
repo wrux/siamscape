@@ -46,12 +46,7 @@ impl Search {
                 .any(|&i| self.places[i].object == Some(object))
     }
 
-    pub(super) fn caption(
-        &self,
-        here: Vec2,
-        db: &ContentDatabase,
-        network: &NetworkClient,
-    ) -> Option<String> {
+    pub(super) fn caption(&self, db: &ContentDatabase, network: &NetworkClient) -> Option<String> {
         self.category?;
         let (place, point) = self.target(db, network)?;
         let area = db
@@ -68,12 +63,11 @@ impl Search {
                 |d| d.name.as_str(),
             );
         Some(format!(
-            "{} of {}    |    {}    /    {}    /    {:.0} units    |    Click again for next",
+            "{} of {}    |    {}    /    {}    |    Click again for next",
             self.location + 1,
             self.locations.len(),
             place.name,
-            area,
-            here.distance(point)
+            area
         ))
     }
 

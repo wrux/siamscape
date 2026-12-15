@@ -54,6 +54,7 @@ impl Plugin for UiPlugin {
                     wayfinding::search::key_input,
                     wayfinding::navigate,
                     wayfinding::search::highlight,
+                    wayfinding::preview::draw,
                 )
                     .chain()
                     .before(crate::pointer::point),

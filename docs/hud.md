@@ -390,6 +390,10 @@ Other details from the same wiki guide help distinguish actions in a crowded mar
 
 ### Walking and the destination flag
 
+The [OSRS world map](https://oldschool.runescape.wiki/w/Map) supports keyword search, zoom and a clickable key that highlights matching locations. Siamscape uses the key to browse matching services in order of straight-line distance. The nearest fishing spot may be across a river. Compare the pink walking routes before choosing a bank.
+
+Select a result with Enter or click a category. The pink dots trace a proposed walk, while the red trail still shows the current walk. The estimate includes detours and uses the same run energy calculation as the destination flag. An incomplete path gives a warning and no estimate. A moving resident can change the final approach as their district loads. **Home** dismisses the preview without cancelling movement.
+
 Clear ground supports a straight walk to the exact click. Around obstacles, the client and server use the same grid search and remove intermediate steps where the whole shortcut is clear. Minimap dots sit three world units apart along the route. The chart samples back from the destination with wider spacing on long trips.
 
 The red minimap flag follows the route endpoint. Its tooltip sums the remaining path segments, then estimates how long the walk will take at current run energy. The estimate changes when you toggle running, exhaust energy or take another route. It excludes time spent interacting on arrival.

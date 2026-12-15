@@ -1,3 +1,4 @@
+pub(super) mod preview;
 pub(crate) mod search;
 use super::*;
 use crate::{
@@ -411,6 +412,7 @@ pub(super) fn setup(
                 },
             ))
             .with_children(|chart| {
+                preview::setup(chart, assets);
                 chart.spawn((
                     search::SearchRing,
                     Node {
@@ -735,7 +737,7 @@ pub(super) fn update(
             TradeMode::Dialogue => "Talk",
         };
         format!("{}  /  {} baht each  /  {how}", place.name, quote.unit)
-    } else if let Some(caption) = search.caption(here, &db, &network) {
+    } else if let Some(caption) = search.caption(&db, &network) {
         caption
     } else if state.view.level > 0 {
         let p = state.view.point(bounds, state.cursor.unwrap_or_default());
