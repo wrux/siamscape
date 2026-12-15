@@ -193,6 +193,17 @@ try {
   const autocast=spell=>({kind:'autocast',spell});
   mage.socket.send(JSON.stringify({type:'combat',input:autocast('spell_dew')}));
   assert.equal((await combat(mage,autocast('flare'))).autocast,'flare');
+  // Observe all three exchanges independently of the fighter's private rewards.
+  const impacts=new Set();
+  function watchHits(raw){
+    const packet=JSON.parse(raw);
+    if(packet.type!=='snapshot')return;
+    for(const hit of packet.hits??[]){
+      if(hit.target.trainer==='kru_dao')impacts.add('trainer '+hit.amount);
+      if(hit.target.player===mage.player_id)impacts.add('player '+hit.amount);
+    }
+  }
+  second.socket.on('message',watchHits);
   const resultPromise=mage.request({type:'interact',object_id:'kru_dao',interaction_id:'spar_red'},'player_state');
   const nextBout=async()=>{
     for(let i=0;i<30;i++){
@@ -209,6 +220,10 @@ try {
   assert.equal(opening.special,0);
   mage.socket.send(JSON.stringify({type:'combat',input:autocast(null)}));
   const victory=(await resultPromise).state;
+  for(let i=0;i<12&&!impacts.has('trainer 2');i++)await once(second.socket,'message');
+  second.socket.off('message',watchHits);
+  assert.deepEqual(impacts,new Set(['trainer 14','player 1','trainer 2']));
+  console.log('Nearby observer saw both damage directions and the final capped hit.');
   assert.equal(victory.skill_xp.sak_yant,mage.state.skill_xp.sak_yant+60);
   assert.equal(victory.skill_xp.vitality,mage.state.skill_xp.vitality+20);
   assert.equal(victory.skill_xp.muay_thai,mage.state.skill_xp.muay_thai);

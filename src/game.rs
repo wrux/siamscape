@@ -81,6 +81,7 @@ pub struct GameSession {
     pub nearby: Option<String>,
     pub actor: u64,
     pub work: Vec<crate::protocol::Work>,
+    pub hits: Vec<crate::protocol::Hit>,
 }
 
 impl GameSession {
@@ -383,16 +384,22 @@ fn advance_solo(
     if network.connected {
         return;
     }
-    let GameSession { state, work, .. } = &mut *session;
+    let GameSession {
+        state, work, hits, ..
+    } = &mut *session;
     state.advance_trial((time.delta_secs() * 1000.).round() as u32);
     if destination.point().is_some()
         || keys.any_pressed([KeyCode::KeyW, KeyCode::KeyS, KeyCode::KeyA, KeyCode::KeyD])
     {
         crate::actions::cancel(work, 0);
     }
-    crate::actions::advance(work, time.delta_secs(), &content.game, |_, _, def, won| {
-        crate::actions::finish(state, &content.game, def, won)
-    });
+    crate::actions::advance_with_hits(
+        work,
+        hits,
+        time.delta_secs(),
+        &content.game,
+        |_, _, def, won| crate::actions::finish(state, &content.game, def, won),
+    );
 }
 
 pub fn work_feedback(mut session: ResMut<GameSession>, content: Res<ContentDatabase>) {

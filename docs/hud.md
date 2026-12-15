@@ -98,6 +98,12 @@ The [world map](https://oldschool.runescape.wiki/w/World_map) supports wheel zoo
 
 The [XP tracker update](https://oldschool.runescape.wiki/w/Update%3AXP_Drops%2C_Jad_Pet_%26_Slayer) distinguishes totals, goals and individual gains. A gain is temporary. A goal has an endpoint. A total remains useful when no action is in progress.
 
+### Reading a bout
+
+The [OSRS Wiki on hitsplats](https://oldschool.runescape.wiki/w/Hitsplat) describes numbered icons on the affected character. In Siamscape the green portion of the overhead bar shows remaining bout health. A red badge reports health actually lost, capped at the target’s remaining health. A fully blocked trainer hit shows a blue zero. Skipping a turn produces no badge.
+
+Nearby players see the same server-confirmed hits. Bars disappear when the bout ends, but the finishing badge stays for the rest of its 0.85-second lifetime. The markers leave the world underneath clickable.
+
 ### From a combat style to a skill guide
 
 The [Combat Options panel](https://oldschool.runescape.wiki/w/Attack_style) can have three or four styles. The category determines which choices exist. A fourth option can share training across skills or provide another style for the same skill. The panel remembers a selection per category. The [Skills panel](https://oldschool.runescape.wiki/w/Stats) connects those choices to progression through XP tooltips, unlock lists and requirement checks. Hovering total level gives an aggregate XP figure.

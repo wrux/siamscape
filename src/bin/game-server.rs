@@ -60,6 +60,7 @@ struct SharedState {
     pending_saves: HashMap<String, (PlayerGameState, accounts::Checkpoint)>,
     patrols: HashMap<String, navigation::Patrol>,
     work: Vec<protocol::Work>,
+    hits: Vec<protocol::Hit>,
     players: HashMap<u64, ServerPlayer>,
 }
 
@@ -225,15 +226,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let mut shared = state.lock().unwrap();
             next_tick = next_deadline(next_tick, Instant::now());
             step_world(&mut shared, &world);
-            let SharedState { players, work, .. } = &mut *shared;
+            let SharedState {
+                players,
+                work,
+                hits,
+                ..
+            } = &mut *shared;
             for (&id, player) in players.iter_mut() {
                 if player.state.advance_trial(TICK_RATE.as_millis() as u32) {
                     player.persist(&mut store.lock().unwrap());
                     player.queue_state(id);
                 }
             }
-            actions::advance(
+            actions::advance_with_hits(
                 work,
+                hits,
                 TICK_RATE.as_secs_f32(),
                 &game,
                 |id, _, definition, won| {

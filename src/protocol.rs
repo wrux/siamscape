@@ -193,6 +193,8 @@ pub enum ServerMessage {
         npcs: HashMap<String, [f32; 2]>,
         #[serde(default)]
         work: Vec<Work>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        hits: Vec<Hit>,
         players: Vec<PlayerSnapshot>,
     },
     Rally {
@@ -363,6 +365,23 @@ pub struct Gathering {
     pub total: u8,
     pub yielding: bool,
 }
+
+/// Recent exchanges stay in snapshots briefly, even when a bout has ended.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum Fighter {
+    Player(u64),
+    Trainer(String),
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Hit {
+    pub target: Fighter,
+    pub amount: u16,
+    pub remaining: f32,
+}
+
+pub const HIT_SECONDS: f32 = 0.85;
 
 // A reserved resource has an owner. A recovering one has no owner.
 #[derive(Clone, Debug, Serialize, Deserialize)]

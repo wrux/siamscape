@@ -2,7 +2,7 @@
 //! absent actors immediately, even after a reconnect or a long-distance spawn.
 use crate::{
     SharedState, delivery, navigation,
-    protocol::{PlayerSnapshot, ServerMessage, Work},
+    protocol::{Fighter, Hit, PlayerSnapshot, ServerMessage, Work},
 };
 use bevy_math::{IVec2, Vec2, Vec3, Vec3Swizzles};
 use std::{collections::HashMap, io, sync::Arc};
@@ -20,6 +20,7 @@ enum Update<'a> {
     Player(PlayerSnapshot),
     Patrol(&'a str),
     Activity(&'a Work),
+    Hit(&'a Hit),
 }
 
 #[derive(Default)]
@@ -41,6 +42,7 @@ impl<'a> Grid<'a> {
         let mut players = Vec::new();
         let mut npcs = HashMap::new();
         let mut work = Vec::new();
+        let mut hits = Vec::new();
         for z in first.y..=last.y {
             for x in first.x..=last.x {
                 let Some(entries) = self.0.get(&IVec2::new(x, z)) else {
@@ -56,6 +58,7 @@ impl<'a> Grid<'a> {
                             npcs.insert((*id).to_owned(), point.to_array());
                         }
                         Update::Activity(job) => work.push((*job).clone()),
+                        Update::Hit(hit) => hits.push((*hit).clone()),
                     }
                 }
             }
@@ -65,6 +68,7 @@ impl<'a> Grid<'a> {
             players,
             npcs,
             work,
+            hits,
         }
     }
 }
@@ -99,6 +103,22 @@ pub fn packets(
     }
     for (id, patrol) in &state.patrols {
         grid.insert(patrol.position, Update::Patrol(id));
+    }
+    for hit in &state.hits {
+        let position = match &hit.target {
+            Fighter::Player(id) => state
+                .players
+                .get(id)
+                .map(|p| Vec3::from_array(p.position).xz()),
+            Fighter::Trainer(id) => state
+                .patrols
+                .get(id)
+                .map(|p| p.position)
+                .or_else(|| locations.get(id.as_str()).copied()),
+        };
+        if let Some(point) = position {
+            grid.insert(point, Update::Hit(hit));
+        }
     }
     for job in &state.work {
         if let Some(actor) = job.owner.filter(|&id| job.casting_for(id)) {
@@ -146,18 +166,30 @@ mod tests {
         let near = Vec2::new(25., -0.01);
         grid.insert(near, Update::Patrol("ferryman"));
         grid.insert(near, Update::Activity(&job));
+        let hit = Hit {
+            target: Fighter::Player(9),
+            amount: 3,
+            remaining: 0.35,
+        };
+        grid.insert(near, Update::Hit(&hit));
         grid.insert(Vec2::new(-176., -16.), Update::Patrol("edge"));
         grid.insert(Vec2::new(32., 80.), Update::Patrol("outside"));
-        let ServerMessage::Snapshot { npcs, work, .. } = grid.snapshot(1, viewer) else {
+        let ServerMessage::Snapshot {
+            npcs, work, hits, ..
+        } = grid.snapshot(1, viewer)
+        else {
             unreachable!()
         };
         assert_eq!(npcs.len(), 2);
         assert!(npcs.contains_key("edge") && npcs.contains_key("ferryman"));
         assert_eq!(work.len(), 1);
-        let ServerMessage::Snapshot { npcs, work, .. } = grid.snapshot(2, cell([-512., 0., -640.]))
+        assert_eq!(hits[0].target, Fighter::Player(9));
+        let ServerMessage::Snapshot {
+            npcs, work, hits, ..
+        } = grid.snapshot(2, cell([-512., 0., -640.]))
         else {
             unreachable!()
         };
-        assert!(npcs.is_empty() && work.is_empty());
+        assert!(npcs.is_empty() && work.is_empty() && hits.is_empty());
     }
 }

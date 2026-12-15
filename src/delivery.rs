@@ -93,6 +93,7 @@ mod tests {
             tick: 13,
             npcs: HashMap::new(),
             work: vec![],
+            hits: vec![],
             players: vec![],
         })
         .unwrap()

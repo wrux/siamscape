@@ -888,13 +888,29 @@ pub fn begin_action(
     Start::Waiting
 }
 
-// Gameplay time comes from the world tick online and Bevy time in solo play.
+#[cfg(test)]
 pub fn advance(
     work: &mut Vec<Work>,
     dt: f32,
     game: &GameDefinitions,
+    complete: impl FnMut(u64, &str, &InteractionDefinition, bool) -> bool,
+) {
+    advance_with_hits(work, &mut Vec::new(), dt, game, complete);
+}
+
+// Gameplay time comes from the world tick online and Bevy time in solo play.
+pub fn advance_with_hits(
+    work: &mut Vec<Work>,
+    hits: &mut Vec<crate::protocol::Hit>,
+    dt: f32,
+    game: &GameDefinitions,
     mut complete: impl FnMut(u64, &str, &InteractionDefinition, bool) -> bool,
 ) {
+    use crate::protocol::{Fighter, HIT_SECONDS, Hit};
+    hits.retain_mut(|hit| {
+        hit.remaining -= dt;
+        hit.remaining > 0.
+    });
     work.retain_mut(|job| {
         job.remaining -= dt;
         if job.remaining > 0.00001 {
@@ -923,7 +939,22 @@ pub fn advance(
         };
         let mut won = true;
         if let (Some(bout), Some(rules)) = (&mut job.bout, &def.bout) {
+            let target = if bout.turn % 2 == 1 {
+                Some(Fighter::Player(owner))
+            } else if bout.will_strike() {
+                Some(Fighter::Trainer(job.object_id.clone()))
+            } else {
+                None
+            };
             bout.exchange(rules, game);
+            if let Some(target) = target {
+                hits.retain(|hit| hit.target != target);
+                hits.push(Hit {
+                    target,
+                    amount: bout.last_hit,
+                    remaining: HIT_SECONDS,
+                });
+            }
             if bout.health > 0 && bout.opponent > 0 {
                 job.remaining += rules.turn_ms as f32 / 1000.;
                 return true;
@@ -1176,6 +1207,50 @@ mod tests {
         assert!(combat_input(&game, &mut state, &mut work, 1, hook()));
         assert!(state.autocast.is_none());
         assert_eq!(state.combat(&game).unwrap().1.id, "hook");
+    }
+
+    #[test]
+    fn exchanges_report_actual_damage_blocks_skips_and_decisive_hits() {
+        use crate::protocol::{Fighter, HIT_SECONDS};
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let def = game
+            .interactions
+            .iter()
+            .find(|d| d.id == "spar_red")
+            .unwrap();
+        let mut state = PlayerGameState::default();
+        state.manual_combat = true;
+        let mut work = vec![];
+        let mut hits = vec![];
+        begin(&game, &mut work, 1, "kru_dao", def, &state);
+        toggle_prayer(&mut work, 1, &game);
+        let step = |work: &mut Vec<Work>, hits: &mut Vec<crate::protocol::Hit>, dt| {
+            advance_with_hits(work, hits, dt, &game, |_, _, _, won| won);
+        };
+        step(&mut work, &mut hits, 1.);
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].target, Fighter::Trainer("kru_dao".into()));
+        assert_eq!(hits[0].amount, 3);
+        step(&mut work, &mut hits, 1.);
+        assert_eq!(hits[0].target, Fighter::Player(1));
+        assert_eq!(hits[0].amount, 0);
+        step(&mut work, &mut hits, 1.);
+        assert!(hits.is_empty()); // Manual turn skipped, no false block.
+        work[0].bout.as_mut().unwrap().health = 1;
+        step(&mut work, &mut hits, 1.);
+        assert!(work.is_empty());
+        assert_eq!(hits[0].target, Fighter::Player(1));
+        assert_eq!(hits[0].amount, 1);
+        step(&mut work, &mut hits, HIT_SECONDS);
+        assert!(hits.is_empty());
+        begin(&game, &mut work, 1, "kru_dao", def, &state);
+        work[0].bout.as_mut().unwrap().opponent = 2;
+        step(&mut work, &mut hits, 1.);
+        assert!(work[0].bout.is_none());
+        assert_eq!(hits[0].amount, 2);
+        step(&mut work, &mut hits, HIT_SECONDS);
+        assert!(hits.is_empty());
     }
 
     #[test]

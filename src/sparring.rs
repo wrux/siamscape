@@ -1,3 +1,4 @@
+mod overhead;
 use crate::{content::ContentDatabase, game::GameSession, network::NetworkClient, ui::label};
 use bevy::{prelude::*, ui::RelativeCursorPosition};
 
@@ -16,6 +17,7 @@ enum Caption {
 }
 
 pub fn install(app: &mut App) {
+    overhead::install(app);
     app.add_systems(Startup, setup)
         .add_systems(Update, update.after(crate::game::work_feedback));
 }
@@ -169,8 +171,12 @@ fn update(
             Caption::Turn => {
                 let last = if bout.turn == 0 {
                     "Opening".into()
+                } else if bout.turn % 2 == 1 && bout.last_hit == 0 {
+                    "Turn skipped".into()
                 } else if bout.turn % 2 == 1 {
                     format!("You dealt {}", bout.last_hit)
+                } else if bout.last_hit == 0 {
+                    "Blocked".into()
                 } else {
                     format!("You took {}", bout.last_hit)
                 };

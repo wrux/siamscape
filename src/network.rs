@@ -604,6 +604,7 @@ fn apply_server_messages(
                 talk.close();
                 *chat = default();
                 session.work.clear();
+                session.hits.clear();
                 session.actor = 0;
                 client.tick = None;
                 client.connected = false;
@@ -634,6 +635,7 @@ fn apply_server_messages(
                 talk.close();
                 market.close();
                 session.work.clear();
+                session.hits.clear();
                 session.actor = player_id;
                 client.local_player_id = Some(player_id);
                 client.connected = true;
@@ -652,6 +654,7 @@ fn apply_server_messages(
             NetworkEvent::Message(ServerMessage::Snapshot {
                 players,
                 work,
+                hits,
                 npcs,
                 tick,
             }) => {
@@ -667,6 +670,7 @@ fn apply_server_messages(
                 client.tick = Some(tick);
                 client.npcs = npcs;
                 session.work = work;
+                session.hits = hits;
                 sync_players(
                     &mut commands,
                     &mut client,

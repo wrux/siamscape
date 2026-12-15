@@ -139,6 +139,8 @@ Press **2**, right-click an item and choose **Wear** or **Remove**. A teal slot 
 | Back | Woven Basket | Weave bamboo at the canal. The basket is cosmetic. |
 | Waist | River Sash | Weave blue and raw silk at Silk Landing. The sash is cosmetic. |
 
+During sparring, watch the green health bars above both characters. Red numbers show damage taken and a blue zero means you blocked the hit. Nearby players can watch the exchange too.
+
 Press **7** for the spellbook. The gold names in the first row are combat spells. Select one before challenging a trainer and open **4** to check your spell power. Winning awards Magic and Hitpoints XP. Click the selected spell again or choose a melee style between bouts to return to melee. The heavy bag always trains the saved melee style.
 
 Hover over a utility spell to check its level, ingredients, result and XP. Click to cast once or right-click to cast up to ten times. Walk away or press Escape to stop. Only finished casts consume materials. Try **Lotus Dew** with two Holy Basil from the Bangkok market to make one Basil Balm and earn 9 Magic XP.
