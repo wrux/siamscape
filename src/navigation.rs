@@ -410,7 +410,11 @@ impl Route {
             return p;
         }
         if goal != self.goal {
+            #[cfg(target_arch = "wasm32")]
+            crate::browser::siamRouteStart();
             self.plan(world, p, goal.unwrap());
+            #[cfg(target_arch = "wasm32")]
+            crate::browser::siamRouteEnd(self.points.len());
         }
         while let Some(&next) = self.points.last() {
             let d = p.distance(next);

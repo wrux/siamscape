@@ -70,7 +70,9 @@ export function worldLink({start, retry, reject, clock = globalThis}) {
     attach,
     read: () => inbox.shift(),
     send(packet) {
-      if (current?.ready && current.socket.readyState === 1) current.socket.send(packet);
+      if (!current?.ready || current.socket.readyState !== 1) return false;
+      current.socket.send(packet);
+      return true;
     },
     stop() {
       const connection = current;

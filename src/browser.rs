@@ -9,6 +9,8 @@ use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
 extern "C" {
+    pub(crate) fn siamRouteStart();
+    pub(crate) fn siamRouteEnd(points: usize);
     fn siamBegin();
     fn siamLoading(loaded: u32, total: u32, waiting_for_server: bool);
     fn siamReady();

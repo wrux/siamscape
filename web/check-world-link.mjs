@@ -30,12 +30,12 @@ test('only accept commands after the first world snapshot and keep ordered updat
   const socket = join('a');
   const move = '{"type":"move"}';
   socket.receive('welcome',{player_id:1});
-  link.send(move);
+  assert.equal(link.send(move),false);
   socket.receive('snapshot',{tick:1});
   socket.receive('snapshot',{tick:2});
   socket.receive('chat',{text:'hello'});
   socket.receive('snapshot',{tick:3});
-  link.send(move);
+  assert.equal(link.send(move),true);
   assert.deepEqual(socket.packets,[{type:'join',start:'parasol',ticket:'a'},{type:'move'}]);
   assert.deepEqual(Array.from({length:4},()=>JSON.parse(link.read())),[
     {type:'welcome',player_id:1},{type:'snapshot',tick:2},{type:'chat',text:'hello'},{type:'snapshot',tick:3},
@@ -77,4 +77,26 @@ test('resume from a new login when a sleeping tab overflows its queue', () => {
   assert.equal(link.read(),'');
   assert.equal(link.read(),undefined);
   assert.deepEqual(events,['retry']);
+});
+
+test('commands during reconnect stay out of both the old and replacement world', () => {
+  const {link, join} = fixture();
+  const old = join('a');
+  old.receive('welcome',{player_id:1});
+  old.receive('snapshot',{tick:1});
+  assert.equal(link.send('{"type":"move_to","destination":[1,0,2]}'),true);
+  old.onclose();
+  assert.equal(link.send('{"type":"stop_walking"}'),false);
+  const fresh = join('b');
+  old.receive('snapshot',{tick:2});
+  assert.equal(link.send('{"type":"toggle_run"}'),false);
+  fresh.receive('welcome',{player_id:2});
+  assert.equal(link.send('{"type":"stop_walking"}'),false);
+  fresh.receive('snapshot',{tick:3});
+  assert.equal(link.send('{"type":"move_to","destination":[3,0,4]}'),true);
+  assert.equal(link.send('{"type":"stop_walking"}'),true);
+  assert.deepEqual(old.packets.slice(1),[{type:'move_to',destination:[1,0,2]}]);
+  assert.deepEqual(fresh.packets.slice(1),[
+    {type:'move_to',destination:[3,0,4]}, {type:'stop_walking'}
+  ]);
 });

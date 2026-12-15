@@ -26,7 +26,8 @@ pub struct NetworkPlugin;
 impl Plugin for NetworkPlugin {
     fn build(&self, app: &mut App) {
         #[cfg(target_arch = "wasm32")]
-        app.add_systems(Update, pump_browser.before(apply_server_messages));
+        app.add_systems(Update, receive_browser.before(apply_server_messages))
+            .add_systems(Last, flush_browser);
         app.init_resource::<NetworkClient>()
             .add_systems(PostUpdate, place_names.after(TransformSystems::Propagate))
             .add_systems(Startup, start_network)
@@ -1026,12 +1027,11 @@ fn start_network(mut client: ResMut<NetworkClient>, mut commands: Commands) {
 }
 
 #[cfg(target_arch = "wasm32")]
-fn pump_browser(transport: Res<BrowserTransport>) {
+fn receive_browser(transport: Res<BrowserTransport>) {
     use wasm_bindgen::prelude::*;
     #[wasm_bindgen]
     extern "C" {
         fn siamRead() -> Option<String>;
-        fn siamSend(packet: &str);
     }
     let mut changed_session = false;
     while let Some(packet) = siamRead() {
@@ -1048,9 +1048,23 @@ fn pump_browser(transport: Res<BrowserTransport>) {
         );
         let _ = transport.incoming.send(event);
     }
-    // Rust may have queued messages before the socket was replaced while the tab slept.
+    // Drop any outstanding commands before controls reset for a new login.
+    if changed_session {
+        transport.outgoing.lock().unwrap().try_iter().for_each(drop);
+    }
+}
+
+// The browser owns the socket on this thread. Flush after gameplay and UI
+// systems have queued their commands, before yielding to the next frame.
+#[cfg(target_arch = "wasm32")]
+fn flush_browser(transport: Res<BrowserTransport>) {
+    use wasm_bindgen::prelude::*;
+    #[wasm_bindgen]
+    extern "C" {
+        fn siamSend(packet: &str);
+    }
     for msg in transport.outgoing.lock().unwrap().try_iter() {
-        if !changed_session && let Ok(packet) = serde_json::to_string(&msg) {
+        if let Ok(packet) = serde_json::to_string(&msg) {
             siamSend(&packet);
         }
     }

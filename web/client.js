@@ -102,6 +102,11 @@ try {
   });
   window.siamRead = world.read;
   window.siamSend = world.send;
+  window.siamRouteStart = window.siamRouteEnd = () => {};
+  if (params.get('timings') === '1') {
+    const { traceRoutes } = await import('./route-timings.mjs');
+    traceRoutes(canvas, world);
+  }
   await Promise.all(['gameplay.ron','prefabs.ron','world.ron'].map(async key => {
     const response = await fetch('/assets/definitions/' + key);
     if (!response.ok) throw Error('Missing ' + key);

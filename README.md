@@ -228,6 +228,8 @@ rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
 ```
 
+To measure browser travel latency locally, open [the timing preview](http://127.0.0.1:4173/?start=market&timings=1), press **M** and right-click a city. The panel shows the elapsed time from pointer input to route planning, the path search itself, the time from planning to WebSocket submission and the next browser animation callback. These are client timings. They exclude server confirmation and do not measure when the display finishes drawing. Reload without `timings=1` to turn the panel off.
+
 For art and interface textures, refresh the page. After changing client Rust, run `./web/preview.sh --build-only` in another terminal and refresh. Restart the launcher after editing server code or world definitions so the server and client use matching data. The browser loads the three RON files over HTTP. F12 capture is native only.
 
 To connect a native player to the same world use `SIAMSCAPE_SERVER_ADDR=127.0.0.1:7788 SIAMSCAPE_PLAYER_NAME=Mali cargo run`. To use an already running local server, launch with `SIAMSCAPE_EXTERNAL_SERVER=1 SIAMSCAPE_GAME_PORT=7777 ./web/preview.sh`. Override the preview port with `SIAMSCAPE_WEB_PORT`. The Laravel port defaults to the preview port plus 1000 and accepts `SIAMSCAPE_API_PORT`. Run `node web/check.mjs` against the preview to exercise nearby chat, all 21 skills, NPC movement, quest completion, shared gathering, cancellation, recovery and trading with eight test clients.

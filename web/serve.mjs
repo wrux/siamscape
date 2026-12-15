@@ -47,6 +47,7 @@ const types = {
 const assets = resolve('assets');
 const pages = new Map([
   ['/account.mjs','web/account.mjs'],
+  ['/route-timings.mjs', 'web/route-timings.mjs'],
   ['/world-link.mjs', 'web/world-link.mjs'],
   ['/', 'web/index.html'], ['/client.js', 'web/client.js'],
   ['/game.js', 'target/browser/game.js'], ['/game_bg.wasm', 'target/browser/game_bg.wasm']
