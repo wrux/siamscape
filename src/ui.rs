@@ -39,6 +39,7 @@ impl Plugin for UiPlugin {
                     update_run,
                     gains::update,
                     guide::update,
+                    guide::render_goal,
                     journal::update,
                     wayfinding::update,
                     market::update,

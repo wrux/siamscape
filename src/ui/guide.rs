@@ -9,6 +9,7 @@ use bevy::ui::FocusPolicy;
 #[derive(Resource, Default)]
 pub(crate) struct Guide {
     selected: Option<usize>,
+    goal: Option<Goal>,
     levels: Option<usize>,
     training_page: usize,
     origin: Vec2,
@@ -26,6 +27,7 @@ struct View {
     skill: usize,
     xp: u64,
     dialog: bool,
+    goal: Option<Goal>,
     levels: Option<usize>,
     training_page: usize,
     origin: Vec2,
@@ -34,6 +36,8 @@ struct View {
 #[derive(Component, Clone, Copy)]
 pub(super) enum Control {
     Close,
+    Goal(u8),
+    ClearGoal,
     Training(usize),
     Levels(usize),
     Walk(Source),
@@ -268,6 +272,7 @@ fn draw(
     if !view.dialog {
         return;
     }
+    let goal = view.goal.filter(|g| g.skill == view.skill);
     let methods = activities(db, &skill.id, view.origin, session);
     p.spawn(row()).with_children(|tabs| {
         button(
@@ -299,11 +304,21 @@ fn draw(
             }
         }
     });
+    if let Some(goal) = goal {
+        p.spawn(row()).with_children(|r| {
+            r.spawn(label(
+                &format!("Goal   Lv {}    /    {}", goal.level, goal.caption(view.xp)),
+                16.,
+                GREEN,
+            ));
+            button(r, "Clear goal", Control::ClearGoal, false);
+        });
+    }
     if let Some(page) = view.levels {
         let start = page * PER_PAGE;
         p.spawn(label(
             &format!(
-                "Levels {} to {}    /    Total XP required",
+                "Levels {} to {}    /    Total XP    /    Click a future level to set a goal",
                 start + 1,
                 (start + PER_PAGE).min(MAX_LEVEL as usize)
             ),
@@ -318,14 +333,15 @@ fn draw(
         })
         .with_children(|grid| {
             for (i, &xp) in LEVEL_XP.iter().enumerate().skip(start).take(PER_PAGE) {
-                let tint = if i + 1 == level as usize {
+                let selected = goal.is_some_and(|g| g.level as usize == i + 1);
+                let tint = if selected || i + 1 == level as usize {
                     GOLD
                 } else if xp <= view.xp {
                     GREEN
                 } else {
                     CREAM
                 };
-                grid.spawn((
+                let mut cell = grid.spawn((
                     Node {
                         width: px(176),
                         padding: UiRect::axes(px(10), px(6)),
@@ -333,10 +349,24 @@ fn draw(
                     },
                     BackgroundColor(INK),
                     children![
-                        label(&(i + 1).to_string(), 16., tint),
+                        label(
+                            &if selected {
+                                format!("Goal {}", i + 1)
+                            } else {
+                                (i + 1).to_string()
+                            },
+                            16.,
+                            tint
+                        ),
                         label(&number(xp), 16., tint)
                     ],
                 ));
+                if xp > view.xp {
+                    cell.insert((
+                        Control::Goal((i + 1) as u8),
+                        RelativeCursorPosition::default(),
+                    ));
+                }
             }
         });
     } else {
@@ -352,7 +382,30 @@ fn draw(
             .skip(view.training_page * ACTIVITIES_PER_PAGE)
             .take(ACTIVITIES_PER_PAGE)
         {
-            let locked = required > level;
+            let other_skill = match source {
+                Source::Training(_, method) => db.game.interactions[method]
+                    .requirement
+                    .as_ref()
+                    .and_then(|(id, _)| {
+                        db.game
+                            .skills
+                            .iter()
+                            .find(|s| &s.id == id && s.id != skill.id)
+                    }),
+                _ => None,
+            };
+            let locked = required
+                > other_skill.map_or(level, |s| {
+                    level_progress(
+                        session
+                            .state
+                            .skill_xp
+                            .get(&s.id)
+                            .copied()
+                            .unwrap_or_default(),
+                    )
+                    .0
+                });
             let destination = source.stop(db, session, None).map(|stop| stop.chosen);
             shown_sources.push((source, destination));
             let where_to = match source {
@@ -362,7 +415,10 @@ fn draw(
                 ),
                 Source::Training(_, _) => where_to,
             };
-            let title = format!("Lv {required}    {action}");
+            let title = match other_skill {
+                Some(s) => format!("{} {required}    {action}", s.name),
+                None => format!("Lv {required}    {action}"),
+            };
             p.spawn((
                 Node {
                     padding: UiRect::all(px(10)),
@@ -399,7 +455,18 @@ fn draw(
                 },))
                     .with_children(|p| {
                         let xp_label = if destination.is_some() {
-                            format!("+{} XP", number(xp))
+                            if let Some(goal) = goal
+                                && matches!(source, Source::Training(..))
+                                && !locked
+                                && xp > 0
+                                && view.xp < goal.target()
+                            {
+                                let count = (goal.target() - view.xp).div_ceil(xp);
+                                let noun = if count == 1 { "action" } else { "actions" };
+                                format!("+{} XP   /   {} {noun}", number(xp), number(count))
+                            } else {
+                                format!("+{} XP", number(xp))
+                            }
                         } else {
                             format!("{} XP earned", number(xp))
                         };
@@ -496,6 +563,25 @@ pub(super) fn update(
                             guide.selected = None;
                         }
                         Control::Close => guide.selected = None,
+                        Control::ClearGoal => guide.goal = None,
+                        Control::Goal(level) => {
+                            if let Some(skill) = guide.selected {
+                                let xp = session
+                                    .state
+                                    .skill_xp
+                                    .get(&db.game.skills[skill].id)
+                                    .copied()
+                                    .unwrap_or_default();
+                                if xp < LEVEL_XP[level as usize - 1] {
+                                    guide.goal = Some(Goal {
+                                        skill,
+                                        level,
+                                        start: xp,
+                                    });
+                                    guide.levels = None;
+                                }
+                            }
+                        }
                         Control::Training(page) => {
                             guide.levels = None;
                             guide.training_page = page;
@@ -523,6 +609,7 @@ pub(super) fn update(
             .copied()
             .unwrap_or_default(),
         dialog: guide.open(),
+        goal: guide.goal,
         levels: guide.levels,
         training_page: guide.training_page,
         origin: guide.origin,
@@ -584,6 +671,117 @@ pub(super) fn update(
             .with_children(|p| draw(p, view, &db, &assets, &session, &mut guide.shown_sources));
     }
     guide.overlay = Some((root.id(), view));
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub(super) struct Goal {
+    skill: usize,
+    level: u8,
+    start: u64,
+}
+
+impl Goal {
+    fn target(self) -> u64 {
+        LEVEL_XP[self.level as usize - 1]
+    }
+    fn caption(self, xp: u64) -> String {
+        if xp >= self.target() {
+            "Goal reached!".into()
+        } else {
+            format!("{} XP left", number(self.target() - xp))
+        }
+    }
+}
+
+// A training goal belongs to this client session. Reconnects keep it, and
+// restored XP always takes precedence over an earlier preview of progress.
+pub(super) fn render_goal(
+    mut commands: Commands,
+    guide: Res<Guide>,
+    db: Res<ContentDatabase>,
+    session: Res<GameSession>,
+    assets: Res<AssetServer>,
+    mut shown: Local<Option<(Goal, u64, Entity)>>,
+) {
+    let current = guide.goal.map(|goal| {
+        let skill = &db.game.skills[goal.skill];
+        let xp = session
+            .state
+            .skill_xp
+            .get(&skill.id)
+            .copied()
+            .unwrap_or_default();
+        (goal, xp)
+    });
+    if current == shown.map(|(goal, xp, _)| (goal, xp)) {
+        return;
+    }
+    if let Some((_, _, entity)) = shown.take() {
+        commands.entity(entity).despawn();
+    }
+    let Some((goal, xp)) = current else { return };
+    let skill = &db.game.skills[goal.skill];
+    let fraction =
+        (xp.saturating_sub(goal.start) as f32 / (goal.target() - goal.start) as f32).min(1.);
+    let entity = commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                top: px(80),
+                left: px(14),
+                width: px(228),
+                padding: UiRect::axes(px(11), px(8)),
+                border: UiRect::all(px(1)),
+                border_radius: BorderRadius::all(px(6)),
+                column_gap: px(10),
+                align_items: AlignItems::Center,
+                ..default()
+            },
+            BackgroundColor(DARK.with_alpha(0.91)),
+            BorderColor::all(EDGE),
+            FocusPolicy::Pass,
+            Pickable::IGNORE,
+            children![
+                (
+                    Node {
+                        width: px(30),
+                        height: px(30),
+                        ..default()
+                    },
+                    ImageNode::new(
+                        assets.load(skill.icon.clone().unwrap_or_else(|| "ui/skills.png".into()))
+                    )
+                ),
+                (
+                    Node {
+                        flex_direction: FlexDirection::Column,
+                        width: px(162),
+                        row_gap: px(4),
+                        ..default()
+                    },
+                    children![
+                        label(&format!("{}   Lv {}", skill.name, goal.level), 15., GOLD),
+                        (
+                            Node {
+                                height: px(5),
+                                ..default()
+                            },
+                            BackgroundColor(Color::srgb(0.37, 0.13, 0.09)),
+                            children![(
+                                Node {
+                                    width: percent(fraction * 100.),
+                                    ..default()
+                                },
+                                BackgroundColor(if xp >= goal.target() { GOLD } else { GREEN })
+                            )]
+                        ),
+                        label(&goal.caption(xp), 13., CREAM)
+                    ]
+                )
+            ],
+        ))
+        .id();
+    *shown = Some((goal, xp, entity));
 }
 
 #[cfg(test)]
