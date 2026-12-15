@@ -59,6 +59,10 @@
         (id: "race-sun", model: Some("models/race-sun.glb"), pick_size: Some((1.4,3.65,0.84)), cutaway_model: Some("models/race-sun-low.glb"), sight_boxes: [(0.,0.88,0.,1.35,2.68,0.46)], cutaway_pick_box: Some((0.,0.,0.,1.26,1.,1.26)), parts: []),
         (id: "race-jade", model: Some("models/race-jade.glb"), pick_size: Some((1.4,3.65,0.84)), cutaway_model: Some("models/race-jade-low.glb"), sight_boxes: [(0.,0.88,0.,1.35,2.68,0.46)], cutaway_pick_box: Some((0.,0.,0.,1.26,1.,1.26)), parts: []),
         (id: "race-indigo", model: Some("models/race-indigo.glb"), pick_size: Some((1.4,3.65,0.84)), cutaway_model: Some("models/race-indigo-low.glb"), sight_boxes: [(0.,0.88,0.,1.35,2.68,0.46)], cutaway_pick_box: Some((0.,0.,0.,1.26,1.,1.26)), parts: []),
+        (id: "ring-rack", model: Some("models/ring-rack.glb"), pick_size: Some((2.12,2.6,1.1)), lamps: [(kind: Paper, position: (-0.78,2.1,-0.36), size: 0.69, lumens: 32000.), (kind: Paper, position: (0.78,2.1,-0.36), size: 0.69, lumens: 32000.)], parts: []),
+        (id: "lotus-rose", model: Some("models/lotus-rose.glb"), pick_size: Some((1.79,2.62,1.79)), parts: []),
+        (id: "lotus-amber", model: Some("models/lotus-amber.glb"), pick_size: Some((1.79,2.62,1.79)), parts: []),
+        (id: "lotus-jade", model: Some("models/lotus-jade.glb"), pick_size: Some((1.79,2.62,1.79)), parts: []),
     // END REGION
     (id: "ploy", character: Some((
         long_skirt: true,

@@ -9,6 +9,7 @@ struct Gait {
     previous: Option<Vec2>,
     motion: Motion,
     action_time: f32,
+    toss: Option<(Vec3, f32)>,
     idle_offset: f32,
     stance: Stance,
     work: f32,
@@ -44,10 +45,78 @@ pub fn install(app: &mut App) {
     cast::install(app);
     app.add_systems(
         PostUpdate,
-        (change_outfits, update_equipment, track_motion, pose)
+        (
+            change_outfits,
+            update_equipment,
+            track_motion,
+            animate_rings,
+            pose,
+        )
             .chain()
             .before(TransformSystems::Propagate),
     );
+}
+
+#[derive(Component)]
+struct Ring;
+
+fn toss_swing(t: f32) -> f32 {
+    let f = ((t - 0.08) / 0.25).clamp(0., 1.);
+    f * f * (3. - 2. * f) * (1. - ((t - 0.38) / 0.47).clamp(0., 1.))
+}
+
+fn ring_pose(landing: Vec3, progress: f32) -> Transform {
+    let flight = ((progress - 0.33) / 0.56).clamp(0., 1.);
+    let swing = toss_swing(progress.min(0.33));
+    let hand = Vec3::new(0.35, 0.82 + 0.81 * swing, -0.16 + 1.02 * swing);
+    // The hoop must clear the finial before it drops onto the collar.
+    let mut point = hand.lerp(landing, (flight / 0.83).min(1.));
+    point.y = hand.y.lerp(landing.y, flight) + 7.8 * flight * (1. - flight);
+    Transform::from_translation(point).with_rotation(Quat::from_rotation_x(
+        (1. - swing) * 0.7 + (flight * 12.).sin() * 0.18 * (1. - flight),
+    ))
+}
+
+// Both local and remote rigs follow the same timed job. Child ownership
+// also clears the hoop when a player leaves the streamed region.
+fn animate_rings(
+    mut commands: Commands,
+    actors: Query<(Entity, &Gait, Option<&Children>)>,
+    mut rings: Query<&mut Transform, With<Ring>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut art: Local<Option<(Handle<Mesh>, Handle<StandardMaterial>)>>,
+) {
+    for (actor, gait, children) in &actors {
+        let ring = children.and_then(|children| children.iter().find(|e| rings.contains(*e)));
+        let Some((goal, t)) = gait.toss else {
+            if let Some(entity) = ring {
+                commands.entity(entity).despawn();
+            }
+            continue;
+        };
+        let pose = ring_pose(goal, t);
+        if let Some(entity) = ring {
+            *rings.get_mut(entity).unwrap() = pose;
+        } else {
+            let (mesh, paint) = art.get_or_insert_with(|| {
+                (
+                    meshes.add(Torus::new(0.33, 0.43).mesh().minor_resolution(8)),
+                    materials.add(StandardMaterial {
+                        base_color: Color::srgb(1., 0.67, 0.08),
+                        emissive: LinearRgba::rgb(1.2, 0.44, 0.04),
+                        ..default()
+                    }),
+                )
+            });
+            commands.entity(actor).with_child((
+                Ring,
+                Mesh3d(mesh.clone()),
+                MeshMaterial3d(paint.clone()),
+                pose,
+            ));
+        }
+    }
 }
 
 #[derive(Component)]
@@ -375,6 +444,7 @@ fn track_motion(
                 gait.recoil = pulse;
             }
         }
+        gait.toss = None;
         if let Some(job) = job.filter(|j| j.bout.is_none())
             && let Some(def) = content
                 .game
@@ -386,6 +456,13 @@ fn track_motion(
             // Shared job time anchors looping gestures on all clients.
             let elapsed = (def.duration_ms as f32 * 0.001 - job.remaining).max(0.);
             gait.action_time = (gait.action_time + dt).clamp(elapsed, elapsed + 0.05);
+            if def.motion == Motion::Toss
+                && let Some(point) = target
+            {
+                let landing = Vec3::new(point.x, content.world.height(point) + 1.51, point.y);
+                let local = transform.rotation.inverse() * (landing - transform.translation);
+                gait.toss = Some((local, gait.action_time / (def.duration_ms as f32 * 0.001)));
+            }
         }
         let casting = job.is_some_and(|j| actor.is_some_and(|id| j.casting_for(id)));
         let working = if (target.is_some() || casting) && bout.is_none() {
@@ -605,6 +682,12 @@ impl Stance {
                 Motion::Lift => (-0.74 - 0.19 * wave, -0.84 + 0.65 * wave, 0.26),
                 Motion::Study => (-0.69, -1.33 + 0.06 * wave, 0.47),
                 Motion::Gather => (-0.91 + 0.41 * wave, -0.72 + 0.27 * wave, 0.36),
+                Motion::Toss if side > 0. => {
+                    let t = g.toss.map_or(1., |(_, t)| t);
+                    let swing = toss_swing(t);
+                    (0.37 - 1.95 * swing, -0.37 - 0.12 * swing, 0.21)
+                }
+                Motion::Toss => (-0.42, -0.74, 0.25),
                 Motion::Drill => (0., 0., 0.),
                 Motion::Reach => (-1.02 - 0.33 * wave, -0.42, 0.28),
             };

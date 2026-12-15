@@ -9,7 +9,7 @@
         (id: "defence", name: "Defence", icon: Some("ui/defence.png"), hint: "Defence reduces incoming damage by one at level 4 and every three levels after that.", color: "#b66c3b"),
         (id: "herblore", name: "Herblore", icon: Some("ui/herblore.png"), hint: "Pick tea in Sipsongbana or grind holy basil at the herbal mortar.", color: "#7c8c5a"),
         (id: "fishing", name: "Fishing", icon: Some("ui/fish.png"), hint: "Check the striped traps along the canal. Sell your catch to a prawn trader.", color: "#ac864a"),
-        (id: "archery", name: "Ranged", icon: Some("ui/archery.png"), hint: "Look for the straw target south of the market.", color: "#b66c3b"),
+        (id: "archery", name: "Ranged", icon: Some("ui/archery.png"), hint: "Practise at the straw target in Bangkok or borrow festival rings in Lamphun.", color: "#b66c3b"),
         (id: "streetwise", name: "Thieving", icon: Some("ui/streetwise.png"), hint: "Swipe basil at green stalls or right-click the Chatuchak Exchange to start the Magpie Run.", color: "#7c8c5a"),
         (id: "street_wok", name: "Cooking", icon: Some("ui/hud-pot.png"), hint: "Take holy basil to the market wok. Mae Som needs a meal for the evening bell.", color: "#ac864a"),
         (id: "prayer", name: "Prayer", icon: Some("ui/prayer.png"), hint: "Choose a prayer on the Prayer tab. Press P to toggle it during a bout. Gain a charge at level 3 and every two levels after that.", color: "#b66c3b"),
@@ -210,6 +210,15 @@
                 (id: "return", at: Some("lin_warden"), name: "Finish the watch", description: "Return to Lin for your reward."),
             ],
         ),
+        (id: "lotus_rings", name: "Three Lotus Rings", repeatable: true, time_limit_ms: Some(45000),
+            summary: "Borrow the festival rings in Lamphun. Ring three posts in 45 seconds.",
+            start_at: Some("ring_rack"),
+            steps: [
+                (id: "rose", at: Some("lotus_rose"), name: "Rose", description: "Toss the first ring at the pink post with one band, northwest of the rack."),
+                (id: "amber", at: Some("lotus_amber"), name: "Amber", description: "Cross the plaza to the orange post with two bands by the temple."),
+                (id: "jade", at: Some("lotus_jade"), name: "Jade", description: "Finish southeast at the green post with three bands."),
+            ],
+        ),
         (id: "drum_run", name: "The Drum Run", repeatable: true, time_limit_ms: Some(60000),
             summary: "Strike the festival drum in Chiang Rai. Finish on foot in 60 seconds.",
             start_at: Some("run_drum"),
@@ -359,6 +368,21 @@
             ConsumeItem(item_id: "saa_paper", amount: 1),
             GiveItem(item_id: "lotus_bell", amount: 1),
             GrantExperience(skill_id: "sak_yant", amount: 40),
+        ]),
+        (id: "start_rings", prompt: "Borrow festival rings", actions: [
+            StartQuest(quest_id: "lotus_rings"),
+            ShowMessage(text: "Ring Rose, Amber and Jade in 45 seconds. Click the timer to walk to the next post."),
+        ]),
+        (id: "ring_rose", prompt: "Toss at Rose", duration_ms: 2000, motion: Toss, working: Some("Ringing Rose"), actions: [
+            AdvanceQuest(quest_id: "lotus_rings", step_id: "rose", required_message: Some("Borrow rings at the rack and start with Rose.")),
+        ]),
+        (id: "ring_amber", prompt: "Toss at Amber", duration_ms: 2000, motion: Toss, working: Some("Ringing Amber"), actions: [
+            AdvanceQuest(quest_id: "lotus_rings", step_id: "amber", required_message: Some("Ring Rose before Amber.")),
+        ]),
+        (id: "ring_jade", prompt: "Toss at Jade", duration_ms: 2000, motion: Toss, working: Some("Ringing Jade"), actions: [
+            AdvanceQuest(quest_id: "lotus_rings", step_id: "jade", required_message: Some("Ring Rose and Amber first."), on_advance: [
+                GrantExperience(skill_id: "archery", amount: 70),
+            ]),
         ]),
         (id: "start_circuit", prompt: "Start the Drum Run", actions: [
             StartQuest(quest_id: "drum_run"),

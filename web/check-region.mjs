@@ -500,6 +500,58 @@ async function checkMagpieRun(){
   console.log('Magpie Run order, two laps, level unlock, stall stock and saved loot passed.',best);
 }
 
+async function checkLotusRings(){
+  const actor=await join('lamphun'), viewer=await join('lamphun');
+  const act=async (object_id,interaction_id)=>{
+    actor.socket.send(JSON.stringify({type:'interact',object_id,interaction_id}));
+    return (await read(actor.socket,'player_state')).state;
+  };
+  const start=()=>act('ring_rack','start_rings');
+  const toss=colour=>act('lotus_'+colour,'ring_'+colour);
+  assert.equal((await start()).trial.limit_ms,45000);
+  await walk(actor,-251,-377);
+  const skip=await toss('jade');
+  assert.equal(skip.quest_steps.lotus_rings,0);
+  assert.deepEqual(skip.skill_xp,{});
+  const cancelled=read(actor.socket,'player_state');
+  await teleport(actor,'lamphun');
+  assert.equal((await cancelled).state.trial,undefined);
+  await start();
+  await walk(actor,-259,-378);
+  const rose=toss('rose');
+  let visible=false;
+  for(let n=0;n<10 && !visible;n++){
+    const packet=await read(viewer.socket,'snapshot');
+    visible=packet.work.some(w=>w.owner===actor.id && w.object_id==='lotus_rose'
+      && w.interaction_id==='ring_rose' && w.remaining>0 && w.remaining<=2);
+  }
+  assert.ok(visible,'observer needs the live toss clock');
+  assert.equal((await rose).quest_steps.lotus_rings,1);
+  await walk(actor,-255,-383);
+  const amber=await toss('amber');
+  assert.equal(amber.quest_steps.lotus_rings,2);
+  assert.deepEqual(amber.skill_xp,{});
+  await walk(actor,-251,-381);
+  const done=await toss('jade');
+  assert.equal(done.skill_xp.archery,70);
+  assert.equal(done.completions.lotus_rings,1);
+  assert.equal(done.trial,undefined);
+  const best=done.best_ms.lotus_rings;
+  assert.ok(best>=6000 && best<45000 && best%50===0);
+  await teleport(actor,'lamphun');
+  assert.equal((await start()).quest_steps.lotus_rings,0);
+  actor.socket.close();
+  await once(actor.socket,'close');
+  const saved=await join(null,actor.cookie,actor.name);
+  assert.equal(saved.state.trial,undefined);
+  assert.equal(saved.state.best_ms.lotus_rings,best);
+  assert.equal(saved.state.completions.lotus_rings,1);
+  assert.equal(saved.state.skill_xp.archery,70);
+  saved.socket.close();
+  viewer.socket.close();
+  console.log('Lotus Rings order, interruption, spectator clock, Ranged XP and saved best passed.',best);
+}
+
 async function checkDrumRun(){
   const runner=await join('chiang-rai');
   async function act(who,object_id,interaction_id){
@@ -923,7 +975,7 @@ try {
   assert.ok(!capital.players.some(p=>p.id===actors.hatyai.id));
   console.log('Ten simultaneous starts and distant city filtering passed.');
   await checkTravel(actors);
-  await Promise.all([checkSunGate(),checkFerryTea(),checkMagpieRun(),checkDrumRun(),checkOwlWatch(),checkSilkLanding(),checkParasolLane(),checkGestures(),checkResidentTravel(),checkHatyai(),checkRun(actors['chiang-rai']),checkGathering(actors.bagan),checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
+  await Promise.all([checkSunGate(),checkFerryTea(),checkMagpieRun(),checkDrumRun().then(checkLotusRings),checkOwlWatch(),checkSilkLanding(),checkParasolLane(),checkGestures(),checkResidentTravel(),checkHatyai(),checkRun(actors['chiang-rai']),checkGathering(actors.bagan),checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
 } finally {
   clearTimeout(timer);
   for(const socket of sockets)socket.close();

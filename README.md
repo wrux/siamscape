@@ -47,7 +47,7 @@ These links put your character at a city entrance on login. Use a separate chara
 | [Bangkok](http://127.0.0.1:4173/?start=bangkok&name=Explorer) | Chatuchak, Wat Saphan, canal and orchard |
 | [Ayutthaya](http://127.0.0.1:4173/?start=ayutthaya&name=Explorer) | Island brick towers, four crossings and the silk workshop |
 | [Sukhothai](http://127.0.0.1:4173/?start=sukhothai&name=Explorer) | Join Lin on a repeatable Slayer patrol between the ponds |
-| [Lamphun](http://127.0.0.1:4173/?start=lamphun&name=Explorer) | Temple, flowering trees and riverside houses |
+| [Lamphun](http://127.0.0.1:4173/?start=lamphun&name=Explorer) | Train Ranged at the Three Lotus Rings festival court |
 | [Chiang Mai](http://127.0.0.1:4173/?start=chiang-mai&name=Explorer) | Walk north through the south gate to the parasol workshop and temple square |
 | [Chiang Rai](http://127.0.0.1:4173/?start=chiang-rai&name=Explorer) | Festival plaza and the timed Drum Run |
 | [Bagan](http://127.0.0.1:4173/?start=bagan&name=Explorer) | Brick sanctuaries, pottery court and the Sun Gate |
@@ -106,6 +106,14 @@ Visit [Sipsongbana](http://127.0.0.1:4173/?start=sipsongbana) and speak to Paan,
 Steep a bunch at the brass kettle on the west side for two cups of River Tea and 18 Cooking XP. Serve one cup to Paan for 6 baht and 24 Herblore XP. The order is repeatable. Right-click a spare cup and choose **Drink** to recover up to 20 percentage points of run energy. A full energy bar leaves the cup in your pack. The shoots and tea can also be traded at Chatuchak.
 
 The quest and supplies are defined in `gameplay.ron`. Use `energy_action: Drink` on a consumable with `run_energy` to change its inventory action and journal message. Other energy items default to **Apply**. Run `python3 tools/ferry_tea.py` to rebuild the garden, stove and icons.
+
+### Three Lotus Rings
+
+In [Lamphun](http://127.0.0.1:4173/?start=lamphun), click the rack under the red pennants just northwest of the entrance. Ring **Rose**, **Amber** and **Jade** in order within 45 seconds. Count the pale bands on each post from one to three. Click the next post or click the timer once per toss. Let the hoop settle before moving.
+
+A completed circuit gives 70 Ranged XP. The journal keeps your fastest time and total finishes. Nearby players see the same two-second toss. Teleporting cancels the attempt. Use the Ranged guide to find the starting rack again.
+
+The course uses timed quest steps in `assets/definitions/gameplay.ron`. The `Toss` motion allows an interaction from 4.5 units away and lands a hoop 1.51 units above the station. Regenerate the rack and posts with `python3 tools/region.py` through `tools/ring_court.py`.
 
 ### The Drum Run
 

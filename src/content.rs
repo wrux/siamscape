@@ -256,6 +256,7 @@ pub enum Motion {
     Drill,
     Study,
     Gather,
+    Toss,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -351,7 +352,9 @@ impl InteractionDefinition {
     }
 
     pub fn range(&self, radius: f32) -> f32 {
-        if self.bout.is_some() {
+        if self.motion == Motion::Toss {
+            4.5
+        } else if self.bout.is_some() {
             1.9
         } else if self.duration_ms > 0 {
             // Allow a hand's reach beyond the collision boundary, including

@@ -400,6 +400,9 @@ for key,(name,cx,cz,ex,ez) in towns.items():
                 obj('court_lamp',s*3,t*23-11,.45,-s*1.57)
                 for u,v in [(8,16),(14,10),(18,18)]:
                     obj('tree',s*u,t*v-11,.9,0,(22-max(u,v))*.625-.35)
+            elif key=='lamphun' and t==1:
+                # Frame the ring court without obscuring the two southern throws.
+                obj('court_lamp',s*10,5,.45,-s*1.57)
             else:
                 obj('court_lamp',s*4,t*5,.45,-s*1.57)
             obj('tree' if key!='bagan' else 'palm',s*49,t*45,.95)
@@ -444,6 +447,9 @@ from storehouse import build as storehouse
 storehouse(towns, prefabs, objects, dot, tup)
 from drum_run import build as drum_run
 drum_run(prefabs, objects, place, dot, tup)
+
+from ring_court import build as ring_court
+ring_court(prefabs, objects, dot, tup)
 
 # A north-up route chart. City names are live UI controls in the game.
 from atlas import draw_atlas
