@@ -751,7 +751,17 @@ pub struct StockDefinition {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+pub struct IdlePart {
+    pub model: String,
+    pub pivot: [f32; 3],
+    pub radians: [f32; 3],
+    pub period: f32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
 pub struct PrefabDefinition {
+    #[serde(default)]
+    pub idle_parts: Vec<IdlePart>,
     #[serde(default)]
     pub stock: Option<StockDefinition>,
     #[serde(default)]

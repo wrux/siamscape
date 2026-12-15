@@ -20,7 +20,7 @@
         (id: "woodcraft", name: "Woodcutting", icon: Some("ui/hud-tree.png"), hint: "Harvest bamboo along the canal to supply the weaving tables.", color: "#ac864a"),
         (id: "runecraft", name: "Runecraft", icon: Some("ui/inscription.png"), hint: "Inscribe sun tiles at Bagan's turquoise desk or engrave copper bells in Bangkok.", color: "#b66c3b"),
         (id: "warden", name: "Slayer", icon: Some("ui/warden.png"), hint: "Take a Bangkok temple assignment or join Lin on pond watch in Sukhothai.", color: "#7c8c5a"),
-        (id: "hunter", name: "Hunter", icon: Some("ui/hunter.png"), hint: "Read bird tracks in Hatyai or look for otter tracks at a Bangkok canal trap.", color: "#ac864a"),
+        (id: "hunter", name: "Hunter", icon: Some("ui/hunter.png"), hint: "Watch the elephant herd east of Bagan, read bird tracks in Hatyai or look for otter tracks at a Bangkok canal trap.", color: "#ac864a"),
     ],
     prayers: [
         (id: "lotus", name: "Lotus Ward", icon: "ui/prayer.png", level: 1, cost: 1, effect: Ward(3)),
@@ -492,6 +492,10 @@
             (label: "Where can I find feathers?", reply: Ask("Look for prints between the stalls across the road. Follow them to the peacock. Take only fallen feathers, then use my bench.")),
         ]))),
         (id: "accept_fan", prompt: "Help Naree", actions: [StartQuest(quest_id: "borrowed_colours")]),
+        (id: "watch_herd", prompt: "Watch the herd", motion: Study, duration_ms: 2600, recovery_ms: 12000, working: Some("Watching the herd"), actions: [
+            GrantExperience(skill_id: "hunter", amount: 18),
+            ShowMessage(text: "You spot the calf's smaller footprints inside the tracks of the herd."),
+        ]),
         (id: "read_prints", prompt: "Read bird tracks", motion: Study, duration_ms: 1700, recovery_ms: 4500, working: Some("Reading tracks"), actions: [
             GrantExperience(skill_id: "hunter", amount: 14),
             ShowMessage(text: "Three long toes. A tail dragged through the dust towards the palms west by the canal."),

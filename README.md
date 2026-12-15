@@ -99,6 +99,12 @@ For a timed quest using an existing shop, add the checkpoint interaction to the 
 
 Making and fitting a tile earns 16 Mining, 18 Firemaking and 36 Runecraft XP before the quest reward. The three items are tradable. You can use the court independently of the quest and accept another order after completion. Rebuild the models and icons with `python3 tools/sun_gate.py`.
 
+### Tamarind Walk
+
+Follow the road east from Bagan or [start at Tamarind Walk](http://127.0.0.1:4173/?start=tamarind). Look north for the calf beside the road. Click the adult beside it to **Watch the herd** for 18 Hunter XP. The observation takes 2.6 seconds and the herd rests for 12 seconds before another player can study it. Lower the camera with the down arrow to see the balloons above the temples.
+
+Run `python3 tools/region.py` to rebuild the models, placements and terrain maps. The elephant meshes in `tools/bagan.py` use optional `idle_parts` on a prefab. Each part rotates about its local origin at the specified pivot, with angular limits in radians and a period in seconds. The game keeps collision and click targets on the stationary parent.
+
 ### Tea for the Ferry
 
 Visit [Sipsongbana](http://127.0.0.1:4173/?start=sipsongbana) and speak to Paan, just northwest of the Lotus Chest. Pick pale shoots from either bush on the east side of the lane. Picking earns 14 Herblore XP. A picked bush stays dark for eight seconds for everyone. The second bush has its own supply.

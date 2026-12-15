@@ -63,6 +63,11 @@
         (id: "lotus-rose", model: Some("models/lotus-rose.glb"), pick_size: Some((1.79,2.62,1.79)), parts: []),
         (id: "lotus-amber", model: Some("models/lotus-amber.glb"), pick_size: Some((1.79,2.62,1.79)), parts: []),
         (id: "lotus-jade", model: Some("models/lotus-jade.glb"), pick_size: Some((1.79,2.62,1.79)), parts: []),
+        (id: "plains-elephant", model: Some("models/plains-elephant.glb"), idle_parts: [(model: "models/plains-elephant-head.glb", pivot: (0.0,2.45,1.24), radians: (0.053,0.14,0.03), period: 6.70), (model: "models/plains-elephant-tail.glb", pivot: (0.0,2.37,-1.61), radians: (0.035,0.,0.31), period: 3.60)], pick_size: Some((2.21,3.26,3.74)), parts: []),
+        (id: "plains-calf", model: Some("models/plains-calf.glb"), idle_parts: [(model: "models/plains-calf-head.glb", pivot: (0.0,1.421,0.719), radians: (0.053,0.14,0.03), period: 3.89), (model: "models/plains-calf-tail.glb", pivot: (0.0,1.375,-0.934), radians: (0.035,0.,0.31), period: 2.09)], parts: []),
+        (id: "dry-grass", model: Some("models/dry-grass.glb"), parts: []),
+        (id: "dawn-balloon", model: Some("models/dawn-balloon.glb"), floating: true, parts: []),
+        (id: "tamarind", model: Some("models/tamarind.glb"), sight_boxes: [(0.,2.7,0.,7.,4.,7.)], cutaway_model: Some("models/tamarind-low.glb"), parts: []),
     // END REGION
     (id: "ploy", character: Some((
         long_skirt: true,

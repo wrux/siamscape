@@ -669,7 +669,6 @@ async function checkSunGate(){
   assert.equal(effect.owner,null);
   assert.ok(effect.remaining>17);
   assert.match((await act(other,'sun_gate','set_sun')).journal.at(-1),/Try again/);
-  other.socket.close();
   await walk(actor,-512,-630);
   const paid=await act(actor,'mya','report_sun');
   assert.equal(paid.completions.sun_gate,1);
@@ -683,8 +682,31 @@ async function checkSunGate(){
   const next=await act(saved,'mya','accept_sun');
   assert.equal(next.quest_steps.sun_gate,0);
   assert.equal(next.completions.sun_gate,1);
-  saved.socket.close();
   console.log('Bagan clay beds, kiln, inscriptions, shared Sun Gate, saved rewards and repeat order passed.');
+  await Promise.all([saved,other].map(async who=>{
+    await walk(who,-474.75,-640);
+    await walk(who,-470,-643.5);
+  }));
+  const observing=act(saved,'tamarind_herd','watch_herd');
+  let seen;
+  for(let i=0;i<25 && !seen;i++){
+    seen=(await read(other.socket,'snapshot')).work.find(w=>w.object_id==='tamarind_herd');
+  }
+  assert.ok(seen,'No herd observation appeared in the nearby activity feed');
+  assert.equal(seen.owner,saved.id);
+  const result=await observing;
+  assert.equal(result.skill_xp.hunter,18);
+  const busy=await act(other,'tamarind_herd','watch_herd');
+  assert.match(busy.journal.at(-1),/Try again/);
+  assert.equal(busy.skill_xp.hunter,undefined);
+  other.socket.close();
+  saved.socket.close();
+  await once(saved.socket,'close');
+  const watcher=await join(null,saved.cookie,saved.name);
+  assert.equal(watcher.state.skill_xp.hunter,18);
+  assert.equal(watcher.state.completions.sun_gate,1);
+  watcher.socket.close();
+  console.log('Tamarind Walk, visible herd observation, shared recovery and saved Hunter XP passed.');
 }
 
 async function checkFerryTea(){

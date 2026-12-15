@@ -451,6 +451,9 @@ drum_run(prefabs, objects, place, dot, tup)
 from ring_court import build as ring_court
 ring_court(prefabs, objects, dot, tup)
 
+from bagan import build as bagan_plains
+bagan_plains(prefabs, objects, districts, place, dot, tup)
+
 # A north-up route chart. City names are live UI controls in the game.
 from atlas import draw_atlas
 atlas=draw_atlas(towns,roads)

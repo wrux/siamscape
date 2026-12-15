@@ -13,7 +13,7 @@ impl Plugin for WorldPlugin {
                 Update,
                 stream.after(crate::game::move_player).before(clear_view),
             )
-            .add_systems(Update, drift)
+            .add_systems(Update, (drift, animate_parts))
             .add_systems(
                 Update,
                 show_resources
@@ -419,6 +419,19 @@ pub(crate) fn spawn_prefab_visual(
     } else if let Some(model) = &prefab.model {
         let scene = asset_server.load(GltfAssetLabel::Scene(0).from_asset(model.clone()));
         commands.entity(root).insert(WorldAssetRoot(scene));
+        for part in &prefab.idle_parts {
+            let scene = asset_server.load(GltfAssetLabel::Scene(0).from_asset(part.model.clone()));
+            commands.spawn((
+                ChildOf(root),
+                WorldAssetRoot(scene),
+                Transform::from_translation(Vec3::from_array(part.pivot)),
+                IdlePart {
+                    amplitude: Vec3::from_array(part.radians),
+                    speed: std::f32::consts::TAU / part.period,
+                    offset: (root.index().index() % 113) as f32 * 2.4,
+                },
+            ));
+        }
     } else if let Some(sprite) = &prefab.sprite {
         let [width, height] = prefab.sprite_size.unwrap_or([4.0, 4.0]);
         let sprite_material = materials.add(StandardMaterial {
@@ -532,6 +545,28 @@ fn spawn_box(
         MeshMaterial3d(material),
         Transform::from_translation(at),
     ));
+}
+
+// Decorative parts rotate about their own model origin. The root remains
+// fixed for pathfinding, picking and interaction distances.
+#[derive(Component)]
+struct IdlePart {
+    amplitude: Vec3,
+    speed: f32,
+    offset: f32,
+}
+
+fn animate_parts(time: Res<Time>, mut parts: Query<(&IdlePart, &mut Transform)>) {
+    for (part, mut pose) in &mut parts {
+        let phase = time.elapsed_secs() * part.speed + part.offset;
+        let a = part.amplitude;
+        pose.rotation = Quat::from_euler(
+            EulerRot::YXZ,
+            a.y * phase.sin(),
+            a.x * (phase * 2.).cos(),
+            a.z * phase.cos(),
+        );
+    }
 }
 
 #[derive(Component)]

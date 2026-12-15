@@ -197,10 +197,24 @@ fn main() -> ExitCode {
         {
             return fail(format!("Invalid stock for {}", prefab.id));
         }
+        if !prefab.idle_parts.is_empty()
+            && (prefab.model.is_none()
+                || prefab.character.is_some()
+                || prefab.cutaway_model.is_some()
+                || prefab.depleted_model.is_some()
+                || prefab.idle_parts.iter().any(|p| {
+                    !p.period.is_finite()
+                        || p.period <= 0.
+                        || p.pivot.iter().chain(&p.radians).any(|v| !v.is_finite())
+                }))
+        {
+            return fail(format!("Invalid idle parts for {}", prefab.id));
+        }
         let parts = prefab.character.iter().flat_map(|rig| rig.paths());
         for path in prefab
             .model
             .iter()
+            .chain(prefab.idle_parts.iter().map(|p| &p.model))
             .chain(prefab.depleted_model.iter())
             .chain(prefab.cutaway_model.iter())
             .chain(prefab.stock.iter().flat_map(|s| [&s.full, &s.empty]))
