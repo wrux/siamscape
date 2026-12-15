@@ -96,16 +96,113 @@ impl Menu {
                 children![label(title, 14., GOLD)],
             ));
             for (text, choice) in choices {
-                parent.spawn((
-                    choice,
-                    row.clone(),
-                    RelativeCursorPosition::default(),
-                    BackgroundColor(Color::NONE),
-                    children![label(&text, 14., Color::srgb(1., 0.95, 0.81))],
-                ));
+                let action = matches!(&choice, Choice::Use(..));
+                parent
+                    .spawn((
+                        choice,
+                        row.clone(),
+                        RelativeCursorPosition::default(),
+                        BackgroundColor(Color::NONE),
+                    ))
+                    .with_children(|row| {
+                        row.spawn(label(&text, 14., Color::srgb(1., 0.95, 0.81)));
+                        if action {
+                            row.spawn((
+                                ActionBadge::default(),
+                                label("", 13., GOLD),
+                                Node {
+                                    margin: UiRect::left(Val::Auto),
+                                    flex_shrink: 0.,
+                                    ..default()
+                                },
+                            ));
+                        }
+                    });
             }
         });
         self.root = Some(root);
+    }
+}
+
+// Keep the clicked row stationary while its shared resource changes hands.
+// Only update the text layout on a whole-second or availability change.
+#[derive(Component, Default)]
+pub(crate) struct ActionBadge(Option<ActionStatus>);
+
+#[derive(Clone, Copy, PartialEq)]
+enum ActionStatus {
+    Busy,
+    Recovery(u32),
+    Requirement(bool),
+    Plain,
+}
+
+pub(crate) fn refresh_actions(
+    session: Res<GameSession>,
+    content: Res<ContentDatabase>,
+    rows: Query<&Choice>,
+    mut labels: Query<(&ChildOf, &mut ActionBadge, &mut Text, &mut TextColor)>,
+) {
+    for (parent, mut badge, mut text, mut color) in &mut labels {
+        let Ok(Choice::Use(_, target)) = rows.get(parent.parent()) else {
+            continue;
+        };
+        let Some(def) = content
+            .game
+            .interactions
+            .iter()
+            .find(|d| d.id == target.interaction_id)
+        else {
+            continue;
+        };
+        let status = if let Some(work) = crate::actions::blocking_job(
+            &content.game,
+            &session.work,
+            session.actor,
+            &target.object_id,
+            def,
+        ) {
+            if work.owner.is_some() {
+                ActionStatus::Busy
+            } else {
+                ActionStatus::Recovery(work.remaining.ceil().max(1.) as u32)
+            }
+        } else if let Some((id, required)) = &def.requirement {
+            let xp = session.state.skill_xp.get(id).copied().unwrap_or_default();
+            ActionStatus::Requirement(crate::actions::level_progress(xp).0 >= *required)
+        } else {
+            ActionStatus::Plain
+        };
+        if badge.0 == Some(status) {
+            continue;
+        }
+        badge.0 = Some(status);
+        let (value, tint) = match status {
+            ActionStatus::Busy => ("In use".to_string(), GOLD),
+            ActionStatus::Recovery(seconds) => (format!("Ready in {seconds}s"), GOLD),
+            ActionStatus::Requirement(met) => {
+                let Some((id, level)) = &def.requirement else {
+                    continue;
+                };
+                let skill = content
+                    .game
+                    .skills
+                    .iter()
+                    .find(|s| s.id == *id)
+                    .map(|s| s.short.as_ref().unwrap_or(&s.name))
+                    .unwrap_or(id);
+                let tint = if met {
+                    Color::srgb(0.60, 0.91, 0.69)
+                } else {
+                    Color::srgb(1., 0.56, 0.45)
+                };
+                let prefix = if met { "" } else { "Need " };
+                (format!("{prefix}{skill} {level}"), tint)
+            }
+            ActionStatus::Plain => (String::new(), GOLD),
+        };
+        text.0 = value;
+        color.0 = tint;
     }
 }
 
@@ -744,9 +841,15 @@ pub fn point(
         && let Some(job) = crate::world::recovering(&session, &content, action)
     {
         feedback.hint = Some(format!(
-            "{}  /  Restocking in {:.0}s\nRight-click for options",
+            "{}  /  {}\nRestock in {:.0}s  /  Right-click",
+            content
+                .game
+                .interactions
+                .iter()
+                .find(|d| d.id == action.interaction_id)
+                .map_or("Interact", |d| &d.prompt),
             action.name,
-            job.remaining.ceil()
+            job.remaining.ceil().max(1.)
         ));
     }
     if let Some(id) = selection.0.as_deref() {
@@ -860,18 +963,7 @@ pub fn point(
         for def in content.game.menu_actions(object, &action.interaction_id) {
             let mut selected = action.clone();
             selected.interaction_id.clone_from(&def.id);
-            let mut title = def.prompt.clone();
-            if let Some(work) = session.busy(&content, &object.id, &def.id) {
-                title.push_str(&format!("  [{}]", work.availability()));
-            } else if let Some((id, level)) = &def.requirement
-                && let Some(skill) = content.game.skills.iter().find(|s| s.id == *id)
-            {
-                title.push_str(&format!(
-                    "  [{} {}]",
-                    skill.short.as_ref().unwrap_or(&skill.name),
-                    level
-                ));
-            }
+            let title = &def.prompt;
             choices.push((title.clone(), Choice::Use(pos, selected.clone())));
             let count = def.repeat_count(&session.state.inventory);
             if count > 1 {
@@ -944,6 +1036,69 @@ pub fn point(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn open_menu_tracks_another_players_action_then_restores_the_requirement() {
+        let mut app = App::new();
+        app.insert_resource(ContentDatabase {
+            game: ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap(),
+            ..default()
+        })
+        .init_resource::<GameSession>()
+        .add_systems(Update, refresh_actions);
+        let row = app
+            .world_mut()
+            .spawn(Choice::Use(
+                Vec3::ZERO,
+                WorldInteractable {
+                    object_id: "stall_04".into(),
+                    interaction_id: "lift_river_silk_stall".into(),
+                    name: "Indigo Textiles".into(),
+                    pick_size: Vec3::ONE,
+                    radius: 0.,
+                    repeat: false,
+                    stock_resource: Some("stall_stock".into()),
+                },
+            ))
+            .id();
+        let badge = app
+            .world_mut()
+            .spawn((ChildOf(row), ActionBadge::default(), label("", 13., GOLD)))
+            .id();
+        let check = |app: &mut App, expected: &str| {
+            app.update();
+            assert_eq!(app.world().get::<Text>(badge).unwrap().0, expected);
+        };
+        check(&mut app, "Need Thieving 10");
+        app.world_mut()
+            .resource_mut::<GameSession>()
+            .work
+            .push(crate::protocol::Work {
+                object_id: "stall_04".into(),
+                interaction_id: "lift_raw_silk_stall".into(),
+                owner: Some(42),
+                remaining: 1.,
+                gathering: None,
+                bout: None,
+            });
+        check(&mut app, "In use");
+        {
+            let mut session = app.world_mut().resource_mut::<GameSession>();
+            session.work[0].owner = None;
+            session.work[0].remaining = 8.8;
+        }
+        check(&mut app, "Ready in 9s");
+        app.world_mut().resource_mut::<GameSession>().work[0].remaining = 0.2;
+        check(&mut app, "Ready in 1s");
+        app.world_mut().resource_mut::<GameSession>().work.clear();
+        check(&mut app, "Need Thieving 10");
+        app.world_mut()
+            .resource_mut::<GameSession>()
+            .state
+            .skill_xp
+            .insert("streetwise".into(), 1200);
+        check(&mut app, "Thieving 10");
+    }
 
     #[test]
     fn picking_respects_rotation_and_rejects_misses_and_objects_behind_camera() {

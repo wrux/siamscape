@@ -149,6 +149,8 @@ Changing a key also updates tab hints, Prayer prompts, the combat spell shortcut
 
 The [Choose Option guide](https://oldschool.runescape.wiki/w/Choose_Option) describes a menu ordered by priority, with the default click at the top. Treat availability as a property of the action. At Chatuchak, two silk actions share stock but the conversation stays available. Siamscape shows the shared countdown on hover and a red cover on the counter, even if the camera has hidden the awning.
 
+Right-click a station and leave its menu open. The right column updates as other players use it. Gold shows **In use** or the remaining seconds. When the resource returns, a green skill level means you meet the level requirement. **Need** in red identifies a higher requirement. Recipes may still require materials. The row keeps its position while its status changes.
+
 Other details from the same wiki guide help distinguish actions in a crowded market.
 
 - **Use** selects an item for a second click on a target. If there is no valid combination, the game gives feedback.

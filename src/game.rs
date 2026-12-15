@@ -35,6 +35,7 @@ impl Plugin for GamePlugin {
                     move_player.run_if(gameplay_active),
                     interact.run_if(gameplay_active),
                     work_feedback,
+                    crate::pointer::refresh_actions,
                 )
                     .chain(),
             );
