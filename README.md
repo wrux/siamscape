@@ -544,6 +544,10 @@ The simulation advances in 50 ms steps. After a stall of a full step or more it 
 
 Completed actions and expired trials share one progress transaction per simulation step. The server still queues the individual state changes for each player. If that transaction fails, the server keeps the live state and retries each affected character individually at the next two-second checkpoint. A process crash before a successful retry can lose unsaved changes.
 
+For click-to-walk, a clear path of up to 16 world units can start on the current tick. Other clicks use a background worker with 32 queue slots and one outstanding search per player. A full queue retries on the next tick. A search can add a tick or more to the start of a walk. The server discards results if the player has moved or changed destination.
+
+Run `node web/check-routes.mjs` with the same isolated preview variables described below. Sixteen characters start in Hatyai. The check records snapshot intervals during a burst of regional walks and verifies that stopping, redirecting and teleporting override earlier clicks.
+
 Run `node web/check-crowd.mjs` against a fresh test preview with `SIAMSCAPE_WEB_PORT` and `SIAMSCAPE_ACCOUNTS_DB` set to the preview’s port and test database. Twenty disposable demo characters cast Lotus Dew ten times each. The check verifies uninterrupted snapshot sequences, private rewards and saved balances while connected. It prints the intervals between received snapshots on reward ticks, including gateway and client scheduling time.
 
 ## Native client

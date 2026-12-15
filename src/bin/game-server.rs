@@ -70,6 +70,8 @@ const TICK_RATE: Duration = Duration::from_millis(protocol::TICK_MS as u64);
 mod motion;
 #[path = "../navigation.rs"]
 mod navigation;
+#[path = "../routes.rs"]
+mod routes;
 use bevy_math::{Vec2, Vec3, Vec3Swizzles};
 
 #[derive(Default)]
@@ -88,6 +90,7 @@ struct ServerPlayer {
     gesture: Option<protocol::Gesture>,
     run: protocol::Run,
     route: navigation::Route,
+    planning: bool,
     following: Option<follow::Trail>,
     arrival: u64,
     follow_update: Option<ServerMessage>,
@@ -144,6 +147,7 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
     let world: WorldDefinition = ron::from_str(&source)?;
     world.validate_stations()?;
     let world = Arc::new(world);
+    let planner = routes::Planner::new(world.clone())?;
     let source = fs::read_to_string(content_dir.join("gameplay.ron"))?;
     let game: GameDefinitions = ron::from_str(&source)?;
     let game = Arc::new(game);
@@ -251,6 +255,7 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
                         gesture: None,
                         run: Default::default(),
                         route: Default::default(),
+                        planning: false,
                         following: None,
                         arrival: 0,
                         follow_update: None,
@@ -303,7 +308,7 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
             tick = tick.wrapping_add(1);
             let mut shared = state.lock().unwrap();
             next_tick = next_deadline(next_tick, Instant::now());
-            step_world(&mut shared, &world);
+            step_world(&mut shared, &world, &planner);
             swaps::expire(&mut shared);
             let SharedState {
                 players,
@@ -976,7 +981,11 @@ fn read_client(
                             actions::cancel(work, player_id);
                             player.gesture = None;
                             player.stop_following();
-                            player.destination = Some([destination[0], 0.0, destination[2]]);
+                            let target = Some([destination[0], 0.0, destination[2]]);
+                            if player.destination != target {
+                                player.route = Default::default();
+                            }
+                            player.destination = target;
                             player.input = [0.0, 0.0];
                         }
                     }
@@ -1398,7 +1407,8 @@ fn request_follow(
     });
 }
 
-fn step_world(state: &mut SharedState, world: &WorldDefinition) {
+fn step_world(state: &mut SharedState, world: &WorldDefinition, planner: &routes::Planner) {
+    planner.collect(&mut state.players);
     for patrol in state.patrols.values_mut() {
         patrol.advance(TICK_RATE.as_secs_f32());
     }
@@ -1412,7 +1422,7 @@ fn step_world(state: &mut SharedState, world: &WorldDefinition) {
             Some((id, (leader.arrival, Vec3::from_array(leader.position).xz())))
         })
         .collect();
-    for player in state.players.values_mut() {
+    for (&id, player) in &mut state.players {
         let dt = TICK_RATE.as_secs_f32();
         if player.gesture.as_mut().is_some_and(|g| !g.advance(dt)) {
             player.gesture = None;
@@ -1430,6 +1440,8 @@ fn step_world(state: &mut SharedState, world: &WorldDefinition) {
                 player.stop_following();
                 here
             }
+        } else if !planner.ready(id, player, world, here) {
+            here
         } else {
             let next = player.route.advance(
                 world,

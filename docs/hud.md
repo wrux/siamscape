@@ -263,6 +263,12 @@ The [world map](https://oldschool.runescape.wiki/w/World_map) supports wheel zoo
 | Special | Show available energy and toggle the special when available. | Wraps supply one use per bout. 100 means ready and 0 means spent or unavailable. Use the fist orb or the special bar to queue or cancel the opening turn before a bout or the next strike during one. |
 | XP | Click for a tracker. Setup controls placement, size, skills and goals. | Click to toggle the tracker. Right-click for lifetime, session or individual skill XP, a session reset, three positions, three sizes and a separate XP drop toggle. Settings are saved per character. |
 
+#### When an orb changes meaning
+
+The [minimap guide](https://oldschool.runescape.wiki/w/Minimap#Hitpoints_orb) describes three independent signals. The amount of fill shows how much remains. The digits change colour as the resource falls. The background can indicate a condition even when the resource is full. For example, a green Hitpoints background indicates poison. A click can consume a carried cure, with the strongest applicable potion taking priority over the prayer book. The [Prayer orb](https://oldschool.runescape.wiki/w/Minimap#Prayer_orb) also has a condition colour. Activating a quick set replaces manually selected prayers, and clicking again disables the set.
+
+For Siamscape, keep the current hover text explicit about health and charges. If conditions are added, show the condition name and the exact cost of the click in the hover text. A player should be able to tell whether clicking spends an item without relying on colour. The prototype has no poison or cure action on the heart.
+
 The [XP tracker update](https://oldschool.runescape.wiki/w/Update%3AXP_Drops%2C_Jad_Pet_%26_Slayer) distinguishes totals, goals and individual gains. A gain is temporary. A goal has an endpoint. A total remains useful when no action is in progress.
 
 ### Finding a quest while walking
@@ -422,6 +428,8 @@ Drag the zoomed map with the left mouse button to pan. Moving five map pixels ca
 Select a result with Enter or click a category. The pink dots trace a proposed walk, while the red trail still shows the current walk. The estimate includes detours and uses the same run energy calculation as the destination flag. An incomplete path gives a warning and no estimate. A moving resident can change the final approach as their district loads. **Home** dismisses the preview without cancelling movement.
 
 Clear ground supports a straight walk to the exact click. Around obstacles, the client and server use the same grid search and remove intermediate steps where the whole shortcut is clear. Minimap dots sit three world units apart along the route. The chart samples back from the destination with wider spacing on long trips.
+
+The [minimap flag](https://oldschool.runescape.wiki/w/Minimap) marks the destination the character can reach. A blocked click can produce a nearer flag or no movement. To check this in Siamscape, click across a wall, then click a clear point nearby while the first walk is underway. The flag should switch to the new endpoint and the old walk should never resume. Repeat with a stop or city teleport. Both should clear the walk.
 
 The red minimap flag follows the route endpoint. Its tooltip sums the remaining path segments, then estimates how long the walk will take at current run energy. The estimate changes when you toggle running, exhaust energy or take another route. It excludes time spent interacting on arrival.
 
