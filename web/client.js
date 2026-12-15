@@ -11,6 +11,7 @@ const inbox = [];
 let socket;
 const params = new URLSearchParams(location.search);
 const name = params.get('name') || 'Wayfarer';
+let start = params.get('start');
 
 retry.onsubmit = event => {
   event.preventDefault();
@@ -44,7 +45,7 @@ async function connect() {
   if (failed) return;
   let rejected=false;
   socket = new WebSocket('ws://' + location.host + '/world');
-  socket.onopen = () => socket.send(JSON.stringify({type:'join',start:params.get('start'),
+  socket.onopen = () => socket.send(JSON.stringify({type:'join',start,
     ...(session.local ? {name,account_id:name} : {ticket:session.ticket})}));
   socket.onclose = () => {
     if (failed || rejected) return;
@@ -57,6 +58,8 @@ async function connect() {
       fail(JSON.parse(data).reason,true);
       return;
     }
+    // A district link applies only to the first successful connection.
+    if (data.startsWith('{"type":"welcome",')) start = null;
     // Background tabs suspend animation frames. Only the newest position snapshot
     // matters, while welcomes, journal changes and disconnects must stay ordered.
     const snapshot = '{"type":"snapshot",';

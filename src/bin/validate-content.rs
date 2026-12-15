@@ -58,18 +58,9 @@ fn main() -> ExitCode {
     for district in &world.districts {
         let [x, z] = district.entry;
         let [left, top, right, bottom] = district.bounds;
-        if !(-58.0..=58.).contains(&x)
-            || !(-58.0..=58.).contains(&z)
+        if !navigation::walkable(&world, district.entry)
             || !(left..=right).contains(&x)
             || !(top..=bottom).contains(&z)
-            || world
-                .blocked
-                .iter()
-                .any(|[a, b, c, d]| (*a..=*c).contains(&x) && (*b..=*d).contains(&z))
-            || world.objects.iter().any(|o| {
-                o.collision_radius > 0.
-                    && (o.position[0] - x).hypot(o.position[2] - z) < o.collision_radius + 0.42
-            })
         {
             return fail(format!("Invalid district entry for {}", district.id));
         }

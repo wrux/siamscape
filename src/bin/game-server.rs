@@ -104,6 +104,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     let state = Arc::new(Mutex::new(initial));
+    let checkpoints = Arc::clone(&state);
+    let checkpoint_store = Arc::clone(&store);
+    thread::Builder::new()
+        .name("position-checkpoints".into())
+        .spawn(move || checkpoint_loop(checkpoints, checkpoint_store))?;
     let ids = Arc::new(AtomicU64::new(1));
     let mut tick = 0_u64;
     let mut next_tick = Instant::now();
@@ -220,10 +225,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             for id in disconnected {
-                actions::cancel(&mut shared.work, id);
-                if shared.players.remove(&id).is_some() {
-                    println!("Player {id} disconnected");
-                }
+                disconnect(&mut shared, &store, id);
             }
         } else {
             thread::sleep(Duration::from_millis(2));
@@ -307,13 +309,14 @@ fn read_client(
                             break;
                         }
                     };
-                    if let Some(district) = world
-                        .districts
-                        .iter()
-                        .find(|d| Some(&d.id) == start.as_ref())
-                    {
-                        player.position = [district.entry[0], 0., district.entry[1]];
-                    }
+                    let Some([x, z]) = spawn_point(&world, start.as_deref(), character.position)
+                    else {
+                        player.outbox.handshake(ServerMessage::JoinRejected {
+                            reason: "This world has no safe starting point.".into(),
+                        });
+                        break;
+                    };
+                    player.position = [x, 0., z];
                     player.account_id = character.id;
                     player.name = character.name;
                     player.state = character.state;
@@ -510,11 +513,77 @@ fn read_client(
             }
         }
     }
-    let mut shared = state.lock().unwrap();
-    actions::cancel(&mut shared.work, player_id);
-    let removed = shared.players.remove(&player_id).is_some();
-    if removed {
-        println!("Player {player_id} disconnected");
+    disconnect(&mut state.lock().unwrap(), &store, player_id);
+}
+
+fn spawn_point(
+    world: &WorldDefinition,
+    start: Option<&str>,
+    saved: Option<[f32; 2]>,
+) -> Option<[f32; 2]> {
+    let entry = |name: &str| {
+        world
+            .districts
+            .iter()
+            .find(|d| d.id == name)
+            .map(|d| d.entry)
+    };
+    start
+        .and_then(entry)
+        .into_iter()
+        .chain(saved)
+        .chain(entry("market"))
+        .chain(world.districts.iter().map(|d| d.entry))
+        .chain([[0., 12.]])
+        .find(|&point| navigation::walkable(world, point))
+}
+
+fn disconnect(shared: &mut SharedState, store: &Mutex<accounts::Store>, id: u64) {
+    actions::cancel(&mut shared.work, id);
+    let Some(player) = shared.players.remove(&id) else {
+        return;
+    };
+    if !player.account_id.is_empty() {
+        let [x, _, z] = player.position;
+        // Keep the join path serialized with this final save, even on queue overflow.
+        if let Err(err) = store
+            .lock()
+            .unwrap()
+            .save_positions(&[(player.account_id, [x, z])])
+        {
+            eprintln!("Could not save final position for {id}: {err}");
+        }
+    }
+    println!("Player {id} disconnected");
+}
+
+// Only moved characters are written. The store lock is acquired before releasing
+// the world lock so a later disconnect save always wins over an in-flight batch.
+fn checkpoint_loop(state: Arc<Mutex<SharedState>>, store: Arc<Mutex<accounts::Store>>) {
+    let mut previous = HashMap::new();
+    loop {
+        thread::sleep(Duration::from_secs(2));
+        let shared = state.lock().unwrap();
+        previous.retain(|id, _| shared.players.contains_key(id));
+        let mut changed = vec![];
+        let mut batch = vec![];
+        for (&id, player) in &shared.players {
+            let [x, _, z] = player.position;
+            if player.account_id.is_empty() || previous.get(&id) == Some(&[x, z]) {
+                continue;
+            }
+            changed.push((id, [x, z]));
+            batch.push((player.account_id.clone(), [x, z]));
+        }
+        if batch.is_empty() {
+            continue;
+        }
+        let mut storage = store.lock().unwrap();
+        drop(shared);
+        match storage.save_positions(&batch) {
+            Ok(()) => previous.extend(changed),
+            Err(err) => eprintln!("Could not save character positions: {err}"),
+        }
     }
 }
 
@@ -597,6 +666,40 @@ fn next_deadline(deadline: Instant, started: Instant) -> Instant {
         started + TICK_RATE
     } else {
         deadline + TICK_RATE
+    }
+}
+
+#[cfg(test)]
+mod spawn_tests {
+    use super::*;
+    #[test]
+    fn district_overrides_only_apply_to_known_safe_entries() {
+        let mut world: WorldDefinition =
+            ron::from_str(include_str!("../../assets/definitions/world.ron")).unwrap();
+        let saved = Some([-27., 0.]);
+        assert_eq!(spawn_point(&world, None, saved), saved);
+        assert_eq!(spawn_point(&world, Some("unknown"), saved), saved);
+        assert_eq!(spawn_point(&world, Some("canal"), saved), Some([43., 0.]));
+        world.blocked.push([42., -1., 44., 1.]);
+        assert_eq!(spawn_point(&world, Some("canal"), saved), saved);
+    }
+
+    #[test]
+    fn changed_map_or_invalid_save_uses_safe_market_entry() {
+        let mut world: WorldDefinition =
+            ron::from_str(include_str!("../../assets/definitions/world.ron")).unwrap();
+        world.blocked.push([-28., -1., -26., 1.]);
+        for bad in [
+            [-27., 0.],
+            [44., 10.],
+            [-21., 10.],
+            [80., 0.],
+            [f32::NAN, 2.],
+        ] {
+            assert_eq!(spawn_point(&world, None, Some(bad)), Some([0., 12.]));
+        }
+        world.blocked.push([-58., -58., 58., 58.]);
+        assert_eq!(spawn_point(&world, None, None), None);
     }
 }
 

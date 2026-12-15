@@ -128,6 +128,7 @@ fn local_ticket(address: &str, name: &str) -> Option<String> {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn start_network(mut client: ResMut<NetworkClient>) {
+    let mut start = env::var("SIAMSCAPE_START").ok();
     let server_address =
         env::var("SIAMSCAPE_SERVER_ADDR").unwrap_or_else(|_| "127.0.0.1:7777".into());
     let name = env::var("SIAMSCAPE_PLAYER_NAME").unwrap_or_else(|_| "Wayfarer".into());
@@ -158,7 +159,7 @@ fn start_network(mut client: ResMut<NetworkClient>) {
                     ticket,
                     name: name.clone(),
                     account_id: account_id.clone(),
-                    start: env::var("SIAMSCAPE_START").ok(),
+                    start: start.clone(),
                 },
             )
             .is_err()
@@ -172,30 +173,39 @@ fn start_network(mut client: ResMut<NetworkClient>) {
                 Err(_) => { thread::sleep(Duration::from_secs(1)); continue; }
             };
             let reader_events = event_tx.clone();
-            let (disconnect_tx, disconnect_rx) = mpsc::channel();
-            let reader_thread = thread::Builder::new()
+            let Ok(reader_thread) = thread::Builder::new()
                 .name("siamscape-network-reader".into())
-                .spawn(move || read_server_messages(reader_stream, reader_events, disconnect_tx));
+                .spawn(move || read_server_messages(reader_stream, reader_events))
+            else {
+                thread::sleep(Duration::from_secs(1));
+                continue;
+            };
 
             loop {
                 match out_rx.recv_timeout(Duration::from_millis(50)) {
                     Ok(message) => {
                         if write_client_message(&mut stream, &message).is_err() { break; }
                     }
-                    Err(mpsc::RecvTimeoutError::Disconnected) => return,
+                    Err(mpsc::RecvTimeoutError::Disconnected) => {
+                        let _ = stream.shutdown(std::net::Shutdown::Both);
+                        return;
+                    }
                     Err(mpsc::RecvTimeoutError::Timeout) => {}
                 }
-                if disconnect_rx.try_recv().is_ok() { break; }
+                if reader_thread.is_finished() { break; }
             }
+            // Finish the old reader before reconnecting, including after a failed write.
+            let _ = stream.shutdown(std::net::Shutdown::Both);
+            if reader_thread.join().unwrap_or(false) { start = None; }
             let _ = event_tx.send(NetworkEvent::Disconnected);
-            drop(reader_thread);
             thread::sleep(Duration::from_millis(500));
         })
         .expect("could not start network thread");
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn read_server_messages(stream: TcpStream, events: Sender<NetworkEvent>, disconnected: Sender<()>) {
+fn read_server_messages(stream: TcpStream, events: Sender<NetworkEvent>) -> bool {
+    let mut joined = false;
     let mut reader = BufReader::new(stream);
     let mut line = String::new();
     loop {
@@ -204,6 +214,7 @@ fn read_server_messages(stream: TcpStream, events: Sender<NetworkEvent>, disconn
             Ok(0) => break,
             Ok(_) => match serde_json::from_str::<ServerMessage>(&line) {
                 Ok(message) => {
+                    joined |= matches!(message, ServerMessage::Welcome { .. });
                     let _ = events.send(NetworkEvent::Message(message));
                 }
                 Err(error) => warn!("Invalid world server packet: {error}"),
@@ -214,7 +225,7 @@ fn read_server_messages(stream: TcpStream, events: Sender<NetworkEvent>, disconn
             }
         }
     }
-    let _ = disconnected.send(());
+    joined
 }
 
 #[cfg(not(target_arch = "wasm32"))]

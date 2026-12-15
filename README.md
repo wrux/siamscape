@@ -33,7 +33,7 @@ Each offering pays 12 baht and 26 Prayer XP. Completing the quest also grants 30
 
 ### Other starting points
 
-Open [Khlong Market](http://127.0.0.1:4173/?start=canal) to start on the canal bridge or [Wat Saphan](http://127.0.0.1:4173/?start=temple) to start near the temple. Native players can set `SIAMSCAPE_START=canal` when connecting to the server. The server chooses coordinates from `districts` in world.ron. The default starting point is Chatuchak Market.
+Open [Khlong Market](http://127.0.0.1:4173/?start=canal) to start on the canal bridge or [Wat Saphan](http://127.0.0.1:4173/?start=temple) to start near the temple. Native players can set `SIAMSCAPE_START=canal` when connecting to the server. The server chooses coordinates from `districts` in world.ron. New characters start at Chatuchak Market. Opening a district link or launching with `SIAMSCAPE_START` overrides the saved location on the first successful connection. Automatic reconnects use the character’s last saved position. Open the [regular preview](http://127.0.0.1:4173/) without a district to resume a previous session.
 
 At the canal, click a bamboo trap under a striped red flag to catch a prawn and earn 15 Fishing XP. Right-click a trader in purple to sell the prawn for 3 baht. The catch takes 2.4 seconds. A grey flag marks a depleted trap for 7.2 seconds. A second player can use it once the striped flag returns.
 
@@ -52,7 +52,9 @@ To connect a native player to the same world use `SIAMSCAPE_SERVER_ADDR=127.0.0.
 
 ## Browser profiles and saves
 
-The default preview starts Laravel and applies migrations automatically. A one-year HTTP-only guest cookie identifies this browser on this host. A character name selects a separate save within that guest profile. Another browser can use the same display name with independent progress. Keep the cookie and use the same hostname to retain access. This local prototype has no password login or account recovery.
+The server saves each online character’s position every two seconds when it changes and on disconnect. After an abrupt server stop, the last few steps may be lost. Movement and unfinished tasks stop on logout. If the saved spot becomes blocked, the server looks for a safe district entry, starting with the market. Offline solo movement stays local.
+
+The default preview starts Laravel and applies migrations automatically. For a manually managed SQLite world, set `SIAMSCAPE_ACCOUNTS_DB` and run `php accounts/artisan migrate --force` before starting the updated server. A one-year HTTP-only guest cookie identifies this browser on this host. A character name selects a separate save within that guest profile. Another browser can use the same display name with independent progress. Keep the cookie and use the same hostname to retain access. This local prototype has no password login or account recovery.
 
 Laravel issues a single-use world ticket lasting 30 seconds. Rust consumes it in SQLite before sending character state and rejects a second live session for the same character. The loopback native client can request a ticket with Artisan for a separate native profile. To override the database path set `SIAMSCAPE_ACCOUNTS_DB` to the same absolute path for every component. The standalone JSON server and an external server started without this setting use the original development login.
 

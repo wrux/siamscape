@@ -21,11 +21,11 @@ async function issue(cookie='',character=name) {
   assert.match(header,/SameSite=Strict/i);
   return {...credentials,cookie:header.split(';')[0]};
 }
-async function join(ticket) {
+async function join(ticket, start = "temple") {
   const socket=new WebSocket('ws://'+host+'/world',{origin});
   sockets.push(socket);
   await once(socket,'open');
-  socket.send(JSON.stringify({type:'join',ticket,name:'Ignored',account_id:'Ignored',start:'temple'}));
+  socket.send(JSON.stringify({type:'join',ticket,name:'Ignored',account_id:'Ignored',start}));
   const [raw]=await once(socket,'message');
   return {socket,packet:JSON.parse(raw)};
 }
@@ -41,6 +41,18 @@ function read(socket,type){
     socket.on('message',receive);
   });
 }
+async function position(socket, id) {
+  const frame = await read(socket,'snapshot');
+  return frame.players.find(p => p.id === id).position;
+}
+async function walk(socket,id,destination) {
+  socket.send(JSON.stringify({type:'move_to',destination}));
+  for (let i=0;i<100;i++) {
+    const p = await position(socket,id);
+    if (Math.hypot(p[0]-destination[0],p[2]-destination[2])<0.05) return p;
+  }
+  assert.fail('Did not arrive at the test destination');
+}
 try {
   assert.equal((await join()).packet.type,'join_rejected');
   const first=await issue();
@@ -54,16 +66,38 @@ try {
   socket.send(JSON.stringify({type:'interact',object_id:'notice_board',interaction_id:'contract'}));
   const {state}=await read(socket,'player_state');
   assert.equal(state.flags.spirit_task,true);
+  const walked = await walk(socket,packet.player_id,[-26,0,0]);
+  if (process.env.SIAMSCAPE_ACCOUNTS_DB) {
+    // Wait through a checkpoint while the session is still open.
+    const until = Date.now()+2400;
+    while (Date.now()<until) await read(socket,'snapshot');
+    const query = `$db=new PDO('sqlite:'.getenv('SIAMSCAPE_ACCOUNTS_DB'));
+      $row=$db->prepare('SELECT last_x,last_z FROM characters WHERE id=?');
+      $row->execute([$argv[1]]); echo json_encode($row->fetch(PDO::FETCH_NUM));`;
+    const saved=JSON.parse(execFileSync('php',['-r',query,String(first.character_id)],{encoding:'utf8'}));
+    assert.ok(Math.hypot(saved[0]-walked[0],saved[1]-walked[2])<0.001);
+  }
+  // Disconnect well before the next periodic save.
+  const finalPosition = await walk(socket,packet.player_id,[-27,0,0]);
   socket.close();
   await once(socket,'close');
   assert.equal((await join(first.ticket)).packet.type,'join_rejected');
   const second=await issue();
   assert.notEqual(second.character_id,first.character_id);
-  const stranger=await join(second.ticket);
+  const stranger=await join(second.ticket,null);
+  assert.deepEqual(await position(stranger.socket,stranger.packet.player_id),[0,0,12]);
   assert.deepEqual(stranger.packet.state.flags,{});
   const restored=await issue(first.cookie);
   assert.equal(restored.character_id,first.character_id);
-  assert.deepEqual((await join(restored.ticket)).packet.state,state);
+  const resumed=await join(restored.ticket,null);
+  assert.deepEqual(resumed.packet.state,state);
+  assert.deepEqual(await position(resumed.socket,resumed.packet.player_id),finalPosition);
+  resumed.socket.close();
+  await once(resumed.socket,'close');
+  const override=await join((await issue(first.cookie)).ticket,'canal');
+  assert.deepEqual(await position(override.socket,override.packet.player_id),[43,0,0]);
+  assert.deepEqual(override.packet.state,state);
+  console.log('Saved position, district override and separate profile spawns passed.');
   const alt=await issue(first.cookie,'Alt'+Date.now());
   assert.notEqual(alt.character_id,first.character_id);
   if (process.env.SIAMSCAPE_ACCOUNTS_DB) {

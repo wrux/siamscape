@@ -14,6 +14,11 @@ pub struct Route {
     pub(crate) points: Vec<Vec2>,
 }
 
+pub fn walkable(world: &WorldDefinition, point: [f32; 2]) -> bool {
+    let p = Vec2::from_array(point);
+    p.is_finite() && clear(world, p, p)
+}
+
 fn clear(world: &WorldDefinition, a: Vec2, b: Vec2) -> bool {
     if b.abs().max_element() > LIMIT as f32 {
         return false;
@@ -220,6 +225,9 @@ impl Patrol {
             return Err(format!("Invalid patrol settings for {}", object.id));
         }
         let position = Vec3::from_array(object.position).xz();
+        if !walkable(world, position.to_array()) {
+            return Err(format!("Invalid patrol start for {}", object.id));
+        }
         let mut points: Vec<_> = path.points.iter().copied().map(Vec2::from_array).collect();
         points.push(position);
         let mut previous = position;
