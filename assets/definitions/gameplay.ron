@@ -40,6 +40,8 @@
         (id: "holy_basil", market_price: Some(2), icon: Some("ui/holy_basil.png"), name: "Holy Basil", description: "Fresh bai krapow from the market.", color: "#648b4d", stackable: true),
         (id: "baht", confirm_use: true, icon: Some("ui/baht.png"), name: "Baht", description: "A small handful of old Siamese coins.", color: "#d6ac4a", stackable: true),
         (id: "boxing_wraps", icon: Some("ui/boxing_wraps.png"), name: "Muay Thai Wraps", description: "Cotton hand wraps for training.", color: "#dfd4bd", stackable: false),
+        (id: "saa_paper", market_price: Some(3), icon: Some("ui/saa-paper.png"), name: "Mulberry Paper", description: "Fold over bamboo at the lantern bench.", color: "#ffe0ac", stackable: true),
+        (id: "boat_lantern", market_price: Some(9), icon: Some("ui/boat-lantern.png"), name: "Boat Lantern", description: "Light on the hill in Luang Prabang.", color: "#dd4736", stackable: true),
     ],
     quests: [
         (id: "silk_balm", name: "Silk and Basil", summary: "Ask Bua at Woven Shawls.",
@@ -117,8 +119,54 @@
                 (id: "deliver", at: Some("nim"), needs: ["khao_lam"], name: "Feed the carter", description: "Take one tube of khao lam back to Nim by the north end of the paddies."),
             ],
         ),
+        (id: "boat_light", name: "A Light for the Boats", summary: "Meet Kham near the south stairs in Luang Prabang.",
+            start_at: Some("kham"),
+            supplies: [
+                (item: "saa_paper", at: "saa_east"),
+                (item: "bamboo", at: "river_culms"),
+                (item: "boat_lantern", at: "lantern_table", needs: ["saa_paper","bamboo"]),
+            ],
+            steps: [
+                (id: "signal", at: Some("boat_light"), needs: ["boat_lantern"], name: "Light the summit", description: "Fold paper and bamboo at the bench. Light the lamp atop the hill."),
+                (id: "return", at: Some("kham"), name: "Return to Kham", description: "Tell Kham the boats can see the light."),
+            ],
+        ),
     ],
     interactions: [
+        (id: "talk_kham", prompt: "Talk to Kham", dialogue: Some((speaker: "Kham", text: "My sister brings the last boat home. From the river she can see the hill, but she cannot see our little workshop.", choices: [
+            (label: "I can light the summit lamp.", reply: Act("accept_signal"), when: Some(("boat_light","new"))),
+            (label: "The lantern is lit.", reply: Act("report_signal"), when: Some(("boat_light","started"))),
+            (label: "Did your sister see it?", reply: Ask("She waved her own lantern three times. I could see it all the way from here!"), when: Some(("boat_light","completed"))),
+            (label: "How do I make a lantern?", reply: Ask("Follow the red lanterns east to the paper screens. Take a sheet and cut bamboo on the way back. Fold them at the bench, then climb the stairs.")),
+        ]))),
+        (id: "accept_signal", prompt: "Help Kham", actions: [StartQuest(quest_id: "boat_light")]),
+        (id: "lift_paper", prompt: "Lift mulberry paper", motion: Lift, duration_ms: 1800, recovery_ms: 8500, resource: Some("paper"), rounds: 3, working: Some("Lifting paper"), actions: [
+            GiveItem(item_id: "saa_paper", amount: 1),
+            GrantExperience(skill_id: "crafting", amount: 10),
+            ShowMessage(text: "The sheet peels cleanly from the screen. Tiny petals catch the light."),
+        ]),
+        (id: "fold_lantern", prompt: "Fold a boat lantern", motion: Weave, duration_ms: 2500, working: Some("Folding paper"), actions: [
+            ConsumeItem(item_id: "saa_paper", amount: 1),
+            ConsumeItem(item_id: "bamboo", amount: 1),
+            GiveItem(item_id: "boat_lantern", amount: 1),
+            GrantExperience(skill_id: "crafting", amount: 26),
+            ShowMessage(text: "You tie the tassel. Take the lantern to the summit lamp."),
+        ]),
+        (id: "light_beacon", prompt: "Light the summit lamp", motion: Lift, duration_ms: 1800, recovery_ms: 30000, resource: Some("beacon"), working: Some("Lighting the lamp"), actions: [
+            ConsumeItem(item_id: "boat_lantern", amount: 1),
+            GrantExperience(skill_id: "firemaking", amount: 28),
+            GrantExperience(skill_id: "prayer", amount: 14),
+            ShowMessage(text: "A red light shines above the river."),
+            AdvanceQuest(quest_id: "boat_light", step_id: "signal", on_advance: [SetFlag(name: "signal_lit", value: true)]),
+        ]),
+        (id: "report_signal", prompt: "Return to Kham", actions: [
+            RequireFlag(name: "signal_lit", value: true, message: "Kham: I still see an empty stand on the hill."),
+            AdvanceQuest(quest_id: "boat_light", step_id: "return", on_advance: [
+                ShowMessage(text: "Kham: There she is, just rounding the bend! Thank you."),
+                GiveItem(item_id: "baht", amount: 18),
+                GrantExperience(skill_id: "crafting", amount: 47),
+            ]),
+        ]),
         (id: "talk_nim", prompt: "Talk to Nim", dialogue: Some((speaker: "Nim", text: "My brother left before dawn with the first cart of rice. He remembered the oxen's feed and forgot his own breakfast.", choices: [
             (label: "I'll roast him some khao lam.", reply: Act("accept_load"), when: Some(("first_load","new"))),
             (label: "Give Nim one tube of khao lam.", reply: Act("deliver_load"), when: Some(("first_load","started"))),

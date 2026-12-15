@@ -335,7 +335,7 @@ for key,(name,cx,cz,ex,ez) in towns.items():
         rect(X-22,Z-33,X+22,Z+11,'6c8738')
         obj('chedi',0,-11,3.1,0,10)
         obj('temple',-14,22,5.5)
-        homes([(11,20),(22,20),(-13,-43),(11,-43)])
+        homes([(11,25),(22,25),(-13,-43),(11,-43)])
     if key=='bagan':
         river(-42,0,115,12,True)
         for i,(x,z) in enumerate([(-11,-10),(11,-10),(-16,11),(17,13),(32,-29),(-23,-28),(44,21),(-16,33),(20,38),(-14,-46),(8,-45)]):
@@ -376,7 +376,10 @@ for key,(name,cx,cz,ex,ez) in towns.items():
     for s in [-1,1]:
         for t in [-1,1]:
             if key=='luang-prabang':
-                obj('court_lamp',s*4,t*5-11,.45,-s*1.57,10)
+                if s==1 and t==1:
+                    obj('court_lamp',5.28,-9.2,.45,-1.57,10)
+                else:
+                    obj('court_lamp',s*4,t*5-11,.45,-s*1.57,10)
                 obj('court_lamp',s*3,t*23-11,.45,-s*1.57)
                 for u,v in [(8,16),(14,10),(18,18)]:
                     obj('tree',s*u,t*v-11,.9,0,(22-max(u,v))*.625-.35)
@@ -408,6 +411,9 @@ for side in [-1,1]:
             dot(px,pz,2,'466637')
         for u,v in [(4.5,19),(16,4)]:
             place('wild-verge',-256+side*u,-512+s*v,0,pi/2 if u>v else 0)
+from lantern_lane import build as lantern_lane
+lantern_lane(prefabs, objects, place, dot, rect, blocked_rect, tup)
+
 # A north-up route chart. City names are live UI controls in the game.
 from atlas import draw_atlas
 atlas=draw_atlas(towns,roads)

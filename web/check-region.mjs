@@ -292,12 +292,70 @@ async function checkGathering(actor) {
 }
 
 async function climb(actor) {
+  const viewer=await join('luang-prabang');
+  async function act(who,object_id,interaction_id){
+    who.socket.send(JSON.stringify({type:'interact',object_id,interaction_id}));
+    return (await read(who.socket,'player_state')).state;
+  }
+  assert.equal((await act(actor,'kham','accept_signal')).quest_steps.boat_light,0);
+  assert.match((await act(actor,'kham','report_signal')).journal.at(-1),/empty stand/);
+  await walk(actor,153.75,-497.35);
+  assert.deepEqual((await act(actor,'saa_east','lift_paper')).inventory,{saa_paper:1});
+  const rack=(await read(viewer.socket,'snapshot')).work.find(w=>w.object_id==='saa_east');
+  assert.equal(rack.owner,null);
+  await walk(actor,138,-496.25);
+  const missing=await act(actor,'lantern_table','fold_lantern');
+  assert.match(missing.journal.at(-1),/Bamboo/);
+  assert.deepEqual(missing.inventory,{saa_paper:1});
+  await walk(actor,147,-497.9);
+  await act(actor,'river_culms','cut_bamboo');
+  await walk(actor,138,-496.25);
+  const folded=await act(actor,'lantern_table','fold_lantern');
+  assert.deepEqual(folded.inventory,{boat_lantern:1});
+  assert.equal(folded.skill_xp.crafting,36);
+  await walk(actor,128,-496);
+
   let climbing=false;
   const peak=await walk(actor,128,-518,([,height])=>{if(height>1&&height<9)climbing=true;});
   assert.ok(climbing);
   assert.equal(peak[1],10);
+  await walk(actor,129,-518.65);
+  const lit=await act(actor,'boat_light','light_beacon');
+  assert.deepEqual(lit.inventory,{});
+  assert.equal(lit.quest_steps.boat_light,1);
+  assert.equal(lit.skill_xp.firemaking,28);
+  assert.equal(lit.skill_xp.prayer,14);
+  const initial=await read(viewer.socket,'snapshot');
+  const beacon=initial.work.find(w=>w.object_id==='boat_light');
+  assert.equal(beacon.owner,null);
+  assert.ok(beacon.remaining>27);
+  await walk(viewer,129,-518.65);
+  assert.match((await act(viewer,'boat_light','light_beacon')).journal.at(-1),/Try again/);
   assert.equal((await walk(actor,128,-496))[1],0);
-  console.log('Luang Prabang hill ascent and descent passed.');
+  const reward=await act(actor,'kham','report_signal');
+  assert.equal(reward.quests.boat_light,'completed');
+  assert.equal(reward.skill_xp.crafting,83);
+  assert.deepEqual(reward.inventory,{baht:18});
+  actor.socket.close();
+  await once(actor.socket,'close');
+  const resumed=await join(null,actor.cookie,actor.name);
+  assert.equal(resumed.state.quests.boat_light,'completed');
+  assert.deepEqual(resumed.state.inventory,{baht:18});
+  resumed.socket.send(JSON.stringify({type:'interact',object_id:'kham',interaction_id:'report_signal'}));
+  // An unrelated interaction gives an ordered state update after the rejected replay.
+  await walk(resumed,138,-496.25);
+  assert.deepEqual((await act(resumed,'lantern_table','fold_lantern')).inventory,{baht:18});
+  let frame;
+  do {
+    frame=await read(viewer.socket,'snapshot');
+  } while(frame.work.some(w=>w.object_id==='boat_light'));
+  assert.ok(frame.tick-initial.tick>=595 && frame.tick-initial.tick<=605);
+  const empty=await act(viewer,'boat_light','light_beacon');
+  assert.match(empty.journal.at(-1),/need Boat Lantern/);
+  assert.deepEqual(empty.skill_xp,{});
+  assert.ok(!(await read(viewer.socket,'snapshot')).work.some(w=>w.object_id==='boat_light'));
+  viewer.socket.close();
+  console.log('Luang Prabang workshop, ascent, shared lamp, recovery and one-time saved quest reward passed.');
 }
 try {
   const actors={};

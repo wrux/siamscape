@@ -34,6 +34,12 @@
         (id: "reed-bank", model: Some("models/reed-bank.glb"), parts: []),
         (id: "wild-verge", model: Some("models/wild-verge.glb"), parts: []),
         (id: "banana-clump", model: Some("models/banana-clump.glb"), sight_boxes: [(0.,1.2,0.,2.8,2.4,2.8)], cutaway_model: Some("models/banana-clump-low.glb"), parts: []),
+        (id: "lantern-walk", model: Some("models/lantern-walk.glb"),  parts: []),
+        (id: "lantern-arch", model: Some("models/lantern-arch.glb"), cutaway_model: Some("models/lantern-arch-low.glb"), sight_boxes: [(0.,2.75,0.,7.6,2.,0.85)], lamps: [(kind: Paper, position: (-1.86,3.351,0.0), size: 0.96, lumens: 54000.0), (kind: Paper, position: (0.0,3.14,0.0), size: 0.96, lumens: 54000.0), (kind: Paper, position: (1.86,3.351,0.0), size: 0.96, lumens: 54000.0)], parts: []),
+        (id: "saa-workshop", model: Some("models/saa-workshop.glb"), cutaway_model: Some("models/saa-workshop-low.glb"), sight_boxes: [(0.,0.,0.,5.6,3.,3.6),(0.,3.,0.,6.8,2.,4.8)], lamps: [(kind: Paper, position: (-1.78,2.64,-1.55), size: 0.88, lumens: 63000.0), (kind: Paper, position: (-1.78,2.64,1.55), size: 0.88, lumens: 63000.0), (kind: Paper, position: (1.78,2.64,-1.55), size: 0.88, lumens: 63000.0), (kind: Paper, position: (1.78,2.64,1.55), size: 0.88, lumens: 63000.0)], parts: []),
+        (id: "lantern-bench", model: Some("models/lantern-bench.glb"), pick_size: Some((2.62,1.92,1.31)), parts: []),
+        (id: "saa-rack", model: Some("models/saa-rack.glb"), pick_size: Some((2.64,2.24,1.1)), depleted_model: Some("models/saa-frame.glb"), parts: []),
+        (id: "summit-stand", model: Some("models/summit-stand.glb"), pick_size: Some((1.54,2.46,1.54)), depleted_model: Some("models/summit-lit.glb"), recovery_lamps: [(kind: Paper, position: (0.0,1.78,0.0), size: 1.73, lumens: 148000.0)], parts: []),
     // END REGION
     (id: "ploy", character: Some((
         long_skirt: true,

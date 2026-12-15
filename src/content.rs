@@ -416,6 +416,8 @@ pub struct PrefabDefinition {
     #[serde(default)]
     pub lamps: Vec<LampDefinition>,
     #[serde(default)]
+    pub recovery_lamps: Vec<LampDefinition>,
+    #[serde(default)]
     pub floating: bool,
     // Local bottom centre (x,y,z) and size (width,height,depth) of each box.
     #[serde(default)]

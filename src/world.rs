@@ -256,6 +256,15 @@ fn stream(
                             ))
                             .id();
                         commands.entity(root).add_child(child);
+                        if depleted {
+                            art.spawn(
+                                &mut commands,
+                                group,
+                                child,
+                                &transform,
+                                &prefab.recovery_lamps,
+                            );
+                        }
                     }
                 } else if prefab.cutaway_model.is_none() {
                     spawn_prefab_visual(
