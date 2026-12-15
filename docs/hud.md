@@ -26,7 +26,7 @@ The [interface overview](https://oldschool.runescape.wiki/w/Interface) and [sett
 - **Character and quests.** Account statistics, quest status and area achievements are separate views. Quest colours progress from red to yellow to green. The prototype has a paged journal with quest details, destination tracking and walking. Area achievements and an account statistics page are still absent.
 - **Equipment.** The reference separates eleven worn slots from carried inventory. This game supports Hands, Back and Waist. A worn item stays in the pack and has a coloured marker. Removing gear keeps it in inventory.
 - **Magic.** A spellbook communicates availability before the player acts. A spell with a level requirement above the player's level appears disabled. Siamscape currently has Magic training and a skill guide but no spellbook.
-- **Social controls.** Friends, ignored players, clan membership, guest channels and activity groups have distinct controls. Private message permissions are separate from the current chat filter. Grouping can lead to an activity entrance and its chat channel. Siamscape offers nearby speech, direct messages with a saved privacy toggle, skill comparison, follow, gestures and temporary meeting markers.
+- **Social controls.** Friends, ignored players, clan membership, guest channels and activity groups have distinct controls. Private message permissions are separate from the current chat filter. Grouping can lead to an activity entrance and its chat channel. Siamscape offers nearby speech, direct messages with a saved privacy toggle, per-character ignores, skill comparison, follow, gestures and temporary meeting markers.
 - **Emotes and music.** Emotes select character animations. Music tracks are associated with locations. Siamscape places three gestures directly under the chat box and has no music browser.
 - **Temporary interfaces.** A dialogue or guide uses input while open. In Siamscape, Escape backs out of the active panel. Typing in chat suppresses gameplay shortcuts. The wheel over the chat log reviews history while the wheel over the world changes camera distance.
 
@@ -69,7 +69,7 @@ To check the whole interaction, choose Hook, remove the wraps, select Block and 
 ### How controls share the screen
 
 - [Mouse and keyboard](https://oldschool.runescape.wiki/w/Game_controls) · Left-click performs the default action. Right-click exposes alternatives. Shift-click can drop an item when enabled. [Settings](https://oldschool.runescape.wiki/w/Settings) can bind function keys to panels and let a second press close an open panel in the modern layout.
-- [Chat](https://oldschool.runescape.wiki/w/Chat_Interface) · The transcript sits above the input line. A filter determines which history is visible. Player names offer actions directly from that history, including reporting. Keep the outgoing audience visible when changing filters.
+- [Chat](https://oldschool.runescape.wiki/w/Chat_Interface) · The transcript sits above the input line. A filter determines which history is visible. Player names offer actions directly from that history, including reporting. In Siamscape, a right-click on a chat line lets you message or ignore that player. Right-click Private to manage the saved ignore list. The input bar keeps the recipient visible when changing filters.
 - [Quest list](https://oldschool.runescape.wiki/w/Quest_List) · Red, yellow and green indicate unstarted, active and completed quests. Opening a row reveals its journal. A completed journal can still provide useful details. Show status in text as well as colour in Siamscape.
 - [Worn equipment](https://oldschool.runescape.wiki/w/Worn_equipment) · The slot view leads to equipment statistics, price checks, death information and follower controls. Swapping gear can change the available combat styles while the player stays in the equipment panel.
 - [Spellbook](https://oldschool.runescape.wiki/w/Spellbook) · The tab's context menu enables filters. Filtering determines which spells appear. Availability determines which visible spells can be used.
@@ -80,5 +80,5 @@ To check the whole interaction, choose Hook, remove the wraps, select Block and 
 ### Priorities for the next HUD pass
 
 1. Add tracker size and position choices. Keep the tracker clear of the combat scoreboard and check narrow screens.
-2. Add per-player ignore controls and support for group conversations. Preserve the recipient of any draft when changing channels.
+2. Add support for group conversations. Preserve the recipient of any draft when changing channels.
 3. Add layout and shortcut preferences alongside the saved XP display settings. Check that pressing a bound key while entering text only types that character.

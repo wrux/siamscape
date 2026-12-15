@@ -91,6 +91,12 @@ pub enum ClientMessage {
         player_id: u64,
         text: String,
     },
+    Ignore {
+        player_id: u64,
+    },
+    Unignore {
+        slot: u8,
+    },
     SetPrivateChat {
         enabled: bool,
     },
@@ -195,6 +201,10 @@ pub enum ServerMessage {
         outgoing: bool,
         text: String,
     },
+    IgnoreNotice {
+        ignored: Option<u64>,
+        text: String,
+    },
     WhisperUnavailable {
         peer_id: u64,
     },
@@ -271,8 +281,21 @@ impl XpHud {
     }
 }
 
+pub const IGNORE_LIMIT: u8 = 16;
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Ignored {
+    pub slot: u8,
+    pub name: String,
+    // Only present in the server save. Never send character keys over the wire.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub character: String,
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct PlayerGameState {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ignored: Vec<Ignored>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub private_chat_off: bool,
     #[serde(default, skip_serializing_if = "XpHud::is_default")]

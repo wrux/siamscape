@@ -210,7 +210,7 @@ To connect a native player to the same world use `SIAMSCAPE_SERVER_ADDR=127.0.0.
 
 The server saves each online character’s position and run energy every two seconds when either changes, and on disconnect. After an abrupt server stop, the last few steps may be lost. Movement and unfinished tasks stop on logout. If the saved spot becomes blocked, the server looks for a safe district entry, starting with the market. The server saves the whole character on disconnect and after progression changes. It retries failed writes while running and prevents a stale login while a final write is pending. Permanent storage errors or terminating the server during a failed write can still lose unsaved changes.
 
-Character data includes item counts, private chest contents, pack layout, worn equipment, outfit, skill XP, training goal, quest status and steps, map pin, flags, journal, location, run toggle and energy. Levels are calculated from XP. Market offers and proceeds use the same character ID. Chat, animations, camera position, UI panels, active bouts, follow targets and unfinished actions are temporary.
+Character data includes item counts, private chest contents, pack layout, worn equipment, outfit, skill XP, training goal, XP display settings, private chat preference, ignore list, quest status and steps, map pin, flags, journal, location, run toggle and energy. Levels are calculated from XP. Market offers and proceeds use the same character ID. Chat, animations, camera position, UI panels, active bouts, follow targets and unfinished actions are temporary.
 
 After an online disconnect, the client pauses gameplay and clears pending commands until the server restores the character. The browser retries every two seconds and reconnects after 12 seconds without a world snapshot. The initial district override only applies to the first successful join in that page. The server may still finish an action before detecting a lost connection.
 
@@ -274,6 +274,10 @@ Press **Enter** or click the chat bar to start typing. **Enter** sends and **Esc
 Right-click another player within 24 world units and choose **Message**. The input shows the recipient. Switching tabs while typing preserves the draft and its destination. **Shift+Enter** opens the latest private conversation from any tab. On **Private**, Enter replies to the name shown in the input bar. Click a purple message to reply to that specific player. With no recipient, the Private tab never sends to Nearby. Messages appear only in the two participants’ logs.
 
 After the first message you can continue across cities while both players stay connected. Right-click **Private** to switch private chat off or on. Switching off closes existing contacts and prevents sending and receiving private messages. This setting is saved per character. Conversations end when either player disconnects. Select the player again after reconnecting. Display names can be shared by separate guest profiles, so delivery uses live player IDs.
+
+Right-click a player or one of their chat messages and choose **Ignore**. Ignored characters remain visible in the world. Their nearby speech, overhead bubbles and meeting markers stop reaching you. Private messages and following stop in both directions. Your own nearby speech is still public. Earlier messages stay in your log. Recent messages can be used to ignore a speaker who has just signed out.
+
+Right-click **Private** to review up to 16 saved entries and choose **Unignore** by name and entry number. This also works while that character is offline. The server matches characters independently of their display names. Choosing **Ignore** again on the same character tells you which list entry belongs to them.
 
 The server accepts up to 80 characters per message, with a shared 900 ms delay between nearby and private messages. Chat stays out of character saves. Each client keeps up to 32 entries per stream until disconnect.
 
@@ -367,6 +371,7 @@ Run `python3 tools/skills.py` and `python3 tools/pointers.py` to regenerate the 
 - `src/protocol.rs` and `src/network.rs`: newline-delimited JSON client protocol and Bevy networking
 - `src/follow.rs` tracks the steps between a follower and their leader.
 - `src/interest.rs` groups dynamic objects by chunk and prepares local snapshots.
+- `src/social.rs` routes local speech, private messages, and ignore requests. The server keeps recent speaker identities in memory for each session and stores the ignore list with character progress.
 - `src/delivery.rs` handles ordered snapshot and private message delivery on each connection.
 - `src/bin/game-server.rs`: authoritative movement, collision, player snapshots, interaction range checks, and content-defined player state changes
 - `assets/definitions/gameplay.ron`: skills, items, quests, and interaction action lists

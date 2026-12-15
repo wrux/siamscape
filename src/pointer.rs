@@ -29,6 +29,8 @@ pub enum Choice {
     Compare(u64),
     Message(u64, String),
     PrivateChat(bool),
+    Ignore(u64),
+    Unignore(u8),
     Greet(u64),
     Xp(crate::protocol::XpHud),
     ResetSessionXp,
@@ -127,7 +129,18 @@ pub(crate) fn hit_distance(ray: &Ray3d, transform: &GlobalTransform, size: Vec3)
 }
 
 pub fn point(
-    (guide, market, talk, mut selection, mut tracking, chart, mut gains, mut chat, private_tab): (
+    (
+        guide,
+        market,
+        talk,
+        mut selection,
+        mut tracking,
+        chart,
+        mut gains,
+        mut chat,
+        private_tab,
+        chat_lines,
+    ): (
         Res<crate::ui::guide::Guide>,
         Res<crate::ui::market::Market>,
         Res<crate::ui::dialogue::Conversation>,
@@ -137,6 +150,7 @@ pub fn point(
         ResMut<crate::ui::gains::Tracking>,
         ResMut<crate::chat::Chat>,
         Single<&RelativeCursorPosition, With<crate::chat::PrivateTab>>,
+        Query<(&crate::chat::Line, &RelativeCursorPosition)>,
     ),
     mut commands: Commands,
     buttons: Res<ButtonInput<MouseButton>>,
@@ -328,6 +342,8 @@ pub fn point(
             }
             match choice {
                 Choice::Message(id, name) => chat.message(*id, name.clone()),
+                Choice::Ignore(id) => network.ignore(*id),
+                Choice::Unignore(slot) => network.unignore(*slot),
                 Choice::PrivateChat(enabled) => network.private_chat(*enabled),
                 Choice::Compare(id) => {
                     feedback.mark(menu.origin, Intent::Use);
@@ -451,28 +467,63 @@ pub fn point(
         }
         return;
     }
-    if private_tab.cursor_over() && network.connected {
+    if network.connected
+        && let Some((id, name)) = chat_lines
+            .iter()
+            .find_map(|(line, pos)| if pos.cursor_over() { line.peer() } else { None })
+    {
         feedback.interactive = true;
-        feedback.hint = Some("Private messages  /  Right-click for privacy".into());
+        feedback.hint = Some(format!("{name}  /  Right-click for options"));
         if right {
-            let off = session.state.private_chat_off;
+            let mut options = vec![];
+            if !session.state.private_chat_off {
+                options.push((format!("Message {name}"), Choice::Message(id, name.into())));
+            }
+            options.push((format!("Ignore {name}"), Choice::Ignore(id)));
+            options.push(("Cancel".into(), Choice::Cancel));
             menu.open(
                 &mut commands,
                 window.size() / scale.0,
                 pointer / scale.0,
-                "Private messages",
-                vec![
-                    (
-                        (if off {
-                            "Turn private chat on"
-                        } else {
-                            "Turn private chat off"
-                        })
-                        .into(),
-                        Choice::PrivateChat(off),
-                    ),
-                    ("Cancel".into(), Choice::Cancel),
-                ],
+                name,
+                options,
+            );
+            menu.consumed = true;
+        }
+        return;
+    }
+    if private_tab.cursor_over() && network.connected {
+        feedback.interactive = true;
+        feedback.hint = Some("Right-click for privacy and ignore list".into());
+        if right {
+            let off = session.state.private_chat_off;
+            let ignored = &session.state.ignored;
+            let mut options = vec![(
+                (if off {
+                    "Turn private chat on"
+                } else {
+                    "Turn private chat off"
+                })
+                .into(),
+                Choice::PrivateChat(off),
+            )];
+            for entry in ignored {
+                options.push((
+                    format!("Unignore #{}  {}", entry.slot, entry.name),
+                    Choice::Unignore(entry.slot),
+                ));
+            }
+            options.push(("Cancel".into(), Choice::Cancel));
+            menu.open(
+                &mut commands,
+                window.size() / scale.0,
+                pointer / scale.0,
+                &format!(
+                    "Chat   /   Ignored {} of {}",
+                    ignored.len(),
+                    crate::protocol::IGNORE_LIMIT
+                ),
+                options,
             );
             menu.consumed = true;
         }
@@ -739,6 +790,7 @@ pub fn point(
         } else {
             choices.push((format!("Follow {name}"), Choice::Follow(Some(id))));
         }
+        choices.push((format!("Ignore {name}"), Choice::Ignore(id)));
     }
     if let Some(pos) = ground {
         choices.push(("Walk here".into(), Choice::Walk(pos)));

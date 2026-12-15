@@ -9,8 +9,8 @@ const origin='http://127.0.0.1:'+(process.env.SIAMSCAPE_WEB_PORT||4174);
 assert.ok(process.env.SIAMSCAPE_ACCOUNTS_DB?.includes('test'));
 const timeout=setTimeout(()=>{throw Error('Chat test timed out');},35000);
 const sockets=[];
-async function join(prefix,start='bangkok',previous){
-  const name=previous?.name??prefix+Date.now().toString().slice(-8);
+async function join(prefix,start='bangkok',previous,displayName){
+  const name=displayName??previous?.name??prefix+Date.now().toString().slice(-8);
   const ticket=await ticketFor(origin,name,previous?.cookie);
   const socket=new WebSocket(origin.replace('http:','ws:')+'/world',{origin});
   sockets.push(socket);
@@ -26,7 +26,7 @@ async function join(prefix,start='bangkok',previous){
   });
   socket.on('message',raw=>{
     const packet=JSON.parse(raw);
-    if(['whisper','whisper_unavailable','speech'].includes(packet.type))events.push(packet);
+    if(['whisper','whisper_unavailable','speech','rally','following','ignore_notice'].includes(packet.type))events.push(packet);
     else assert.ok(!raw.toString().includes('ChatTestSecret'));
   });
   await once(socket,'open');
@@ -78,6 +78,72 @@ try{
   await stale;
   assert.deepEqual(next.events,[]);
   console.log('Whispers passed sender identity, bystander isolation, range, travel, shared cooldown, privacy, saves and stale recipient checks.');
+
+  const request=(actor,packet,type)=>{
+    const pending=actor.wait(type);
+    actor.send(packet);
+    return pending;
+  };
+  async function leave(actor) {
+    const closed=once(actor.socket,'close');
+    actor.socket.close();
+    await closed;
+  }
+  const twin=await join('','bangkok',undefined,next.name);
+  assert.equal(twin.name,next.name);
+  const following=await request(next,{type:'follow',player_id:a.id},'following');
+  assert.deepEqual(following.leader,[a.id,a.name]);
+  const stopped=next.wait('following');
+  const changedList=a.wait('player_state');
+  const notice=await request(a,{type:'ignore',player_id:next.id},'ignore_notice');
+  assert.equal(notice.ignored,next.id);
+  assert.equal((await stopped).leader,null);
+  const expected=[{name:next.name,slot:1}];
+  assert.deepEqual((await changedList).state.ignored,expected);
+  assert.ok(!witness.events.some(p=>p.type==='ignore_notice'));
+  await leave(next);
+  await leave(a);
+  const owner=await join('','bangkok',a), blocked=await join('','bangkok',next);
+  assert.deepEqual(owner.state.ignored,expected);
+  assert.equal(blocked.state.ignored,undefined);
+  assert.notEqual(blocked.id,next.id);
+  const proof=witness.wait('speech');
+  blocked.send({type:'say',text:'hidden'});
+  assert.equal((await proof).player_id,blocked.id);
+  const mark=witness.wait('rally');
+  blocked.send({type:'rally',point:[0,12]});
+  assert.equal((await mark).player_id,blocked.id);
+  const publicReply=owner.wait('speech');
+  twin.send({type:'say',text:'visible'});
+  const visible=await publicReply;
+  assert.deepEqual(visible,{type:'speech',player_id:twin.id,player_name:twin.name,text:'visible'});
+  blocked.send({type:'follow',player_id:owner.id});
+  await delay(980);
+  await request(blocked,{type:'whisper',player_id:owner.id,text:'hidden'},'whisper_unavailable');
+  await request(owner,{type:'whisper',player_id:blocked.id,text:'hidden'},'whisper_unavailable');
+  assert.deepEqual(owner.events.map(p=>p.type),['speech','whisper_unavailable']);
+  assert.ok(!blocked.events.some(p=>p.type==='following'));
+  const duplicate=await request(owner,{type:'ignore',player_id:blocked.id},'ignore_notice');
+  assert.match(duplicate.text,/already ignored/);
+  await leave(blocked);
+  await delay(250);
+  const cleared=await request(owner,{type:'unignore',slot:1},'player_state');
+  assert.equal(cleared.state.ignored,undefined);
+  const returned=await join('','bangkok',next);
+  const heard=owner.wait('speech');
+  returned.send({type:'say',text:'back'});
+  assert.equal((await heard).player_id,returned.id);
+  await leave(twin);
+  await delay(250);
+  const offline=await request(owner,{type:'ignore',player_id:twin.id},'player_state');
+  assert.deepEqual(offline.state.ignored,expected);
+  const twinBack=await join('','bangkok',twin);
+  const seen=witness.wait('speech');
+  twinBack.send({type:'say',text:'still hidden'});
+  assert.equal((await seen).player_id,twinBack.id);
+  await delay(150);
+  assert.ok(!owner.events.some(e=>e.text==='still hidden'));
+  console.log('Saved ignores passed matching names, chat, rally, follow cancellation, private replies, redaction, reconnects and offline removal.');
 } finally {
   for(const socket of sockets) socket.close();
   clearTimeout(timeout);

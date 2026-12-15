@@ -38,6 +38,12 @@ mod interest;
 mod inventory;
 #[path = "../protocol.rs"]
 mod protocol;
+#[path = "../social.rs"]
+mod social;
+use social::{
+    RecentSpeakers, accept_speech, broadcast_nearby, clean_text, forget_contacts, ignore_player,
+    whisper, within_range,
+};
 #[cfg(test)]
 #[path = "../xp.rs"]
 mod xp;
@@ -78,7 +84,9 @@ struct ServerPlayer {
     updates: Vec<ServerMessage>,
     last_rally: Option<Instant>,
     last_speech: Option<Instant>,
+    last_ignore: Option<Instant>,
     contacts: HashSet<u64>,
+    recent: RecentSpeakers,
     speech: VecDeque<ServerMessage>,
     market: Option<ServerMessage>,
     storage_reply: Option<ServerMessage>,
@@ -182,7 +190,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         updates: Vec::new(),
                         last_rally: None,
                         last_speech: None,
+                        last_ignore: None,
                         contacts: HashSet::new(),
+                        recent: RecentSpeakers::default(),
                         speech: VecDeque::new(),
                         market: None,
                         storage_reply: None,
@@ -361,7 +371,7 @@ fn read_client(
                     if reader.get_ref().set_read_timeout(None).is_err()
                         || !player.outbox.handshake(ServerMessage::Welcome {
                             player_id,
-                            state: player.state.clone(),
+                            state: player.client_state(),
                         })
                     {
                         break;
@@ -463,6 +473,18 @@ fn read_client(
                 };
                 if player.account_id.is_empty() {
                     continue;
+                }
+                if matches!(
+                    message,
+                    ClientMessage::Ignore { .. } | ClientMessage::Unignore { .. }
+                ) {
+                    if player
+                        .last_ignore
+                        .is_some_and(|t| t.elapsed() < Duration::from_millis(200))
+                    {
+                        continue;
+                    }
+                    player.last_ignore = Some(Instant::now());
                 }
                 let mut changed_state = false;
 
@@ -568,8 +590,24 @@ fn read_client(
                             player_name: player.name.clone(),
                             point,
                         };
-                        broadcast_nearby(players, origin, marker);
+                        broadcast_nearby(players, player_id, origin, marker);
                         continue;
+                    }
+                    ClientMessage::Ignore { player_id: peer } => {
+                        ignore_player(players, player_id, peer, &store);
+                        continue;
+                    }
+                    ClientMessage::Unignore { slot } => {
+                        if let Some(index) =
+                            player.state.ignored.iter().position(|p| p.slot == slot)
+                        {
+                            let entry = player.state.ignored.remove(index);
+                            player.notice(
+                                None,
+                                format!("Removed {} from your ignore list.", entry.name),
+                            );
+                            changed_state = true;
+                        }
                     }
                     ClientMessage::SetPrivateChat { enabled } => {
                         let off = !enabled;
@@ -594,7 +632,7 @@ fn read_client(
                             player_name: player.name.clone(),
                             text,
                         };
-                        broadcast_nearby(players, origin, speech);
+                        broadcast_nearby(players, player_id, origin, speech);
                         continue;
                     }
                     ClientMessage::Eat { item_id } => {
@@ -930,107 +968,6 @@ fn checkpoint_loop(state: Arc<Mutex<SharedState>>, store: Arc<Mutex<accounts::St
     }
 }
 
-fn within_range(a: [f32; 3], b: [f32; 3]) -> bool {
-    Vec3::from_array(a)
-        .xz()
-        .distance_squared(Vec3::from_array(b).xz())
-        <= protocol::CHAT_RANGE.powi(2)
-}
-
-fn clean_text(value: &str, limit: usize) -> String {
-    value
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .chars()
-        .filter(|ch| {
-            !ch.is_control() && !matches!(ch,'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}')
-        })
-        .take(limit)
-        .collect::<String>()
-        .trim()
-        .to_owned()
-}
-
-fn forget_contacts(players: &mut HashMap<u64, ServerPlayer>, id: u64, contacts: HashSet<u64>) {
-    for peer in contacts {
-        if let Some(other) = players.get_mut(&peer) {
-            other.contacts.remove(&id);
-        }
-    }
-}
-
-// New conversations start in the same area. A connection ID is never reused
-// during the lifetime of the world, even if the same character signs in again.
-fn whisper(players: &mut HashMap<u64, ServerPlayer>, sender: u64, peer: u64, text: &str) {
-    let Some(actor) = players.get_mut(&sender) else {
-        return;
-    };
-    let Some(text) = accept_speech(text, &mut actor.last_speech, Instant::now()) else {
-        return;
-    };
-    let actor = &players[&sender];
-    let recipient = players.get(&peer).filter(|other| {
-        peer != sender
-            && !other.account_id.is_empty()
-            && !actor.state.private_chat_off
-            && !other.state.private_chat_off
-            && (actor.contacts.contains(&peer) && other.contacts.contains(&sender)
-                || Vec3::from_array(actor.position)
-                    .xz()
-                    .distance(Vec3::from_array(other.position).xz())
-                    <= protocol::FOLLOW_RANGE)
-    });
-    let Some(other) = recipient else {
-        players
-            .get_mut(&sender)
-            .unwrap()
-            .updates
-            .push(ServerMessage::WhisperUnavailable { peer_id: peer });
-        return;
-    };
-    let names = (actor.name.clone(), other.name.clone());
-    for (id, peer_id, peer_name) in [(sender, peer, names.1), (peer, sender, names.0)] {
-        let player = players.get_mut(&id).unwrap();
-        player.contacts.insert(peer_id);
-        player.updates.push(ServerMessage::Whisper {
-            peer_id,
-            peer_name,
-            outgoing: id == sender,
-            text: text.clone(),
-        });
-    }
-}
-
-fn broadcast_nearby(
-    players: &mut HashMap<u64, ServerPlayer>,
-    origin: [f32; 3],
-    message: ServerMessage,
-) {
-    for listener in players.values_mut() {
-        if !listener.account_id.is_empty() && within_range(origin, listener.position) {
-            if listener.speech.len() >= 16 {
-                listener.speech.pop_front();
-            }
-            listener.speech.push_back(message.clone());
-        }
-    }
-}
-
-fn accept_speech(text: &str, last: &mut Option<Instant>, now: Instant) -> Option<String> {
-    if last.is_some_and(|previous| {
-        now.duration_since(previous) < Duration::from_millis(protocol::CHAT_DELAY_MS)
-    }) {
-        return None;
-    }
-    let line = clean_text(text, protocol::CHAT_LIMIT);
-    if line.is_empty() {
-        return None;
-    }
-    *last = Some(now);
-    Some(line)
-}
-
 fn sanitize_account_id(value: &str) -> String {
     value
         .chars()
@@ -1067,7 +1004,11 @@ fn request_follow(
     let Some(other) = players.get(&leader) else {
         return;
     };
-    if other.account_id.is_empty() {
+    let actor = &players[&id];
+    if other.account_id.is_empty()
+        || other.ignores(&actor.account_id)
+        || actor.ignores(&other.account_id)
+    {
         return;
     }
     // Reject circular chains before changing movement or cancelling work.
@@ -1162,6 +1103,26 @@ fn step_world(state: &mut SharedState, world: &WorldDefinition) {
 }
 
 impl ServerPlayer {
+    fn client_state(&self) -> PlayerGameState {
+        let mut state = self.state.clone();
+        for entry in &mut state.ignored {
+            entry.character.clear();
+        }
+        state
+    }
+
+    fn ignores(&self, character: &str) -> bool {
+        self.state
+            .ignored
+            .iter()
+            .any(|entry| entry.character == character)
+    }
+
+    fn notice(&mut self, ignored: Option<u64>, text: String) {
+        self.updates
+            .push(ServerMessage::IgnoreNotice { ignored, text });
+    }
+
     fn persist(&mut self, storage: &mut accounts::Store) {
         self.unsaved = match storage.save(&self.account_id, &self.state, self.checkpoint()) {
             Ok(()) => false,
@@ -1189,7 +1150,7 @@ impl ServerPlayer {
     fn queue_state(&mut self, player_id: u64) {
         self.updates.push(ServerMessage::PlayerState {
             player_id,
-            state: self.state.clone(),
+            state: self.client_state(),
         });
     }
 }
@@ -1295,30 +1256,5 @@ mod tick_tests {
             assert_eq!(player.skill_xp["fishing"], 15);
             assert_eq!(jobs[0].owner, None);
         }
-    }
-}
-
-#[cfg(test)]
-mod chat_tests {
-    use super::*;
-    #[test]
-    fn local_speech_is_bounded_and_rate_limited() {
-        let now = Instant::now();
-        let mut last = None;
-        assert!(accept_speech("  \n\t", &mut last, now).is_none());
-        assert_eq!(
-            accept_speech("  nice\n   day!\u{202e}", &mut last, now).unwrap(),
-            "nice day!"
-        );
-        assert!(accept_speech("again", &mut last, now).is_none());
-        assert_eq!(
-            accept_speech(&"ก".repeat(90), &mut last, now + Duration::from_secs(1))
-                .unwrap()
-                .chars()
-                .count(),
-            protocol::CHAT_LIMIT
-        );
-        assert!(within_range([0.; 3], [protocol::CHAT_RANGE, 0., 0.]));
-        assert!(!within_range([0.; 3], [protocol::CHAT_RANGE, 0., 1.]));
     }
 }

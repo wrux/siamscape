@@ -76,6 +76,7 @@ pub struct Comparison {
 }
 
 pub struct Rally {
+    pub owner: u64,
     pub point: Vec2,
     pub caption: String,
     pub sent: Instant,
@@ -225,6 +226,16 @@ impl NetworkClient {
             let _ = tx.send(ClientMessage::Rally {
                 point: point.to_array(),
             });
+        }
+    }
+    pub fn ignore(&self, player_id: u64) {
+        if let Some(outbound) = &self.outbound {
+            let _ = outbound.send(ClientMessage::Ignore { player_id });
+        }
+    }
+    pub fn unignore(&self, slot: u8) {
+        if let Some(outbound) = &self.outbound {
+            let _ = outbound.send(ClientMessage::Unignore { slot });
         }
     }
     pub fn private_chat(&self, enabled: bool) {
@@ -668,6 +679,7 @@ fn apply_server_messages(
                 point,
             }) => {
                 client.rally = Some(Rally {
+                    owner: player_id,
                     caption: if Some(player_id) == client.local_player_id {
                         "You marked here".into()
                     } else {
@@ -676,6 +688,16 @@ fn apply_server_messages(
                     point: Vec2::from_array(point),
                     sent: Instant::now(),
                 });
+            }
+            NetworkEvent::Message(ServerMessage::IgnoreNotice { ignored, text }) => {
+                if client
+                    .rally
+                    .as_ref()
+                    .is_some_and(|marker| Some(marker.owner) == ignored)
+                {
+                    client.rally = None;
+                }
+                chat.ignore_notice(ignored, text);
             }
             NetworkEvent::Message(ServerMessage::Whisper {
                 peer_id,

@@ -65,6 +65,15 @@ impl History {
         }
     }
 
+    // Preserve the conversation log, but remove reply targets for an ignored player.
+    pub fn unlink(&mut self, id: u64) {
+        for (_, _, peer) in &mut self.messages {
+            if peer.as_ref().is_some_and(|p| p.id == id) {
+                *peer = None;
+            }
+        }
+    }
+
     // Server saves have a rolling journal. Client-only notices may also have
     // been appended since the last snapshot. Never put chat in the save.
     pub fn sync(&mut self, journal: &[String]) {
@@ -173,5 +182,25 @@ mod tests {
         assert_eq!(h.messages[0].2.as_ref(), Some(&peer));
         h.append(Channel::Private, "Reply".into(), Some(peer), false);
         assert_eq!(h.private_unread, 1);
+    }
+
+    #[test]
+    fn unlink_preserves_messages_and_other_same_name_replies() {
+        let mut history = History::default();
+        for id in [4, 5] {
+            history.append(
+                Channel::Private,
+                "From Mali".into(),
+                Some(Peer {
+                    id,
+                    name: "Mali".into(),
+                }),
+                false,
+            );
+        }
+        history.unlink(4);
+        assert_eq!(history.visible().count(), 2);
+        assert!(history.messages[0].2.is_none());
+        assert_eq!(history.messages[1].2.as_ref().unwrap().id, 5);
     }
 }

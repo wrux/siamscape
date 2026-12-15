@@ -62,6 +62,29 @@ impl Chat {
         );
         self.reply = Some(peer);
     }
+    pub fn ignore_notice(&mut self, ignored: Option<u64>, text: String) {
+        if let Some(id) = ignored {
+            self.history.unlink(id);
+            self.bubbles.remove(&id);
+            if self.reply.as_ref().is_some_and(|peer| peer.id == id) {
+                self.reply = None;
+            }
+            if self
+                .draft
+                .as_ref()
+                .and_then(|draft| draft.to.as_ref())
+                .is_some_and(|peer| peer.id == id)
+            {
+                self.draft = None;
+            }
+        }
+        let channel = match self.history.filter {
+            Channel::All => Channel::Game,
+            filter => filter,
+        };
+        self.history.offset = 0;
+        self.history.push(channel, text);
+    }
     pub fn unavailable(&mut self, id: u64) {
         if self.reply.as_ref().is_some_and(|p| p.id == id) {
             self.reply = None;
@@ -100,7 +123,10 @@ impl Chat {
         self.history.append(
             Channel::Nearby,
             format!("{name}  >  {text}"),
-            None,
+            (!outgoing).then(|| Peer {
+                id: owner,
+                name: name.into(),
+            }),
             outgoing,
         );
         let bubble = commands
@@ -201,7 +227,12 @@ enum Part {
 #[derive(Component)]
 pub struct LogPanel;
 #[derive(Component)]
-struct Line(usize, Option<Peer>);
+pub(crate) struct Line(usize, Option<Peer>, bool);
+impl Line {
+    pub(crate) fn peer(&self) -> Option<(u64, &str)> {
+        self.1.as_ref().map(|p| (p.id, p.name.as_str()))
+    }
+}
 #[derive(Component)]
 struct Input;
 #[derive(Component)]
@@ -259,7 +290,7 @@ fn channel_tab(assets: &AssetServer, channel: Channel) -> impl Bundle {
 }
 fn line(assets: &AssetServer, index: usize) -> impl Bundle {
     (
-        Line(index, None),
+        Line(index, None, false),
         RelativeCursorPosition::default(),
         Node {
             width: percent(100),
@@ -453,6 +484,7 @@ fn update_panel(
     } else if click && chat.draft.is_none() && network.connected {
         for (line, cursor, _, _) in &lines {
             if cursor.cursor_over()
+                && line.2
                 && let Some(peer) = &line.1
             {
                 chat.message(peer.id, peer.name.clone());
@@ -511,6 +543,11 @@ fn update_panel(
         std::array::from_fn(|_| messages.next())
     };
     for (mut idx, _, mut text, mut color) in &mut lines {
+        let private =
+            shown[ROWS - 1 - idx.0].is_some_and(|(channel, ..)| *channel == Channel::Private);
+        if idx.2 != private {
+            idx.2 = private;
+        }
         let peer = shown[ROWS - 1 - idx.0].and_then(|(_, _, p)| p.as_ref());
         if idx.1.as_ref() != peer {
             idx.1 = peer.cloned();
