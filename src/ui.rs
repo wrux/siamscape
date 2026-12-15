@@ -344,41 +344,14 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
         .spawn((
             RelativeCursorPosition::default(),
             Node {
+                position_type: PositionType::Absolute,
                 right: px(12),
                 top: px(12),
-                align_items: AlignItems::Center,
-                ..floating(224., 224.)
+                width: px(224),
+                height: px(224),
+                ..default()
             },
-            children![
-                frame("hud-map"),
-                (
-                    Node {
-                        width: percent(100),
-                        justify_content: JustifyContent::SpaceBetween,
-                        align_items: AlignItems::Center,
-                        ..default()
-                    },
-                    children![
-                        (
-                            wayfinding::MapControl::Toggle,
-                            RelativeCursorPosition::default(),
-                            lettering(&assets, "[M]   REGION MAP", 16., GOLD, true)
-                        ),
-                        (
-                            wayfinding::North,
-                            RelativeCursorPosition::default(),
-                            Node {
-                                padding: UiRect::horizontal(px(9)),
-                                border: UiRect::all(px(1)),
-                                ..default()
-                            },
-                            BorderColor::all(GOLD),
-                            BackgroundColor(INK),
-                            children![label("N", 14., GOLD)]
-                        )
-                    ]
-                )
-            ],
+            children![frame("hud-map")],
         ))
         .id();
     let map_area = commands
@@ -388,15 +361,13 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
             Node {
                 position_type: PositionType::Absolute,
                 left: px(12),
-                top: px(38),
-                width: px(196),
-                height: px(170),
-                border: UiRect::all(px(1)),
-                overflow: Overflow::clip(),
+                top: px(12),
+                width: px(crate::chart::local::DIAMETER),
+                height: px(crate::chart::local::DIAMETER),
+                border_radius: BorderRadius::all(percent(50)),
                 ..default()
             },
             BackgroundColor(Color::srgb(0.29, 0.39, 0.28)),
-            BorderColor::all(Color::srgb(0.72, 0.62, 0.42)),
             children![(
                 Node {
                     position_type: PositionType::Absolute,
@@ -414,11 +385,56 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
         ))
         .id();
     commands.entity(minimap).add_child(map_area);
+    // The dial and atlas sit above the map so their clicks take priority.
+    let dial = |offset: f32| Node {
+        position_type: PositionType::Absolute,
+        left: px(offset),
+        top: px(offset),
+        width: px(46),
+        height: px(46),
+        justify_content: JustifyContent::Center,
+        align_items: AlignItems::Center,
+        ..default()
+    };
+    commands.entity(minimap).with_children(|p| {
+        p.spawn((
+            wayfinding::MapControl::Compass,
+            RelativeCursorPosition::default(),
+            dial(0.),
+            ZIndex(8),
+            art("hud-dial"),
+            children![(
+                wayfinding::Needle,
+                art("hud-needle"),
+                Node {
+                    width: px(38),
+                    height: px(38),
+                    ..default()
+                }
+            )],
+        ));
+        p.spawn((
+            wayfinding::MapControl::Toggle,
+            RelativeCursorPosition::default(),
+            dial(178.),
+            ZIndex(8),
+            art("hud-dial"),
+            children![(
+                art("hud-globe"),
+                Node {
+                    width: px(30),
+                    height: px(30),
+                    ..default()
+                }
+            )],
+        ));
+    });
     wayfinding::setup(&mut commands, map_area, &assets, &content);
     for o in content.world.objects.iter().filter(|o| o.patrol.is_some()) {
         let id = commands
             .spawn((
                 ResidentMarker(o.id.clone()),
+                UiTransform::from_translation(Val2::percent(-50., -50.)),
                 Node {
                     position_type: PositionType::Absolute,
                     width: px(5),

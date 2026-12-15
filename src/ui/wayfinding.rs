@@ -5,12 +5,11 @@ use crate::{
 };
 
 #[derive(Component)]
-pub(crate) struct North;
+pub(super) struct Needle;
 
 #[derive(Component)]
 pub(crate) enum Mark {
     Heading,
-    Compass,
     Pin,
     ChartPin,
     PinButtons,
@@ -23,6 +22,7 @@ const DOTS: usize = 64;
 
 #[derive(Component)]
 pub(crate) enum MapControl {
+    Compass,
     Checkpoint,
     Rally(Vec2),
     Toggle,
@@ -43,18 +43,13 @@ pub(super) struct MapStatus;
 #[derive(Component)]
 pub(super) struct CityLabel;
 
-const SCALE: f32 = 2.;
-const SIZE: Vec2 = Vec2::new(194., 168.);
-const SIDE: f32 = 144.;
+use crate::chart::local::{DIAMETER, WORLD_SPAN, on_rim, project};
 const PAD: f32 = 96.;
-
-pub(crate) fn unproject(uv: Vec2, here: Vec2, yaw: f32) -> Vec2 {
-    here + Rot2::radians(-yaw) * (uv * SIZE / SCALE)
-}
+const TEXELS_PER_UNIT: f32 = 2.;
 
 pub(super) fn place(node: &mut Node, point: Vec2, here: Vec2, yaw: f32) {
-    let delta = Rot2::radians(yaw) * (point - here) * SCALE;
-    let display = if delta.abs().cmple(SIZE * 0.5).all() {
+    let pos = project(point, here, yaw);
+    let display = if pos.is_some() {
         Display::Flex
     } else {
         Display::None
@@ -62,12 +57,11 @@ pub(super) fn place(node: &mut Node, point: Vec2, here: Vec2, yaw: f32) {
     if node.display != display {
         node.display = display;
     }
-    if display == Display::Flex {
-        let p = delta + SIZE * 0.5;
-        if node.left != px(p.x) || node.top != px(p.y) {
-            node.left = px(p.x);
-            node.top = px(p.y);
-        }
+    if let Some(p) = pos
+        && (node.left != px(p.x) || node.top != px(p.y))
+    {
+        node.left = px(p.x);
+        node.top = px(p.y);
     }
 }
 
@@ -178,7 +172,10 @@ pub(super) fn navigate(
     }
     let rect = (view.level > 0).then(|| {
         // The detailed layer has two texels per world unit and no minimap padding.
-        Rect::from_center_size((area.center() - bounds.min) * 2., area.size() * 2.)
+        Rect::from_center_size(
+            (area.center() - bounds.min) * TEXELS_PER_UNIT,
+            area.size() * TEXELS_PER_UNIT,
+        )
     });
     if surface.1.rect != rect {
         surface.1.rect = rect;
@@ -472,10 +469,9 @@ pub(super) fn setup(
             .with_mode(bevy::ui::widget::NodeImageMode::Stretch),
         Node {
             position_type: PositionType::Absolute,
-            left: px((SIZE.x - SIDE * SCALE) / 2.),
-            top: px((SIZE.y - SIDE * SCALE) / 2.),
-            width: px(SIDE * SCALE),
-            height: px(SIDE * SCALE),
+            width: px(DIAMETER),
+            height: px(DIAMETER),
+            border_radius: BorderRadius::all(percent(50)),
             ..default()
         },
     ));
@@ -524,18 +520,6 @@ pub(super) fn setup(
             )],
         ));
         p.spawn((
-            Mark::Compass,
-            Node {
-                position_type: PositionType::Absolute,
-                padding: UiRect::horizontal(px(3)),
-                ..default()
-            },
-            UiTransform::from_translation(Val2::percent(-50., -50.)),
-            BackgroundColor(INK),
-            ZIndex(5),
-            children![label("N", 13., GOLD)],
-        ));
-        p.spawn((
             Mark::Heading,
             Node {
                 position_type: PositionType::Absolute,
@@ -565,6 +549,7 @@ pub(super) fn update(
     player: Single<&Transform, With<Player>>,
     mut marks: Query<(&Mark, &mut Node), Without<Locator>>,
     mut terrain: Single<(&mut ImageNode, &mut UiTransform), With<Terrain>>,
+    mut needle: Single<&mut UiTransform, (With<Needle>, Without<Terrain>)>,
     mut locator: Single<&mut Node, With<Locator>>,
     mut status: Single<&mut Text, With<MapStatus>>,
     controls: Query<(&MapControl, &RelativeCursorPosition)>,
@@ -575,13 +560,17 @@ pub(super) fn update(
     let here = player.translation.xz();
     let bounds = map_rect(&db.world);
     let centre = here - bounds.min + Vec2::splat(PAD);
-    let rect = Some(Rect::from_center_size(centre, Vec2::splat(SIDE)));
+    let rect = Some(Rect::from_center_size(
+        centre * TEXELS_PER_UNIT,
+        Vec2::splat(WORLD_SPAN * TEXELS_PER_UNIT),
+    ));
     if terrain.0.rect != rect {
         terrain.0.rect = rect;
     }
     let rotation = Rot2::radians(orbit.yaw);
     if terrain.1.rotation != rotation {
         terrain.1.rotation = rotation;
+        needle.rotation = rotation;
     }
     let area = state.view.rect(bounds);
     let uv = (here - area.min) / area.size();
@@ -711,15 +700,9 @@ pub(super) fn update(
                 }
                 continue;
             }
-            Mark::Pin => tracking.point.map(|point| {
-                // Keep distant objectives on the rim along the rotated bearing.
-                let delta = point - here;
-                let ratio = (rotation * delta * SCALE).abs() / (SIZE * 0.5 - Vec2::splat(11.));
-                here + delta / ratio.max_element().max(1.)
-            }),
-            Mark::Compass => Some(here - Vec2::Y * 36.),
+            Mark::Pin => tracking.point.map(|point| on_rim(point, here, 11.)),
             Mark::Heading => Some(here + forward * 5.5),
-            Mark::Destination => target.point().map(|p| p.xz()),
+            Mark::Destination => target.point().map(|p| on_rim(p.xz(), here, 20.)),
             Mark::Trail(i) => target
                 .point()
                 .and_then(|_| route.points.iter().rev().nth(i * stride).copied()),
@@ -826,7 +809,8 @@ pub(super) fn show_rally(
     };
     let p = mark.point;
     *target = MapControl::Rally(p);
-    place(&mut dot, p, here.translation.xz(), orbit.yaw);
+    let centre = here.translation.xz();
+    place(&mut dot, on_rim(p, centre, 12.), centre, orbit.yaw);
     let pulse = px(19. + 3. * (mark.sent.elapsed().as_secs_f32() * 6.).sin());
     dot.width = pulse;
     dot.height = pulse;

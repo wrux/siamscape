@@ -94,7 +94,6 @@ def button(name,w,h,top,base,edge):
 
 panel('ledger',544,190,True)
 panel('cabinet',306,402)
-panel('map',224,224)
 panel('seal',232,62)
 button('stone',124,72,(107,100,87),(68,64,57),'#938167')
 button('energy',253,30,(62,127,67),(36,75,35),'#aed078')
@@ -175,3 +174,57 @@ for y in range(64):
             v=int(96+108*(1-r*r)+47*exp(-((y-13)**2+(x-20)**2)/136))
             im.putpixel((x,y),(v,v,v,255))
 save(im,'glass')
+
+# A lacquered navigation ring with brass divisions and four jade bearings.
+def bezel(size, colors):
+    im=Image.new('RGBA',(size,size))
+    d=ImageDraw.Draw(im)
+    for i,c in enumerate(colors):
+        d.ellipse((i,i,size-1-i,size-1-i),c)
+    d.arc((4,4,size-5,size-5),198,302,'#ffe0a0',2)
+    return im,d
+
+metal=['#100a08','#211309','#936538','#dfb275','#ba8243','#603a18','#291910']
+im,d=bezel(448,metal+['#412718','#52311c','#694125','#614028','#51311e','#432715','#342013','#29170c','#593819','#a26b34','#f3ca7a','#926235','#422813','#160e09'])
+d.ellipse((24,24,423,423),(0,0,0,0))
+for i in range(96):
+    a=i*6.28318530718/96
+    def polar(r,t=0):
+        return (round(223.5+r*cos(a)-t*sin(a)),round(223.5+r*sin(a)+t*cos(a)))
+    if i%12==0:
+        d.polygon([polar(219),polar(212,9),polar(205),polar(212,-9)],'#e6af53','#26190d')
+        d.polygon([polar(216),polar(212,5),polar(208),polar(212,-5)],'#43c9af' if i%24==0 else '#9d3521')
+    else:
+        d.line([polar(215),polar(208 if i%3==0 else 212)],'#ecc17a' if i%3==0 else '#b08246',2)
+save(im,'map')
+im,d=bezel(92,metal+['#75502a','#b58845','#21140b','#1e2523'])
+for i in range(16):
+    a=i*6.28318530718/16
+    d.line([(46+r*cos(a),46+r*sin(a)) for r in (31,35)],'#a08551',2)
+save(im,'dial')
+im=Image.new('RGBA',(76,76))
+d=ImageDraw.Draw(im)
+d.polygon([(38,16),(49,41),(38,69),(27,41)],'#ffdf93','#120b07',2)
+d.polygon([(38,18),(47,41),(38,38)],'#f94728')
+d.polygon([(38,18),(38,38),(29,41)],'#9f2515')
+d.polygon([(38,43),(47,41),(38,65)],'#ac9362')
+d.ellipse((32,35,44,47),'#56e5ca','#462b19',2)
+d.line([(32,14),(32,3),(44,14),(44,3)],'#ffdf87',3)
+save(im,'needle')
+
+im=Image.new('RGBA',(60,60))
+d=ImageDraw.Draw(im)
+for i,c in enumerate(['#130e0c','#ffdb85','#9b6637','#123646','#164b70','#24638a']):
+    d.ellipse((i,i,59-i,59-i),c)
+d.ellipse((7,5,47,46),'#2a8dba')
+d.arc((15,4,44,55),0,360,'#53acbf',1)
+for y in [17,30,43]:
+    d.line((9,y,50,y),'#53acbf')
+for pts in [[(6,21),(14,11),(25,8),(29,12),(26,16),(21,18),(17,26),(13,26),(16,32),(10,29)],
+            [(19,31),(29,34),(32,39),(24,45),(22,50),(18,46),(19,41),(15,36)],
+            [(32,13),(40,9),(48,16),(51,23),(45,24),(42,32),(39,28),(33,30),(28,21),(35,19)],
+            [(41,37),(48,35),(49,41),(42,46),(38,42)]]:
+    d.polygon(pts,'#95c958','#264e39',2)
+d.arc((5,5,54,54),200,275,'#fff7c4',3)
+d.line((14,16,18,13),'#efffb4',2)
+save(im,'globe')

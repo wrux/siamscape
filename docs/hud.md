@@ -11,7 +11,7 @@ The reference screenshots show a compact side panel and a fixed set of controls 
 | [Auto retaliate](https://oldschool.runescape.wiki/w/Auto_Retaliate) | Controls automatic responses to an attack. | Bouts begin by mutual interaction. With automatic responses off, the opening turn still happens. Click Strike to queue each following turn. The wraps grant one special per bout. |
 | [Chat](https://oldschool.runescape.wiki/w/Chat_Interface) | Filters separate game messages, nearby speech, private conversations, channels and trade. The send channel may differ from the displayed filter. | All merges game events and nearby speech. Game and Nearby isolate each stream. Enter always addresses nearby players. The other channels do not exist yet. |
 | [Inventory](https://oldschool.runescape.wiki/w/Inventory_slot) | A 28-slot inventory limits what can be carried. | Four columns with 20 stacks per page. Preserves existing item storage, drag, swap, combinations and equipment. |
-| [Minimap](https://oldschool.runescape.wiki/w/Minimap) and [XP drops](https://oldschool.runescape.wiki/w/Update%3AXP_Drops%2C_Jad_Pet_%26_Slayer) | Compass, world map, XP control and status orbs share a corner. The orbs show health, Prayer, run energy and special energy. | Rotating local map, north reset, map travel, four status orbs, optional total XP counter and automatic XP drops. |
+| [Minimap](https://oldschool.runescape.wiki/w/Minimap) and [XP drops](https://oldschool.runescape.wiki/w/Update%3AXP_Drops%2C_Jad_Pet_%26_Slayer) | Compass, world map, XP control and status orbs share a corner. The orbs show health, Prayer, run energy and special energy. | Circular local map, rotating compass with four camera directions, globe for region travel, four status orbs, optional total XP counter and automatic XP drops. |
 | [Quick prayers](https://oldschool.runescape.wiki/w/Quick_prayers) | Choose a prayer set through a context menu and toggle it with a click. | One ward with two click targets and a P shortcut. No preset editor. |
 
 ## Adding combat equipment
@@ -37,6 +37,8 @@ The [OSRS Wiki interface overview](https://oldschool.runescape.wiki/w/Interface)
 ### Reading the corner of the screen
 
 The [minimap](https://oldschool.runescape.wiki/w/Minimap) communicates **position**, **destination** and **direction** separately. The player stays at the centre. A click sets a destination flag. An obstruction can prevent movement or shorten the route. A target outside the map can still have an arrow at the edge. The compass resets north on a click and offers all four cardinal directions on right-click. White dots identify players, yellow marks NPCs and red marks ground items. Friends and groups can override the ordinary player colour.
+
+In Siamscape, click the rotating compass to reset north or right-click to select a cardinal direction. A red destination flag and a turquoise objective diamond can point in different directions. The flag follows the current walk. The diamond follows the tracked task. Both stay in view on long journeys. The globe opens the region chart.
 
 The [world map](https://oldschool.runescape.wiki/w/World_map) supports wheel zoom, a key and place suggestions while typing. Siamscape has a separate region chart with city travel for testing. Instant city travel is a prototype convenience.
 
@@ -77,7 +79,6 @@ To check the whole interaction, choose Hook, remove the wraps, select Block and 
 
 ### Priorities for the next HUD pass
 
-1. Keep the existing destination flag visible at the map edge when a long route leaves the local view. Test a blocked tile, a moving target and a rotated camera.
-2. Add a compass context menu and an XP setup menu using the existing menu input rules. A menu selection should never also send a walk request.
-3. Make chat recipients explicit before adding private or group messages. Test changing filters midway through a draft.
-4. Save layout and shortcut preferences separately from character progression. Check that pressing a bound key while entering text only types that character.
+1. Add an XP setup menu using the existing menu input rules. A menu selection should never also send a walk request.
+2. Make chat recipients explicit before adding private or group messages. Test changing filters midway through a draft.
+3. Save layout and shortcut preferences separately from character progression. Check that pressing a bound key while entering text only types that character.

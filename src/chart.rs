@@ -93,3 +93,62 @@ mod tests {
         }
     }
 }
+
+/// Logical pixels around the player's centre. The same projection drives clicks,
+/// terrain sampling, and all local markers regardless of the HUD scale.
+pub mod local {
+    use bevy_math::{Rot2, Vec2};
+    pub const DIAMETER: f32 = 200.;
+    pub const WORLD_SPAN: f32 = 100.;
+
+    pub fn unproject(uv: Vec2, here: Vec2, yaw: f32) -> Option<Vec2> {
+        (uv.length_squared() <= 0.25).then(|| here + Rot2::radians(-yaw) * (uv * WORLD_SPAN))
+    }
+
+    pub fn project(point: Vec2, here: Vec2, yaw: f32) -> Option<Vec2> {
+        let delta = Rot2::radians(yaw) * (point - here) * (DIAMETER / WORLD_SPAN);
+        let radius = DIAMETER / 2.;
+        (delta.length_squared() <= radius * radius).then(|| delta + Vec2::splat(radius))
+    }
+
+    pub fn on_rim(point: Vec2, here: Vec2, inset: f32) -> Vec2 {
+        let reach = (0.5 - inset / DIAMETER) * WORLD_SPAN;
+        here + (point - here).clamp_length_max(reach)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        #[test]
+        fn rotated_clicks_land_under_the_marker_and_ignore_corners() {
+            let here = Vec2::new(-230., 413.);
+            for yaw in [0., 0.37, std::f32::consts::FRAC_PI_2, -2.7] {
+                for uv in [Vec2::ZERO, Vec2::new(-0.29, 0.4), Vec2::new(0.48, -0.1)] {
+                    let point = unproject(uv, here, yaw).unwrap();
+                    let marker = project(point, here, yaw).unwrap();
+                    assert!(marker.distance((uv + Vec2::splat(0.5)) * DIAMETER) < 0.001);
+                }
+                assert!(unproject(Vec2::splat(0.38), here, yaw).is_none());
+                assert!(project(here + Vec2::splat(38.), here, yaw).is_none());
+            }
+        }
+
+        #[test]
+        fn distant_flag_keeps_its_bearing_and_nearby_targets_stay_exact() {
+            let here = Vec2::new(14., 23.);
+            let far = here + Vec2::new(-300., 400.);
+            let near = here + Vec2::Y * 8.;
+            assert_eq!(on_rim(near, here, 19.), near);
+            assert_eq!(on_rim(here, here, 19.), here);
+            let pin = on_rim(far, here, 19.);
+            let offset = project(pin, here, 1.4).unwrap() - Vec2::splat(DIAMETER / 2.);
+            assert!((offset.length() - 81.).abs() < 0.001);
+            assert!(
+                offset
+                    .normalize()
+                    .distance(Rot2::radians(1.4) * (far - here).normalize())
+                    < 0.001
+            );
+        }
+    }
+}

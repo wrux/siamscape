@@ -28,6 +28,7 @@ pub enum Choice {
     Follow(Option<u64>),
     Compare(u64),
     Greet(u64),
+    Face(f32),
     Cancel,
 }
 
@@ -136,14 +137,7 @@ pub fn point(
     windows: Query<&Window>,
     scale: Res<UiScale>,
     (panels, mut orbit, mut here, mut atlas, controls, mut network, others): (
-        Query<
-            (
-                &RelativeCursorPosition,
-                Has<WardMap>,
-                Has<crate::ui::wayfinding::North>,
-            ),
-            Without<Choice>,
-        >,
+        Query<(&RelativeCursorPosition, Has<WardMap>), Without<Choice>>,
         ResMut<crate::game::OrbitCamera>,
         Single<&mut Transform, With<crate::game::Player>>,
         Single<&mut Node, With<Atlas>>,
@@ -216,7 +210,7 @@ pub fn point(
         feedback.interactive = true;
     }
     let toggle = keys.just_pressed(KeyCode::KeyM)
-        || (left && matches!(hover, Some((MapControl::Toggle, _))));
+        || (left && menu.root.is_none() && matches!(hover, Some((MapControl::Toggle, _))));
     if open || toggle {
         menu.close(&mut commands);
         menu.consumed = true;
@@ -390,6 +384,7 @@ pub fn point(
                     feedback.mark(menu.origin, Intent::Use);
                     session.state.journal.push(text.clone());
                 }
+                Choice::Face(yaw) => orbit.yaw = *yaw,
                 Choice::Cancel => {}
             }
             break;
@@ -445,31 +440,49 @@ pub fn point(
         }
         return;
     }
+    if let Some((MapControl::Compass, _)) = hover {
+        feedback.hint = Some("Face north  /  Right-click for directions".into());
+        if left {
+            orbit.yaw = 0.;
+        } else if right {
+            use std::f32::consts::{FRAC_PI_2, PI};
+            menu.open(
+                &mut commands,
+                window.size() / scale.0,
+                pointer / scale.0,
+                "Face direction",
+                vec![
+                    ("North".into(), Choice::Face(0.)),
+                    ("East".into(), Choice::Face(-FRAC_PI_2)),
+                    ("South".into(), Choice::Face(PI)),
+                    ("West".into(), Choice::Face(FRAC_PI_2)),
+                    ("Cancel".into(), Choice::Cancel),
+                ],
+            );
+        }
+        menu.consumed = left || right;
+        return;
+    }
+    if matches!(hover, Some((MapControl::Toggle, _))) {
+        feedback.hint = Some("Open region map [M]".into());
+        return;
+    }
     let mut over_panel = false;
-    for (cursor, map, north) in &panels {
+    for (cursor, map) in &panels {
         if !cursor.cursor_over() {
             continue;
         }
         over_panel = true;
-        if north {
-            feedback.interactive = true;
-            if left {
-                orbit.yaw = 0.;
-            }
-            return;
-        }
         if left
             && map
             && let Some(uv) = cursor.normalized
+            && let Some(point) =
+                crate::chart::local::unproject(uv, here.translation.xz(), orbit.yaw)
         {
             selection.0 = None;
             feedback.mark(pointer, Intent::Walk);
             pending.0 = None;
-            let p = content.world.clamp_point(wayfinding::unproject(
-                uv,
-                here.translation.xz(),
-                orbit.yaw,
-            ));
+            let p = content.world.clamp_point(point);
             target.set(Some(Vec3::new(p.x, 0., p.y)));
             return;
         }
