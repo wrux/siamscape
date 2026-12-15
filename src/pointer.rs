@@ -32,6 +32,8 @@ pub enum Choice {
     Use(Vec3, WorldInteractable),
     MapRecipe(crate::navigation::Stop),
     StationGuide(usize, usize),
+    SkillGuide(usize, crate::ui::guide::GuideTab),
+    SkillGoal(usize, Option<u8>),
     QuestEntry(usize),
     TrackQuest(usize),
     SetWorn(String, bool),
@@ -890,6 +892,12 @@ pub fn point(
                     *page = crate::ui::Page::Quests;
                 }
                 Choice::TrackQuest(index) => tracking.toggle_quest(*index),
+                Choice::SkillGuide(skill, tab) => {
+                    guide.inspect_skill(*skill, *tab, here.translation.xz())
+                }
+                Choice::SkillGoal(skill, level) => {
+                    guide.set_goal(*skill, *level, &content, &session, &network)
+                }
                 Choice::StationGuide(station, skill) => {
                     guide.inspect_station(*station, *skill, here.translation.xz());
                 }

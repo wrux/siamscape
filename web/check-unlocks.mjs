@@ -61,7 +61,16 @@ try {
   assert.equal(saved.state.quick_prayer,'tiger');
   assert.equal(saved.state.skill_xp.prayer,306);
   assert.equal(saved.state.journal.filter(line=>line==='Unlocked Tiger Spirit').length,1);
-  console.log('Prayer goal, level 4 announcement, selection and saved unlock passed.');
+  const next=await apply({type:'set_goal',skill:'prayer',level:5});
+  assert.deepEqual(next.training_goal,['prayer',5,306]);
+  const settings={visible:true,source:{skill:'prayer'},position:'left',size:'compact',mute_drops:true};
+  const counter=await apply({type:'set_xp_hud',settings});
+  assert.deepEqual(counter.xp_hud,settings);
+  assert.deepEqual(counter.training_goal,next.training_goal);
+  const cleared=await apply({type:'set_goal',skill:null,level:0});
+  assert.equal(cleared.training_goal,undefined);
+  assert.deepEqual(cleared.xp_hud,settings);
+  console.log('Prayer unlock, saved selection, next level goal and independent XP counter passed.');
 } finally {
   clearTimeout(timer);
   socket?.close();

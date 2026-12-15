@@ -111,13 +111,18 @@ fn render(
     session: Res<crate::game::GameSession>,
     mut last_inventory: Local<std::collections::HashMap<String, u32>>,
     targets: Query<Ref<crate::world::WorldInteractable>>,
-    hover: Single<(&mut Text, &mut Visibility), (With<HoverLabel>, Without<Cross>)>,
+    guide: Res<crate::ui::guide::Guide>,
+    hover: Single<(&mut Text, &mut Visibility, &mut Node), (With<HoverLabel>, Without<Cross>)>,
     mut previous: Local<Option<Option<Entity>>>,
     cross: Single<(&mut Node, &mut ImageNode, &mut Visibility), With<Cross>>,
 ) {
+    let (mut text, mut visibility, mut label) = hover.into_inner();
+    let left = px(if guide.has_goal() { 252 } else { 15 });
+    if label.left != left {
+        label.left = left;
+    }
     if let Some(hint) = &state.hint {
         *previous = None;
-        let (mut text, mut visibility) = hover.into_inner();
         if text.0 != *hint {
             text.0.clone_from(hint);
         }
@@ -132,7 +137,6 @@ fn render(
             last_inventory.clone_from(&session.state.inventory);
         }
         *previous = Some(state.hovered);
-        let (mut text, mut visibility) = hover.into_inner();
         *visibility = Visibility::Hidden;
         if let Some(entity) = state.hovered
             && let Ok(target) = targets.get(entity)

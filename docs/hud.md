@@ -161,6 +161,10 @@ Nearby players see the same server-confirmed hits. Bars disappear when the bout 
 
 ### From a combat style to a skill guide
 
+Right-click a skill tile for shortcuts. **View XP table** jumps to the current level. **View unlocks** appears for skills with unlocks and starts on the page containing the next reward. **Track XP** switches the counter to that skill while keeping its size, position and XP drop preferences.
+
+**Set goal** targets the next level. **Replace goal** changes the single active goal. To aim further ahead, select a future level in the XP table. The goal bar measures progress since you set the goal, while the counter shows progress from the start of the current level. Clear the goal or hide the counter independently from the skill menu.
+
 The [Combat Options panel](https://oldschool.runescape.wiki/w/Attack_style) can have three or four styles. The category determines which choices exist. A fourth option can share training across skills or provide another style for the same skill. The panel remembers a selection per category. The [Skills panel](https://oldschool.runescape.wiki/w/Stats) connects those choices to progression through XP tooltips, unlock lists and requirement checks. Hovering total level gives an aggregate XP figure.
 
 Siamscape currently awards the following training XP on a successful bout. Fixed rewards such as Hitpoints remain independent of the style.

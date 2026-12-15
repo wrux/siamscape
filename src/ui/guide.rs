@@ -8,7 +8,7 @@ use crate::{
 use bevy::ui::FocusPolicy;
 
 #[derive(Clone, Copy, Default, PartialEq)]
-enum GuideTab {
+pub(crate) enum GuideTab {
     #[default]
     Training,
     Levels(usize),
@@ -28,6 +28,113 @@ pub(crate) struct Guide {
     shown_sources: Vec<(Source, Option<usize>)>,
 }
 impl Guide {
+    pub(crate) fn has_goal(&self) -> bool {
+        self.goal.is_some()
+    }
+
+    pub(crate) fn inspect_skill(&mut self, skill: usize, tab: GuideTab, origin: Vec2) {
+        self.selected = Some(skill);
+        self.station = None;
+        self.origin = origin;
+        self.tab = tab;
+        self.training_page = 0;
+    }
+
+    pub(crate) fn set_goal(
+        &mut self,
+        skill: usize,
+        level: Option<u8>,
+        db: &ContentDatabase,
+        session: &GameSession,
+        network: &NetworkClient,
+    ) {
+        let Some(level) = level else {
+            if self.goal.is_some_and(|g| g.skill == skill) {
+                network.set_goal(None, 0);
+                self.goal = None;
+            }
+            return;
+        };
+        let id = &db.game.skills[skill].id;
+        let xp = session.state.skill_xp.get(id).copied().unwrap_or_default();
+        if (2..=MAX_LEVEL).contains(&level) && xp < LEVEL_XP[level as usize - 1] {
+            network.set_goal(Some(id.clone()), level);
+            self.goal = Some(Goal {
+                skill,
+                level,
+                start: xp,
+            });
+        }
+    }
+
+    fn options(
+        &self,
+        i: usize,
+        db: &ContentDatabase,
+        session: &GameSession,
+    ) -> Vec<(String, crate::pointer::Choice)> {
+        use crate::{pointer::Choice, protocol::XpSource};
+        let skill = &db.game.skills[i];
+        let xp = session
+            .state
+            .skill_xp
+            .get(&skill.id)
+            .copied()
+            .unwrap_or_default();
+        let (level, left) = level_progress(xp);
+        let mut choices = vec![(
+            "View guide".into(),
+            Choice::SkillGuide(i, GuideTab::Training),
+        )];
+        let entries = db.game.unlocks(&skill.id);
+        if !entries.is_empty() {
+            let next = entries.iter().position(|u| u.level() > level).unwrap_or(0);
+            choices.push((
+                "View unlocks".into(),
+                Choice::SkillGuide(
+                    i,
+                    GuideTab::Unlocks(next / unlocks::page_size(entries.len())),
+                ),
+            ));
+        }
+        choices.push((
+            "View XP table".into(),
+            Choice::SkillGuide(i, GuideTab::Levels((level as usize - 1) / PER_PAGE)),
+        ));
+        if let Some(goal) = self.goal.filter(|g| g.skill == i) {
+            choices.push((
+                format!("Clear level {} goal", goal.level),
+                Choice::SkillGoal(i, None),
+            ));
+        }
+        if left.is_some()
+            && !self
+                .goal
+                .is_some_and(|g| g.skill == i && g.level == level + 1)
+        {
+            let verb = if self.goal.is_some() {
+                "Replace goal with"
+            } else {
+                "Set goal for"
+            };
+            choices.push((
+                format!("{verb} level {}", level + 1),
+                Choice::SkillGoal(i, Some(level + 1)),
+            ));
+        }
+        let mut hud = session.state.xp_hud.clone();
+        let source = XpSource::Skill(skill.id.clone());
+        let hide = hud.visible && hud.source == source;
+        hud.visible = !hide;
+        hud.source = source;
+        choices.push((
+            (if hide { "Hide XP counter" } else { "Track XP" }).into(),
+            Choice::Xp(hud),
+        ));
+        choices.push(("Cancel".into(), Choice::Cancel));
+        choices
+    }
+
     pub(crate) fn inspect_station(&mut self, station: usize, skill: usize, origin: Vec2) {
         self.selected = Some(skill);
         self.station = Some(station);
@@ -391,6 +498,13 @@ fn draw(
                 true,
             ));
         }
+        p.spawn(lettering(
+            assets,
+            "Click for guide   /   Right-click for options",
+            14.,
+            CREAM,
+            false,
+        ));
         return;
     }
     let goal = view.goal.filter(|g| g.skill == view.skill);
@@ -672,7 +786,7 @@ fn draw(
 pub(super) fn update(
     mut commands: Commands,
     mut guide: ResMut<Guide>,
-    menu: Res<crate::pointer::Menu>,
+    mut menu: ResMut<crate::pointer::Menu>,
     mut feedback: ResMut<crate::cursor::Feedback>,
     mouse: Res<ButtonInput<MouseButton>>,
     keys: Res<ButtonInput<KeyCode>>,
@@ -766,27 +880,15 @@ pub(super) fn update(
                             guide.selected = None;
                         }
                         Control::Close => guide.selected = None,
-                        Control::ClearGoal => {
-                            network.set_goal(None, 0);
-                            guide.goal = None;
-                        }
-                        Control::Goal(level) => {
+                        Control::ClearGoal | Control::Goal(_) => {
                             if let Some(skill) = guide.selected {
-                                let xp = session
-                                    .state
-                                    .skill_xp
-                                    .get(&db.game.skills[skill].id)
-                                    .copied()
-                                    .unwrap_or_default();
-                                if xp < LEVEL_XP[level as usize - 1] {
-                                    network.set_goal(Some(db.game.skills[skill].id.clone()), level);
-                                    guide.goal = Some(Goal {
-                                        skill,
-                                        level,
-                                        start: xp,
-                                    });
+                                let level = if let Control::Goal(level) = *control {
                                     guide.tab = GuideTab::Training;
-                                }
+                                    Some(level)
+                                } else {
+                                    None
+                                };
+                                guide.set_goal(skill, level, &db, &session, &network);
                             }
                         }
                         Control::StationSkill(index) => {
@@ -811,16 +913,29 @@ pub(super) fn update(
                 }
             }
         }
-    } else if over.is_some() {
+    } else if let Some(i) = over {
         feedback.interactive = true;
         if click {
-            guide.origin = player.single().map_or(Vec2::ZERO, |t| t.translation.xz());
-            guide.selected = over;
-            guide.station = None;
-            guide.training_page = 0;
-            guide.tab = GuideTab::Training;
+            guide.inspect_skill(
+                i,
+                GuideTab::Training,
+                player.single().map_or(Vec2::ZERO, |t| t.translation.xz()),
+            );
+        } else if mouse.just_pressed(MouseButton::Right)
+            && let Some(point) = pos
+        {
+            let skill = &db.game.skills[i];
+            menu.open(
+                &mut commands,
+                window.size() / scale.0,
+                point,
+                &skill.name,
+                guide.options(i, &db, &session),
+            );
+            menu.consumed = true;
         }
     }
+    let over = over.filter(|_| menu.root.is_none());
     let view = guide.selected.or(over).map(|i| View {
         skill: i,
         xp: session
@@ -839,7 +954,7 @@ pub(super) fn update(
     let locate = |node: &mut Node| {
         if let Some(point) = pos {
             node.left = px((point.x - 344.).max(0.));
-            node.top = px((point.y - 64.).clamp(0., (window.height() / scale.0 - 178.).max(0.)));
+            node.top = px((point.y - 64.).clamp(0., (window.height() / scale.0 - 204.).max(0.)));
         }
     };
     if let Some((root, old)) = guide.overlay {
@@ -915,8 +1030,7 @@ impl Goal {
     }
 }
 
-// A training goal belongs to this client session. Reconnects keep it, and
-// restored XP always takes precedence over an earlier preview of progress.
+// Online goals follow the saved character. Offline goals last for this session.
 pub(super) fn render_goal(
     mut commands: Commands,
     guide: Res<Guide>,
