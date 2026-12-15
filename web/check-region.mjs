@@ -153,6 +153,13 @@ async function checkTravel(actors) {
     actor.socket.send(JSON.stringify({type:'teleport',city}));
     for(let n=0;n<3;n++)assert.deepEqual(await position(actor),[0,0,12]);
   }
+  for(const point of [[43,20],[321,0],[-577,-833]]){
+    actor.socket.send(JSON.stringify({type:'teleport_to',point}));
+    for(let n=0;n<3;n++)assert.deepEqual(await position(actor),[0,0,12]);
+  }
+  actor.socket.send(JSON.stringify({type:'teleport_to',point:[128,-518]}));
+  for(let n=0;n<10;n++)if((await position(actor))[1]===10)break;
+  assert.deepEqual(await position(actor),[128,10,-518]);
   for(const city of Object.keys(cities).slice(1))await teleport(actor,city);
   await visibility(actors.bangkok,actor,false);
   await teleport(actor,'bagan');

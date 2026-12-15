@@ -378,11 +378,11 @@ pub(super) fn update(
     ) {
         (Some(city), _) => format!("Teleport to {}   |   Right-click to walk", city.name),
         (None, Some(city)) => format!(
-            "Quest: {}   |   Via {}   |   Click city to teleport",
+            "Quest: {}   |   Via {}   |   Click to teleport",
             tracking.name, city.name
         ),
         (None, None) => format!(
-            "Click a city to teleport   |   Chunk {}, {}   |   {} loaded",
+            "Click to teleport  /  Right-click to walk   |   {}, {}   |   {} loaded",
             key.x,
             key.y,
             cache.count()

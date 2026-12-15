@@ -12,7 +12,7 @@ The preview revalidates files on every request. Unchanged models and WebAssembly
 
 ## Regional world • Phase 1
 
-Press **M** or click **REGION MAP** to open the north-up travel chart. The red pin is your position. Click a city icon or label to teleport to its entrance. Right-click a city to walk there instead. Click anywhere else on the chart to walk to that point. Teleporting cancels movement and unfinished activities. The server accepts only named city destinations and checks the entrance is walkable. Walking follows accessible terrain and can take shortcuts off the illustrated roads. Press **M** or **Escape** to close. Click closer ground or use WASD to change course.
+Press **M** or click **REGION MAP** to open the north-up travel chart. The red pin is your position. Click a city icon or label to teleport to its entrance. Click anywhere else on the chart to teleport to that point. If you click water or solid scenery, the chart looks for open ground within 12 units. Right-click a city or any point on the chart to walk there. Teleporting cancels movement and unfinished activities. The server checks the landing point and calculates the terrain height. Walking follows accessible terrain and can take shortcuts off the illustrated roads. Press **M** or **Escape** to close. Click closer ground or use WASD to change course.
 
 The corner map stays centred on the player and rotates with the camera. Click it to travel in the direction shown. Click **N** above the minimap to face north. The map shows nearby players, residents, interactions, bridges and the next stretch of your route.
 

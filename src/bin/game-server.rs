@@ -424,8 +424,13 @@ fn read_client(
                     }
                     ClientMessage::TogglePrayer => actions::toggle_prayer(work, player_id),
                     ClientMessage::Join { .. } | ClientMessage::Follow { .. } => unreachable!(),
-                    ClientMessage::Teleport { city } => {
-                        if let Some(point) = world.city_arrival(&city) {
+                    ClientMessage::Teleport { .. } | ClientMessage::TeleportTo { .. } => {
+                        let arrival = match message {
+                            ClientMessage::Teleport { city } => world.city_arrival(&city),
+                            ClientMessage::TeleportTo { point } => world.arrival(point),
+                            _ => unreachable!(),
+                        };
+                        if let Some(point) = arrival {
                             actions::cancel(work, player_id);
                             player.stop_following();
                             player.arrival = player.arrival.wrapping_add(1);

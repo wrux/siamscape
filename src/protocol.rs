@@ -36,6 +36,9 @@ pub enum ClientMessage {
     Teleport {
         city: String,
     },
+    TeleportTo {
+        point: [f32; 2],
+    },
     RestoreEnergy {
         item_id: String,
     },

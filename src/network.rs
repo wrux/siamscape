@@ -103,9 +103,17 @@ impl NetworkClient {
             let _ = tx.send(ClientMessage::Follow { player_id });
         }
     }
-    pub fn teleport(&self, city: String) {
+    pub fn teleport(&self, city: Option<&str>, point: Vec2) {
         if let Some(tx) = &self.outbound {
-            let _ = tx.send(ClientMessage::Teleport { city });
+            let request = match city {
+                Some(id) => ClientMessage::Teleport {
+                    city: id.to_owned(),
+                },
+                None => ClientMessage::TeleportTo {
+                    point: point.to_array(),
+                },
+            };
+            let _ = tx.send(request);
         }
     }
 

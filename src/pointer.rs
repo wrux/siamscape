@@ -200,38 +200,34 @@ pub fn point(
             atlas.display = if open { Display::None } else { Display::Flex };
         } else if left || right {
             let bounds = wayfinding::map_rect(&content.world);
-            match hover {
-                Some((MapControl::City(id), _)) => {
-                    let Some(arrival) = content.world.city_arrival(id) else {
-                        return;
-                    };
-                    selection.0 = None;
-                    pending.0 = None;
-                    if left {
-                        target.0 = None;
-                        session.nearby = None;
-                        if network.connected {
-                            network.teleport(id.clone());
-                        } else {
-                            crate::actions::cancel(&mut session.work, 0);
-                            here.translation = arrival;
-                        }
-                    } else {
-                        target.0 = Some(arrival);
-                    }
-                }
-                Some((MapControl::Chart, c)) if left => {
-                    if let Some(uv) = c.normalized {
-                        let p = content
-                            .world
-                            .clamp_point(bounds.center() + uv * bounds.size());
-                        selection.0 = None;
-                        pending.0 = None;
-                        target.0 = Some(Vec3::new(p.x, 0., p.y));
-                    }
+            let world = &content.world;
+            let (city, arrival) = match hover {
+                Some((MapControl::City(id), _)) => (Some(id.as_str()), world.city_arrival(id)),
+                Some((MapControl::Chart, cursor)) => {
+                    let Some(uv) = cursor.normalized else { return };
+                    let p = world.clamp_point(bounds.center() + uv * bounds.size());
+                    (None, world.chart_landing(p))
                 }
                 _ if right => return,
-                _ => {}
+                _ => {
+                    atlas.display = Display::None;
+                    return;
+                }
+            };
+            let Some(arrival) = arrival else { return };
+            selection.0 = None;
+            pending.0 = None;
+            if left {
+                target.0 = None;
+                session.nearby = None;
+                if network.connected {
+                    network.teleport(city, arrival.xz());
+                } else {
+                    crate::actions::cancel(&mut session.work, 0);
+                    here.translation = arrival;
+                }
+            } else {
+                target.0 = Some(arrival);
             }
             atlas.display = Display::None;
         }

@@ -30,7 +30,35 @@ fn cells(a: Vec2, b: Vec2) -> impl Iterator<Item = IVec2> {
 impl WorldDefinition {
     pub fn city_arrival(&self, id: &str) -> Option<Vec3> {
         let [x, z] = self.districts.iter().find(|d| d.city && d.id == id)?.entry;
-        walkable(self, [x, z]).then(|| Vec3::new(x, self.height(Vec2::new(x, z)), z))
+        self.arrival([x, z])
+    }
+
+    pub fn arrival(&self, point: [f32; 2]) -> Option<Vec3> {
+        walkable(self, point)
+            .then(|| Vec3::new(point[0], self.height(Vec2::from_array(point)), point[1]))
+    }
+
+    // One chart pixel spans several world units. Search only near the click
+    // when it lands inside a wall, tree or waterway.
+    #[cfg(any(feature = "client", test))]
+    pub fn chart_landing(&self, p: Vec2) -> Option<Vec3> {
+        if !p.is_finite() || p != self.clamp_point(p) {
+            return None;
+        }
+        if let Some(point) = self.arrival(p.to_array()) {
+            return Some(point);
+        }
+        for radius in 1..=12 {
+            let samples = radius * 8;
+            for i in 0..samples {
+                let angle = std::f32::consts::TAU * i as f32 / samples as f32;
+                let candidate = p + Vec2::from_angle(angle) * radius as f32;
+                if let Some(point) = self.arrival(candidate.to_array()) {
+                    return Some(point);
+                }
+            }
+        }
+        None
     }
 
     pub fn clamp_point(&self, p: Vec2) -> Vec2 {
@@ -488,6 +516,21 @@ mod region_tests {
         assert_eq!(w.height(peak + Vec2::Y * 14.), 5.);
         assert_eq!(w.height(peak + Vec2::Y * 23.), 0.);
         assert!(clear(&w, peak + Vec2::Y * 25., peak + Vec2::Y * 5.));
+    }
+    #[test]
+    fn chart_landing_checks_water_height_and_bounds() {
+        let world = region();
+        let water = Vec2::new(43., 20.);
+        assert!(world.arrival(water.to_array()).is_none());
+        let bank = world.chart_landing(water).unwrap();
+        assert!(bank.xz().distance(water) <= 12.);
+        assert_eq!(world.arrival(bank.xz().to_array()), Some(bank));
+        assert_eq!(
+            world.chart_landing(Vec2::new(128., -518.)),
+            Some(Vec3::new(128., 10., -518.))
+        );
+        assert!(world.chart_landing(Vec2::NAN).is_none());
+        assert!(world.chart_landing(Vec2::new(321., 0.)).is_none());
     }
     #[test]
     fn negative_chunk_boundaries_and_outer_limits() {
