@@ -337,6 +337,7 @@ pub fn point(
         mut selection,
         mut tracking,
         chart,
+        search,
         mut gains,
         mut chat,
         private_tab,
@@ -350,6 +351,7 @@ pub fn point(
         ResMut<pack::Selection>,
         ResMut<crate::ui::Tracking>,
         Res<wayfinding::ChartState>,
+        Res<wayfinding::search::Search>,
         ResMut<crate::ui::gains::Tracking>,
         ResMut<crate::chat::Chat>,
         Single<&RelativeCursorPosition, With<crate::chat::PrivateTab>>,
@@ -425,6 +427,10 @@ pub fn point(
         return;
     }
     let open = atlas.display != Display::None;
+    if open && (search.consumed || search.open) {
+        menu.consumed = true;
+        return;
+    }
     let hover =
         controls
             .iter()
@@ -474,7 +480,11 @@ pub fn point(
                             world.beside(here.translation.xz(), goal, obj.collision_radius),
                         )
                     } else {
-                        let p = world.clamp_point(chart.view.point(bounds, uv));
+                        let p = world.clamp_point(
+                            chart
+                                .entrance
+                                .unwrap_or_else(|| chart.view.point(bounds, uv)),
+                        );
                         (None, world.chart_landing(p))
                     }
                 }

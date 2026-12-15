@@ -129,7 +129,7 @@ In Siamscape, click the rotating compass to reset north or right-click to select
 
 Ordinary players have cyan markers. Mutual online friends have a violet square and a violet nameplate. Friendship never extends the 50-unit minimap radius. Group membership takes priority over friendship. Group members use green dots and the group leader uses a gold diamond. Only group markers stay on the rim out to the existing 90-unit character rendering limit. Right-click overlapping social markers to page through players, starting with the marker nearest the cursor. Hover for distance and right-click for travel or messaging. **Walk to** uses the teammate’s position when the menu opened. **Follow** tracks movement and is available within 24 units. The game never requests extra location updates for group members.
 
-The [world map](https://oldschool.runescape.wiki/w/World_map) supports wheel zoom, a key and place suggestions while typing. Siamscape has a separate region chart with city travel for testing. Instant city travel is a prototype convenience.
+The [world map](https://oldschool.runescape.wiki/w/World_map) supports wheel zoom, a key and place suggestions while typing. In Siamscape press **M**, then **/** to search places, interaction prompts and quest starts. Selecting a suggestion centres the terrain view without changing the active destination. The pink search ring is separate from the turquoise tracking pin. Instant city travel is a prototype convenience.
 
 | Control | Reference interaction | In Siamscape |
 | --- | --- | --- |

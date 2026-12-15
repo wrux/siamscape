@@ -208,6 +208,7 @@ impl Chat {
 }
 
 fn compose(
+    atlas: Single<&Node, With<crate::ui::wayfinding::Atlas>>,
     mut events: MessageReader<KeyboardInput>,
     mut keys: ResMut<ButtonInput<KeyCode>>,
     mut chat: ResMut<Chat>,
@@ -218,6 +219,10 @@ fn compose(
     menu: Res<crate::pointer::Menu>,
     time: Res<Time<Real>>,
 ) {
+    if atlas.display != Display::None {
+        events.clear();
+        return;
+    }
     if !network.connected
         || network.paused()
         || guide.open()

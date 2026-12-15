@@ -33,7 +33,20 @@ impl Plugin for UiPlugin {
                 PostUpdate,
                 wayfinding::show_rally.after(TransformSystems::Propagate),
             )
-            .add_systems(Update, wayfinding::navigate.before(crate::pointer::point))
+            .add_systems(
+                PreUpdate,
+                wayfinding::search::keyboard.after(bevy::input::InputSystems),
+            )
+            .add_systems(
+                Update,
+                (
+                    wayfinding::search::display,
+                    wayfinding::navigate,
+                    wayfinding::search::highlight,
+                )
+                    .chain()
+                    .before(crate::pointer::point),
+            )
             .init_resource::<dialogue::Conversation>()
             .init_resource::<market::Market>()
             .init_resource::<Page>()

@@ -1,3 +1,5 @@
+#[path = "chart/search.rs"]
+pub mod search;
 use bevy_math::{Rect, Vec2};
 
 pub const PANEL: Vec2 = Vec2::new(600., 588.);
@@ -44,6 +46,12 @@ impl View {
         self.center = self.rect(bounds).center();
     }
 
+    pub fn focus(&mut self, bounds: Rect, point: Vec2, level: u8) {
+        self.level = level.clamp(1, 5);
+        self.center = point;
+        self.center = self.rect(bounds).center();
+    }
+
     pub fn pan(&mut self, bounds: Rect, amount: Vec2) {
         self.center = self.rect(bounds).center() + amount * self.rect(bounds).size();
         self.center = self.rect(bounds).center();
@@ -72,6 +80,18 @@ mod tests {
         assert_eq!(view.level, 5);
         view.zoom(bounds, -5, None, p);
         assert_eq!(view.rect(bounds), bounds);
+    }
+
+    #[test]
+    fn search_focus_keeps_edge_destinations_in_view() {
+        let mut view = View::default();
+        let b = bounds();
+        for goal in [Vec2::ZERO, b.min, b.max, Vec2::new(-512., -628.)] {
+            view.focus(b, goal, 3);
+            let rect = view.rect(b);
+            assert!(rect.contains(goal) && b.contains(rect.min) && b.contains(rect.max));
+            assert_eq!(view.level, 3);
+        }
     }
 
     #[test]

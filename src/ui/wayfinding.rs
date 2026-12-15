@@ -1,3 +1,4 @@
+pub(crate) mod search;
 use super::*;
 use crate::{
     game::{MoveTarget, OrbitCamera},
@@ -86,6 +87,7 @@ pub(super) struct Site(usize, bool);
 pub(crate) struct ChartState {
     pub view: crate::chart::View,
     pub site: Option<(usize, Vec2)>,
+    pub entrance: Option<Vec2>,
     cursor: Option<Vec2>,
     scroll: f32,
     availability: Option<String>,
@@ -93,6 +95,7 @@ pub(crate) struct ChartState {
 
 pub(super) fn navigate(
     mut state: ResMut<ChartState>,
+    mut search: ResMut<search::Search>,
     atlas: Single<&Node, With<Atlas>>,
     mut surface: Single<(&RelativeCursorPosition, &mut ImageNode, &Surface)>,
     mut overview: Single<&mut Node, (With<Overview>, Without<Atlas>)>,
@@ -114,6 +117,20 @@ pub(super) fn navigate(
         }
         *state = default();
     } else {
+        if search.open {
+            wheels.clear();
+            return;
+        }
+        if search.pending {
+            search.pending = false;
+            if let Some((place, p)) = search.target(&db, &network) {
+                state
+                    .view
+                    .focus(bounds, p, if place.object.is_some() { 4 } else { 3 });
+            }
+            state.scroll = 0.;
+            wheels.clear();
+        }
         state.cursor = surface.0.normalized.filter(|_| surface.0.cursor_over());
         let cursor = state.cursor;
         let mut delta = keys.any_just_pressed([KeyCode::Equal, KeyCode::NumpadAdd]) as i8
@@ -137,6 +154,7 @@ pub(super) fn navigate(
             state.scroll = 0.;
         }
         if keys.just_pressed(KeyCode::Home) {
+            search.focus = None;
             state.view = default();
         } else if delta != 0 {
             state.view.zoom(
@@ -182,12 +200,33 @@ pub(super) fn navigate(
     if surface.1.rect != rect {
         surface.1.rect = rect;
     }
+    if view.level == 0 {
+        search.focus = None;
+    }
+    state.entrance = None;
     state.site = None;
     state.availability = None;
+    // Include searched entrances in the same nearest-dot test as stations.
+    // A nearby NPC must not intercept a click on the centre of a search ring.
+    let mut closest = 8.;
+    if let Some(cursor) = state.cursor
+        && let Some((place, p)) = search.target(&db, &network)
+        && area.contains(p)
+    {
+        let distance =
+            ((p - view.point(bounds, cursor)) / area.size() * crate::chart::PANEL).length();
+        if distance < closest {
+            closest = distance;
+            if let Some(i) = place.object {
+                state.site = Some((i, p));
+            } else {
+                state.entrance = Some(p);
+            }
+        }
+    }
     if view.level < 2 && old < 2 {
         return;
     }
-    let mut closest = 8.;
     for (site, mut node, _) in &mut sites {
         let obj = &db.world.objects[site.0];
         let p = network
@@ -213,6 +252,7 @@ pub(super) fn navigate(
             let distance = ((uv - Vec2::splat(0.5) - cursor) * crate::chart::PANEL).length();
             if distance < closest {
                 closest = distance;
+                state.entrance = None;
                 state.site = Some((site.0, p));
             }
         }
@@ -289,6 +329,7 @@ pub(super) fn setup(
     db: &ContentDatabase,
 ) {
     let bounds = map_rect(&db.world);
+    search::setup(commands, db);
     commands
         .spawn((
             Atlas,
@@ -318,7 +359,12 @@ pub(super) fn setup(
                     ..default()
                 },
                 children![
-                    label("THE RIVER KINGDOMS", 19., GOLD),
+                    lettering(assets, "River Kingdoms", 20., GOLD, true),
+                    (
+                        search::Part::Open,
+                        RelativeCursorPosition::default(),
+                        lettering(assets, "Search [/]", 18., GOLD, true)
+                    ),
                     (
                         Mark::PinButtons,
                         Node {
@@ -364,6 +410,20 @@ pub(super) fn setup(
                 },
             ))
             .with_children(|chart| {
+                chart.spawn((
+                    search::SearchRing,
+                    Node {
+                        width: px(26),
+                        height: px(26),
+                        display: Display::None,
+                        border: UiRect::all(px(3)),
+                        border_radius: BorderRadius::all(percent(50)),
+                        ..chart_node(Vec2::ZERO)
+                    },
+                    UiTransform::from_translation(Val2::percent(-50., -50.)),
+                    BorderColor::all(Color::srgb(1., 0.35, 0.86)),
+                    ZIndex(5),
+                ));
                 chart.spawn((
                     pin(Mark::ChartPin),
                     MapControl::Objective,
@@ -463,6 +523,7 @@ pub(super) fn setup(
                     ZIndex(3),
                 ));
             });
+            search::panel(root, assets);
             root.spawn((MapStatus, label("", 14., CREAM)));
         });
     commands.entity(map).with_child((
@@ -560,6 +621,7 @@ pub(super) fn setup(
 
 pub(super) fn update(
     state: Res<ChartState>,
+    search: Res<search::Search>,
     tracking: Res<journal::Tracking>,
     route: Res<Route>,
     target: Res<MoveTarget>,
@@ -624,7 +686,9 @@ pub(super) fn update(
     let pin_hovered = controls
         .iter()
         .any(|(control, c)| matches!(control, MapControl::Objective) && c.cursor_over());
-    let caption = if let (Some((i, _)), Some(status)) = (state.site, &state.availability) {
+    let caption = if search.open {
+        "Choose a result to centre the map without travelling.".into()
+    } else if let (Some((i, _)), Some(status)) = (state.site, &state.availability) {
         format!(
             "{}  /  {status}   |   Click to teleport",
             db.world.objects[i].name
@@ -635,6 +699,13 @@ pub(super) fn update(
         format!(
             "{}  |  Click to teleport / Right-click to walk",
             db.world.objects[i].name
+        )
+    } else if state.entrance.is_some()
+        && let Some(i) = search.focus
+    {
+        format!(
+            "{}  |  Click to teleport / Right-click to walk",
+            search.places[i].name
         )
     } else if state.view.level > 0 {
         let p = state.view.point(bounds, state.cursor.unwrap_or_default());
