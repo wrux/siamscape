@@ -255,6 +255,7 @@ impl MoveTarget {
 
 impl Route {
     /// Keep short, unobstructed clicks on the current tick without starting a grid search.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn ready_or_direct(&mut self, world: &WorldDefinition, start: Vec2, goal: Vec2) -> bool {
         if self.goal == Some(goal) {
             return true;

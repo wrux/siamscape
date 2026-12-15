@@ -324,6 +324,12 @@ The optional `power_skill` on a combat category uses that skill for power. Witho
 
 To check the whole interaction, choose Hook, remove the wraps, select Block and put the wraps back on. Hook should be selected again. After winning a bout, check the Strength gain against the skill tooltip and the total XP change against all the gains combined.
 
+### Comparing session gains
+
+On the Skills tab, click the totals strip marked **Session >**. The icons keep their usual places. Green cells show XP earned in this session. A dash means no XP gained. The lower line shows your level, changing to a level gain such as **+2 Lv** when you advance. Large XP gains are rounded down to thousands or millions. Hover for the exact session gain or click for the normal skill guide.
+
+The footer shows elapsed minutes and seconds alongside total session XP. **< Levels** restores the current and base values, including remaining Hitpoints and Prayer in a bout. Switching views preserves the session. Right-click the XP orb and choose **Reset session XP** to start counting again. Signing in also starts a new session. Muting XP drops leaves this grid active.
+
 ### Following a skill unlock
 
 In Siamscape, the skill tooltip previews the next unlock and counts any others at the same level. The **Unlocks** tab prioritises unread entries, then opens at the next milestone. The guide and level-up messages read the same level requirements from activities, prayers and combat spells. A gain that crosses several thresholds announces each new entry once.

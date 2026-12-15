@@ -31,7 +31,24 @@ impl Reward {
     }
 }
 
+pub fn short_gain(amount: u64) -> String {
+    match amount {
+        0 => String::from("-"),
+        1..=9999 => format!("+{amount}"),
+        10000..=999999 => format!("+{}k", amount / 1000),
+        1000000..=999999999 => format!("+{}M", amount / 1000000),
+        _ => format!("+{}B", amount / 1000000000),
+    }
+}
+
 impl Tracker {
+    pub fn levels_gained(&self, skill: usize, xp: u64) -> u8 {
+        let before = xp.saturating_sub(self.session(Some(skill)).0);
+        level_progress(xp)
+            .0
+            .saturating_sub(level_progress(before).0)
+    }
+
     pub fn reset_session(&mut self) {
         self.earned = 0;
         self.by_skill.fill(0);
@@ -146,6 +163,23 @@ impl Tracker {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn session_grid_handles_level_boundaries_and_resets() {
+        let mut tracker = Tracker {
+            by_skill: vec![1, 200],
+            ..Default::default()
+        };
+        assert_eq!(tracker.levels_gained(0, 83), 1);
+        assert_eq!(tracker.levels_gained(1, 200), 2);
+        assert_eq!(tracker.levels_gained(2, 200), 0);
+        tracker.reset_session();
+        assert_eq!(tracker.levels_gained(1, 200), 0);
+        assert_eq!(short_gain(0), "-");
+        assert_eq!(short_gain(9999), "+9999");
+        assert_eq!(short_gain(10500), "+10k");
+        assert_eq!(short_gain(2000000), "+2M");
+    }
+
     #[test]
     fn session_tracks_individual_skills_across_idle_frames_and_muted_rewards() {
         let game: crate::content::GameDefinitions =

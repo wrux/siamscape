@@ -12,6 +12,7 @@ pub(crate) mod quest_marks;
 pub(crate) mod spellbook;
 mod swap;
 mod tabs;
+mod training_grid;
 mod xp_panel;
 pub(crate) use journal::Tracking;
 pub(crate) mod market;
@@ -38,6 +39,7 @@ impl Plugin for UiPlugin {
             .add_systems(Update, batch::update.after(crate::game::work_feedback));
         app.add_systems(Update, tabs::layout.after(switch_page));
         app.add_systems(Update, show_unlocks.after(guide::update));
+        training_grid::install(app);
         app.add_systems(Update, xp_panel::refresh_rate.after(guide::update));
         app.add_systems(Update, combat::update.after(switch_page))
             .init_resource::<wayfinding::ChartState>()
@@ -134,8 +136,6 @@ enum Field {
     Worn(usize),
     Count(usize),
     Details,
-    Total,
-    TotalXp,
 }
 
 const GOLD: Color = Color::srgb(1., 0.81, 0.43);
@@ -682,26 +682,14 @@ fn setup_ui(
                 ),
                 number(true),
                 number(false),
+                training_grid::cell(&assets, i),
                 unlock_mark(Some(i))
             ],
         ));
     }
-    commands.entity(skills).with_child((
-        Node {
-            height: px(23),
-            align_items: AlignItems::Center,
-            justify_content: JustifyContent::SpaceBetween,
-            border: UiRect::all(px(1)),
-            padding: UiRect::horizontal(px(9)),
-            ..default()
-        },
-        BorderColor::all(Color::srgb(0.47, 0.36, 0.23)),
-        BackgroundColor(Color::srgb(0.07, 0.055, 0.04)),
-        children![
-            (Field::Total, lettering(&assets, "", 17., GOLD, true)),
-            (Field::TotalXp, lettering(&assets, "", 16., CREAM, true))
-        ],
-    ));
+    commands
+        .entity(skills)
+        .with_child(training_grid::footer(&assets));
     pack::controls(&mut commands, pack);
     let grid = commands
         .spawn(Node {
@@ -991,8 +979,6 @@ fn refresh_hud(
                 }
                 .to_string()
             }
-            Field::Total => format!("Total level   {}", total_level(&session, &content)),
-            Field::TotalXp => format!("{} XP", guide::number(total_xp(&session, &content))),
             Field::District => player
                 .single()
                 .ok()
