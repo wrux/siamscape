@@ -7,7 +7,7 @@ pub struct Tracker {
     pub earned: u64,
     // The guide and tracker use the same stable, level-sorted content order.
     // Entries at the same level can fall on different pages.
-    unread: std::collections::BTreeSet<(usize, usize)>,
+    unread: std::collections::BTreeMap<(usize, usize), String>,
 }
 
 pub struct Gain {
@@ -38,17 +38,19 @@ impl Tracker {
         self.unread
             .range((skill, 0)..=(skill, usize::MAX))
             .next()
-            .map(|&(_, index)| index)
+            .map(|(&(_, index), _)| index)
     }
 
-    pub fn read_page(&mut self, skill: usize, start: usize, size: usize) -> u8 {
+    pub fn read_page(&mut self, skill: usize, start: usize, size: usize) -> (u8, Vec<String>) {
+        let mut keys = Vec::new();
         let mut marked = 0;
         for row in 0..size {
-            if self.unread.remove(&(skill, start + row)) {
+            if let Some(key) = self.unread.remove(&(skill, start + row)) {
+                keys.push(key);
                 marked |= 1 << row;
             }
         }
-        marked
+        (marked, keys)
     }
 
     pub fn observe(
@@ -77,6 +79,17 @@ impl Tracker {
         for (i, skill) in skills.iter().enumerate() {
             let to = state.skill_xp.get(&skill.id).copied().unwrap_or_default();
             let from = std::mem::replace(&mut self.previous[i], to);
+            // Rebuild the local page index once on welcome. Do not replay XP
+            // or reinsert acknowledged rows from earlier in-flight snapshots.
+            if reset && !state.unread_unlocks.is_empty() {
+                for (index, entry) in game.unlocks(&skill.id).into_iter().enumerate() {
+                    let key = entry.key();
+                    if state.unread_unlocks.contains(&key) && entry.level() <= level_progress(to).0
+                    {
+                        self.unread.insert((i, index), key);
+                    }
+                }
+            }
             if reset || to <= from {
                 continue;
             }
@@ -86,7 +99,7 @@ impl Tracker {
             if old < new {
                 for (index, entry) in game.unlocks(&skill.id).into_iter().enumerate() {
                     if old < entry.level() && entry.level() <= new {
-                        self.unread.insert((i, index));
+                        self.unread.insert((i, index), entry.key());
                     }
                 }
             }
@@ -227,10 +240,41 @@ mod tests {
             .position(|u| u.level() > 2)
             .unwrap();
         assert_eq!(tracker.first_unread(magic), Some(first));
-        assert_eq!(tracker.read_page(magic, first, 3), 0b111);
-        assert_eq!(tracker.read_page(magic, first, 3), 0);
+        assert_eq!(tracker.read_page(magic, first, 3).0, 0b111);
+        assert_eq!(tracker.read_page(magic, first, 3).0, 0);
         assert_eq!(tracker.first_unread(magic), Some(first + 3));
         assert_eq!(tracker.first_unread(fishing), Some(0));
+        tracker.observe(2, &state, &game, 0.);
+        assert!(!tracker.has_unread());
+    }
+
+    #[test]
+    fn welcome_restores_only_saved_unlocks_without_replaying_rewards() {
+        let mut game: crate::content::GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let prayer = game.skills.iter().position(|s| s.id == "prayer").unwrap();
+        let mut state = crate::protocol::PlayerGameState::default();
+        state.skill_xp.insert("prayer".into(), 13_034_431);
+        state.unread_unlocks.insert("prayer:tiger".into());
+        state.unread_unlocks.insert("activity:removed".into());
+        game.prayers.reverse();
+        let index = game
+            .unlocks("prayer")
+            .iter()
+            .position(|e| e.key() == "prayer:tiger")
+            .unwrap();
+        let mut tracker = Tracker::default();
+        tracker.observe(1, &state, &game, 0.);
+        assert_eq!(tracker.first_unread(prayer), Some(index));
+        assert!(tracker.recent.is_empty());
+        assert_eq!(tracker.earned, 0);
+        let (rows, keys) = tracker.read_page(prayer, index, 1);
+        assert_eq!(rows, 1);
+        assert_eq!(keys, ["prayer:tiger"]);
+        tracker.observe(1, &state, &game, 0.);
+        assert!(!tracker.has_unread());
+        assert!(state.read_unlocks(&keys));
+        assert!(!state.read_unlocks(&keys));
         tracker.observe(2, &state, &game, 0.);
         assert!(!tracker.has_unread());
     }

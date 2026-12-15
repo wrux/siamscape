@@ -28,7 +28,7 @@ Imagine finishing a practice bout with the pack open. A single reward can change
 
 In Siamscape the [XP tracker](../src/xp.rs) gives a normal gain three seconds and a level gain six. Muting drops still counts session XP. A steady gold diamond on Skills and the affected tile marks new unlocks even when drops are hidden. A level without new content leaves the grid unchanged.
 
-Click a marked tile to open the [guide](../src/ui/guide.rs) at the first unread page. The **NEW** labels remain while the page is open. Only the visible entries count as read. Right-click **View guide** to go straight to training instead. Markers last for the current connection. Signing back in starts from saved XP without marking earlier unlocks.
+Click a marked tile to open the [guide](../src/ui/guide.rs) at the first unread page. The **NEW** labels remain while the page is open. Only the visible entries count as read. Right-click **View guide** to go straight to training instead. The server saves unread activity, prayer and spell IDs with each character. Signing back in restores outstanding markers without replaying XP drops. Older saves start with an empty unread list.
 
 **Acceptance check.** With drops hidden and the pack open, earn unlocks in two skills. Wait ten seconds. Open one guide, return to the grid and verify the second marker remains. A restored character's existing XP should never generate fresh markers.
 
@@ -293,7 +293,7 @@ To check the whole interaction, choose Hook, remove the wraps, select Block and 
 
 ### Following a skill unlock
 
-In Siamscape, the skill tooltip previews the next unlock and counts any others at the same level. The **Unlocks** tab opens on the page containing the next milestone. The guide and level-up messages read the same level requirements from activities, prayers and combat spells. A gain that crosses several thresholds announces each new entry once.
+In Siamscape, the skill tooltip previews the next unlock and counts any others at the same level. The **Unlocks** tab prioritises unread entries, then opens at the next milestone. The guide and level-up messages read the same level requirements from activities, prayers and combat spells. A gain that crosses several thresholds announces each new entry once.
 
 Try Magic on the test character. With 9,200 XP, Moon Chime at level 32 is 7,256 XP away. Pick **Set goal** beside it to see training estimates. Use **Clear goal** to end tracking. On a new character, train Prayer to level 4, check for Tiger Spirit in the journal and choose it as a quick prayer. Reconnect to check the selection.
 

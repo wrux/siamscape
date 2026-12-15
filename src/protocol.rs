@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 pub const TICK_MS: u32 = 50;
 pub const FOLLOW_RANGE: f32 = 24.;
@@ -96,6 +96,9 @@ pub enum ClientMessage {
     },
     SetPin {
         pin: Option<MapPin>,
+    },
+    ReadUnlocks {
+        keys: Vec<String>,
     },
     SetXpHud {
         settings: XpHud,
@@ -474,6 +477,17 @@ impl LeftClick {
 }
 
 impl PlayerGameState {
+    pub fn read_unlocks(&mut self, keys: &[String]) -> bool {
+        if keys.len() > 4 {
+            return false;
+        }
+        let before = self.unread_unlocks.len();
+        for key in keys {
+            self.unread_unlocks.remove(key);
+        }
+        before != self.unread_unlocks.len()
+    }
+
     pub fn preferred_action<'a>(
         &self,
         game: &'a crate::content::GameDefinitions,
@@ -549,6 +563,8 @@ pub struct PlayerGameState {
     pub private_friends_only: bool,
     #[serde(default, skip_serializing_if = "XpHud::is_default")]
     pub xp_hud: XpHud,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub unread_unlocks: BTreeSet<String>,
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub combat_styles: HashMap<String, String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]

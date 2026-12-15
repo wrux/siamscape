@@ -809,8 +809,8 @@ pub(super) fn update(
     keys: Res<ButtonInput<KeyCode>>,
     mut page: ResMut<Page>,
     db: Res<ContentDatabase>,
-    (session, player, mut target, mut pending, residents, mut tracking, atlas, network): (
-        Res<GameSession>,
+    (mut session, player, mut target, mut pending, residents, mut tracking, atlas, network): (
+        ResMut<GameSession>,
         Query<&Transform, With<Player>>,
         ResMut<crate::game::MoveTarget>,
         ResMut<crate::game::PendingInteraction>,
@@ -987,7 +987,11 @@ pub(super) fn update(
         }
         if current.unread.is_some() {
             let size = unlocks::page_size(db.game.unlocks(&db.game.skills[current.skill].id).len());
-            current.new_rows |= gains.0.read_page(current.skill, page * size, size);
+            let (rows, keys) = gains.0.read_page(current.skill, page * size, size);
+            if rows != 0 {
+                current.new_rows |= rows;
+                network.read_unlocks(&mut session.state, keys);
+            }
             current.unread = gains.0.first_unread(current.skill);
         }
     }

@@ -310,8 +310,9 @@ fn execute(
                     state
                         .journal
                         .push(format!("Your {} level is now {new}!", skill.name));
-                    for name in game.unlocked_between(skill_id, old, new) {
-                        state.journal.push(format!("Unlocked {name}"));
+                    for entry in game.unlocked_between(skill_id, old, new) {
+                        state.unread_unlocks.insert(entry.key());
+                        state.journal.push(format!("Unlocked {}", entry.name()));
                     }
                 }
             }
@@ -1305,6 +1306,13 @@ mod tests {
             ]
         );
         assert!(game.unlocked_between("sak_yant", 32, 99).next().is_none());
+        assert_eq!(state.unread_unlocks.len(), 6);
+        let seen = vec!["activity:haul_prawns".into(), "prayer:tiger".into()];
+        assert!(!state.read_unlocks(&vec!["prayer:tiger".into(); 5]));
+        assert!(state.read_unlocks(&seen));
+        assert!(!state.read_unlocks(&seen));
+        assert_eq!(state.unread_unlocks.len(), 4);
+        assert!(state.unread_unlocks.contains("activity:spell_sun"));
     }
 
     #[test]

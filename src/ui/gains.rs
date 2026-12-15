@@ -91,6 +91,7 @@ pub(super) fn update(
             let unlocks = if raised {
                 db.game
                     .unlocked_between(&skill.id, before, level)
+                    .map(|entry| entry.name())
                     .collect::<Vec<_>>()
             } else {
                 Vec::new()
@@ -261,6 +262,7 @@ fn compact(
             let unlocks = db
                 .game
                 .unlocked_between(&skill.id, level_progress(gain.from).0, level)
+                .map(|entry| entry.name())
                 .collect::<Vec<_>>();
             if !unlocks.is_empty() {
                 card.spawn((

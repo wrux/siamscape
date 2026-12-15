@@ -59,6 +59,17 @@ try {
   await closed;
   const saved=await join(actor.cookie);
   assert.equal(saved.state.quick_prayer,'tiger');
+  assert.deepEqual(saved.state.unread_unlocks,['prayer:tiger']);
+  const reviewed=await apply({type:'read_unlocks',keys:['prayer:tiger']});
+  assert.equal(reviewed.unread_unlocks,undefined);
+  assert.deepEqual(reviewed.skill_xp,saved.state.skill_xp);
+  assert.deepEqual(reviewed.journal,saved.state.journal);
+  const reviewedClose=once(socket,'close');
+  socket.close();
+  await reviewedClose;
+  const restored=await join(actor.cookie);
+  assert.equal(restored.state.unread_unlocks,undefined);
+  assert.equal(restored.state.quick_prayer,'tiger');
   assert.equal(saved.state.skill_xp.prayer,306);
   assert.equal(saved.state.journal.filter(line=>line==='Unlocked Tiger Spirit').length,1);
   const next=await apply({type:'set_goal',skill:'prayer',level:5});
@@ -70,7 +81,7 @@ try {
   const cleared=await apply({type:'set_goal',skill:null,level:0});
   assert.equal(cleared.training_goal,undefined);
   assert.deepEqual(cleared.xp_hud,settings);
-  console.log('Prayer unlock, saved selection, next level goal and independent XP counter passed.');
+  console.log('Prayer unlock, unread and reviewed reconnects, saved selection, next level goal and independent XP counter passed.');
 } finally {
   clearTimeout(timer);
   socket?.close();

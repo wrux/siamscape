@@ -916,6 +916,9 @@ fn read_client(
                         changed_state = player.state.tab_hud != settings;
                         player.state.tab_hud = settings;
                     }
+                    ClientMessage::ReadUnlocks { keys } => {
+                        changed_state = player.state.read_unlocks(&keys);
+                    }
                     ClientMessage::SetXpHud { settings } => {
                         if let protocol::XpSource::Skill(id) = &settings.source
                             && !game.skills.iter().any(|skill| skill.id == *id)

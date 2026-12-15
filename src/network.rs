@@ -151,6 +151,14 @@ impl NetworkClient {
         }
     }
 
+    pub fn read_unlocks(&self, state: &mut PlayerGameState, keys: Vec<String>) {
+        if !self.connected {
+            state.read_unlocks(&keys);
+        } else if let Some(tx) = &self.outbound {
+            let _ = tx.send(ClientMessage::ReadUnlocks { keys });
+        }
+    }
+
     pub fn set_xp_hud(&self, state: &mut PlayerGameState, settings: crate::protocol::XpHud) {
         if !self.connected {
             state.xp_hud = settings;

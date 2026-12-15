@@ -490,6 +490,15 @@ pub enum Unlock<'a> {
 }
 
 impl<'a> Unlock<'a> {
+    // Saved markers must survive renamed labels and changes to guide ordering.
+    pub fn key(self) -> String {
+        match self {
+            Self::Activity(_, def, _) => format!("activity:{}", def.id),
+            Self::Prayer(p) => format!("prayer:{}", p.id),
+            Self::Spell(s) => format!("spell:{}", s.id),
+        }
+    }
+
     pub fn level(self) -> u8 {
         match self {
             Self::Activity(_, _, level) => level,
@@ -531,11 +540,10 @@ impl GameDefinitions {
         skill: &str,
         old: u8,
         new: u8,
-    ) -> impl Iterator<Item = &'a str> {
+    ) -> impl Iterator<Item = Unlock<'a>> {
         self.unlocks(skill)
             .into_iter()
             .filter(move |u| u.level() > old && u.level() <= new)
-            .map(Unlock::name)
     }
 
     // A temporary checkpoint action belongs in the menu only while it is
