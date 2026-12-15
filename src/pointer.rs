@@ -24,6 +24,7 @@ pub enum Choice {
     Examine(String),
     Walk(Vec3),
     Follow(Option<u64>),
+    Compare(u64),
     Greet(u64),
     Cancel,
 }
@@ -184,6 +185,18 @@ pub fn point(
         selection.0 = None;
     }
     menu.consumed = network.paused() || guide.open() || market.open() || talk.open();
+    if network.comparison.is_some() {
+        if menu.consumed
+            || left
+            || right
+            || keys.just_pressed(KeyCode::Escape)
+            || atlas.display != Display::None
+        {
+            network.comparison = None;
+        }
+        menu.consumed = true;
+        return;
+    }
     if menu.consumed {
         return;
     }
@@ -310,6 +323,10 @@ pub fn point(
                 continue;
             }
             match choice {
+                Choice::Compare(id) => {
+                    feedback.mark(menu.origin, Intent::Use);
+                    network.compare(*id);
+                }
                 Choice::Greet(id) => {
                     feedback.mark(menu.origin, Intent::Use);
                     network.emote(crate::protocol::Emote::Wai, Some(*id), orbit.yaw);
@@ -601,6 +618,16 @@ pub fn point(
             title = name;
         }
         choices.push((format!("Wai to {name}"), Choice::Greet(id)));
+        let short_name: String = name.chars().take(11).collect();
+        let suffix = if short_name.len() < name.len() {
+            "..."
+        } else {
+            ""
+        };
+        choices.push((
+            format!("Compare skills - {short_name}{suffix}"),
+            Choice::Compare(id),
+        ));
         if network
             .following
             .as_ref()

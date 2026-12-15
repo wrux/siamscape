@@ -61,6 +61,7 @@ struct ServerPlayer {
     arrival: u64,
     follow_update: Option<ServerMessage>,
     last_follow: Option<Instant>,
+    last_compare: Option<Instant>,
     name: String,
     account_id: String,
     position: [f32; 3],
@@ -161,6 +162,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         arrival: 0,
                         follow_update: None,
                         last_follow: None,
+                        last_compare: None,
                         name: format!("Wayfarer{player_id}"),
                         account_id: String::new(),
                         position: [0.0, 0.0, 12.0],
@@ -383,6 +385,53 @@ fn read_client(
                     }
                     continue;
                 }
+                if let ClientMessage::Compare { player_id: id } = message {
+                    let Some(actor) = players.get_mut(&player_id) else {
+                        break;
+                    };
+                    if actor.account_id.is_empty()
+                        || id == player_id
+                        || actor
+                            .last_compare
+                            .is_some_and(|t| t.elapsed() < Duration::from_millis(350))
+                    {
+                        continue;
+                    }
+                    actor.last_compare = Some(Instant::now());
+                    let here = Vec3::from_array(actor.position).xz();
+                    let Some(other) = players.get(&id) else {
+                        continue;
+                    };
+                    if other.account_id.is_empty()
+                        || Vec3::from_array(other.position).xz().distance(here)
+                            > protocol::FOLLOW_RANGE
+                    {
+                        continue;
+                    }
+                    // Only disclose levels, and only to the requesting connection.
+                    let name = other.name.clone();
+                    let levels = game
+                        .skills
+                        .iter()
+                        .map(|skill| {
+                            let xp = other
+                                .state
+                                .skill_xp
+                                .get(&skill.id)
+                                .copied()
+                                .unwrap_or_default();
+                            (skill.id.clone(), actions::level_progress(xp).0)
+                        })
+                        .collect();
+                    if let Some(actor) = players.get_mut(&player_id) {
+                        actor.updates.push(ServerMessage::Comparison {
+                            player_id: id,
+                            name,
+                            levels,
+                        });
+                    }
+                    continue;
+                }
                 if let ClientMessage::Follow { player_id: leader } = message {
                     request_follow(players, work, &world, player_id, leader);
                     continue;
@@ -471,6 +520,7 @@ fn read_client(
                     }
                     ClientMessage::TogglePrayer => actions::toggle_prayer(work, player_id),
                     ClientMessage::Join { .. }
+                    | ClientMessage::Compare { .. }
                     | ClientMessage::Follow { .. }
                     | ClientMessage::Emote { .. } => unreachable!(),
                     ClientMessage::Teleport { .. }

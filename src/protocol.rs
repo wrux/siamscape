@@ -84,6 +84,9 @@ pub enum ClientMessage {
         #[serde(default)]
         start: Option<String>,
     },
+    Compare {
+        player_id: u64,
+    },
     Follow {
         player_id: Option<u64>,
     },
@@ -122,6 +125,11 @@ pub enum ServerMessage {
     Market {
         offers: Vec<Offer>,
         notice: String,
+    },
+    Comparison {
+        player_id: u64,
+        name: String,
+        levels: HashMap<String, u8>,
     },
     Following {
         leader: Option<(u64, String)>,

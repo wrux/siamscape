@@ -1,3 +1,4 @@
+mod compare;
 pub(crate) mod dialogue;
 mod gains;
 pub(crate) mod guide;
@@ -39,6 +40,7 @@ impl Plugin for UiPlugin {
                     update_run,
                     gains::update,
                     guide::update,
+                    compare::render,
                     guide::render_goal,
                     journal::update,
                     journal::sync_pin,

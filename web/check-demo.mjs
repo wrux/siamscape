@@ -7,7 +7,7 @@ const host='127.0.0.1:'+(process.env.SIAMSCAPE_WEB_PORT || 4174);
 const origin='http://'+host;
 const sockets=[];
 const timer=setTimeout(()=>{throw Error('Test character timeout');},20000);
-async function enter(device='') {
+async function enter(device='',start='exchange') {
   const response=await fetch(origin+'/api/demo',{method:'POST',headers:{
     origin,cookie:device,'content-type':'application/json'
   },body:'{}'});
@@ -30,8 +30,8 @@ async function enter(device='') {
     socket.on('message',receive);
     socket.send(JSON.stringify(message));
   });
-  const {state}=await request({type:'join',ticket:ticket.ticket,start:'exchange'},'welcome');
-  return {state,id:ticket.character_id,cookie,browser,account,socket,request};
+  const {state,player_id}=await request({type:'join',ticket:ticket.ticket,start},'welcome');
+  return {state,player_id,id:ticket.character_id,cookie,browser,account,socket,request};
 }
 
 try {
@@ -61,6 +61,25 @@ try {
   const resumed=await enter(first.browser);
   assert.equal(first.id,resumed.id);
   assert.deepEqual(resumed.state,state);
+  const distant=await enter('','hatyai');
+  const replies=[];
+  for(const actor of [second,resumed,distant]){
+    actor.socket.on('message',raw=>{
+      if(JSON.parse(raw).type==='comparison') replies.push(actor.player_id);
+    });
+  }
+  const compare={type:'compare',player_id:second.player_id};
+  distant.socket.send(JSON.stringify(compare));
+  second.socket.send(JSON.stringify(compare));
+  const result=await resumed.request(compare,'comparison');
+  assert.deepEqual(Object.keys(result).sort(),['levels','name','player_id','type']);
+  assert.equal(result.player_id,second.player_id);
+  assert.equal(result.name,'Mali Test');
+  assert.deepEqual(Object.keys(result.levels).sort(),Object.keys(second.state.skill_xp).sort());
+  assert.equal(Object.values(result.levels).reduce((sum,n)=>sum+n,0),601);
+  for(let i=0;i<6;i++) await once(distant.socket,'message');
+  assert.deepEqual(replies,[resumed.player_id]);
+  console.log('Nearby comparison, private replies and range checks passed.');
   console.log('Test login, inventory, XP, exchange isolation, independent players and saved progress passed.');
 } finally {
   for (const socket of sockets) socket.close();

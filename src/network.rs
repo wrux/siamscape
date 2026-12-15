@@ -64,6 +64,12 @@ fn move_remotes(time: Res<Time>, mut actors: Query<(&RemotePosition, &mut Transf
     }
 }
 
+pub struct Comparison {
+    pub id: u64,
+    pub name: String,
+    pub levels: HashMap<String, u8>,
+}
+
 #[derive(Resource, Default)]
 pub struct NetworkClient {
     pub run: crate::protocol::Run,
@@ -81,6 +87,8 @@ pub struct NetworkClient {
     // the saved character frozen until a fresh authoritative snapshot arrives.
     pub reconnecting: bool,
     reset_controls: bool,
+    pending_compare: Option<(u64, Instant)>,
+    pub comparison: Option<Comparison>,
     pub following: Option<(u64, String)>,
     pub position: Option<Vec3>,
     pub npcs: HashMap<String, [f32; 2]>,
@@ -135,6 +143,13 @@ impl NetworkClient {
         }
     }
 
+    pub fn compare(&mut self, player_id: u64) {
+        if let Some(tx) = &self.outbound
+            && tx.send(ClientMessage::Compare { player_id }).is_ok()
+        {
+            self.pending_compare = Some((player_id, Instant::now()));
+        }
+    }
     pub fn follow(&self, player_id: Option<u64>) {
         if let Some(tx) = &self.outbound {
             let _ = tx.send(ClientMessage::Follow { player_id });
@@ -454,6 +469,23 @@ fn apply_server_messages(
             NetworkEvent::Message(ServerMessage::Market { offers, notice }) => {
                 market.receive(offers, notice)
             }
+            NetworkEvent::Message(ServerMessage::Comparison {
+                player_id,
+                name,
+                levels,
+            }) => {
+                if client
+                    .pending_compare
+                    .is_some_and(|(id, t)| id == player_id && t.elapsed().as_secs() < 3)
+                {
+                    client.pending_compare = None;
+                    client.comparison = Some(Comparison {
+                        id: player_id,
+                        name,
+                        levels,
+                    });
+                }
+            }
             NetworkEvent::Message(ServerMessage::Following { leader }) => {
                 client.following = leader;
             }
@@ -470,6 +502,8 @@ fn apply_server_messages(
                 client.reconnecting = true;
                 client.reset_controls = true;
                 client.following = None;
+                client.comparison = None;
+                client.pending_compare = None;
                 market.close();
                 talk.close();
                 *chat = default();
@@ -496,6 +530,8 @@ fn apply_server_messages(
             }
             NetworkEvent::Message(ServerMessage::Welcome { player_id, state }) => {
                 client.reset_controls = true;
+                client.comparison = None;
+                client.pending_compare = None;
                 client.position = None;
                 client.tick = None;
                 client.gestures.clear();
@@ -645,6 +681,13 @@ fn sync_players(
 
     // Distant players remain online without allocating character rigs or labels.
     if let Some(here) = client.position {
+        if let Some(other) = &client.comparison
+            && !remote_positions.get(&other.id).is_some_and(|(p, _, _, _)| {
+                Vec3::from_array(*p).xz().distance(here.xz()) <= crate::protocol::FOLLOW_RANGE
+            })
+        {
+            client.comparison = None;
+        }
         remote_positions.retain(|id, (p, _, _, _)| {
             let near = Vec3::from_array(*p).distance_squared(here) < 90. * 90.;
             if !near {

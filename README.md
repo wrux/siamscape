@@ -200,6 +200,10 @@ SIAMSCAPE_WEB_PORT=4174 node web/check-region.mjs
 SIAMSCAPE_WEB_PORT=4174 node web/check.mjs
 ```
 
+## Comparing skills
+
+Right-click a player within 24 units and choose **Compare skills**. Green highlights the higher level in each pair. The server sends a snapshot of their skill levels only to you. Click anywhere or press Escape to close. The panel also closes when they leave range or sign out.
+
 ## Walking together
 
 Right-click a nearby player's character and choose **Follow**. Their name turns green and the HUD shows who you are following. Press **Escape** with menus closed or right-click them again to stop. You can also click a destination, use WASD, or start an interaction to take control.
