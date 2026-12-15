@@ -88,13 +88,7 @@ fn main() -> ExitCode {
                 return fail(format!("Invalid lamp for {}", prefab.id));
             }
         }
-        let parts = prefab.character.iter().flat_map(|rig| {
-            [&rig.body, &rig.thigh, &rig.shin, &rig.arm]
-                .into_iter()
-                .chain(&rig.head)
-                .chain(&rig.forearm)
-                .chain(&rig.foot)
-        });
+        let parts = prefab.character.iter().flat_map(|rig| rig.paths());
         for path in prefab
             .model
             .iter()
@@ -293,6 +287,12 @@ fn main() -> ExitCode {
                     ));
                 }
                 pending.extend(on_advance);
+            }
+            if let GameAction::WearOutfit { prefab } = action {
+                let id = prefab.as_deref().unwrap_or("player");
+                if !prefabs.iter().any(|p| p.id == id && p.character.is_some()) {
+                    return fail(format!("Outfit {id} needs a character rig"));
+                }
             }
             if matches!(
                 action,

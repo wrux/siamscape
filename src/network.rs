@@ -45,7 +45,7 @@ impl Plugin for NetworkPlugin {
 }
 
 #[derive(Component)]
-pub(crate) struct RemotePlayer(pub u64);
+pub(crate) struct RemotePlayer(pub u64, pub Option<String>);
 
 /// Server snapshots arrive every 50 ms. Keep the last target between
 /// packets and blend on render frames, snapping only across discontinuities.
@@ -337,7 +337,7 @@ fn apply_server_messages(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut player: Query<&mut Transform, (With<Player>, Without<RemotePlayer>)>,
-    mut remote_query: Query<(&RemotePlayer, &mut RemotePosition, &mut Name)>,
+    mut remote_query: Query<(&mut RemotePlayer, &mut RemotePosition, &mut Name)>,
 ) {
     let messages = {
         let Some(inbound) = &client.inbound else {
@@ -441,7 +441,7 @@ fn sync_players(
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
     player: &mut Query<&mut Transform, (With<Player>, Without<RemotePlayer>)>,
-    remote_query: &mut Query<(&RemotePlayer, &mut RemotePosition, &mut Name)>,
+    remote_query: &mut Query<(&mut RemotePlayer, &mut RemotePosition, &mut Name)>,
     snapshots: Vec<PlayerSnapshot>,
 ) {
     let local_id = client.local_player_id;
@@ -460,31 +460,37 @@ fn sync_players(
             }
         } else {
             present.insert(snapshot.id);
-            remote_positions.insert(snapshot.id, (snapshot.position, snapshot.name));
+            remote_positions.insert(
+                snapshot.id,
+                (snapshot.position, snapshot.name, snapshot.outfit),
+            );
         }
     }
 
-    for (remote, mut target, mut name) in remote_query.iter_mut() {
-        if let Some((position, username)) = remote_positions.get(&remote.0) {
+    for (mut remote, mut target, mut name) in remote_query.iter_mut() {
+        if let Some((position, username, outfit)) = remote_positions.get(&remote.0) {
+            if &remote.1 != outfit {
+                remote.1.clone_from(outfit);
+            }
             if name.as_str() != username {
                 *name = Name::new(username.clone());
             }
             target.0 = Vec3::from_array(*position);
         }
     }
-    for (id, (position, name)) in &remote_positions {
+    for (id, (position, name, outfit)) in &remote_positions {
         if client.remote_players.contains_key(id) {
             continue;
         }
         let entity = commands
             .spawn((
                 Transform::from_translation(Vec3::from_array(*position)),
-                RemotePlayer(*id),
+                RemotePlayer(*id, outfit.clone()),
                 RemotePosition(Vec3::from_array(*position)),
                 Name::new(name.clone()),
             ))
             .id();
-        if let Some(prefab) = content.prefabs.get("player") {
+        if let Some(prefab) = crate::character::outfit_prefab(content, outfit.as_deref()) {
             spawn_prefab_visual(commands, meshes, materials, asset_server, entity, prefab);
         }
         commands.spawn((

@@ -39,18 +39,115 @@ enum Part {
 pub fn install(app: &mut App) {
     app.add_systems(
         PostUpdate,
-        (track_motion, pose)
+        (change_outfits, track_motion, pose)
             .chain()
             .before(TransformSystems::Propagate),
     );
 }
 
-pub fn spawn(commands: &mut Commands, assets: &AssetServer, root: Entity, rig: &CharacterRig) {
+#[derive(Component)]
+struct RigModel {
+    hips: Entity,
+    prefab: String,
+    pending: Option<(String, Vec<WorldAssetRoot>)>,
+}
+
+pub(crate) fn outfit_prefab<'a>(
+    db: &'a crate::content::ContentDatabase,
+    outfit: Option<&str>,
+) -> Option<&'a crate::content::PrefabDefinition> {
+    outfit
+        .and_then(|id| db.prefabs.get(id))
+        .filter(|p| p.character.is_some())
+        .or_else(|| db.prefabs.get("player"))
+}
+
+// Swap only the skeleton. The actor retains its position, nameplate and gait.
+fn change_outfits(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    db: Res<crate::content::ContentDatabase>,
+    session: Res<crate::game::GameSession>,
+    mut players: Query<
+        (
+            Entity,
+            &mut RigModel,
+            &mut Gait,
+            Option<&crate::network::RemotePlayer>,
+        ),
+        Or<(
+            With<crate::game::Player>,
+            With<crate::network::RemotePlayer>,
+        )>,
+    >,
+) {
+    for (actor, mut model, mut gait, remote) in &mut players {
+        let outfit = match remote {
+            Some(player) => player.1.as_deref(),
+            None => session.state.outfit.as_deref(),
+        };
+        let Some(prefab) = outfit_prefab(&db, outfit) else {
+            continue;
+        };
+        if prefab.id == model.prefab {
+            if model.pending.is_some() {
+                model.pending = None;
+            }
+            continue;
+        }
+        if let Some(rig) = &prefab.character {
+            // Keep the current clothes visible until every replacement part is ready.
+            if model
+                .pending
+                .as_ref()
+                .is_none_or(|(id, _)| id != &prefab.id)
+            {
+                let parts = rig
+                    .paths()
+                    .map(|path| {
+                        WorldAssetRoot(
+                            assets.load(GltfAssetLabel::Scene(0).from_asset(path.clone())),
+                        )
+                    })
+                    .collect();
+                model.pending = Some((prefab.id.clone(), parts));
+            }
+            if let Some((_, parts)) = &model.pending
+                && !parts
+                    .iter()
+                    .all(|part| assets.is_loaded_with_dependencies(part.0.id()))
+            {
+                continue;
+            }
+            commands.entity(model.hips).despawn();
+            gait.long_skirt = rig.long_skirt;
+            attach(&mut commands, &assets, actor, rig, &prefab.id);
+        }
+    }
+}
+
+pub fn spawn(
+    commands: &mut Commands,
+    assets: &AssetServer,
+    root: Entity,
+    rig: &CharacterRig,
+    prefab: &str,
+) {
     commands.entity(root).insert(Gait {
         long_skirt: rig.long_skirt,
         idle_offset: (root.index().index() % 113) as f32 * 1.618,
         ..default()
     });
+    attach(commands, assets, root, rig, prefab);
+}
+
+fn attach(
+    commands: &mut Commands,
+    assets: &AssetServer,
+    root: Entity,
+    rig: &CharacterRig,
+    prefab: &str,
+) {
     let mut joint = |parent: Entity, path: Option<&str>, kind: Part, side: f32, offset: Vec3| {
         let pivot = commands
             .spawn((
@@ -99,6 +196,11 @@ pub fn spawn(commands: &mut Commands, assets: &AssetServer, root: Entity, rig: &
             joint(shin, Some(path), Part::Foot, side, -Vec3::Y * CALF);
         }
     }
+    commands.entity(root).insert(RigModel {
+        hips,
+        prefab: prefab.to_owned(),
+        pending: None,
+    });
 }
 
 fn track_motion(

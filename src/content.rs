@@ -201,6 +201,9 @@ pub struct BoutDefinition {
 
 #[derive(Clone, Debug, Deserialize)]
 pub enum GameAction {
+    WearOutfit {
+        prefab: Option<String>,
+    },
     ShowMessage {
         text: String,
     },
@@ -295,6 +298,16 @@ pub struct CharacterRig {
     pub arm: String,
     pub thigh: String,
     pub shin: String,
+}
+
+impl CharacterRig {
+    pub fn paths(&self) -> impl Iterator<Item = &String> {
+        [&self.body, &self.thigh, &self.shin, &self.arm]
+            .into_iter()
+            .chain(&self.head)
+            .chain(&self.forearm)
+            .chain(&self.foot)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]

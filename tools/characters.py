@@ -79,6 +79,12 @@ def head(vendor,name):
         for j in range(5):
             oval('fff0bb',.16+.042*cos(1.257*j),2.24+.042*sin(1.257*j),-.112,.03,.029,.028,6)
         oval(gold,.16,2.24,-.084,.023,.023,.018,6)
+    elif name=='marigold':
+        oval(hair,0,2.275,-.045,.122,.109,.115,14)
+        lathe(gold,0,2.212,-.045,[(0,.114),(.043,.114)],16)
+        for j in range(9):
+            a=j*2*pi/9
+            oval('ff9a27',.12*cos(a),2.247,-.045+.12*sin(a),.041,.044,.041,7)
     elif name in ('trainer','apprentice'):
         for j in range(-2,3):
             oval('42303a' if name=='trainer' else hair,j*.058,2.115,.124,.058,.104,.075,8,-.46)
@@ -101,9 +107,30 @@ def woven_hat():
     for i in range(5):
         lathe('b78242',0,2.169+.05*i,0,[(0,.475-i*.074),(.012,.46-i*.074)],24)
 
+def shoulder_cloth():
+    # One continuous folded sash from the hip over the left shoulder and down the back.
+    curve=[(-.13,1.14,.198),(-.081,1.31,.208),(.069,1.54,.239),
+           (.16,1.65,.171),(.18,1.702,.043),(.18,1.69,-.102),
+           (.172,1.572,-.216),(.138,1.13,-.226),(.168,.84,-.263),(.12,.67,-.281)]
+    stripes=[(-1,-.86,gold),(-.86,-.72,'ffb841'),(-.72,-.5,'982030'),
+             (-.5,.18,'bf2435'),(.18,.72,'d93439'),(.72,.86,'ffb841'),(.86,1,gold)]
+    def edge(p,t):
+        x,y,z=p
+        return (x+.087*t,y,z+.009*abs(t))
+    for a,b in zip(curve,curve[1:]):
+        for l,r,col in stripes:
+            panel=[edge(a,l),edge(a,r),edge(b,r),edge(b,l)]
+            face(col,*panel)
+            face(col,*reversed(panel))
+    for i in range(-3,4):
+        box(gold,.12+.024*i,.635,-.28,.011,.082,.012)
+    oval(gold,.115,1.599,.221,.052,.058,.023)
+    oval('47bda7',.115,1.599,.245,.031,.034,.012)
+
 def body(vendor, name=None, dye=None):
     cloth=dye or ('1e746c' if vendor else '254978')
     sash='862b43' if vendor else 'c22c21'
+    sash={'lotus':'59294d','jade':'ffc44a','marigold':'992431'}.get(name,sash)
     # Tapered waist and fuller chest with soft shoulder seams.
     form(cloth,[(.992,.235,.166,0),(1.128,.217,.148,0),(1.2,.245,.173,0),
                 (1.245,.231,.158,0),(1.43,.28,.178,.007),(1.529,.308,.191,.01),
@@ -130,12 +157,20 @@ def body(vendor, name=None, dye=None):
         for n in [0,.024]:
             box(gold,.192+j*.084,1.154-length+n,.198-j*.03,.101,.012,.01,.19+j*.18)
     if vendor:
-        form('80344a',[(.184,.337,.261,0),(.392,.31,.243,0),(.72,.291,.218,0),(1.066,.252,.184,0)],18)
+        form('50215c' if name=='lotus' else '80344a',[(.184,.337,.261,0),(.392,.31,.243,0),(.72,.291,.218,0),(1.066,.252,.184,0)],18)
         for y,w,d in [(.202,.345,.27),(.245,.34,.265),(.365,.327,.253)]:
             band(gold,y,w,d,.015)
         for i in range(-3,4):
             a=i*.32
             box('f5b556',.322*sin(a),.311,.255*cos(a),.047,.047,.025,pi/4)
+    if name=='lotus':
+        for i in range(18):
+            a=(i+.5)*pi/9
+            oval('f58284',.321*sin(a),.46,.249*cos(a),.034,.064,.033,6)
+            oval('ffc051',.317*sin(a),.561,.243*cos(a),.021,.027,.02,6)
+        band('e95176',.264,.337,.262,.022)
+    if name=='marigold':
+        shoulder_cloth()
     if name=='porter':
         for s in [-1,1]:
             box('915431',s*.14,1.42,.174,.049,.53,.065,s*.1)
@@ -144,17 +179,22 @@ def body(vendor, name=None, dye=None):
             lathe('e3aa58',0,.93+i*.105,-.37,[(0,.24+i*.021),(.04,.25+i*.021)],12)
         lathe('553325',0,1.541,-.37,[(0,.29),(.01,.29)],12)
     base=name or ('mae' if vendor else 'wayfarer')
+    if name in ('lotus','jade','marigold'):
+        base='outfit-'+name
     save(base)
     head(vendor,name)
-    if name in ('fisher','merchant','porter','florist'):
+    if name in ('fisher','merchant','porter','florist','jade'):
         woven_hat()
+        if name=='jade':
+            lathe('106453',0,2.19,0,[(0,.44),(.046,.382)],24)
+            lathe(gold,0,2.196,0,[(0,.442),(.011,.429)],24)
     save_joint(base+'-head',1.69)
     form(cloth,[(-.24,.107,.116,0),(-.065,.122,.122,0),(.048,.103,.104,0),(.089,.06,.068,0)])
     band(gold,-.23,.113,.12,.026)
     form(skin,[(-.398,.052,.052,0),(-.349,.084,.083,0),(-.282,.098,.1,0),(-.202,.093,.098,0)],12)
     if not vendor:
         band('a93221',-.247,.112,.123,.018)
-    save(name+'-arm' if name else ('silk-sleeve' if vendor else 'wrapped-arm'))
+    save(base+'-arm' if name else ('silk-sleeve' if vendor else 'wrapped-arm'))
 
 def forearm(vendor):
     form(skin,[(-.637,.059,.062,.039),(-.437,.082,.084,.01),(-.386,.084,.081,0),
@@ -165,7 +205,13 @@ def forearm(vendor):
     oval(skin,0,-.654,.108,.052,.047,.04,8)
     save_joint('gold-cuff' if vendor else 'cotton-wrap',-.345)
 
+def outfits():
+    body(True,'lotus','ef5874')
+    body(False,'jade','158875')
+    body(False,'marigold','ffab28')
+
 if __name__ == '__main__':
+    outfits()
     for vendor in [False,True]:
         body(vendor)
         forearm(vendor)

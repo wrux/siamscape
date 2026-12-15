@@ -306,7 +306,7 @@ pub(crate) fn spawn_prefab_visual(
     prefab: &PrefabDefinition,
 ) {
     if let Some(rig) = &prefab.character {
-        crate::character::spawn(commands, asset_server, root, rig);
+        crate::character::spawn(commands, asset_server, root, rig, &prefab.id);
     } else if let Some(model) = &prefab.model {
         let scene = asset_server.load(GltfAssetLabel::Scene(0).from_asset(model.clone()));
         commands.entity(root).insert(WorldAssetRoot(scene));

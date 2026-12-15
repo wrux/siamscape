@@ -348,6 +348,16 @@
             GiveItem(item_id: "holy_basil", amount: 1),
             GrantExperience(skill_id: "streetwise", amount: 8),
         ]),
+        (id: "fitting", prompt: "Change outfit", dialogue: Some((speaker: "Market tailor", text: "Try a new cut for the season. Fittings are free. Come back anytime to change again.", choices: [
+            (label: "Jade cotton and a woven hat", reply: Act("wear_jade")),
+            (label: "Lotus silk and a plum skirt", reply: Act("wear_lotus")),
+            (label: "Marigold with a crimson sash", reply: Act("wear_marigold")),
+            (label: "My indigo travelling clothes", reply: Act("wear_wayfarer")),
+        ]))),
+        (id: "wear_jade", prompt: "You change into jade cotton and a woven hat.", actions: [WearOutfit(prefab: Some("outfit-jade"))]),
+        (id: "wear_lotus", prompt: "You change into lotus silk and a plum skirt.", actions: [WearOutfit(prefab: Some("outfit-lotus"))]),
+        (id: "wear_marigold", prompt: "You change into marigold with a crimson sash.", actions: [WearOutfit(prefab: Some("outfit-marigold"))]),
+        (id: "wear_wayfarer", prompt: "You change into your indigo travelling clothes.", actions: [WearOutfit(prefab: None)]),
         (id: "browse_silk", prompt: "Inspect the silk", actions: [
             ShowMessage(text: "A weaver shows you a lotus pattern picked out in gold thread."),
         ]),

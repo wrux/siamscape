@@ -9,7 +9,7 @@ const host='127.0.0.1:'+(process.env.SIAMSCAPE_WEB_PORT || 4173);
 const origin='http://'+host;
 const name=process.env.SIAMSCAPE_TEST_NAME || 'Session'+Date.now();
 const sockets=[];
-const timeout=setTimeout(()=>{throw Error('Session test timed out');},18000);
+const timeout=setTimeout(()=>{throw Error('Session test timed out');},30000);
 
 async function issue(cookie='',character=name) {
   const response=await fetch(origin+'/api/ticket',{method:'POST',headers:{
@@ -87,11 +87,39 @@ try {
   const stranger=await join(second.ticket,null);
   assert.deepEqual(await position(stranger.socket,stranger.packet.player_id),[0,0,12]);
   assert.deepEqual(stranger.packet.state.flags,{});
+  // Only a nearby tailor can change the server-owned outfit. A valid
+  // conversation gives us an ordered response after the rejected request.
+  const fit = (socket, interaction_id, object_id='stall_08') =>
+    socket.send(JSON.stringify({type:'interact',object_id,interaction_id}));
+  fit(stranger.socket,'wear_jade');
+  await walk(stranger.socket,stranger.packet.player_id,[3.65,0,10]);
+  fit(stranger.socket,'talk_08');
+  assert.equal((await read(stranger.socket,'player_state')).state.outfit,undefined);
   const restored=await issue(first.cookie);
   assert.equal(restored.character_id,first.character_id);
   const resumed=await join(restored.ticket,null);
   assert.deepEqual(resumed.packet.state,state);
   assert.deepEqual(await position(resumed.socket,resumed.packet.player_id),finalPosition);
+  for (const [choice,expected] of [
+    ['jade','outfit-jade'],['marigold','outfit-marigold'],
+    ['wayfarer',undefined],['lotus','outfit-lotus']
+  ]) {
+    fit(stranger.socket,'wear_'+choice);
+    const changed=await read(stranger.socket,'player_state');
+    assert.equal(changed.state.outfit,expected);
+    let seen=false;
+    for(let i=0;i<10;i++){
+      const frame=await read(resumed.socket,'snapshot');
+      const other=frame.players.find(p=>p.id===stranger.packet.player_id);
+      if(other && other.outfit===expected){seen=true;break;}
+    }
+    assert.ok(seen,'Observer missed outfit '+choice);
+  }
+  stranger.socket.close();
+  await once(stranger.socket,'close');
+  const dressed=await join((await issue(second.cookie)).ticket,null);
+  assert.equal(dressed.packet.state.outfit,'outfit-lotus');
+  console.log('Outfit distance, changes, observer snapshots, reset and persistence passed.');
   resumed.socket.close();
   await once(resumed.socket,'close');
   const override=await join((await issue(first.cookie)).ticket,'canal');

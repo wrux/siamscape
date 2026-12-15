@@ -75,6 +75,22 @@
         body: "models/wayfarer.glb", arm: "models/wrapped-arm.glb",
         thigh: "models/trousers.glb", shin: "models/calf.glb",
     )), pick_size: Some((1.0,2.4,0.7)), parts: []),
+    (id: "outfit-jade", character: Some((
+        head: Some("models/outfit-jade-head.glb"), forearm: Some("models/cotton-wrap.glb"), foot: Some("models/sandals.glb"),
+        body: "models/outfit-jade.glb", arm: "models/outfit-jade-arm.glb",
+        thigh: "models/trousers.glb", shin: "models/calf.glb",
+    )), pick_size: Some((1.0,2.4,0.7)), parts: []),
+    (id: "outfit-marigold", character: Some((
+        head: Some("models/outfit-marigold-head.glb"), forearm: Some("models/cotton-wrap.glb"), foot: Some("models/sandals.glb"),
+        body: "models/outfit-marigold.glb", arm: "models/outfit-marigold-arm.glb",
+        thigh: "models/trousers.glb", shin: "models/calf.glb",
+    )), pick_size: Some((1.0,2.4,0.7)), parts: []),
+    (id: "outfit-lotus", character: Some((
+        long_skirt: true,
+        head: Some("models/outfit-lotus-head.glb"), forearm: Some("models/gold-cuff.glb"), foot: Some("models/sandals.glb"),
+        body: "models/outfit-lotus.glb", arm: "models/outfit-lotus-arm.glb",
+        thigh: "models/lining.glb", shin: "models/calf.glb",
+    )), pick_size: Some((1.0,2.4,0.7)), parts: []),
     (id: "market_stall", lamps: [
         (kind: Paper, position: (-2.5200,2.4000,1.9100), size: 0.76, lumens: 55000.0),
         (kind: Paper, position: (2.5200,2.4000,1.9100), size: 0.76, lumens: 55000.0),

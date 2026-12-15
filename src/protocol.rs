@@ -76,6 +76,8 @@ pub enum ServerMessage {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct PlayerGameState {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outfit: Option<String>,
     pub skill_xp: HashMap<String, u64>,
     pub inventory: HashMap<String, u32>,
     pub quests: HashMap<String, String>,
@@ -86,6 +88,8 @@ pub struct PlayerGameState {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PlayerSnapshot {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outfit: Option<String>,
     pub id: u64,
     pub name: String,
     pub position: [f32; 3],

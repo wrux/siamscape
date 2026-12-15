@@ -69,6 +69,7 @@ fn execute(
 ) -> Result<(), String> {
     for action in actions {
         match action {
+            GameAction::WearOutfit { prefab } => state.outfit.clone_from(prefab),
             GameAction::ShowMessage { text } => state.journal.push(text.clone()),
             GameAction::ConsumeItem { item_id, amount }
             | GameAction::GiveItem { item_id, amount } => {

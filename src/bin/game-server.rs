@@ -207,6 +207,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .map(|(id, player)| PlayerSnapshot {
                         id: *id,
                         name: player.name.clone(),
+                        outfit: player.state.outfit.clone(),
                         position: player.position,
                     })
                     .collect(),

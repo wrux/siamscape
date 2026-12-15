@@ -10,6 +10,12 @@ The loading illustration stays up while Bevy spawns the scenery, loads the HUD a
 
 The preview revalidates files on every request. Unchanged models and WebAssembly can be reused from the browser cache. Run `node --test web/check-assets.mjs web/check-ticket-response.mjs` to check file updates and ticket handling.
 
+### Changing clothes
+
+Right-click **Woven Shawls** just east of the [exchange](http://127.0.0.1:4173/?start=exchange) or any of the five textile stalls and choose **Change outfit**. Pick jade cotton, lotus silk, marigold or the original indigo travelling clothes. Fittings are free. Nearby players see the change immediately, and your choice follows your character across sessions.
+
+To add another style, define a character rig in `assets/definitions/prefabs.ron`, then add a fitting choice and an action such as `WearOutfit(prefab: Some("outfit-jade"))` in `gameplay.ron`. Use `None` to restore the default player rig. Run `python3 tools/characters.py` to regenerate the character models.
+
 ### Trading at Chatuchak
 
 Open the [exchange counter](http://127.0.0.1:4173/?start=exchange) and a [second character](http://127.0.0.1:4173/?start=exchange&name=Dao) in separate tabs. Right-click the counter and choose **Sort herbs** to earn basil and 2 baht. Wait for the work to finish. Click the counter or press **E** to open the market.
