@@ -48,6 +48,23 @@ fn direct_price(def: &InteractionDefinition) -> Option<(&str, bool, u32)> {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Service {
+    Bank,
+    Shop,
+    Quest,
+    Skill(&'static str),
+}
+
+pub const KEY: [(Service, &str, &str); 6] = [
+    (Service::Bank, "Banks", "ui/pack.png"),
+    (Service::Shop, "Shops", "ui/baht.png"),
+    (Service::Quest, "Quests", "ui/quests.png"),
+    (Service::Skill("fishing"), "Fishing", "ui/fish.png"),
+    (Service::Skill("mining"), "Mining", "ui/ore.png"),
+    (Service::Skill("street_wok"), "Cooking", "ui/hud-pot.png"),
+];
+
 #[derive(Debug, Clone)]
 pub struct Place {
     pub name: String,
@@ -56,6 +73,7 @@ pub struct Place {
     pub object: Option<usize>,
     pub price: Option<Price>,
     terms: String,
+    services: Vec<Service>,
 }
 
 fn words(text: &str) -> String {
@@ -88,6 +106,7 @@ pub fn index(world: &WorldDefinition, game: &GameDefinitions) -> Vec<Place> {
             object: None,
             price: None,
             terms: String::new(),
+            services: Vec::new(),
         });
     }
     for (i, obj) in world.objects.iter().enumerate() {
@@ -103,7 +122,25 @@ pub fn index(world: &WorldDefinition, game: &GameDefinitions) -> Vec<Place> {
             .map(|d| d.prompt.as_str())
             .collect::<Vec<_>>()
             .join(" ");
+        let station = places.len();
+        let mut services = Vec::new();
+        for def in game.menu_actions(obj, action) {
+            if def.storage {
+                services.push(Service::Bank);
+            }
+            if def.market {
+                services.push(Service::Shop);
+            }
+            for (service, _, _) in KEY {
+                if let Service::Skill(id) = service
+                    && def.actions.iter().any(|a|matches!(a,GameAction::GrantExperience{skill_id,amount} if skill_id==id && *amount>0))
+                    && !services.contains(&service) {
+                    services.push(service);
+                }
+            }
+        }
         places.push(Place {
+            services,
             name: obj.name.clone(),
             area: area.into(),
             point,
@@ -121,6 +158,7 @@ pub fn index(world: &WorldDefinition, game: &GameDefinitions) -> Vec<Place> {
                 point,
                 object: Some(i),
                 terms: words(&item.name),
+                services: Vec::new(),
                 price: Some(Price {
                     item: id.into(),
                     name: item.name.clone(),
@@ -153,6 +191,10 @@ pub fn index(world: &WorldDefinition, game: &GameDefinitions) -> Vec<Place> {
                 }
             }
         }
+        // Prices may include many different goods at the same counter.
+        if places.len() > station + 1 && !places[station].services.contains(&Service::Shop) {
+            places[station].services.push(Service::Shop);
+        }
         for quest in game
             .quests
             .iter()
@@ -165,6 +207,7 @@ pub fn index(world: &WorldDefinition, game: &GameDefinitions) -> Vec<Place> {
                 object: Some(i),
                 price: None,
                 terms: obj.name.clone(),
+                services: vec![Service::Quest],
             });
         }
     }
@@ -172,6 +215,19 @@ pub fn index(world: &WorldDefinition, game: &GameDefinitions) -> Vec<Place> {
         p.terms = words(&format!("{} {} {}", p.name, p.area, p.terms));
     }
     places
+}
+
+pub fn nearby(places: &[Place], service: Service, here: Vec2) -> Vec<usize> {
+    let mut ids: Vec<_> = (0..places.len())
+        .filter(|&i| places[i].services.contains(&service))
+        .collect();
+    ids.sort_by(|&a, &b| {
+        places[a]
+            .point
+            .distance_squared(here)
+            .total_cmp(&places[b].point.distance_squared(here))
+    });
+    ids
 }
 
 // Keep every match reachable, even when several stations share the same name.
@@ -226,6 +282,39 @@ pub fn matches(places: &[Place], query: &str, here: Vec2) -> Vec<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn map_key_finds_nearest_services_without_duplicate_price_rows() {
+        let world: WorldDefinition =
+            ron::from_str(include_str!("../../assets/definitions/world.ron")).unwrap();
+        let game = ron::from_str(include_str!("../../assets/definitions/gameplay.ron")).unwrap();
+        let places = index(&world, &game);
+        for (service, _, _) in KEY {
+            let ids = nearby(&places, service, Vec2::ZERO);
+            assert!(!ids.is_empty(), "{service:?}");
+            assert!(
+                ids.windows(2)
+                    .all(|pair| places[pair[0]].point.length_squared()
+                        <= places[pair[1]].point.length_squared())
+            );
+            assert!(
+                ids.iter()
+                    .all(|&i| places[i].object.is_some() && places[i].price.is_none())
+            );
+            if service != Service::Quest {
+                let unique = ids
+                    .iter()
+                    .map(|&i| places[i].object)
+                    .collect::<std::collections::HashSet<_>>();
+                assert_eq!(ids.len(), unique.len());
+            }
+            if service == Service::Bank {
+                assert_eq!(ids.len(), world.districts.iter().filter(|d| d.city).count());
+            }
+        }
+        let trap = nearby(&places, Service::Skill("fishing"), Vec2::new(34.4, 9.))[0];
+        assert_eq!(world.objects[places[trap].object.unwrap()].id, "trap_1");
+    }
+
     #[test]
     fn merchant_prices_include_direct_sales_and_dialogue_but_not_quest_rewards() {
         let world = ron::from_str(include_str!("../../assets/definitions/world.ron")).unwrap();

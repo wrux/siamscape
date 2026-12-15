@@ -1,5 +1,5 @@
 use super::*;
-use crate::chart::search::{Place, index, matches};
+use crate::chart::search::{KEY, Place, Service, index, matches, nearby};
 use bevy::input::keyboard::KeyboardInput;
 
 const ROWS: usize = 6;
@@ -25,9 +25,71 @@ pub(crate) struct Search {
     pub consumed: bool,
     pub focus: Option<usize>,
     pub pending: bool,
+    category: Option<Service>,
+    // Keep a stable order while the player walks or a trader moves.
+    locations: Vec<usize>,
+    location: usize,
 }
 
 impl Search {
+    pub(super) fn clear_key(&mut self) {
+        self.category = None;
+        self.locations.clear();
+        self.location = 0;
+    }
+
+    pub(super) fn includes(&self, object: usize) -> bool {
+        self.category.is_none()
+            || self
+                .locations
+                .iter()
+                .any(|&i| self.places[i].object == Some(object))
+    }
+
+    pub(super) fn caption(
+        &self,
+        here: Vec2,
+        db: &ContentDatabase,
+        network: &NetworkClient,
+    ) -> Option<String> {
+        self.category?;
+        let (place, point) = self.target(db, network)?;
+        let area = db
+            .world
+            .districts
+            .iter()
+            .filter(|d| {
+                let [l, t, r, b] = d.bounds;
+                Rect::new(l, t, r, b).contains(point)
+            })
+            .min_by_key(|d| d.city)
+            .map_or_else(
+                || place.area.trim_start_matches("Quest · "),
+                |d| d.name.as_str(),
+            );
+        Some(format!(
+            "{} of {}    |    {}    /    {}    /    {:.0} units    |    Click again for next",
+            self.location + 1,
+            self.locations.len(),
+            place.name,
+            area,
+            here.distance(point)
+        ))
+    }
+
+    fn browse(&mut self, service: Service, here: Vec2, back: bool) {
+        if self.category != Some(service) {
+            self.locations = nearby(&self.places, service, here);
+            self.category = Some(service);
+            self.location = 0;
+        } else if !self.locations.is_empty() {
+            let n = self.locations.len();
+            self.location = (self.location + if back { n - 1 } else { 1 }) % n;
+        }
+        self.focus = self.locations.get(self.location).copied();
+        self.pending = self.focus.is_some();
+    }
+
     pub(crate) fn best(&self, id: &str, buy: bool) -> Option<u32> {
         self.places
             .iter()
@@ -58,6 +120,7 @@ impl Search {
         let Some(index) = self.places.iter().position(|p| p.object == Some(object)) else {
             return false;
         };
+        self.clear_key();
         self.focus = Some(index);
         self.pending = true;
         self.open = false;
@@ -74,6 +137,7 @@ impl Search {
     }
     fn choose(&mut self, row: usize) {
         if let Some(&index) = self.results.get(row) {
+            self.clear_key();
             self.focus = Some(index);
             self.pending = true;
             self.open = false;
@@ -100,6 +164,88 @@ pub(super) fn setup(commands: &mut Commands, db: &ContentDatabase) {
         places: index(&db.world, &db.game),
         ..default()
     });
+}
+
+#[derive(Component)]
+pub(crate) struct KeyButton(Option<Service>);
+
+pub(super) fn legend(root: &mut ChildSpawnerCommands, assets: &AssetServer) {
+    root.spawn(Node {
+        width: px(600),
+        height: px(32),
+        column_gap: px(4),
+        ..default()
+    })
+    .with_children(|row| {
+        for (service, title, icon) in
+            std::iter::once((None, "All", None)).chain(KEY.map(|(s, t, i)| (Some(s), t, Some(i))))
+        {
+            row.spawn((
+                KeyButton(service),
+                RelativeCursorPosition::default(),
+                Node {
+                    flex_grow: 1.,
+                    height: px(32),
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::Center,
+                    column_gap: px(4),
+                    border: UiRect::all(px(1)),
+                    ..default()
+                },
+                BackgroundColor(INK),
+                BorderColor::all(Color::srgb(0.47, 0.32, 0.16)),
+            ))
+            .with_children(|button| {
+                if let Some(path) = icon {
+                    button.spawn((
+                        ImageNode::new(assets.load(path)),
+                        Node {
+                            width: px(20),
+                            height: px(20),
+                            ..default()
+                        },
+                    ));
+                }
+                button.spawn(lettering(assets, title, 15., CREAM, true));
+            });
+        }
+    });
+}
+
+pub(crate) fn key_input(
+    mut search: ResMut<Search>,
+    atlas: Single<&Node, With<Atlas>>,
+    buttons: Res<ButtonInput<MouseButton>>,
+    player: Single<&Transform, With<Player>>,
+    mut keys: Query<(&KeyButton, &RelativeCursorPosition, &mut BackgroundColor)>,
+) {
+    if atlas.display == Display::None {
+        return;
+    }
+    let right = buttons.just_pressed(MouseButton::Right);
+    if !search.consumed
+        && !search.open
+        && (right || buttons.just_pressed(MouseButton::Left))
+        && let Some((key, _, _)) = keys.iter().find(|(_, c, _)| c.cursor_over())
+    {
+        search.consumed = true;
+        if let Some(service) = key.0 {
+            search.browse(service, player.translation.xz(), right);
+        } else {
+            search.clear_key();
+            search.focus = None;
+            search.pending = false;
+        }
+    }
+    for (key, c, mut bg) in &mut keys {
+        bg.set_if_neq(BackgroundColor(if c.cursor_over() {
+            Color::srgb(0.46, 0.22, 0.09)
+        } else if key.0 == search.category {
+            Color::srgb(0.04, 0.32, 0.28)
+        } else {
+            Color::srgb(0.19, 0.12, 0.075)
+        }));
+    }
 }
 
 pub(super) fn panel(root: &mut ChildSpawnerCommands, assets: &AssetServer) {
@@ -158,6 +304,7 @@ pub(crate) fn keyboard(
     if atlas.display == Display::None {
         input.clear();
         search.open = false;
+        search.clear_key();
         search.focus = None;
         search.pending = false;
         return;

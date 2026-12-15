@@ -50,6 +50,7 @@ impl Plugin for UiPlugin {
                 Update,
                 (
                     wayfinding::search::display,
+                    wayfinding::search::key_input,
                     wayfinding::navigate,
                     wayfinding::search::highlight,
                 )

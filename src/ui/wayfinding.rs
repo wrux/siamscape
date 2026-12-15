@@ -201,6 +201,7 @@ pub(super) fn navigate(
         surface.1.rect = rect;
     }
     if view.level == 0 {
+        search.clear_key();
         search.focus = None;
     }
     state.entrance = None;
@@ -235,7 +236,7 @@ pub(super) fn navigate(
             .copied()
             .map(Vec2::from_array)
             .unwrap_or_else(|| Vec3::from_array(obj.position).xz());
-        if view.level < 2 || !area.contains(p) {
+        if view.level < 2 || !area.contains(p) || !search.includes(site.0) {
             if node.display != Display::None {
                 node.display = Display::None;
             }
@@ -340,7 +341,7 @@ pub(super) fn setup(
                 left: percent(50.),
                 top: percent(50.),
                 width: px(640),
-                height: px(684),
+                height: px(724),
                 border: UiRect::all(px(3)),
                 padding: UiRect::all(px(14)),
                 flex_direction: FlexDirection::Column,
@@ -523,8 +524,9 @@ pub(super) fn setup(
                     ZIndex(3),
                 ));
             });
+            search::legend(root, assets);
             search::panel(root, assets);
-            root.spawn((MapStatus, label("", 14., CREAM)));
+            root.spawn((MapStatus, lettering(assets, "", 16., CREAM, true)));
         });
     commands.entity(map).with_child((
         Terrain,
@@ -733,6 +735,8 @@ pub(super) fn update(
             TradeMode::Dialogue => "Talk",
         };
         format!("{}  /  {} baht each  /  {how}", place.name, quote.unit)
+    } else if let Some(caption) = search.caption(here, &db, &network) {
+        caption
     } else if state.view.level > 0 {
         let p = state.view.point(bounds, state.cursor.unwrap_or_default());
         let district = db

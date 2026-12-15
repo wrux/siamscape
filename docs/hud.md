@@ -59,7 +59,9 @@ The [minimap](https://oldschool.runescape.wiki/w/Minimap) answers who and what i
 
 The [world map](https://oldschool.runescape.wiki/w/World_Map) answers where to go. Clicking a symbol in the key highlights matching locations. Search, pan and zoom change the view. The player marker offers a way to return the view to the character. Opening the fullscreen map also gives nearby players a visual cue that someone is consulting it.
 
-In Siamscape, try **M → / → North Lift Net → Enter**. Enter centres the chart while leaving the character in place. **Home** clears the ring and restores the overview. Clicking the result ring teleports and right-clicking it starts a walk. Teleporting from the chart is a prototype convenience. A clickable key could highlight all banks or fishing spots without triggering either travel action.
+In Siamscape, try **M → / → North Lift Net → Enter**. Enter centres the chart while leaving the character in place. **Home** clears the ring and restores the overview. Clicking the result ring teleports and right-clicking it starts a walk. Teleporting from the chart is a prototype convenience. The icon row below the chart filters the visible station markers and centres the nearest matching location. Repeated clicks on the active category step forward, while right-click steps back. **All** clears the filter and ring without changing zoom.
+
+The [map index](../src/chart/search.rs) gets banks from storage actions, shops from exchange counters and NPC prices, quests from their start locations, and training stations from direct skill XP rewards. One shop can have many prices and one station can support several skills. A station appears only once within each training or shop category. Quest results use quest titles. The list includes locations with unmet requirements. The key is a directory, so existing level and material checks apply on arrival.
 
 ### Controls beyond the seven tabs
 
