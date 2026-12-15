@@ -84,6 +84,7 @@ pub fn packets(
         grid.insert(
             Vec3::from_array(player.position).xz(),
             Update::Player(PlayerSnapshot {
+                run: player.run,
                 id,
                 position: player.position,
                 name: player.name.clone(),

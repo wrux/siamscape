@@ -45,7 +45,7 @@ impl Plugin for NetworkPlugin {
 }
 
 #[derive(Component)]
-pub(crate) struct RemotePlayer(pub u64, pub Option<String>);
+pub(crate) struct RemotePlayer(pub u64, pub Option<String>, pub bool);
 
 /// Server snapshots arrive every 50 ms. Keep the last target between
 /// packets and blend on render frames, snapping only across discontinuities.
@@ -66,6 +66,7 @@ fn move_remotes(time: Res<Time>, mut actors: Query<(&RemotePosition, &mut Transf
 
 #[derive(Resource, Default)]
 pub struct NetworkClient {
+    pub run: crate::protocol::Run,
     outbound: Option<Sender<ClientMessage>>,
     inbound: Option<Mutex<Receiver<NetworkEvent>>>,
     local_player_id: Option<u64>,
@@ -81,6 +82,16 @@ pub struct NetworkClient {
 }
 
 impl NetworkClient {
+    pub fn toggle_run(&mut self) {
+        if self.connected {
+            if let Some(tx) = &self.outbound {
+                let _ = tx.send(ClientMessage::ToggleRun);
+            }
+        } else {
+            self.run.toggle();
+        }
+    }
+
     pub fn stop_gathering(&self) {
         if let Some(tx) = &self.outbound {
             let _ = tx.send(ClientMessage::StopGathering);
@@ -472,6 +483,7 @@ fn sync_players(
     let mut present = HashSet::new();
     for snapshot in snapshots {
         if Some(snapshot.id) == local_id {
+            client.run = snapshot.run;
             if let Ok(mut local) = player.single_mut() {
                 let authoritative = Vec3::from_array(snapshot.position);
                 // Do not stream every chunk on the line between two cities.
@@ -489,14 +501,19 @@ fn sync_players(
             present.insert(snapshot.id);
             remote_positions.insert(
                 snapshot.id,
-                (snapshot.position, snapshot.name, snapshot.outfit),
+                (
+                    snapshot.position,
+                    snapshot.name,
+                    snapshot.outfit,
+                    snapshot.run.enabled,
+                ),
             );
         }
     }
 
     // Distant players remain online without allocating character rigs or labels.
     if let Some(here) = client.position {
-        remote_positions.retain(|id, (p, _, _)| {
+        remote_positions.retain(|id, (p, _, _, _)| {
             let near = Vec3::from_array(*p).distance_squared(here) < 90. * 90.;
             if !near {
                 present.remove(id);
@@ -505,7 +522,8 @@ fn sync_players(
         });
     }
     for (mut remote, mut target, mut name) in remote_query.iter_mut() {
-        if let Some((position, username, outfit)) = remote_positions.get(&remote.0) {
+        if let Some((position, username, outfit, running)) = remote_positions.get(&remote.0) {
+            remote.2 = *running;
             if &remote.1 != outfit {
                 remote.1.clone_from(outfit);
             }
@@ -515,14 +533,14 @@ fn sync_players(
             target.0 = Vec3::from_array(*position);
         }
     }
-    for (id, (position, name, outfit)) in &remote_positions {
+    for (id, (position, name, outfit, running)) in &remote_positions {
         if client.remote_players.contains_key(id) {
             continue;
         }
         let entity = commands
             .spawn((
                 Transform::from_translation(Vec3::from_array(*position)),
-                RemotePlayer(*id, outfit.clone()),
+                RemotePlayer(*id, outfit.clone(), *running),
                 RemotePosition(Vec3::from_array(*position)),
                 Name::new(name.clone()),
             ))

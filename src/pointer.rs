@@ -127,7 +127,7 @@ pub fn point(
     keys: Res<ButtonInput<KeyCode>>,
     windows: Query<&Window>,
     scale: Res<UiScale>,
-    (panels, mut orbit, mut here, mut atlas, controls, network, others): (
+    (panels, mut orbit, mut here, mut atlas, controls, mut network, others): (
         Query<
             (
                 &RelativeCursorPosition,
@@ -140,7 +140,7 @@ pub fn point(
         Single<&mut Transform, With<crate::game::Player>>,
         Single<&mut Node, With<Atlas>>,
         Query<(&MapControl, &RelativeCursorPosition)>,
-        Res<crate::network::NetworkClient>,
+        ResMut<crate::network::NetworkClient>,
         Query<(&crate::network::RemotePlayer, &GlobalTransform, &Name)>,
     ),
     cameras: Query<(&Camera, &GlobalTransform), With<FollowCamera>>,
@@ -304,6 +304,10 @@ pub fn point(
         }
     }
     if menu.root.is_some() {
+        return;
+    }
+    if keys.just_pressed(KeyCode::KeyR) || (left && matches!(hover, Some((MapControl::Run, _)))) {
+        network.toggle_run();
         return;
     }
     let Ok(window) = windows.single() else { return };

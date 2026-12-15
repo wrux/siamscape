@@ -16,6 +16,8 @@ Press **M** or click **REGION MAP** to open the north-up travel chart. The red p
 
 The corner map stays centred on the player and rotates with the camera. Click it to travel in the direction shown. Click **N** above the minimap to face north. The map shows nearby players, residents, interactions, bridges and the next stretch of your route.
 
+Press **R** or click the energy gauge next to the minimap to switch between walking and running. Running doubles travel speed for up to 20 seconds at full energy. At zero you keep walking along the same route. Walking and standing still restore energy, faster at higher Footwork levels. You need at least 5% to start running again. Each login starts at full energy in walking mode. Teleporting keeps your current energy.
+
 These links put your character at a city entrance on login. Use a separate character name to leave your regular save where it is. The routes and distances are compressed for play. Bangkok retains the detailed starting district. The other nine cities are rough layouts for testing travel, sight lines and scale.
 
 | Start | What to look for |
@@ -137,7 +139,7 @@ SIAMSCAPE_WEB_PORT=4174 node web/check.mjs
 
 Right-click a nearby player's character and choose **Follow**. Their name turns green and the HUD shows who you are following. Press **Escape** with menus closed or right-click them again to stop. You can also click a destination, use WASD, or start an interaction to take control.
 
-The server accepts a leader within 24 units and rejects loops. It routes you to their starting point, then follows their steps at normal walking speed with a short gap. A leader who teleports or logs out leaves the follower behind. Following ends on reconnect and never changes your saved character profile.
+The server accepts a leader within 24 units and rejects loops. It routes you to their starting point, then follows their steps at your selected pace with a short gap. A leader who teleports or logs out leaves the follower behind. Following ends on reconnect and never changes your saved character profile.
 
 To test with two characters, open [the south gate](http://127.0.0.1:4173/?start=chiang-mai&name=Guide) and [Rice Road](http://127.0.0.1:4173/?start=rice_lane&name=Walker) in separate tabs. In the Rice Road tab, look north towards the gate. Right-click Guide and select Follow, then move Guide through the gate.
 

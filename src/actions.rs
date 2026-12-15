@@ -22,6 +22,38 @@ pub fn level_progress(xp: u64) -> (u8, Option<u64>) {
     (level as u8, LEVEL_XP.get(level).map(|&next| next - xp))
 }
 
+impl crate::protocol::Run {
+    const COST: f32 = 5.;
+    pub const MIN_START: f32 = Self::COST;
+    pub fn toggle(&mut self) {
+        self.enabled = !self.enabled && self.energy >= Self::MIN_START;
+    }
+
+    // Share the same collision checks and waypoint traversal at both speeds.
+    // At exhaustion only grant the fraction of the step we can afford.
+    pub fn movement_time(self, dt: f32) -> f32 {
+        if self.enabled {
+            dt + dt.min(self.energy / Self::COST)
+        } else {
+            dt
+        }
+    }
+
+    pub fn update(&mut self, dt: f32, moved: bool, state: &crate::protocol::PlayerGameState) {
+        if self.enabled && moved {
+            self.energy = (self.energy - dt * Self::COST).max(0.);
+            if self.energy == 0. {
+                self.enabled = false;
+            }
+        } else if self.energy < 100. {
+            let xp = state.skill_xp.get("agility").copied().unwrap_or_default();
+            let level = level_progress(xp).0;
+            let rate = 2. + f32::from(level - 1) / 49.;
+            self.energy = (self.energy + dt * rate).min(100.);
+        }
+    }
+}
+
 fn check_level(
     state: &PlayerGameState,
     game: &GameDefinitions,
@@ -452,6 +484,33 @@ pub fn advance(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn running_spends_only_while_moving_and_footwork_speeds_recovery() {
+        let mut state = PlayerGameState::default();
+        let mut run = crate::protocol::Run::default();
+        assert_eq!(run.movement_time(1.), 1.);
+        run.toggle();
+        run.update(10., false, &state);
+        assert_eq!(run.energy, 100.);
+        assert_eq!(run.movement_time(1.), 2.);
+        run.update(19.75, true, &state);
+        assert_eq!(run.movement_time(1.), 1.25);
+        run.update(1., true, &state);
+        assert_eq!(run.energy, 0.);
+        assert!(!run.enabled);
+        run.update(2., true, &state);
+        assert_eq!(run.energy, 4.);
+        run.toggle();
+        assert!(!run.enabled);
+        state.skill_xp.insert("agility".into(), 13_034_431);
+        run.update(1., false, &state);
+        assert_eq!(run.energy, 8.);
+        run.toggle();
+        assert!(run.enabled);
+        run.update(60., false, &state);
+        assert_eq!(run.energy, 100.);
+    }
 
     #[test]
     fn gathering_pays_once_per_round_and_then_stops() {

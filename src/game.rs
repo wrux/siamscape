@@ -228,6 +228,8 @@ fn follow_resident(
 }
 
 pub fn move_player(
+    mut network: ResMut<NetworkClient>,
+    session: Res<GameSession>,
     keys: Res<ButtonInput<KeyCode>>,
     time: Res<Time>,
     orbit: Res<OrbitCamera>,
@@ -268,8 +270,15 @@ pub fn move_player(
         transform.translation.xz(),
         manual_direction.xz().normalize_or_zero(),
         target.0.map(|p| p.xz()),
-        time.delta_secs(),
+        network.run.movement_time(time.delta_secs()),
     );
+    if !network.connected {
+        network.run.update(
+            time.delta_secs(),
+            next != transform.translation.xz(),
+            &session.state,
+        );
+    }
     transform.translation.y = content.world.height(next);
     transform.translation.x = next.x;
     transform.translation.z = next.y;

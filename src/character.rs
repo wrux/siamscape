@@ -15,6 +15,7 @@ struct Gait {
     recoil: f32,
     phase: f32,
     weight: f32,
+    run: f32,
     since_step: f32,
 }
 
@@ -204,6 +205,7 @@ fn attach(
 }
 
 fn track_motion(
+    network: Res<crate::network::NetworkClient>,
     time: Res<Time>,
     session: Res<crate::game::GameSession>,
     content: Res<crate::content::ContentDatabase>,
@@ -231,10 +233,22 @@ fn track_motion(
         let at = transform.translation.xz();
         let delta = at - gait.previous.replace(at).unwrap_or(at);
         let distance = delta.length();
+        let running = if local {
+            network.run.enabled
+        } else {
+            remote.is_some_and(|r| r.2)
+        };
+        gait.run += (f32::from(running) - gait.run) * (1. - (-12. * dt).exp());
         gait.since_step += dt;
         if distance > 0.002 && distance < 1.5 {
             gait.since_step = 0.;
-            gait.phase = (gait.phase + distance * if gait.long_skirt { 6.5 } else { 3.2 })
+            gait.phase = (gait.phase
+                + distance
+                    * if gait.long_skirt {
+                        6.5
+                    } else {
+                        3.2 - 0.92 * gait.run
+                    })
                 % std::f32::consts::TAU;
             let facing = Quat::from_rotation_y(delta.x.atan2(delta.y));
             transform.rotation = transform.rotation.slerp(facing, 1. - (-19. * dt).exp());
@@ -362,7 +376,11 @@ impl Stance {
     fn sample(g: &Gait, clock: f32) -> Self {
         let sway = (clock * 2.3).sin();
         let walk = g.weight * (1. - g.guard) * (1. - g.work);
-        let stride = if g.long_skirt { 0.114 } else { 0.425 };
+        let stride = if g.long_skirt {
+            0.114
+        } else {
+            0.425 + 0.11 * g.run
+        };
         let wave = (g.action_time * 6.).sin();
         let circle = (g.action_time * 6.).cos();
         let action = g.work;
@@ -384,7 +402,8 @@ impl Stance {
                 _ => 0.16 + 0.04 * wave,
             };
         let twist = 0.105 * g.phase.sin() * walk - attack * 0.56;
-        let pitch = 0.015 * sway + lean + shoot * 0.12 - g.recoil * 0.18 + walk * 0.07;
+        let pitch =
+            0.015 * sway + lean + shoot * 0.12 - g.recoil * 0.18 + walk * (0.07 + 0.14 * g.run);
         let spine = Quat::from_rotation_y(twist) * Quat::from_rotation_x(pitch);
         let idle = 1. - walk.max(action).max(guard);
         let neck = Quat::from_rotation_y(-twist * 0.86 + idle * 0.17 * (clock * 0.83).sin())
@@ -409,7 +428,13 @@ impl Stance {
         );
         let sides = [-1., 1.].map(|side| {
             let swing = (side * g.phase.cos()).max(0.);
-            let lift = swing.powi(2) * walk * if g.long_skirt { 0.043 } else { 0.15 };
+            let lift = swing.powi(2)
+                * walk
+                * if g.long_skirt {
+                    0.043
+                } else {
+                    0.15 + 0.12 * g.run
+                };
             let leg = Leg::solve(side * forward - pelvis.z, down - lift);
             let reach = (side * attack).max(0.);
             let (arm, bend, inward) = match g.motion {
@@ -436,14 +461,16 @@ impl Stance {
             let shoulder = Quat::from_rotation_y(-side * (0.2 * ready + 0.08 * action))
                 * Quat::from_rotation_z(side * (0.115 + 0.021 * sway + 0.09 * ready))
                 * Quat::from_rotation_x(
-                    relaxed * (0.084 + side * walk * g.phase.sin() * 0.46) + action * arm
+                    relaxed * (0.084 + side * walk * g.phase.sin() * (0.46 + 0.18 * g.run))
+                        + action * arm
                         - ready * 0.62
                         - reach * 0.89,
                 );
             let elbow =
                 Quat::from_rotation_y(-side * (inward * action + 0.44 * ready - 0.23 * reach))
                     * Quat::from_rotation_x(
-                        -relaxed * (0.24 + 0.28 * walk) + action * bend - 1.94 * ready
+                        -relaxed * (0.24 + (0.28 + 0.68 * g.run) * walk) + action * bend
+                            - 1.94 * ready
                             + 1.82 * reach,
                     );
             Limb {

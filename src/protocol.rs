@@ -36,6 +36,7 @@ pub enum ClientMessage {
     Teleport {
         city: String,
     },
+    ToggleRun,
     MoveTo {
         destination: [f32; 3],
     },
@@ -87,6 +88,27 @@ pub enum ServerMessage {
     },
 }
 
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Run {
+    pub enabled: bool,
+    pub energy: f32,
+}
+
+impl Default for Run {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            energy: 100.,
+        }
+    }
+}
+
+impl Run {
+    fn rested(&self) -> bool {
+        !self.enabled && self.energy == 100.
+    }
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct PlayerGameState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -101,6 +123,8 @@ pub struct PlayerGameState {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PlayerSnapshot {
+    #[serde(default, skip_serializing_if = "Run::rested")]
+    pub run: Run,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub outfit: Option<String>,
     pub id: u64,

@@ -46,6 +46,7 @@ struct SharedState {
 }
 
 struct ServerPlayer {
+    run: protocol::Run,
     route: navigation::Route,
     following: Option<follow::Trail>,
     arrival: u64,
@@ -141,6 +142,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 state.lock().unwrap().players.insert(
                     player_id,
                     ServerPlayer {
+                        run: Default::default(),
                         route: Default::default(),
                         following: None,
                         arrival: 0,
@@ -440,6 +442,7 @@ fn read_client(
                             player.input = [0.0, 0.0];
                         }
                     }
+                    ClientMessage::ToggleRun => player.run.toggle(),
                     ClientMessage::MoveInput { direction } => {
                         let mut direction = [direction[0], direction[1]];
                         let length =
@@ -745,29 +748,34 @@ fn step_world(state: &mut SharedState, world: &WorldDefinition) {
         })
         .collect();
     for player in state.players.values_mut() {
-        if let Some(trail) = &mut player.following {
-            let here = Vec3::from_array(player.position).xz();
+        let dt = TICK_RATE.as_secs_f32();
+        let movement_time = player.run.movement_time(dt);
+        let here = Vec3::from_array(player.position).xz();
+        let next = if let Some(trail) = &mut player.following {
             if let Some(&(arrival, to)) = leaders.get(&trail.leader)
                 && arrival == trail.arrival
-                && let Some(next) = trail.advance(world, here, to, TICK_RATE.as_secs_f32())
+                && let Some(next) = trail.advance(world, here, to, movement_time)
             {
-                player.position = [next.x, world.height(next), next.y];
+                next
             } else {
                 player.stop_following();
+                here
             }
-            continue;
-        }
-        let next = player.route.advance(
-            world,
-            Vec3::from_array(player.position).xz(),
-            Vec2::from_array(player.input),
-            player.destination.map(|p| Vec3::from_array(p).xz()),
-            TICK_RATE.as_secs_f32(),
-        );
+        } else {
+            let next = player.route.advance(
+                world,
+                here,
+                Vec2::from_array(player.input),
+                player.destination.map(|p| Vec3::from_array(p).xz()),
+                movement_time,
+            );
+            if player.route.finished() {
+                player.destination = None;
+            }
+            next
+        };
+        player.run.update(dt, next != here, &player.state);
         player.position = [next.x, world.height(next), next.y];
-        if player.route.finished() {
-            player.destination = None;
-        }
     }
 }
 

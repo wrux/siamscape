@@ -204,6 +204,38 @@ async function checkRiceRoad(actor,helper,distant) {
   assert.equal(resumed.state.skill_xp.street_wok,60);
   console.log('Rice Road shared harvest, recovery, recipe, quest and saved reward passed.');
 }
+async function checkRun(actor) {
+  await teleport(actor,'chiang-mai');
+  const viewer=await join('chiang-mai');
+  async function self(){
+    const {tick,players}=await read(actor.socket,'snapshot');
+    return {tick,...players.find(p=>p.id===actor.id)};
+  }
+  actor.socket.send(JSON.stringify({type:'toggle_run'}));
+  await position(actor);
+  const ready=await self();
+  assert.equal(ready.run.enabled,true);
+  assert.equal(ready.run.energy,100);
+  actor.socket.send(JSON.stringify({type:'move_to',destination:[-256,0,-371]}));
+  let moving=await self();
+  while(moving.position[2]===-466) moving=await self();
+  const next=await self();
+  const perTick=(next.position[2]-moving.position[2])/(next.tick-moving.tick);
+  assert.ok(Math.abs(perTick-.42)<.001);
+  assert.ok(next.run.energy<moving.run.energy);
+  const seen=(await read(viewer.socket,'snapshot')).players.find(p=>p.id===actor.id);
+  assert.equal(seen.run.enabled,true);
+  viewer.socket.close();
+  await walk(actor,-256,-371);
+  assert.ok((await self()).run.enabled);
+  await walk(actor,-256,-466);
+  const tired=await self();
+  assert.equal(tired.run.enabled,false);
+  assert.ok(tired.run.energy<20);
+  assert.ok((await self()).run.energy>tired.run.energy);
+  console.log('Running speed, nearby visibility, exhaustion, continued walking and rest passed.');
+}
+
 async function checkGathering(actor) {
   await teleport(actor,'chiang-mai');
   await walk(actor,-253.5,-447);
@@ -264,7 +296,7 @@ try {
   assert.ok(!capital.players.some(p=>p.id===actors.hatyai.id));
   console.log('Ten simultaneous starts and distant city filtering passed.');
   await checkTravel(actors);
-  await Promise.all([checkGathering(actors.bagan),checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
+  await Promise.all([checkRun(actors['chiang-rai']),checkGathering(actors.bagan),checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
 } finally {
   clearTimeout(timer);
   for(const socket of sockets)socket.close();

@@ -29,6 +29,7 @@ impl Plugin for UiPlugin {
                     switch_page,
                     pack::update,
                     refresh_hud,
+                    update_run,
                     gains::update,
                     journal::update,
                     wayfinding::update,
@@ -98,6 +99,49 @@ fn floating(width: f32, height: f32) -> Node {
         ..default()
     }
 }
+#[derive(Component)]
+struct EnergyFill;
+#[derive(Component)]
+struct RunLabel;
+fn update_run(
+    network: Res<NetworkClient>,
+    mut caption: Single<&mut Text, With<RunLabel>>,
+    mut bar: Single<&mut Node, With<EnergyFill>>,
+    mut controls: Query<(
+        &wayfinding::MapControl,
+        &RelativeCursorPosition,
+        &mut BackgroundColor,
+    )>,
+) {
+    let run = network.run;
+    let mode = if run.enabled {
+        "Run"
+    } else if run.energy < crate::protocol::Run::MIN_START {
+        "Rest"
+    } else {
+        "Walk"
+    };
+    let label = format!("[R] {mode} {}%", run.energy.floor() as u8);
+    if caption.0 != label {
+        caption.0 = label;
+    }
+    let width = percent(run.energy);
+    if bar.width != width {
+        bar.width = width;
+    }
+    for (control, cursor, mut bg) in &mut controls {
+        if matches!(control, wayfinding::MapControl::Run) {
+            let color = match (run.enabled, cursor.cursor_over()) {
+                (true, true) => Color::srgb(0.13, 0.43, 0.32),
+                (true, false) => Color::srgb(0.075, 0.31, 0.23),
+                (false, true) => Color::srgb(0.35, 0.19, 0.09),
+                _ => INK,
+            };
+            bg.set_if_neq(BackgroundColor(color));
+        }
+    }
+}
+
 fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<AssetServer>) {
     let art = |path: &str| ImageNode::new(assets.load(format!("ui/{path}.png")));
     let frame = |name: &str| {
@@ -125,6 +169,45 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
             frame("crest"),
             (Field::District, label("", 17., GOLD)),
             (Field::Connection, label("", 12., CREAM))
+        ],
+    ));
+    commands.spawn((
+        wayfinding::MapControl::Run,
+        RelativeCursorPosition::default(),
+        Node {
+            position_type: PositionType::Absolute,
+            right: px(241),
+            top: px(13),
+            width: px(124),
+            height: px(47),
+            border: UiRect::all(px(2)),
+            border_radius: BorderRadius::all(px(8)),
+            flex_direction: FlexDirection::Column,
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::Center,
+            row_gap: px(5),
+            ..default()
+        },
+        BackgroundColor(INK),
+        BorderColor::all(GOLD),
+        children![
+            (RunLabel, label("", 13., CREAM)),
+            (
+                Node {
+                    width: px(104),
+                    height: px(6),
+                    ..default()
+                },
+                BackgroundColor(Color::srgb(0.1, 0.05, 0.03)),
+                children![(
+                    EnergyFill,
+                    Node {
+                        height: percent(100),
+                        ..default()
+                    },
+                    BackgroundColor(GOLD)
+                )]
+            )
         ],
     ));
     let minimap = commands
