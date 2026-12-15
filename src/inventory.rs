@@ -5,7 +5,7 @@ use crate::{
 };
 use std::collections::HashSet;
 
-pub const PAGE_SIZE: usize = 20;
+pub const PAGE_SIZE: usize = 4 * 7;
 
 // Match two distinct ingredients from the authored recipe. The UI can show
 // locked methods too, while the server still validates the complete action.
@@ -326,9 +326,17 @@ mod tests {
         assert_eq!(s.pack_id(1), Some("balm"));
         assert_eq!(s.pack_id(19), Some("baht"));
         assert_eq!(s.inventory["baht"], 7);
-        request.to = usize::MAX;
+        request.from = 19;
         request.item_id = "baht".into();
         request.swap = None;
+        request.to = 28;
+        assert!(!s.move_item(&request));
+        request.to = 27;
+        assert!(s.move_item(&request));
+        s.sync_pack(&g);
+        assert_eq!(s.pack_id(27), Some("baht"));
+        request.from = 27;
+        request.to = usize::MAX;
         assert!(!s.move_item(&request));
         s.pack_slots[0] = Some("baht".into());
         s.pack_slots[5] = Some("missing".into());
@@ -342,7 +350,7 @@ mod tests {
         let mut g = game();
         let mut s = PlayerGameState::default();
         g.items.truncate(1);
-        for i in 1..41 {
+        for i in 1..57 {
             let mut item = g.items[0].clone();
             item.id = format!("test{i}");
             g.items.push(item);
@@ -352,18 +360,18 @@ mod tests {
         }
         s.sync_pack(&g);
         assert_eq!(s.pack_pages(), 3);
-        assert_eq!(s.pack_id(40), Some("test40"));
+        assert_eq!(s.pack_id(56), Some("test56"));
         s.inventory.remove("test1");
         s.sync_pack(&g);
         assert_eq!(s.pack_pages(), 3);
         assert!(s.move_item(&SlotMove {
-            from: 40,
+            from: 56,
             to: 1,
-            item_id: "test40".into(),
+            item_id: "test56".into(),
             swap: None
         }));
         assert_eq!(s.pack_pages(), 2);
-        assert_eq!(s.pack_id(1), Some("test40"));
-        assert_eq!(s.inventory.len(), 40);
+        assert_eq!(s.pack_id(1), Some("test56"));
+        assert_eq!(s.inventory.len(), 56);
     }
 }

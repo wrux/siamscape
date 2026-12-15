@@ -1,5 +1,6 @@
 use super::*;
-use crate::inventory::PAGE_SIZE;
+// The storage window has two independent five-column grids.
+const PAGE_SIZE: usize = 5 * 4;
 use crate::protocol::{PlayerGameState, StorageOrder};
 
 #[derive(Default)]

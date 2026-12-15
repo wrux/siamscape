@@ -597,38 +597,38 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
         .spawn(Node {
             display: Display::Grid,
             grid_template_columns: RepeatedGridTrack::px(4, 66.),
-            grid_auto_rows: vec![GridTrack::px(45.)],
+            grid_auto_rows: vec![GridTrack::px(37.)],
             column_gap: px(4),
-            row_gap: px(4),
+            row_gap: px(0),
             ..default()
         })
         .id();
     commands
         .entity(pack)
         .add_child(grid)
-        .with_child((Field::Details, lettering(&assets, "", 16., CREAM, false)));
+        .with_child((Field::Details, lettering(&assets, "", 15., CREAM, true)));
     for i in 0..crate::inventory::PAGE_SIZE {
         let slot = commands
             .spawn((
                 RelativeCursorPosition::default(),
                 Slot(i),
-                BackgroundColor(Color::srgba(0.11, 0.06, 0.04, 0.6)),
+                BackgroundColor(Color::NONE),
                 Node {
                     width: px(66),
-                    height: px(45),
+                    height: px(37),
                     border: UiRect::all(px(1)),
                     justify_content: JustifyContent::Center,
                     align_items: AlignItems::Center,
                     ..default()
                 },
-                BorderColor::all(Color::srgb(0.42, 0.30, 0.19)),
+                BorderColor::all(Color::NONE),
                 children![
                     (
                         SlotIcon(i),
                         ImageNode::default(),
                         Node {
-                            width: px(32),
-                            height: px(32),
+                            width: px(35),
+                            height: px(35),
                             ..default()
                         }
                     ),
@@ -644,7 +644,7 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
                     ),
                     (
                         Field::Count(i),
-                        lettering(&assets, "", 16., Color::srgb(1., 0.94, 0.33), true),
+                        lettering(&assets, "", 17., Color::srgb(1., 0.94, 0.33), true),
                         bevy::ui::widget::TextShadow {
                             offset: Vec2::new(1., 1.5),
                             color: Color::BLACK
@@ -920,12 +920,17 @@ fn refresh_hud(
                             )
                         };
                         format!("{} x{}\n{status}", item.name, count)
-                    } else {
+                    } else if session.state.pack_pages() == 1 {
                         format!("{} x{}\n{}", item.name, count, item.description)
+                    } else {
+                        format!(
+                            "{} x{}\nClick to use. Right-click for options.",
+                            item.name, count
+                        )
                     }
                 } else {
                     format!(
-                        "Pack   {} item types\nClick to use. Drag to move.",
+                        "Inventory   {} stacks\nClick to use. Drag to move.",
                         session.state.inventory.len()
                     )
                 }

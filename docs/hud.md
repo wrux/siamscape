@@ -10,7 +10,7 @@ The reference screenshots show a compact side panel and a fixed set of controls 
 | [Combat level](https://oldschool.runescape.wiki/w/Combat_level) | Combine the defensive base with the strongest contribution from melee, Ranged or Magic. Round down at the end. | Calculated from saved skill XP. New characters start at level 1 in Hitpoints. The gym grants additional health for a bout. |
 | [Auto retaliate](https://oldschool.runescape.wiki/w/Auto_Retaliate) | Controls automatic responses to an attack. | Bouts begin by mutual interaction. With automatic responses off, the opening turn still happens. Click Strike to queue each following turn. The wraps grant one special per bout. |
 | [Chat](https://oldschool.runescape.wiki/w/Chat_Interface) | Filters separate game messages, nearby speech, private conversations, channels and trade. The send channel may differ from the displayed filter. | All merges Game, Nearby and Private. A draft keeps its original recipient when filters change. Shift+Enter opens the latest private conversation. Group and trade channels remain unimplemented. |
-| [Inventory](https://oldschool.runescape.wiki/w/Inventory_slot) | A 28-slot inventory limits what can be carried. | Four columns with 20 stacks per page. Preserves existing item storage, drag, swap, combinations and equipment. |
+| [Inventory](https://oldschool.runescape.wiki/w/Inventory_slot) | A 28-slot inventory limits what can be carried. | Four columns of seven stacks per page. Hover for a description and exact count. Additional pages keep larger inventories accessible. Preserves existing item storage, drag, swap, combinations and equipment. |
 | [Minimap](https://oldschool.runescape.wiki/w/Minimap) and [XP drops](https://oldschool.runescape.wiki/w/Update%3AXP_Drops%2C_Jad_Pet_%26_Slayer) | Compass, world map, XP control and status orbs share a corner. The orbs show health, Prayer, run energy and special energy. | Circular local map, rotating compass with four camera directions, globe for region travel, four status orbs, configurable XP tracker and optional XP drops. |
 | [Quick prayers](https://oldschool.runescape.wiki/w/Quick_prayers) | Choose a prayer set through a context menu and toggle it with a click. | One ward with two click targets and a P shortcut. No preset editor. |
 
@@ -65,6 +65,14 @@ Siamscape currently awards the following training XP on a successful bout. Fixed
 | Defence | Block | Guard |
 
 To check the whole interaction, choose Hook, remove the wraps, select Block and put the wraps back on. Hook should be selected again. After winning a bout, check the Strength gain against the skill tooltip and the total XP change against all the gains combined.
+
+### What counts as a slot
+
+The [interface guide](https://oldschool.runescape.wiki/w/Interface#Inventory) distinguishes 28 carried slots from 11 worn slots. A stack occupies one carried slot. Two identical non-stackable items occupy two. Equipping an item can free space for another pickup.
+
+Siamscape keeps a single stack per item type, including duplicates of gear. A turquoise W means the item is also equipped. Wearing it leaves the stack in place. The four-by-seven grid is a page size, so filling it never blocks a quest reward. Lotus Chest uses its own five-by-four pages.
+
+Press **2** to open the pack. Hover for the quantity and description, right-click for item actions or drag to rearrange. A gold selection means the next click will target another item or a world object. Green highlights mark recipe partners. Escape cancels the selection. During a bout, clicking food eats it directly.
 
 ### How controls share the screen
 

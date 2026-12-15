@@ -209,10 +209,13 @@ pub(super) fn update(
     mut commands: Commands,
     window: Single<&Window>,
     scale: Res<UiScale>,
-    (mouse, keys, time): (
+    (mouse, keys, time, mut events, mut last_cursor, bounds): (
         Res<ButtonInput<MouseButton>>,
         Res<ButtonInput<KeyCode>>,
         Res<Time>,
+        MessageReader<bevy::window::WindowEvent>,
+        Local<Option<Vec2>>,
+        Query<(&Slot, &ComputedNode, &bevy::ui::UiGlobalTransform)>,
     ),
     mut feedback: ResMut<crate::cursor::Feedback>,
     (mut pager, mut number, mut arrows): (
@@ -230,6 +233,22 @@ pub(super) fn update(
     let pages = session.state.pack_pages();
     view.page = view.page.min(pages - 1);
     let pointer = window.cursor_position();
+    // A quick drag can cross several slots between rendered frames. Preserve
+    // the pointer position at button-down instead of picking the last slot.
+    use bevy::window::WindowEvent;
+    let mut press = None;
+    for event in events.read() {
+        match event {
+            WindowEvent::CursorMoved(e) => *last_cursor = Some(e.position),
+            WindowEvent::CursorLeft(_) => *last_cursor = None,
+            WindowEvent::MouseButtonInput(e)
+                if e.button == MouseButton::Left && e.state.is_pressed() =>
+            {
+                press = *last_cursor
+            }
+            _ => {}
+        }
+    }
     let right = mouse.just_pressed(MouseButton::Right);
     let active = *page == Page::Pack && !menu.consumed && menu.root.is_none();
     if !active
@@ -296,13 +315,18 @@ pub(super) fn update(
     let hovered = over
         .and_then(|slot| session.state.pack_id(slot))
         .and_then(|id| db.game.items.iter().find(|item| item.id == id));
-    if let (Some(item), Some(from), Some(point)) = (hovered, over, pointer) {
+    if let (Some(item), Some(point)) = (hovered, pointer) {
         feedback.interactive = true;
         if let Some(first) = selected.0.as_ref()
             && view.ingredient.as_ref() == Some(first)
             && view.partners.contains(&item.id)
         {
             feedback.hint = Some(format!("Combine with {}\nChoose a recipe", item.name));
+        } else if !view.dragging() && selected.0.is_none() && !right {
+            feedback.hint = Some(format!(
+                "{}  x{}\n{}",
+                item.name, session.state.inventory[&item.id], item.description
+            ));
         }
         if right {
             use crate::pointer::Choice;
@@ -340,10 +364,22 @@ pub(super) fn update(
                 &item.name,
                 choices,
             );
-        } else if mouse.just_pressed(MouseButton::Left) {
+        }
+    }
+    if active
+        && window.focused
+        && !right
+        && mouse.just_pressed(MouseButton::Left)
+        && let Some(point) = press.or(pointer)
+        && let Some((slot, ..)) = bounds.iter().find(|(_, node, transform)| {
+            node.contains_point(**transform, point * window.scale_factor())
+        })
+    {
+        let from = view.index(slot.0);
+        if let Some(id) = session.state.pack_id(from) {
             view.drag = Some(Drag {
                 from,
-                item: item.id.clone(),
+                item: id.to_owned(),
                 origin: point,
                 moving: false,
                 turn_after: 0.42,

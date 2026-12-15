@@ -282,14 +282,14 @@ async function checkRiceRoad(actor,helper,distant) {
     actor.socket.send(JSON.stringify({type:'move_item',from,to,item_id,swap}));
     return (await read(actor.socket,'player_state')).state;
   }
-  const moved=await moveStack(0,19,'sticky_rice');
-  assert.equal(moved.pack_slots[19],'sticky_rice');
+  const moved=await moveStack(0,27,'sticky_rice');
+  assert.equal(moved.pack_slots[27],'sticky_rice');
   assert.equal(moved.pack_slots[1],'bamboo');
-  const swapped=await moveStack(19,1,'sticky_rice','bamboo');
+  const swapped=await moveStack(27,1,'sticky_rice','bamboo');
   assert.deepEqual(swapped.inventory,{sticky_rice:1,bamboo:1});
-  assert.equal(swapped.pack_slots[19],'bamboo');
-  actor.socket.send(JSON.stringify({type:'move_item',from:19,to:1,item_id:'bamboo',swap:null}));
-  actor.socket.send(JSON.stringify({type:'move_item',from:19,to:20,item_id:'bamboo',swap:null}));
+  assert.equal(swapped.pack_slots[27],'bamboo');
+  actor.socket.send(JSON.stringify({type:'move_item',from:27,to:1,item_id:'bamboo',swap:null}));
+  actor.socket.send(JSON.stringify({type:'move_item',from:27,to:28,item_id:'bamboo',swap:null}));
   await walk(actor,-258.25,-451);
   const meal=await act(actor,'hearth_0','roast_rice');
   assert.deepEqual(meal.inventory,{khao_lam:1});

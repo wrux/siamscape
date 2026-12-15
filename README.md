@@ -340,7 +340,7 @@ In **Silk and Basil**, accept Bua’s request, prepare one jar of balm at the he
 
 ## Controls
 
-- Click **Skills**, **Pack** or **Quests**, or press **1**, **2** or **3**. Hover over an item to read its description. Drag an item to move it or swap places with another stack. Release outside the grid or press **Escape** to cancel. Each character keeps their layout between sessions. When you carry more than 20 item types, click the page arrows or hold a dragged item over an arrow to turn the page.
+- Click **Skills**, **Pack** or **Quests**, or press **1**, **2** or **3**. Hover over an item to read its description. Drag an item to move it or swap places with another stack. Release outside the grid or press **Escape** to cancel. Each character keeps their layout between sessions. When you carry more than 28 item types, click the page arrows or hold a dragged item over an arrow to turn the page.
 - **Combine ingredients** by clicking one item in the pack and then a green slot. Select a recipe to walk to its station and make one or a batch. **Map** pins the station for teleporting. Try river prawn with holy basil, or bamboo with mulberry paper for two different workshops. The server checks the recipe on arrival.
 - **Click an item**, then a person or station. Try holy basil on the wok, bamboo on a weaving table, or a finished dish on Mae Som during her delivery step. The hover label shows the action or missing requirement. Choose from a menu when several recipes are available. Click the item again or press **Esc** to cancel.
 - **F12** saves a screenshot to `target/market.png`.
