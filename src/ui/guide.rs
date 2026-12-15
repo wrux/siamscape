@@ -13,8 +13,8 @@ pub(crate) struct Guide {
     training_page: usize,
     origin: Vec2,
     overlay: Option<(Entity, View)>,
-    // A batch may finish while a different skill's guide is open.
-    shown_quests: Vec<(Source, Option<usize>)>,
+    // Inventory and shared resource availability may change while the guide is open.
+    shown_sources: Vec<(Source, Option<usize>)>,
 }
 impl Guide {
     pub fn open(&self) -> bool {
@@ -103,10 +103,15 @@ struct Activity {
     source: Source,
 }
 
-fn activities(db: &ContentDatabase, id: &str, origin: Vec2) -> Vec<Activity> {
+fn activities(
+    db: &ContentDatabase,
+    id: &str,
+    origin: Vec2,
+    session: &GameSession,
+) -> Vec<Activity> {
     let mut entries = Vec::new();
-    for def in &db.game.interactions {
-        let Some((object, obj)) = db
+    for (method, def) in db.game.interactions.iter().enumerate() {
+        let Some((object, _)) = db
             .world
             .objects
             .iter()
@@ -119,6 +124,11 @@ fn activities(db: &ContentDatabase, id: &str, origin: Vec2) -> Vec<Activity> {
         else {
             continue;
         };
+        let training = Source::Training(object, method);
+        let Some(stop) = training.stop(db, session, None) else {
+            continue;
+        };
+        let obj = &db.world.objects[stop.chosen];
         let [x, _, z] = obj.position;
         let area = db
             .world
@@ -177,7 +187,7 @@ fn activities(db: &ContentDatabase, id: &str, origin: Vec2) -> Vec<Activity> {
                         {
                             (format!("Quest  /  {}", q.name), Source::Quest(i))
                         } else {
-                            (def.prompt.clone(), Source::Training(object))
+                            (def.prompt.clone(), training)
                         };
                         let unlock = def.requirement.as_ref().map_or(1, |(_, level)| *level);
                         entries.push(Activity {
@@ -201,8 +211,8 @@ fn draw(
     view: View,
     db: &ContentDatabase,
     assets: &AssetServer,
-    state: &crate::protocol::PlayerGameState,
-    shown_quests: &mut Vec<(Source, Option<usize>)>,
+    session: &GameSession,
+    shown_sources: &mut Vec<(Source, Option<usize>)>,
 ) {
     let skill = &db.game.skills[view.skill];
     let (level, remaining) = level_progress(view.xp);
@@ -258,7 +268,7 @@ fn draw(
     if !view.dialog {
         return;
     }
-    let methods = activities(db, &skill.id, view.origin);
+    let methods = activities(db, &skill.id, view.origin, session);
     p.spawn(row()).with_children(|tabs| {
         button(
             tabs,
@@ -343,16 +353,14 @@ fn draw(
             .take(ACTIVITIES_PER_PAGE)
         {
             let locked = required > level;
-            let destination = source.object(db, state);
-            if matches!(source, Source::Quest(_)) {
-                shown_quests.push((source, destination));
-            }
+            let destination = source.stop(db, session, None).map(|stop| stop.chosen);
+            shown_sources.push((source, destination));
             let where_to = match source {
                 Source::Quest(_) => destination.map_or_else(
                     || "Quest complete".into(),
                     |i| format!("Next stop  /  {}", db.world.objects[i].name),
                 ),
-                Source::Training(_) => where_to,
+                Source::Training(_, _) => where_to,
             };
             let title = format!("Lv {required}    {action}");
             p.spawn((
@@ -463,14 +471,15 @@ pub(super) fn update(
                     match *control {
                         Control::Map(source) => {
                             tracking.source = Some(source);
+                            tracking.station = None;
                             nodes.get_mut(*atlas).unwrap().display = Display::Flex;
                             guide.selected = None;
                         }
                         Control::Walk(source) => {
-                            let Some(index) = source.object(&db, &session.state) else {
+                            let Some(stop) = source.stop(&db, &session, None) else {
                                 continue;
                             };
-                            let obj = &db.world.objects[index];
+                            let obj = &db.world.objects[stop.chosen];
                             let position = residents
                                 .iter()
                                 .find(|(npc, _)| npc.object_id == obj.id)
@@ -482,6 +491,7 @@ pub(super) fn update(
                                 position.xz(),
                                 obj.patrol.as_ref().map(|_| obj.id.as_str()),
                             );
+                            target.station = Some(stop);
                             pending.0 = None;
                             guide.selected = None;
                         }
@@ -526,9 +536,9 @@ pub(super) fn update(
     if let Some((root, old)) = guide.overlay {
         if Some(old) == view
             && guide
-                .shown_quests
+                .shown_sources
                 .iter()
-                .all(|(source, shown)| source.object(&db, &session.state) == *shown)
+                .all(|(source, shown)| source.stop(&db, &session, None).map(|s| s.chosen) == *shown)
         {
             if !old.dialog
                 && let Ok(mut node) = nodes.get_mut(root)
@@ -539,7 +549,7 @@ pub(super) fn update(
         }
         commands.entity(root).despawn();
         guide.overlay = None;
-        guide.shown_quests.clear();
+        guide.shown_sources.clear();
     }
     let Some(view) = view else { return };
     let mut panel = Node {
@@ -565,31 +575,13 @@ pub(super) fn update(
         ))
         .with_children(|p| {
             p.spawn((panel, BorderColor::all(EDGE), BackgroundColor(DARK)))
-                .with_children(|p| {
-                    draw(
-                        p,
-                        view,
-                        &db,
-                        &assets,
-                        &session.state,
-                        &mut guide.shown_quests,
-                    )
-                });
+                .with_children(|p| draw(p, view, &db, &assets, &session, &mut guide.shown_sources));
         });
     } else {
         panel.position_type = PositionType::Absolute;
         locate(&mut panel);
         root.insert((panel, BorderColor::all(EDGE), BackgroundColor(DARK)))
-            .with_children(|p| {
-                draw(
-                    p,
-                    view,
-                    &db,
-                    &assets,
-                    &session.state,
-                    &mut guide.shown_quests,
-                )
-            });
+            .with_children(|p| draw(p, view, &db, &assets, &session, &mut guide.shown_sources));
     }
     guide.overlay = Some((root.id(), view));
 }
@@ -606,10 +598,10 @@ mod tests {
             ..default()
         };
         for skill in &db.game.skills {
-            let entries = activities(&db, &skill.id, Vec2::ZERO);
+            let entries = activities(&db, &skill.id, Vec2::ZERO, &default());
             assert!(!entries.is_empty(), "{}", skill.name);
         }
-        let crafting = activities(&db, "crafting", Vec2::ZERO);
+        let crafting = activities(&db, "crafting", Vec2::ZERO, &default());
         assert!(
             crafting
                 .iter()
@@ -633,7 +625,7 @@ mod tests {
             let entry = district.entry;
             let start = Vec2::from_array(entry);
             for skill in &db.game.skills {
-                for entry in activities(&db, &skill.id, start) {
+                for entry in activities(&db, &skill.id, start, &default()) {
                     let index = entry.source.object(&db, &default()).unwrap();
                     let obj = &db.world.objects[index];
                     let goal = Vec3::from_array(obj.position).xz();

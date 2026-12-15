@@ -352,6 +352,10 @@ pub enum GameAction {
 pub struct WorldDefinition {
     pub bounds: [i32; 4],
     #[serde(default)]
+    pub station_groups: Vec<Vec<String>>,
+    #[serde(skip)]
+    stations: std::sync::OnceLock<HashMap<usize, Vec<usize>>>,
+    #[serde(default)]
     pub hills: Vec<Hill>,
     #[serde(skip)]
     pub spatial: std::sync::OnceLock<crate::navigation::SpatialIndex>,
@@ -362,6 +366,70 @@ pub struct WorldDefinition {
     pub name: String,
     #[serde(default)]
     pub objects: Vec<WorldObjectDefinition>,
+}
+
+impl WorldDefinition {
+    // Compile small, local lists once. Distance ties follow content order.
+    pub fn alternatives_for(&self, index: usize) -> &[usize] {
+        let stations = self.stations.get_or_init(|| {
+            let mut stations = HashMap::new();
+            let objects: HashMap<_, _> = self
+                .objects
+                .iter()
+                .enumerate()
+                .map(|(i, o)| (o.id.as_str(), i))
+                .collect();
+            for group in &self.station_groups {
+                let members: Vec<_> = group
+                    .iter()
+                    .filter_map(|id| objects.get(id.as_str()).copied())
+                    .collect();
+                for &i in &members {
+                    let [x, _, z] = self.objects[i].position;
+                    let mut others: Vec<_> = members.iter().copied().filter(|&j| j != i).collect();
+                    let distance = |j: usize| {
+                        let [u, _, v] = self.objects[j].position;
+                        (x - u).powi(2) + (z - v).powi(2)
+                    };
+                    others.sort_by(|&a, &b| distance(a).total_cmp(&distance(b)));
+                    stations.insert(i, others);
+                }
+            }
+            stations
+        });
+        stations.get(&index).map_or(&[], Vec::as_slice)
+    }
+
+    pub fn validate_stations(&self) -> Result<(), String> {
+        let mut seen = std::collections::HashSet::new();
+        for group in &self.station_groups {
+            if group.len() < 2 {
+                return Err("Each station group needs at least two objects".into());
+            }
+            let mut first = None;
+            for id in group {
+                if !seen.insert(id) {
+                    return Err(format!("Repeated station {id}"));
+                }
+                let obj = self
+                    .objects
+                    .iter()
+                    .find(|o| o.id == *id)
+                    .ok_or_else(|| format!("Unknown station {id}"))?;
+                if obj.patrol.is_some() || obj.interaction.is_none() {
+                    return Err(format!("Station {id} must be a stationary interaction"));
+                }
+                let methods = (&obj.interaction, &obj.alternatives);
+                if *first.get_or_insert(methods) != methods {
+                    return Err(format!(
+                        "Station {id} has different actions from {}",
+                        group[0]
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -517,6 +585,10 @@ pub fn load_definitions(mut database: ResMut<ContentDatabase>) {
     let base = definitions_dir();
     database.game = read_ron(base.join("gameplay.ron"));
     database.world = read_ron(base.join("world.ron"));
+    database
+        .world
+        .validate_stations()
+        .expect("Invalid station groups in world.ron");
     for district in &database.world.districts {
         debug!("District {} starts at {:?}", district.id, district.entry);
     }

@@ -1,6 +1,18 @@
 (
     name: "Country Roads",
     bounds: (-576,-832,320,576),
+    // Interchangeable workstations for guided visits. Manual clicks stay exact.
+    station_groups: [
+        ["west_post", "east_post"],
+        ["saa_east", "saa_south"],
+        ["grain_0", "grain_1"],
+        ["culm_0", "culm_1", "culm_2", "culm_3", "culm_4"],
+        ["harvest_0", "harvest_1", "harvest_2", "harvest_3"],
+        ["bamboo_0", "bamboo_1", "bamboo_2", "bamboo_3"],
+        ["bamboo_4", "bamboo_5"],
+        ["trap_0", "trap_1", "south_trap"],
+        ["trap_2", "trap_3"],
+    ],
     // BEGIN REGION hills
         hills: [
         (center: (128.0,-523.0), radius: 22., summit: 6., height: 10.),

@@ -55,6 +55,9 @@ fn main() -> ExitCode {
         return fail("Duplicate world object ID.".into());
     }
 
+    if let Err(reason) = world.validate_stations() {
+        return fail(reason);
+    }
     let [l, t, r, b] = world.bounds;
     if l >= r
         || t >= b
@@ -507,6 +510,7 @@ mod tests {
                 targets.insert(&source.at);
             }
         }
+        targets.extend(world.station_groups.iter().flatten());
         for id in targets {
             let obj = world.objects.iter().find(|o| o.id == *id).unwrap();
             let goal = Vec3::from_array(obj.position).xz();

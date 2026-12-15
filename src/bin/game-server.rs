@@ -26,6 +26,9 @@ mod delivery;
 mod exchange;
 #[path = "../follow.rs"]
 mod follow;
+#[cfg(test)]
+#[path = "../guidance.rs"]
+mod guidance;
 #[path = "../interest.rs"]
 mod interest;
 #[path = "../inventory.rs"]
@@ -75,6 +78,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets/definitions"));
     let source = fs::read_to_string(content_dir.join("world.ron"))?;
     let world: WorldDefinition = ron::from_str(&source)?;
+    world.validate_stations()?;
     let world = Arc::new(world);
     let source = fs::read_to_string(content_dir.join("gameplay.ron"))?;
     let game: GameDefinitions = ron::from_str(&source)?;

@@ -7,6 +7,7 @@ mod chat;
 mod content;
 mod cursor;
 mod game;
+mod guidance;
 mod inventory;
 mod lighting;
 mod navigation;

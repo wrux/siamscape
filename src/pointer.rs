@@ -267,6 +267,9 @@ pub fn point(
                 target.visit(world, here.translation.xz(), goal, Some(id));
             } else {
                 target.set(Some(arrival));
+                if matches!(hover, Some((MapControl::Objective, _))) {
+                    target.station = tracking.station;
+                }
             }
             atlas.display = Display::None;
         }

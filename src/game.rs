@@ -29,7 +29,7 @@ impl Plugin for GamePlugin {
                     handle_camera,
                     move_residents,
                     crate::pointer::point,
-                    follow_resident,
+                    refresh_visit,
                     advance_solo,
                     move_player,
                     interact,
@@ -238,7 +238,8 @@ fn move_residents(
     }
 }
 
-fn follow_resident(
+fn refresh_visit(
+    session: Res<GameSession>,
     network: Res<NetworkClient>,
     content: Res<ContentDatabase>,
     player: Query<&Transform, With<Player>>,
@@ -268,6 +269,13 @@ fn follow_resident(
             destination.set(Some(Vec3::new(goal.x, content.world.height(goal), goal.y)));
         }
     } else if let Ok(here) = player.single() {
+        destination.refresh_station(
+            &content.world,
+            &content.game,
+            &session.work,
+            session.actor,
+            here.translation.xz(),
+        );
         destination.refresh(&content.world, here.translation.xz(), position);
     }
 }

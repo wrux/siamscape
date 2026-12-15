@@ -1,18 +1,43 @@
 use super::*;
+use crate::navigation::Stop;
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Source {
     Quest(usize),
-    Training(usize),
+    Training(usize, usize),
 }
 
 impl Source {
+    pub(super) fn stop(
+        self,
+        db: &ContentDatabase,
+        session: &GameSession,
+        previous: Option<Stop>,
+    ) -> Option<Stop> {
+        let primary = self.object(db, &session.state)?;
+        let action = match self {
+            Self::Training(_, action) => action,
+            Self::Quest(_) => {
+                let id = db.world.objects[primary].interaction.as_ref()?;
+                db.game.interactions.iter().position(|a| &a.id == id)?
+            }
+        };
+        let stop = previous
+            .filter(|s| s.primary == primary && s.action == action)
+            .unwrap_or(Stop {
+                primary,
+                chosen: primary,
+                action,
+            });
+        Some(stop.resolve(&db.world, &db.game, &session.work, session.actor))
+    }
+
     pub(super) fn object(
         self,
         db: &ContentDatabase,
         state: &crate::protocol::PlayerGameState,
     ) -> Option<usize> {
         match self {
-            Self::Training(i) => Some(i),
+            Self::Training(i, _) => Some(i),
             Self::Quest(i) => {
                 let q = db.game.quests.get(i)?;
                 let id = q.destination(
@@ -28,6 +53,7 @@ impl Source {
 
 #[derive(Resource, Default)]
 pub(crate) struct Tracking {
+    pub station: Option<Stop>,
     pub(super) source: Option<Source>,
     pub radius: f32,
     pub point: Option<Vec2>,
@@ -133,17 +159,19 @@ pub(super) fn update(
     )>,
 ) {
     let quests = &content.game.quests;
-    let state = &session.state;
+    let tracking_choice = tracking.station;
     let destination = |source: Source| {
-        let obj = content.world.objects.get(source.object(&content, state)?)?;
+        let station = source.stop(&content, &session, tracking_choice)?;
+        let obj = &content.world.objects[station.chosen];
         let point = residents
             .iter()
             .find(|(npc, _)| npc.object_id == obj.id)
             .map_or(Vec3::from_array(obj.position), |(_, t)| t.translation);
-        Some((obj, point))
+        Some((obj, point, station))
     };
     if let Some(source) = tracking.source {
-        if let Some((obj, point)) = destination(source) {
+        if let Some((obj, point, station)) = destination(source) {
+            tracking.station = Some(station);
             tracking.point = Some(point.xz());
             tracking.radius = obj.collision_radius;
             if tracking.name != obj.name {
@@ -174,9 +202,12 @@ pub(super) fn update(
                             && tracking.source == Some(Source::Quest(*selected))
                         {
                             *tracking = default();
-                        } else if let Some((obj, point)) = destination(Source::Quest(*selected)) {
+                        } else if let Some((obj, point, station)) =
+                            destination(Source::Quest(*selected))
+                        {
                             *tracking = Tracking {
                                 source: Some(Source::Quest(*selected)),
+                                station: Some(station),
                                 radius: obj.collision_radius,
                                 point: Some(point.xz()),
                                 name: obj.name.clone(),
@@ -189,6 +220,7 @@ pub(super) fn update(
                                     point.xz(),
                                     obj.patrol.as_ref().map(|_| obj.id.as_str()),
                                 );
+                                target.station = Some(station);
                             }
                         }
                         break;
@@ -202,7 +234,7 @@ pub(super) fn update(
     let selected_target = destination(Source::Quest(*selected));
     for (entry, mut text, mut color, mut node, button) in &mut entries {
         if matches!(entry, Entry::Track | Entry::Walk) {
-            let Some((obj, _)) = selected_target else {
+            let Some((obj, _, _)) = selected_target else {
                 if node.display != Display::None {
                     node.display = Display::None;
                 }

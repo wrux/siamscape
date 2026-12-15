@@ -195,9 +195,17 @@ pub fn approach(world: &WorldDefinition, start: Vec2, goal: Vec2) -> Vec2 {
     goal
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Stop {
+    pub primary: usize,
+    pub chosen: usize,
+    pub action: usize,
+}
+
 #[cfg_attr(feature = "client", derive(bevy::prelude::Resource))]
 #[derive(Default)]
 pub struct MoveTarget {
+    pub station: Option<Stop>,
     point: Option<Vec3>,
     // Walking to a resident stops nearby without invoking their interaction.
     resident: Option<(String, Vec2)>,
@@ -209,6 +217,7 @@ impl MoveTarget {
     }
 
     pub fn set(&mut self, point: Option<Vec3>) {
+        self.station = None;
         self.point = point;
         self.resident = None;
     }
@@ -221,7 +230,7 @@ impl MoveTarget {
         resident: Option<&str>,
     ) {
         let stop = approach(world, here, goal);
-        self.point = Some(Vec3::new(stop.x, world.height(stop), stop.y));
+        self.set(Some(Vec3::new(stop.x, world.height(stop), stop.y)));
         self.resident = resident.map(|id| (id.to_owned(), goal));
     }
 

@@ -26,6 +26,8 @@ For a boost on the road, prepare **Basil Balm** at the herbal mortar west of Cha
 
 Press **3** to open the quest journal. Choose a quest and click **Track** to pin the next destination. A turquoise diamond follows the target on the rotating minimap and stays on the rim when the target is far away. Press **M** and click the diamond or **Teleport to pin** to land beside the objective. Right-click either to walk there. The pin follows quest steps and missing ingredients. **Unpin** clears it. Walking from the journal also pins the quest. Click the resident or object yourself when you arrive.
 
+Quest pins, training pins and guided walks can switch to a free station when another player is using the suggested one or it is recovering. The switch happens when the station enters the server’s nearby activity feed. If every station in the group is busy, the destination stays put. You still choose when to interact. Clicking a specific map dot or object always selects that exact target.
+
 The marker updates as you collect ingredients and complete steps. If you spend a required item, it points you back to its source. **Unpin** removes the marker. The pin lasts for this session or until completion. Your quest progress is saved separately.
 
 These links put your character at a city entrance on login. Use a separate character name to leave your regular save where it is. The routes and distances are compressed for play. Bangkok retains the detailed starting district. The other nine cities are rough layouts for testing travel, sight lines and scale.
@@ -49,6 +51,8 @@ The world covers 896 × 1,408 units in 77 chunks of 128 × 128. The first chunk 
 
 The client keeps lightweight definitions, map textures and the collision index available to plan walks beyond the loaded area. The server runs one continuous simulation with a 16-unit spatial index and sparse path searches. Saves use world coordinates. A chunk crossing does not require a reconnect. The server groups players into 16 × 16 viewing cells. Each group receives players, patrolling residents and resource activity within 96 units of its cell. This includes a margin beyond the 90-unit avatar draw distance. A full local snapshot replaces the previous one each tick, so leaving the area removes distant actors automatically.
 
+Define `station_groups` in `assets/definitions/world.ron` outside generated sections. Each group lists two or more stationary object IDs with the same default action and alternatives. Keep a group on the same side of a barrier. The nearest available substitute to the original station wins, with list order breaking ties. A free substitute remains selected when the original station recovers. The validator rejects unknown, repeated, moving or incompatible members.
+
 Edit `tools/region.py` for city layout, roads and landmarks. `tools/terrain.py` builds the rolling colour variations, paving, river edges and roadside vegetation. Towns share a paving model and reuse the same bank and verge meshes. Keep the road and water edge heights separate so ground layers do not flicker. Chiang Mai's walls, bastions and gatehouses use low versions when the camera would hide the player. `tools/atlas.py` draws the overview. `tools/chart_terrain.py` draws the detailed travel layer at two pixels per world unit. Run `python3 tools/region.py` with Pillow to rebuild the GLBs, three map images and the marked sections in `world.ron` and `prefabs.ron`. Keep hand-authored content outside the generated sections. Run `target/debug/validate-content` before restarting. The hill profile drives server elevation, local movement and picking. Its mesh uses the same dimensions.
 
 ### Next phases
@@ -63,7 +67,7 @@ Enter [Parasol Lane](http://127.0.0.1:4173/?start=parasol&name=Painter) or cross
 
 1. Lift mulberry paper from the screen and cut bamboo on the east side. You can also bring these materials from other towns.
 2. Paint a paper parasol at the bench beside Dara. The bench supports batches of up to ten and completed parasols can be traded at Chatuchak.
-3. Go north through the arch. Display the parasol on either stand in the square. The journal marks the west stand. If someone is using it, the east stand works too.
+3. Go north through the arch. Display the parasol on either stand in the square. The journal initially marks the west stand. If another player has taken it, the pin moves to the open east stand.
 4. Return to Dara for 22 baht and 29 Crafting XP. Starting with no supplies, gathering and crafting locally and completing the quest grants 83 Crafting XP in total.
 
 An open parasol stays in the shared square for 45 seconds. Its lantern lights up after dusk. Each stand recovers independently. The quest remembers your display even after the parasol disappears or you log out.
