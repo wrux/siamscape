@@ -208,6 +208,12 @@ fn apply_reward(
                     game.diary.len(),
                     definition.prompt
                 ));
+                for song in &game.music {
+                    if song.stamp.as_ref() == Some(&definition.id) {
+                        next.journal
+                            .push(format!("Music unlocked - {}", song.title));
+                    }
+                }
                 if earned == game.diary.len() {
                     next.journal
                         .push("City diary complete! You have every stamp.".into());
@@ -1255,6 +1261,14 @@ mod tests {
             assert!(apply_interaction(&mut state, &game, action("pick_tea")));
         }
         assert_eq!(state.inventory["tea_tips"], 2);
+        assert_eq!(
+            state
+                .journal
+                .iter()
+                .filter(|s| s.as_str() == "Music unlocked - Tea Terrace")
+                .count(),
+            1
+        );
         assert_eq!(state.diary_stamps.len(), game.diary.len());
         assert_eq!(
             state

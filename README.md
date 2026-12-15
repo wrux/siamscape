@@ -413,13 +413,27 @@ The server accepts a leader within 24 units and rejects loops. It routes you to 
 
 To test with two characters, open [the south gate](http://127.0.0.1:4173/?start=chiang-mai&name=Guide) and [Rice Road](http://127.0.0.1:4173/?start=rice_lane&name=Walker) in separate tabs. In the Rice Road tab, look north towards the gate. Right-click Guide and select Follow, then move Guide through the gate.
 
+## Music player
+
+Click **Music** under chat. Choose **Canal at Dawn** to repeat it, or **Shuffle** to play from your unlocked tracks. Hover a locked song for its city diary task. Earning the stamp unlocks the song on that character, including stamps from older saves. Playback starts off each session. **Volume** cycles through 30%, 60% and 10%. **Stop** ends playback.
+
+| Track | Diary task |
+| --- | --- |
+| Canal at Dawn | Available from the start |
+| Silk Shuttles | Collect silk in Ayutthaya |
+| Lotus Bells | Ring Jade in Lamphun |
+| Clay and Ember | Gather clay in Bagan |
+| Tea Terrace | Pick tea in Sipsongbana |
+
+Run `python3 tools/music.py` with FFmpeg installed to render the original scores. The `music` list in `assets/definitions/gameplay.ron` pairs each recording with its icon and optional diary action.
+
 ## Gestures
 
 Players keep facing the direction of their last step, gesture or interaction. Someone entering the area later sees the same heading. A normal sign-out saves that direction for your next session.
 
-Stand still and click **Wai**, **Wave** or **Cheer** below the chat log to face the camera and perform a gesture. Right-click another player within 24 units and choose **Wai to** to turn towards them and bow. Nearby players see the same gesture. Walking, teleporting, following or starting work ends it. Gestures are unavailable during work or travel. A gesture in progress ends when you leave the game.
+Stand still and click **Wai** or **Wave** below the chat log to face the camera and perform a gesture. Right-click another player within 24 units and choose **Wai to** to turn towards them and bow. Nearby players see the same gesture. Walking, teleporting, following or starting work ends it. Gestures are unavailable during work or travel. A gesture in progress ends when you leave the game.
 
-Click **More** beside Cheer or right-click any quick gesture to open the gallery. Hover a locked gesture to see the required quest. Click **View quest** to open its journal entry. **Perform** plays an unlocked gesture while you stand still.
+Click **More** beside Music or right-click any quick gesture to open the gallery, including **Cheer**. Hover a locked gesture to see the required quest. Click **View quest** to open its journal entry. **Perform** plays an unlocked gesture while you stand still.
 
 | Gesture | Complete | Start |
 | --- | --- | --- |

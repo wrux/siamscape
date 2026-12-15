@@ -66,6 +66,7 @@ pub enum Choice {
     Unignore(u8),
     Greet(u64),
     Gesture(crate::protocol::Emote),
+    Music(crate::music::Control),
     Graphics(crate::lighting::Graphics),
     Tabs(crate::protocol::TabHud),
     Xp(crate::protocol::XpHud),
@@ -592,6 +593,8 @@ pub fn point(
         books,
         mut request,
         mut page,
+        mut music,
+        time,
     ): (
         Query<
             (&RelativeCursorPosition, Has<WardMap>),
@@ -611,6 +614,8 @@ pub fn point(
         Query<(&BookMark, &RelativeCursorPosition, &Visibility)>,
         ResMut<OpenQuest>,
         ResMut<crate::ui::Page>,
+        ResMut<crate::music::Music>,
+        Res<Time>,
     ),
     cameras: Query<(&Camera, &GlobalTransform), With<FollowCamera>>,
     targets: Query<(
@@ -837,6 +842,9 @@ pub fn point(
                         .into(),
                     );
                 }
+                if let Choice::Music(control) = choice {
+                    feedback.hint = Some(music.hint(*control, &content.game, &session.state));
+                }
                 if let Choice::Graphics(mode) = choice {
                     use crate::lighting::Graphics;
                     feedback.hint = Some(
@@ -1024,6 +1032,12 @@ pub fn point(
                     feedback.mark(menu.origin, Intent::Use);
                     network.compare(*id);
                 }
+                Choice::Music(control) => music.select(
+                    *control,
+                    &content.game,
+                    &session.state,
+                    time.elapsed().as_nanos() as usize,
+                ),
                 Choice::Gesture(kind) => {
                     if let Some(index) = session.state.locked_emote(&content.game, *kind) {
                         request.0 = Some(index);
@@ -1282,6 +1296,25 @@ pub fn point(
                 name,
                 options,
             );
+            menu.consumed = true;
+        }
+        return;
+    }
+    if chat_tabs
+        .iter()
+        .any(|(part, pos)| matches!(part, ChatPart::Music) && pos.cursor_over())
+    {
+        feedback.interactive = true;
+        feedback.hint = Some(music.status(&content.game));
+        if left || right {
+            menu.root = Some(music.panel(
+                &mut commands,
+                &assets,
+                &session,
+                &content.game,
+                window.size() / scale.0,
+                pointer / scale.0,
+            ));
             menu.consumed = true;
         }
         return;

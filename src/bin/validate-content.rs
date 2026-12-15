@@ -36,6 +36,24 @@ fn main() -> ExitCode {
         .map(|item| item.id.as_str())
         .collect();
 
+    if has_duplicate(game.music.iter().map(|s| s.title.as_str()))
+        || !game.music.iter().any(|s| s.stamp.is_none())
+    {
+        return fail("Music needs unique titles and a starter track".into());
+    }
+    for song in &game.music {
+        if song.title.trim().is_empty()
+            || !base.parent().unwrap().join(&song.icon).is_file()
+            || !song.file.ends_with(".ogg")
+            || !base.parent().unwrap().join(&song.file).is_file()
+            || song
+                .stamp
+                .as_ref()
+                .is_some_and(|id| !game.diary.iter().any(|d| &d.action == id))
+        {
+            return fail(format!("Invalid music track {}", song.title));
+        }
+    }
     if !skill_ids.contains("prayer")
         || game
             .prayers

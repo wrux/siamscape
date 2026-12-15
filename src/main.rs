@@ -11,6 +11,7 @@ mod guidance;
 mod inventory;
 mod lighting;
 mod motion;
+mod music;
 mod navigation;
 mod network;
 mod pointer;
@@ -59,6 +60,7 @@ fn main() {
         .add_plugins(character::install)
         .add_plugins(cursor::install)
         .add_plugins(chat::install)
+        .add_plugins(music::install)
         .add_plugins(lighting::install)
         .add_plugins(sparring::install)
         .init_resource::<ContentDatabase>()

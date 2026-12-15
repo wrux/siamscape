@@ -158,7 +158,7 @@ pub(crate) fn lettering(
     size: f32,
     tint: Color,
     bold: bool,
-) -> impl Bundle {
+) -> impl Bundle + use<> {
     (
         Text::new(value),
         TextFont {

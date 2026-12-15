@@ -321,6 +321,13 @@
             ],
         ),
     ],
+    music: [
+        (title: "Canal at Dawn", icon: "ui/fish.png", file: "music/canal.ogg"),
+        (title: "Silk Shuttles", icon: "ui/raw-silk.png", file: "music/silk.ogg", stamp: Some("take_silk")),
+        (title: "Lotus Bells", icon: "ui/lotus_bell.png", file: "music/lotus.ogg", stamp: Some("ring_jade")),
+        (title: "Clay and Ember", icon: "ui/red-clay.png", file: "music/kiln.ogg", stamp: Some("dig_clay")),
+        (title: "Tea Terrace", icon: "ui/tea-tips.png", file: "music/tea.ogg", stamp: Some("pick_tea")),
+    ],
     diary: [
         (city: "bangkok", action: "sort_goods", at: "exchange_counter", hint: "Right-click the exchange and sort herbs for the clerk."),
         (city: "ayutthaya", action: "take_silk", at: "silk_frame", hint: "Lift two skeins from the silk rack beside the river."),

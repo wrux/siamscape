@@ -356,6 +356,7 @@ fn compose(
 #[derive(Component, Clone, Copy)]
 pub(crate) enum Part {
     Gallery,
+    Music,
     Gesture(Emote),
     Filter(Channel),
 }
@@ -538,7 +539,7 @@ pub fn panel(assets: &AssetServer) -> impl Bundle {
                     channel_tab(assets, Channel::Group),
                     tab(assets, Part::Gesture(Emote::Wai), "Wai", 35.),
                     tab(assets, Part::Gesture(Emote::Wave), "Wave", 43.),
-                    tab(assets, Part::Gesture(Emote::Cheer), "Cheer", 46.),
+                    tab(assets, Part::Music, "Music", 46.),
                     tab(assets, Part::Gallery, "More", 40.)
                 ]
             )
@@ -613,7 +614,7 @@ fn update_panel(
         let over = cursor.cursor_over();
         if click && over {
             match part {
-                Part::Gallery => (),
+                Part::Gallery | Part::Music => (),
                 Part::Gesture(kind) => {
                     if target.point().is_none()
                         && network.following.is_none()
@@ -633,7 +634,7 @@ fn update_panel(
     for (part, cursor, mut art) in &mut tabs {
         let over = cursor.cursor_over();
         let active = match part {
-            Part::Gallery => false,
+            Part::Gallery | Part::Music => false,
             Part::Gesture(kind) => network
                 .gestures
                 .get(&session.actor)

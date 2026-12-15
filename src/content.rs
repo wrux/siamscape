@@ -29,6 +29,17 @@ pub struct GameDefinitions {
     pub interactions: Vec<InteractionDefinition>,
     #[serde(default)]
     pub diary: Vec<DiaryTask>,
+    #[serde(default)]
+    pub music: Vec<Song>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Song {
+    pub icon: String,
+    pub title: String,
+    pub file: String,
+    #[serde(default)]
+    pub stamp: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]

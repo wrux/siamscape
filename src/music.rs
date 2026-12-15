@@ -1,0 +1,359 @@
+use crate::{
+    content::{ContentDatabase, GameDefinitions},
+    game::GameSession,
+    pointer::Choice,
+    protocol::PlayerGameState,
+};
+use bevy::{audio::Volume, prelude::*};
+
+pub fn install(app: &mut App) {
+    app.init_resource::<Music>()
+        .add_systems(Update, play.after(crate::pointer::point));
+}
+
+#[derive(Clone, Copy)]
+pub enum Control {
+    Song(usize),
+    Shuffle,
+    Volume,
+    Stop,
+}
+
+#[derive(Resource, Default)]
+pub struct Music {
+    current: Option<usize>,
+    shuffle: bool,
+    volume: usize,
+}
+
+const VOLUMES: [u8; 3] = [30, 60, 10];
+
+fn available(game: &GameDefinitions, state: &PlayerGameState, i: usize) -> bool {
+    game.music.get(i).is_some_and(|song| {
+        song.stamp
+            .as_ref()
+            .is_none_or(|id| state.diary_stamps.contains(id))
+    })
+}
+
+impl Music {
+    pub fn status(&self, game: &GameDefinitions) -> String {
+        match self.current.and_then(|i| game.music.get(i)) {
+            Some(song) => format!(
+                "{}  /  {}  /  {}%",
+                song.title,
+                if self.shuffle { "Shuffle" } else { "Repeat" },
+                VOLUMES[self.volume]
+            ),
+            None => "Music player  /  Collect tracks in the city diary".into(),
+        }
+    }
+    pub fn hint(&self, c: Control, game: &GameDefinitions, state: &PlayerGameState) -> String {
+        match c {
+            Control::Song(i) if !available(game, state, i) => game.music[i]
+                .stamp
+                .as_ref()
+                .and_then(|id| game.diary.iter().find(|d| &d.action == id))
+                .map_or_else(
+                    || "Locked".into(),
+                    |d| format!("City diary  /  {}\n{}", d.city, d.hint),
+                ),
+            Control::Song(i) => format!("Repeat {}", game.music[i].title),
+            Control::Shuffle => "Play unlocked tracks in random order".into(),
+            Control::Stop => "Stop music".into(),
+            Control::Volume => format!(
+                "Change music volume to {}%",
+                VOLUMES[(self.volume + 1) % VOLUMES.len()]
+            ),
+        }
+    }
+    pub fn panel(
+        &self,
+        commands: &mut Commands,
+        assets: &AssetServer,
+        session: &GameSession,
+        game: &GameDefinitions,
+        bounds: Vec2,
+        cursor: Vec2,
+    ) -> Entity {
+        use crate::ui::{CREAM, lettering};
+        use bevy::ui::RelativeCursorPosition;
+        let width = 332.;
+        let height = 91. + game.music.len() as f32 * 39.;
+        let gold = Color::srgb(1., 0.81, 0.43);
+        let green = Color::srgb(0.48, 0.92, 0.71);
+        let muted = Color::srgb(0.78, 0.66, 0.54);
+        let state = &session.state;
+        let count = (0..game.music.len())
+            .filter(|&i| available(game, state, i))
+            .count();
+        let row = Node {
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::SpaceBetween,
+            height: px(35),
+            ..default()
+        };
+        let button = |choice: Choice, text: &str, color: Color| {
+            (
+                choice,
+                RelativeCursorPosition::default(),
+                BackgroundColor(Color::NONE),
+                Node {
+                    padding: UiRect::all(px(5)),
+                    ..default()
+                },
+                lettering(assets, text, 16., color, true),
+            )
+        };
+        commands
+            .spawn((
+                GlobalZIndex(100),
+                Node {
+                    position_type: PositionType::Absolute,
+                    width: px(width),
+                    height: px(height),
+                    left: px((cursor.x - width * 0.65).clamp(0., (bounds.x - width).max(0.))),
+                    top: px((cursor.y - height - 22.).clamp(0., (bounds.y - height).max(0.))),
+                    border: UiRect::all(px(2)),
+                    padding: UiRect::axes(px(10), px(6)),
+                    row_gap: px(4),
+                    flex_direction: FlexDirection::Column,
+                    ..default()
+                },
+                BackgroundColor(Color::srgb(0.16, 0.095, 0.065)),
+                BorderColor::all(gold),
+            ))
+            .with_children(|panel| {
+                panel.spawn((
+                    row.clone(),
+                    children![
+                        lettering(
+                            assets,
+                            &format!("Music player    {count} / {}", game.music.len()),
+                            19.,
+                            gold,
+                            true
+                        ),
+                        button(Choice::Cancel, "Close [Esc]", CREAM)
+                    ],
+                ));
+                for (i, song) in game.music.iter().enumerate() {
+                    let (label, color) = if !available(game, state, i) {
+                        ("Locked", muted)
+                    } else if self.current == Some(i) {
+                        ("Playing", gold)
+                    } else {
+                        ("Play", green)
+                    };
+                    panel.spawn((
+                        Choice::Music(Control::Song(i)),
+                        RelativeCursorPosition::default(),
+                        BackgroundColor(Color::NONE),
+                        Node {
+                            column_gap: px(10),
+                            padding: UiRect::horizontal(px(6)),
+                            border: UiRect::bottom(px(1)),
+                            ..row.clone()
+                        },
+                        BorderColor::all(Color::srgb(0.38, 0.26, 0.16)),
+                        children![
+                            (
+                                ImageNode::new(assets.load(song.icon.clone())),
+                                Node {
+                                    width: px(28),
+                                    height: px(28),
+                                    ..default()
+                                }
+                            ),
+                            (
+                                lettering(
+                                    assets,
+                                    &song.title,
+                                    17.,
+                                    if available(game, state, i) {
+                                        CREAM
+                                    } else {
+                                        muted
+                                    },
+                                    true
+                                ),
+                                Node {
+                                    margin: UiRect::right(Val::Auto),
+                                    ..default()
+                                }
+                            ),
+                            lettering(assets, label, 15., color, true)
+                        ],
+                    ));
+                }
+                panel.spawn((
+                    row,
+                    children![
+                        button(
+                            Choice::Music(Control::Shuffle),
+                            "Shuffle",
+                            if self.shuffle { green } else { gold }
+                        ),
+                        button(
+                            Choice::Music(Control::Volume),
+                            &format!("Volume  {}%", VOLUMES[self.volume]),
+                            CREAM
+                        ),
+                        button(Choice::Music(Control::Stop), "Stop", gold)
+                    ],
+                ));
+            })
+            .id()
+    }
+    pub fn select(
+        &mut self,
+        c: Control,
+        game: &GameDefinitions,
+        state: &PlayerGameState,
+        seed: usize,
+    ) {
+        match c {
+            Control::Song(i) => {
+                if available(game, state, i) {
+                    self.current = Some(i);
+                    self.shuffle = false;
+                }
+            }
+            Control::Stop => {
+                self.current = None;
+                self.shuffle = false;
+            }
+            Control::Volume => self.volume = (self.volume + 1) % VOLUMES.len(),
+            Control::Shuffle => {
+                let mut pool: Vec<_> = (0..game.music.len())
+                    .filter(|&i| available(game, state, i))
+                    .collect();
+                if pool.len() > 1 {
+                    pool.retain(|&i| Some(i) != self.current);
+                }
+                self.current = if pool.is_empty() {
+                    None
+                } else {
+                    Some(pool[seed % pool.len()])
+                };
+                self.shuffle = self.current.is_some();
+            }
+        }
+    }
+}
+
+#[derive(Component)]
+struct Playing(usize);
+
+fn play(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    db: Res<ContentDatabase>,
+    session: Res<GameSession>,
+    mut music: ResMut<Music>,
+    time: Res<Time>,
+    mut players: Query<(
+        Entity,
+        &Playing,
+        Option<&mut AudioSink>,
+        &mut PlaybackSettings,
+    )>,
+) {
+    if music
+        .current
+        .is_some_and(|i| !available(&db.game, &session.state, i))
+    {
+        music.select(Control::Stop, &db.game, &session.state, 0);
+    }
+    let volume = Volume::Linear(f32::from(VOLUMES[music.volume]) / 100.);
+    for (entity, track, sink, mut settings) in &mut players {
+        if music.current == Some(track.0) {
+            if !sink.as_ref().is_some_and(|s| s.empty()) {
+                if settings.volume != volume {
+                    settings.volume = volume;
+                    if let Some(mut s) = sink {
+                        s.set_volume(volume);
+                    }
+                }
+                return;
+            }
+            if music.shuffle {
+                music.select(
+                    Control::Shuffle,
+                    &db.game,
+                    &session.state,
+                    time.elapsed().as_nanos() as usize,
+                );
+            }
+        }
+        commands.entity(entity).despawn();
+    }
+    if let Some(i) = music.current {
+        commands.spawn((
+            Playing(i),
+            AudioPlayer::new(assets.load(db.game.music[i].file.clone())),
+            PlaybackSettings::ONCE.with_volume(volume),
+        ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn songs() -> GameDefinitions {
+        ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap()
+    }
+    #[test]
+    fn unlocked_tracks_follow_existing_diary_and_shuffle_avoids_repeats() {
+        let game = songs();
+        let mut music = Music::default();
+        let mut state = PlayerGameState::default();
+        music.select(Control::Song(1), &game, &state, 0);
+        assert_eq!(music.current, None);
+        music.select(Control::Shuffle, &game, &state, 4);
+        assert_eq!(music.current, Some(0));
+        state.diary_stamps.insert("pick_tea".into());
+        let old: PlayerGameState =
+            serde_json::from_str(&serde_json::to_string(&state).unwrap()).unwrap();
+        for seed in 0..10 {
+            music.select(Control::Shuffle, &game, &old, seed);
+            assert_eq!(
+                game.music[music.current.unwrap()].stamp.as_deref(),
+                if seed % 2 == 0 {
+                    Some("pick_tea")
+                } else {
+                    None
+                }
+            );
+        }
+        music.select(Control::Stop, &game, &old, 0);
+        assert_eq!(music.current, None);
+        assert!(!music.shuffle);
+    }
+    #[test]
+    fn all_scores_decode_with_the_game_audio_backend() {
+        use bevy::audio::Decodable;
+        for song in songs().music {
+            let bytes = std::fs::read(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("assets")
+                    .join(song.file),
+            )
+            .unwrap();
+            let source = AudioSource {
+                bytes: bytes.into(),
+            };
+            let mut peak = 0f32;
+            let mut n = 0;
+            for sample in source.decoder() {
+                peak = peak.max(sample.abs());
+                n += 1;
+            }
+            assert!(
+                n > 1_000_000 && peak > 0.1 && peak < 1.0,
+                "{}: {n} samples, peak {peak}",
+                song.title
+            );
+        }
+    }
+}

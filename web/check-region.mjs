@@ -671,6 +671,7 @@ async function checkSunGate(){
   await both(-517,-631);
   const stamped=await act(actor,'clay_south','dig_clay');
   assert.deepEqual(stamped.diary_stamps,['dig_clay']);
+  assert.ok(stamped.journal.includes('Music unlocked - Clay and Ember'));
   assert.equal(stamped.inventory.red_clay,1);
   assert.match((await act(other,'clay_south','dig_clay')).journal.at(-1),/Try again/);
   await walk(other,-517,-636);
@@ -792,6 +793,7 @@ async function checkFerryTea(){
   await walk(actor,-131.8,-765);
   const brewed=await act(actor,'tea_kettle','brew_tea');
   assert.deepEqual(brewed.diary_stamps,['pick_tea']);
+  assert.ok(brewed.journal.includes('Music unlocked - Tea Terrace'));
   assert.deepEqual(brewed.inventory,{river_tea:2});
   assert.deepEqual(brewed.skill_xp,{herblore:14,street_wok:18});
   await walk(actor,-128,-760);
@@ -803,6 +805,7 @@ async function checkFerryTea(){
   await once(actor.socket,'close');
   const saved=await join(null,actor.cookie,actor.name);
   assert.equal(saved.state.completions.ferry_tea,1);
+  assert.deepEqual(saved.state.diary_stamps,['pick_tea']);
   assert.deepEqual(saved.state.inventory,paid.inventory);
   assert.equal((await act(saved,'paan','accept_tea')).quests.ferry_tea,'started');
   saved.socket.send(JSON.stringify({type:'toggle_run'}));
