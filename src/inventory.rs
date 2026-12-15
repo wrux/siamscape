@@ -1,0 +1,149 @@
+//! Slot positions never confer ownership. Counts live only in inventory.
+use crate::{
+    content::GameDefinitions,
+    protocol::{PlayerGameState, SlotMove},
+};
+use std::collections::HashSet;
+
+pub const PAGE_SIZE: usize = 20;
+
+impl PlayerGameState {
+    pub fn pack_pages(&self) -> usize {
+        self.pack_slots.len().div_ceil(PAGE_SIZE).max(1)
+    }
+
+    pub fn pack_id(&self, index: usize) -> Option<&str> {
+        self.pack_slots.get(index)?.as_deref()
+    }
+
+    // Legacy profiles begin in definition order. Keep existing stacks in
+    // place and fill gaps with newly acquired items, including trade results.
+    pub fn sync_pack(&mut self, game: &GameDefinitions) {
+        let mut missing: HashSet<&str> = game
+            .items
+            .iter()
+            .filter(|i| self.inventory.get(&i.id).is_some_and(|n| *n > 0))
+            .map(|i| i.id.as_str())
+            .collect();
+        self.pack_slots
+            .truncate(game.items.len().div_ceil(PAGE_SIZE) * PAGE_SIZE);
+        for slot in &mut self.pack_slots {
+            if slot.as_deref().is_some_and(|id| !missing.remove(id)) {
+                *slot = None;
+            }
+        }
+        let mut holes = self.pack_slots.iter_mut().filter(|slot| slot.is_none());
+        let mut new = game
+            .items
+            .iter()
+            .filter(|i| missing.contains(i.id.as_str()));
+        for hole in &mut holes {
+            let Some(item) = new.next() else {
+                break;
+            };
+            *hole = Some(item.id.clone());
+        }
+        self.pack_slots.extend(new.map(|i| Some(i.id.clone())));
+        self.trim_pack();
+    }
+
+    fn trim_pack(&mut self) {
+        while self.pack_slots.last().is_some_and(Option::is_none) {
+            self.pack_slots.pop();
+        }
+    }
+
+    pub fn move_item(&mut self, request: &SlotMove) -> bool {
+        // Both ends must still match the drag. A scheduled action may have
+        // completed while the mouse button was held.
+        if request.from == request.to
+            || request.to >= self.pack_pages() * PAGE_SIZE
+            || self.pack_id(request.from) != Some(request.item_id.as_str())
+            || self.pack_id(request.to) != request.swap.as_deref()
+        {
+            return false;
+        }
+        if request.to >= self.pack_slots.len() {
+            self.pack_slots.resize(request.to + 1, None);
+        }
+        self.pack_slots.swap(request.from, request.to);
+        self.trim_pack();
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn game() -> GameDefinitions {
+        ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap()
+    }
+    #[test]
+    fn stable_slots_restore_legacy_saves_and_reject_stale_moves() {
+        let mut s = PlayerGameState::default();
+        let g = game();
+        s.inventory.insert("baht".into(), 7);
+        s.inventory.insert("balm".into(), 2);
+        s.sync_pack(&g);
+        assert_eq!(s.pack_id(0), Some("balm"));
+        let mut request = SlotMove {
+            from: 0,
+            to: 19,
+            item_id: "balm".into(),
+            swap: None,
+        };
+        assert!(s.move_item(&request));
+        assert!(!s.move_item(&request));
+        s.inventory.insert("bamboo".into(), 1);
+        s.sync_pack(&g);
+        assert_eq!(s.pack_id(0), Some("bamboo"));
+        assert_eq!(s.pack_id(1), Some("baht"));
+        request.from = 19;
+        request.to = 1;
+        assert!(!s.move_item(&request));
+        request.swap = Some("baht".into());
+        assert!(s.move_item(&request));
+        assert_eq!(s.pack_id(1), Some("balm"));
+        assert_eq!(s.pack_id(19), Some("baht"));
+        assert_eq!(s.inventory["baht"], 7);
+        request.to = usize::MAX;
+        request.item_id = "baht".into();
+        request.swap = None;
+        assert!(!s.move_item(&request));
+        s.pack_slots[0] = Some("baht".into());
+        s.pack_slots[5] = Some("missing".into());
+        s.sync_pack(&g);
+        assert_eq!(s.pack_slots.iter().flatten().count(), 3);
+        assert_eq!(s.pack_id(2), Some("bamboo"));
+    }
+
+    #[test]
+    fn overflow_pages_shrink_only_after_the_last_stack_is_removed() {
+        let mut g = game();
+        let mut s = PlayerGameState::default();
+        g.items.truncate(1);
+        for i in 1..41 {
+            let mut item = g.items[0].clone();
+            item.id = format!("test{i}");
+            g.items.push(item);
+        }
+        for item in &g.items {
+            s.inventory.insert(item.id.clone(), 1);
+        }
+        s.sync_pack(&g);
+        assert_eq!(s.pack_pages(), 3);
+        assert_eq!(s.pack_id(40), Some("test40"));
+        s.inventory.remove("test1");
+        s.sync_pack(&g);
+        assert_eq!(s.pack_pages(), 3);
+        assert!(s.move_item(&SlotMove {
+            from: 40,
+            to: 1,
+            item_id: "test40".into(),
+            swap: None
+        }));
+        assert_eq!(s.pack_pages(), 2);
+        assert_eq!(s.pack_id(1), Some("test40"));
+        assert_eq!(s.inventory.len(), 40);
+    }
+}

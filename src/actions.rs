@@ -85,7 +85,10 @@ pub fn apply_interaction(
         .and_then(|_| execute(&mut next, game, &definition.actions));
     let success = result.is_ok();
     match result {
-        Ok(()) => *state = next,
+        Ok(()) => {
+            next.sync_pack(game);
+            *state = next;
+        }
         Err(reason) => state.journal.push(reason),
     }
     state
@@ -289,6 +292,7 @@ pub fn restore_energy(
     if run.energy >= 100. || !take_one(state, item_id) {
         return false;
     }
+    state.sync_pack(game);
     let before = run.energy;
     run.energy = (before + f32::from(amount)).min(100.);
     state.journal.push(format!(
@@ -328,6 +332,7 @@ pub fn eat(
     if !take_one(state, item_id) {
         return false;
     }
+    state.sync_pack(game);
     let restored = heal.min(bout.maximum - bout.health);
     bout.health += restored;
     bout.food_wait = 4;

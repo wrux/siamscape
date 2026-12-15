@@ -154,6 +154,7 @@ pub fn trade(
             return Ok((offers(db, owner)?, err.to_string()));
         }
     };
+    next.sync_pack(game);
     next.journal.push(notice.clone());
     next.journal.drain(..next.journal.len().saturating_sub(32));
     let updated = tx.execute(

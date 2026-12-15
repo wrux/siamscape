@@ -119,6 +119,11 @@ impl NetworkClient {
             let _ = outbound.send(ClientMessage::Say { text });
         }
     }
+    pub fn move_item(&self, request: crate::protocol::SlotMove) {
+        if let Some(tx) = &self.outbound {
+            let _ = tx.send(ClientMessage::MoveItem(request));
+        }
+    }
     pub fn restore_energy(&self, item_id: String) {
         if let Some(tx) = &self.outbound {
             let _ = tx.send(ClientMessage::RestoreEnergy { item_id });

@@ -7,6 +7,108 @@ use crate::{
 #[derive(Resource, Default)]
 pub(crate) struct Selection(pub Option<String>);
 
+#[derive(Resource, Default)]
+pub(super) struct View {
+    page: usize,
+    drag: Option<Drag>,
+}
+
+struct Drag {
+    from: usize,
+    item: String,
+    origin: Vec2,
+    moving: bool,
+    turn_after: f32,
+}
+
+impl View {
+    pub(super) fn index(&self, slot: usize) -> usize {
+        self.page * crate::inventory::PAGE_SIZE + slot
+    }
+    pub(super) fn dragging(&self) -> bool {
+        self.drag.as_ref().is_some_and(|d| d.moving)
+    }
+}
+
+#[derive(Component)]
+pub(super) struct Ghost;
+#[derive(Component)]
+pub(super) struct Pager;
+#[derive(Component)]
+pub(super) struct PageNumber;
+#[derive(Component)]
+pub(super) struct Turn(isize);
+
+pub(super) fn controls(commands: &mut Commands, pane: Entity) {
+    commands.spawn((
+        Ghost,
+        Node {
+            position_type: PositionType::Absolute,
+            width: px(34),
+            height: px(34),
+            display: Display::None,
+            ..default()
+        },
+        ImageNode::default(),
+        GlobalZIndex(180),
+        bevy::ui::FocusPolicy::Pass,
+        Pickable::IGNORE,
+    ));
+    commands.entity(pane).with_children(|p| {
+        p.spawn((
+            Pager,
+            Node {
+                display: Display::None,
+                justify_content: JustifyContent::SpaceBetween,
+                align_items: AlignItems::Center,
+                ..default()
+            },
+        ))
+        .with_children(|row| {
+            for step in [-1, 1] {
+                if step == 1 {
+                    row.spawn((PageNumber, label("", 13., GOLD)));
+                }
+                row.spawn((
+                    Turn(step),
+                    RelativeCursorPosition::default(),
+                    Node {
+                        padding: UiRect::axes(px(12), px(2)),
+                        ..default()
+                    },
+                    BackgroundColor(INK),
+                    children![label(if step < 0 { "<" } else { ">" }, 14., CREAM)],
+                ));
+            }
+        });
+    });
+}
+
+pub(super) fn render_drag(
+    view: Res<View>,
+    db: Res<ContentDatabase>,
+    window: Single<&Window>,
+    scale: Res<UiScale>,
+    assets: Res<AssetServer>,
+    ghost: Single<(&mut Node, &mut ImageNode), With<Ghost>>,
+) {
+    let (mut node, mut image) = ghost.into_inner();
+    if let Some(drag) = view.drag.as_ref().filter(|d| d.moving)
+        && let Some(point) = window.cursor_position()
+        && let Some(item) = db.game.items.iter().find(|i| i.id == drag.item)
+    {
+        let point = point / scale.0;
+        node.left = px(point.x - 17.);
+        node.top = px(point.y - 17.);
+        if node.display == Display::None {
+            image.image = assets.load(item.icon.clone().unwrap_or_else(|| "ui/pack.png".into()));
+            node.display = Display::Flex;
+        }
+    } else if node.display != Display::None {
+        node.display = Display::None;
+    }
+}
+
 pub(super) fn active_bout(session: &GameSession) -> Option<&crate::protocol::Bout> {
     session
         .work
@@ -17,16 +119,26 @@ pub(super) fn active_bout(session: &GameSession) -> Option<&crate::protocol::Bou
 
 pub(super) fn update(
     mut selected: ResMut<Selection>,
+    mut view: ResMut<View>,
     db: Res<ContentDatabase>,
     mut session: ResMut<GameSession>,
     client: Res<NetworkClient>,
     page: Res<Page>,
     mut menu: ResMut<crate::pointer::Menu>,
     mut commands: Commands,
-    windows: Query<&Window>,
+    window: Single<&Window>,
     scale: Res<UiScale>,
-    mouse: Res<ButtonInput<MouseButton>>,
+    (mouse, keys, time): (
+        Res<ButtonInput<MouseButton>>,
+        Res<ButtonInput<KeyCode>>,
+        Res<Time>,
+    ),
     mut feedback: ResMut<crate::cursor::Feedback>,
+    (mut pager, mut number, mut arrows): (
+        Single<&mut Node, With<Pager>>,
+        Single<&mut Text, With<PageNumber>>,
+        Query<(&Turn, &RelativeCursorPosition, &mut BackgroundColor), Without<Slot>>,
+    ),
     mut slots: Query<(
         &Slot,
         &RelativeCursorPosition,
@@ -34,85 +146,174 @@ pub(super) fn update(
         &mut BackgroundColor,
     )>,
 ) {
+    let pages = session.state.pack_pages();
+    view.page = view.page.min(pages - 1);
+    let pointer = window.cursor_position();
+    let right = mouse.just_pressed(MouseButton::Right);
+    let active = *page == Page::Pack && !menu.consumed && menu.root.is_none();
+    if !active
+        || keys.just_pressed(KeyCode::Escape)
+        || right
+        || pointer.is_none()
+        || !window.focused
+        || view
+            .drag
+            .as_ref()
+            .is_some_and(|d| session.state.pack_id(d.from) != Some(d.item.as_str()))
+    {
+        view.drag = None;
+    }
     if *page != Page::Pack || menu.consumed {
         selected.0 = None;
     }
     if *page != Page::Pack {
         return;
     }
-    let items: Vec<_> = db
-        .game
-        .items
-        .iter()
-        .filter(|item| session.state.inventory.contains_key(&item.id))
-        .collect();
-    let hovered = if !menu.consumed && menu.root.is_none() {
-        slots
-            .iter()
-            .find(|(_, cursor, ..)| cursor.cursor_over())
-            .and_then(|(slot, ..)| items.get(slot.0).copied())
+    let display = if pages > 1 {
+        Display::Flex
     } else {
-        None
+        Display::None
     };
-    if let Some(item) = hovered {
+    if pager.display != display {
+        pager.display = display;
+    }
+    if pages > 1 {
+        for (turn, cursor, mut color) in &mut arrows {
+            let over = active && cursor.cursor_over();
+            color.set_if_neq(BackgroundColor(if over {
+                Color::srgb(0.47, 0.24, 0.08)
+            } else {
+                INK
+            }));
+            if over {
+                feedback.interactive = true;
+                let mut change = mouse.just_pressed(MouseButton::Left);
+                if let Some(d) = &mut view.drag
+                    && d.moving
+                    && mouse.pressed(MouseButton::Left)
+                {
+                    d.turn_after -= time.delta_secs();
+                    if d.turn_after <= 0. {
+                        change = true;
+                        d.turn_after = 0.65;
+                    }
+                }
+                if change {
+                    view.page = view.page.saturating_add_signed(turn.0).min(pages - 1);
+                    selected.0 = None;
+                }
+            }
+        }
+        let title = format!("Pack  {} / {pages}", view.page + 1);
+        if number.0 != title {
+            number.0 = title;
+        }
+    }
+    let over = slots
+        .iter()
+        .find(|(_, cursor, ..)| active && cursor.cursor_over())
+        .map(|(slot, ..)| view.index(slot.0));
+    let hovered = over
+        .and_then(|slot| session.state.pack_id(slot))
+        .and_then(|id| db.game.items.iter().find(|item| item.id == id));
+    if let (Some(item), Some(from), Some(point)) = (hovered, over, pointer) {
         feedback.interactive = true;
-        if mouse.just_pressed(MouseButton::Right)
-            && let Some(amount) = item.run_energy
-            && let Ok(window) = windows.single()
-            && let Some(pointer) = window.cursor_position()
-        {
+        if right {
             use crate::pointer::Choice;
             let mut choices = vec![];
-            if client.run.energy < 100. {
-                choices.push((
-                    format!("Apply (+{amount}% run energy)"),
-                    Choice::RestoreEnergy(item.id.clone()),
-                ));
-            } else {
-                choices.push(("Energy already full".into(), Choice::Cancel));
+            if let Some(amount) = item.run_energy {
+                if client.run.energy < 100. {
+                    choices.push((
+                        format!("Apply (+{amount}% run energy)"),
+                        Choice::RestoreEnergy(item.id.clone()),
+                    ));
+                } else {
+                    choices.push(("Energy already full".into(), Choice::Cancel));
+                }
             }
             choices.push(("Examine".into(), Choice::Examine(item.description.clone())));
             choices.push(("Cancel".into(), Choice::Cancel));
-            menu.origin = pointer;
+            menu.origin = point;
             menu.open(
                 &mut commands,
                 window.size() / scale.0,
-                pointer / scale.0,
+                point / scale.0,
                 &item.name,
                 choices,
             );
         } else if mouse.just_pressed(MouseButton::Left) {
-            if item.healing.is_some() && active_bout(&session).is_some() {
-                selected.0 = None;
-                let GameSession {
-                    state, work, actor, ..
-                } = &mut *session;
-                if client.connected {
-                    client.eat(item.id.clone());
-                } else {
-                    crate::actions::eat(work, *actor, state, &db.game, &item.id);
-                }
-            } else {
-                selected.0 = if selected.0.as_ref() == Some(&item.id) {
-                    None
-                } else {
-                    Some(item.id.clone())
-                };
-            }
+            view.drag = Some(Drag {
+                from,
+                item: item.id.clone(),
+                origin: point,
+                moving: false,
+                turn_after: 0.42,
+            });
         }
     }
+    if let (Some(drag), Some(point)) = (&mut view.drag, pointer) {
+        if point.distance(drag.origin) > 5. * scale.0 || over.is_some_and(|slot| slot != drag.from)
+        {
+            drag.moving = true;
+            selected.0 = None;
+            feedback.interactive = true;
+        }
+        if over.is_some() {
+            drag.turn_after = 0.42;
+        }
+    }
+    if mouse.just_released(MouseButton::Left) {
+        if let (Some(drag), Some(to)) = (view.drag.take(), over) {
+            if drag.moving && to != drag.from {
+                let request = crate::protocol::SlotMove {
+                    from: drag.from,
+                    to,
+                    item_id: drag.item,
+                    swap: session.state.pack_id(to).map(str::to_owned),
+                };
+                if client.connected {
+                    client.move_item(request);
+                } else {
+                    session.state.move_item(&request);
+                }
+            } else if !drag.moving
+                && let Some(item) = hovered
+            {
+                if item.healing.is_some() && active_bout(&session).is_some() {
+                    selected.0 = None;
+                    let GameSession {
+                        state, work, actor, ..
+                    } = &mut *session;
+                    if client.connected {
+                        client.eat(item.id.clone());
+                    } else {
+                        crate::actions::eat(work, *actor, state, &db.game, &item.id);
+                    }
+                } else {
+                    selected.0 = if selected.0.as_ref() == Some(&item.id) {
+                        None
+                    } else {
+                        Some(item.id.clone())
+                    };
+                }
+            }
+        }
+    } else if !mouse.pressed(MouseButton::Left) {
+        view.drag = None;
+    }
     for (slot, _, mut border, mut bg) in &mut slots {
-        let item = items.get(slot.0);
-        let active = item.is_some_and(|i| selected.0.as_ref() == Some(&i.id));
-        let hot = item.is_some_and(|i| hovered.is_some_and(|h| h.id == i.id));
-        border.set_if_neq(BorderColor::all(if active {
+        let index = view.index(slot.0);
+        let id = session.state.pack_id(index);
+        let chosen = id.is_some() && id == selected.0.as_deref();
+        let hot = over == Some(index) && (id.is_some() || view.dragging());
+        border.set_if_neq(BorderColor::all(if chosen {
             GOLD
         } else if hot {
             CREAM
         } else {
             Color::srgb(0.42, 0.30, 0.19)
         }));
-        bg.set_if_neq(BackgroundColor(if active {
+        bg.set_if_neq(BackgroundColor(if chosen {
             Color::srgb(0.47, 0.24, 0.08)
         } else if hot {
             Color::srgb(0.32, 0.17, 0.08)

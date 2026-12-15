@@ -21,6 +21,7 @@ impl Plugin for UiPlugin {
             .init_resource::<Page>()
             .init_resource::<journal::Tracking>()
             .init_resource::<pack::Selection>()
+            .init_resource::<pack::View>()
             .init_resource::<guide::Guide>()
             .add_systems(Update, mark_players.after(crate::game::move_player))
             .add_systems(Startup, setup_ui.after(crate::content::load_definitions))
@@ -29,6 +30,7 @@ impl Plugin for UiPlugin {
                 (
                     switch_page,
                     pack::update,
+                    pack::render_drag,
                     refresh_hud,
                     update_run,
                     gains::update,
@@ -424,6 +426,7 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
     commands
         .entity(skills)
         .with_child((Field::Total, label("", 12., GOLD)));
+    pack::controls(&mut commands, pack);
     let grid = commands
         .spawn(Node {
             flex_wrap: FlexWrap::Wrap,
@@ -436,7 +439,7 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
         .entity(pack)
         .add_child(grid)
         .with_child((Field::Details, label("", 13., CREAM)));
-    for i in 0..20 {
+    for i in 0..crate::inventory::PAGE_SIZE {
         let slot = commands
             .spawn((
                 RelativeCursorPosition::default(),
@@ -444,7 +447,7 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
                 BackgroundColor(Color::srgba(0.11, 0.06, 0.04, 0.6)),
                 Node {
                     width: px(47),
-                    height: px(39),
+                    height: px(36),
                     border: UiRect::all(px(1)),
                     justify_content: JustifyContent::Center,
                     align_items: AlignItems::Center,
@@ -570,7 +573,7 @@ fn level_from_xp(xp: u64) -> u8 {
 }
 fn refresh_hud(
     sky: Res<crate::lighting::Daylight>,
-    selection: Res<pack::Selection>,
+    (selection, view): (Res<pack::Selection>, Res<pack::View>),
     talk: Res<dialogue::Conversation>,
     content: Res<ContentDatabase>,
     session: Res<GameSession>,
@@ -590,23 +593,17 @@ fn refresh_hud(
     mut icons: Query<(&SlotIcon, &mut ImageNode, &mut Visibility), Without<PromptPanel>>,
 ) {
     let game = &content.game;
-    let items = game
-        .items
-        .iter()
-        .filter_map(|item| {
-            session
-                .state
-                .inventory
-                .get(&item.id)
-                .map(|&count| (item, count))
-        })
-        .collect::<Vec<_>>();
+    let stack = |index| {
+        let id = session.state.pack_id(view.index(index))?;
+        let item = game.items.iter().find(|i| i.id == id)?;
+        Some((item, *session.state.inventory.get(id)?))
+    };
     let hovered = slots
         .iter()
         .find(|(_, interaction)| interaction.cursor_over())
-        .and_then(|(slot, _)| items.get(slot.0));
+        .and_then(|(slot, _)| stack(slot.0));
     for (slot, mut image, mut visible) in &mut icons {
-        if let Some((item, _)) = items.get(slot.0) {
+        if let Some((item, _)) = stack(slot.0) {
             let path = item.icon.as_deref().unwrap_or("ui/pack.png");
             if image
                 .image
@@ -661,7 +658,9 @@ fn refresh_hud(
                 }
             }
             Field::Details => {
-                if let Some(item) = game
+                if view.dragging() {
+                    "Move to an empty slot or\nswap with another item.".into()
+                } else if let Some(item) = game
                     .items
                     .iter()
                     .find(|i| Some(&i.id) == selection.0.as_ref())
@@ -692,13 +691,12 @@ fn refresh_hud(
                     }
                 } else {
                     format!(
-                        "Pack   {} item types\nSelect an item to use it.",
-                        items.len()
+                        "Pack   {} item types\nClick to use. Drag to move.",
+                        session.state.inventory.len()
                     )
                 }
             }
-            Field::Count(i) => items
-                .get(*i)
+            Field::Count(i) => stack(*i)
                 .filter(|(item, n)| item.stackable || *n > 1)
                 .map(|(_, count)| count.to_string())
                 .unwrap_or_default(),

@@ -28,6 +28,8 @@ mod exchange;
 mod follow;
 #[path = "../interest.rs"]
 mod interest;
+#[path = "../inventory.rs"]
+mod inventory;
 #[path = "../protocol.rs"]
 mod protocol;
 use content::{GameDefinitions, WorldDefinition};
@@ -322,6 +324,7 @@ fn read_client(
                     player.account_id = character.id;
                     player.name = character.name;
                     player.state = character.state;
+                    player.state.sync_pack(&game);
                     player.run = character.run;
                     if reader.get_ref().set_read_timeout(None).is_err()
                         || !player.outbox.handshake(ServerMessage::Welcome {
@@ -450,6 +453,9 @@ fn read_client(
                             &game,
                             &item_id,
                         );
+                    }
+                    ClientMessage::MoveItem(request) => {
+                        changed_state = player.state.move_item(&request);
                     }
                     ClientMessage::ToggleRun => player.run.toggle(),
                     ClientMessage::MoveInput { direction } => {

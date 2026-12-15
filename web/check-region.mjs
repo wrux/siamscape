@@ -186,21 +186,37 @@ async function checkRiceRoad(actor,helper,distant) {
   assert.deepEqual(missing.inventory,{sticky_rice:1});
   await walk(actor,-253.5,-457);
   assert.equal((await act(actor,'culm_0','cut_bamboo')).skill_xp.woodcraft,20);
+  async function moveStack(from,to,item_id,swap=null) {
+    actor.socket.send(JSON.stringify({type:'move_item',from,to,item_id,swap}));
+    return (await read(actor.socket,'player_state')).state;
+  }
+  const moved=await moveStack(0,19,'sticky_rice');
+  assert.equal(moved.pack_slots[19],'sticky_rice');
+  assert.equal(moved.pack_slots[1],'bamboo');
+  const swapped=await moveStack(19,1,'sticky_rice','bamboo');
+  assert.deepEqual(swapped.inventory,{sticky_rice:1,bamboo:1});
+  assert.equal(swapped.pack_slots[19],'bamboo');
+  actor.socket.send(JSON.stringify({type:'move_item',from:19,to:1,item_id:'bamboo',swap:null}));
+  actor.socket.send(JSON.stringify({type:'move_item',from:19,to:20,item_id:'bamboo',swap:null}));
   await walk(actor,-258.25,-451);
   const meal=await act(actor,'hearth_0','roast_rice');
   assert.deepEqual(meal.inventory,{khao_lam:1});
+  assert.deepEqual(meal.pack_slots,['khao_lam']);
   assert.equal(meal.quest_steps.first_load,1);
   await walk(actor,-258,-460);
   const reward=await act(actor,'nim','deliver_load');
   assert.equal(reward.quests.first_load,'completed');
   assert.deepEqual(reward.inventory,{baht:16});
   assert.equal(reward.skill_xp.street_wok,60);
+  await moveStack(0,17,'baht');
   assert.equal((await act(helper,'grain_0','take_rice')).inventory.sticky_rice,1);
   actor.socket.close();
   await once(actor.socket,'close');
   const resumed=await join(null,actor.cookie,actor.name);
   assert.equal(resumed.state.quests.first_load,'completed');
   assert.deepEqual(resumed.state.inventory,{baht:16});
+  assert.equal(resumed.state.pack_slots[17],'baht');
+  assert.deepEqual(resumed.state.pack_slots.filter(Boolean),['baht']);
   assert.equal(resumed.state.skill_xp.street_wok,60);
   console.log('Rice Road shared harvest, recovery, recipe, quest and saved reward passed.');
 }

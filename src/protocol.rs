@@ -39,6 +39,7 @@ pub enum ClientMessage {
     RestoreEnergy {
         item_id: String,
     },
+    MoveItem(SlotMove),
     ToggleRun,
     MoveTo {
         destination: [f32; 3],
@@ -112,8 +113,18 @@ impl Run {
     }
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct SlotMove {
+    pub from: usize,
+    pub to: usize,
+    pub item_id: String,
+    pub swap: Option<String>,
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct PlayerGameState {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pack_slots: Vec<Option<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub outfit: Option<String>,
     pub skill_xp: HashMap<String, u64>,
