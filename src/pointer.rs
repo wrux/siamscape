@@ -739,6 +739,15 @@ pub fn point(
             action.name,
             job.availability()
         ));
+    } else if let Some((_, _, action, _)) = hit
+        && action.stock_resource.is_some()
+        && let Some(job) = crate::world::recovering(&session, &content, action)
+    {
+        feedback.hint = Some(format!(
+            "{}  /  Restocking in {:.0}s\nRight-click for options",
+            action.name,
+            job.remaining.ceil()
+        ));
     }
     if let Some(id) = selection.0.as_deref() {
         if right {

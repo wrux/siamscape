@@ -144,3 +144,13 @@ Press **2** to open the pack. Hover for the quantity and description, right-clic
 The seven tabs default to Skills (1), Inventory (2), Quest journal (3), Combat options (4), Worn equipment (5), Prayer (6) and Spellbook (7). All ten number-row keys are available. Choosing a key already in use swaps the two tabs. The selected key is highlighted in green. The character keeps these choices and the position of the strip across sign-ins.
 
 Changing a key also updates tab hints, Prayer prompts, the combat spell shortcut, the Magic guide and the food reminder while sparring. Chat consumes typed digits and dialogue keeps its numbered responses. Press Escape to dismiss the settings menu.
+
+### World actions and recovery
+
+The [Choose Option guide](https://oldschool.runescape.wiki/w/Choose_Option) describes a menu ordered by priority, with the default click at the top. Treat availability as a property of the action. At Chatuchak, two silk actions share stock but the conversation stays available. Siamscape shows the shared countdown on hover and a red cover on the counter, even if the camera has hidden the awning.
+
+Other details from the same wiki guide help distinguish actions in a crowded market.
+
+- **Use** selects an item for a second click on a target. If there is no valid combination, the game gives feedback.
+- **Examine** posts a description in chat and leaves the current action running. This is a useful test while walking or gathering.
+- **Menu colours** distinguish the target from the verb. The reference uses a white verb, then white for players, yellow for NPCs, cyan for scenery, orange for items and green for spells. A displayed combat level has its own colour relative to the player’s level.

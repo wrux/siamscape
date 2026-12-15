@@ -181,12 +181,23 @@ fn main() -> ExitCode {
                 return fail(format!("Invalid lamp for {}", prefab.id));
             }
         }
+        if let Some(stock) = &prefab.stock
+            && (prefab.depleted_model.is_some()
+                || stock.full == stock.empty
+                || !game
+                    .interactions
+                    .iter()
+                    .any(|d| d.resource.as_ref() == Some(&stock.resource) && d.recovery_ms > 0))
+        {
+            return fail(format!("Invalid stock for {}", prefab.id));
+        }
         let parts = prefab.character.iter().flat_map(|rig| rig.paths());
         for path in prefab
             .model
             .iter()
             .chain(prefab.depleted_model.iter())
             .chain(prefab.cutaway_model.iter())
+            .chain(prefab.stock.iter().flat_map(|s| [&s.full, &s.empty]))
             .chain(parts)
         {
             let asset = PathBuf::from(env!("CARGO_MANIFEST_DIR"))

@@ -643,7 +643,16 @@ fn default_size() -> f32 {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+pub struct StockDefinition {
+    pub resource: String,
+    pub full: String,
+    pub empty: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
 pub struct PrefabDefinition {
+    #[serde(default)]
+    pub stock: Option<StockDefinition>,
     #[serde(default)]
     pub lamps: Vec<LampDefinition>,
     #[serde(default)]

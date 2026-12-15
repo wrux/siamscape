@@ -668,6 +668,7 @@ mod tests {
             .add_systems(Update, interact);
         let destination = Vec3::X * 12.;
         let mut action = WorldInteractable {
+            stock_resource: None,
             repeat: false,
             radius: 0.,
             object_id: "vendor".into(),

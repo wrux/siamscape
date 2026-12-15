@@ -177,6 +177,7 @@ fn recipe_choices(
                 Choice::Use(
                     Vec3::from_array(obj.position),
                     WorldInteractable {
+                        stock_resource: None,
                         repeat,
                         object_id: obj.id.clone(),
                         interaction_id: def.id.clone(),

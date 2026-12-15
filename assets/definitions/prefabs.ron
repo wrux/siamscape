@@ -177,6 +177,7 @@
         cutaway_pick_box: Some((0.,0.,1.25,5.3,1.88,1.6)),
         sight_boxes: [(0.,2.8,0.,6.1,1.8,4.4), (0.,0.,-1.35,5.4,3.,0.24)],
         cutaway_model: Some("models/orchard-low.glb"),
+        stock: Some((resource: "stall_stock", full: "models/orchard-stock.glb", empty: "models/closed-baskets.glb")),
         model: Some("models/orchard.glb"), pick_size: Some((5.9, 3.7, 4.3)), parts: []),
     (id: "silk_stall", lamps: [
         (kind: Paper, position: (-2.5200,2.4000,1.9100), size: 0.76, lumens: 55000.0),
@@ -185,6 +186,7 @@
         cutaway_pick_box: Some((0.,0.,1.25,5.3,1.88,1.6)),
         sight_boxes: [(0.,2.8,0.,6.1,1.8,4.4), (0.,0.,-1.35,5.4,3.,0.24)],
         cutaway_model: Some("models/indigo-low.glb"),
+        stock: Some((resource: "stall_stock", full: "models/indigo-stock.glb", empty: "models/closed-cloth.glb")),
         model: Some("models/indigo.glb"), pick_size: Some((5.9, 3.7, 4.3)), parts: []),
     (id: "herb_stall", lamps: [
         (kind: Paper, position: (-2.5200,2.4000,1.9100), size: 0.76, lumens: 55000.0),
@@ -193,6 +195,7 @@
         cutaway_pick_box: Some((0.,0.,1.25,5.3,1.88,1.6)),
         sight_boxes: [(0.,2.8,0.,6.1,1.8,4.4), (0.,0.,-1.35,5.4,3.,0.24)],
         cutaway_model: Some("models/herbs-low.glb"),
+        stock: Some((resource: "stall_stock", full: "models/herbs-stock.glb", empty: "models/closed-baskets.glb")),
         model: Some("models/herbs.glb"), pick_size: Some((5.9, 3.7, 4.3)), parts: []),
     (id: "saffron_stall", lamps: [
         (kind: Paper, position: (-2.5200,2.4000,1.9100), size: 0.76, lumens: 55000.0),
@@ -201,6 +204,7 @@
         cutaway_pick_box: Some((0.,0.,1.25,5.3,1.88,1.6)),
         sight_boxes: [(0.,2.8,0.,6.1,1.8,4.4), (0.,0.,-1.35,5.4,3.,0.24)],
         cutaway_model: Some("models/saffron-low.glb"),
+        stock: Some((resource: "stall_stock", full: "models/saffron-stock.glb", empty: "models/closed-cloth.glb")),
         model: Some("models/saffron.glb"), pick_size: Some((5.9, 3.7, 4.3)), parts: []),
     (id: "canal_stilt_house", lamps: [
         (kind: Window, position: (-1.9500,2.8200,1.7580), size: 1.0, lumens: 32000.0),

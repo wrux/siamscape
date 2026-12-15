@@ -799,7 +799,7 @@
             GiveItem(item_id: "river_silk", amount: 1),
             GrantExperience(skill_id: "streetwise", amount: 42),
         ]),
-        (id: "lift_basil", duration_ms: 900, recovery_ms: 3600, working: Some("Taking basil"), prompt: "Swipe a sprig of basil", actions: [
+        (id: "lift_basil", motion: Lift, resource: Some("stall_stock"), duration_ms: 900, recovery_ms: 3600, working: Some("Taking basil"), prompt: "Swipe a sprig of basil", actions: [
             ShowMessage(text: "You slip a sprig of basil into your pack."),
             GiveItem(item_id: "holy_basil", amount: 1),
             GrantExperience(skill_id: "streetwise", amount: 8),

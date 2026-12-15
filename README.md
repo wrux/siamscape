@@ -71,7 +71,7 @@ Edit `tools/region.py` for city layout, roads and landmarks. `tools/terrain.py` 
 
 Each completed lap awards 48 Thieving XP and 6 baht. Two laps take a new character to level 2. The game saves your best time and completion count. Teleporting or disconnecting ends the attempt. You can start again at the counter.
 
-Open the Thieving guide in Skills for directions. Right-click the stalls for the higher-level options. Stock recovers separately at each stall, and both grades at Indigo Textiles draw from the same stock.
+Open the Thieving guide in Skills for directions. Right-click the stalls for the higher-level options. Stock recovers separately at each stall, and both grades at Indigo Textiles draw from the same stock. A red cloth and gold hourglass cover a depleted counter for everyone nearby. Hover for the remaining time. You can still talk to the vendor or browse during restocking.
 
 | Level | Item | Stalls | XP |
 | --- | --- | --- | --- |

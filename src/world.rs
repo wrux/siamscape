@@ -14,7 +14,12 @@ impl Plugin for WorldPlugin {
                 stream.after(crate::game::move_player).before(clear_view),
             )
             .add_systems(Update, drift)
-            .add_systems(Update, show_resources.after(crate::game::work_feedback))
+            .add_systems(
+                Update,
+                show_resources
+                    .after(stream)
+                    .after(crate::game::work_feedback),
+            )
             .add_systems(
                 Update,
                 (face_billboards, clear_view)
@@ -27,6 +32,7 @@ impl Plugin for WorldPlugin {
 
 #[derive(Component, Clone)]
 pub struct WorldInteractable {
+    pub stock_resource: Option<String>,
     pub repeat: bool,
     pub radius: f32,
     pub pick_size: Vec3,
@@ -238,7 +244,13 @@ fn stream(
                         },
                     ));
                 }
-                if let (Some(model), Some(empty)) = (&prefab.model, &prefab.depleted_model) {
+                // Stock sits on the counter and stays visible in either roof state.
+                let variants = prefab
+                    .stock
+                    .as_ref()
+                    .map(|s| (&s.full, &s.empty))
+                    .or_else(|| prefab.model.as_ref().zip(prefab.depleted_model.as_ref()));
+                if let Some((model, empty)) = variants {
                     for (path, depleted) in [(model, false), (empty, true)] {
                         let scene =
                             asset_server.load(GltfAssetLabel::Scene(0).from_asset(path.clone()));
@@ -266,7 +278,8 @@ fn stream(
                             );
                         }
                     }
-                } else if prefab.cutaway_model.is_none() {
+                }
+                if prefab.depleted_model.is_none() && prefab.cutaway_model.is_none() {
                     spawn_prefab_visual(
                         &mut commands,
                         &mut meshes,
@@ -289,6 +302,7 @@ fn stream(
                 }
                 if let Some(interaction_id) = &object.interaction {
                     commands.entity(root).insert(WorldInteractable {
+                        stock_resource: prefab.stock.as_ref().map(|s| s.resource.clone()),
                         repeat: false,
                         pick_size: Vec3::from_array(prefab.pick_size.unwrap_or_else(|| {
                             prefab
@@ -537,7 +551,27 @@ struct ResourceVisual {
     depleted: bool,
 }
 
+pub fn recovering<'a>(
+    session: &'a crate::game::GameSession,
+    content: &ContentDatabase,
+    target: &WorldInteractable,
+) -> Option<&'a crate::protocol::Work> {
+    session.work.iter().find(|w| {
+        w.owner.is_none()
+            && !w.yielding()
+            && w.object_id == target.object_id
+            && target.stock_resource.as_ref().is_none_or(|key| {
+                content
+                    .game
+                    .interactions
+                    .iter()
+                    .any(|d| d.id == w.interaction_id && d.resource.as_ref() == Some(key))
+            })
+    })
+}
+
 fn show_resources(
+    content: Res<ContentDatabase>,
     session: Res<crate::game::GameSession>,
     targets: Query<&WorldInteractable>,
     mut visuals: Query<(&ResourceVisual, &mut Visibility)>,
@@ -546,10 +580,7 @@ fn show_resources(
         let Ok(target) = targets.get(visual.root) else {
             continue;
         };
-        let depleted = session
-            .work
-            .iter()
-            .any(|w| w.owner.is_none() && !w.yielding() && w.object_id == target.object_id);
+        let depleted = recovering(&session, &content, target).is_some();
         visibility.set_if_neq(if depleted == visual.depleted {
             Visibility::Inherited
         } else {
@@ -562,6 +593,43 @@ fn show_resources(
 mod sight_tests {
     use super::*;
     use crate::game::{FollowCamera, OrbitCamera, Player};
+
+    #[test]
+    fn stock_recovers_only_for_its_own_counter_and_resource() {
+        let mut session = crate::game::GameSession::default();
+        let content = ContentDatabase {
+            game: ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap(),
+            ..default()
+        };
+        let target = WorldInteractable {
+            stock_resource: Some("stall_stock".into()),
+            repeat: false,
+            radius: 0.,
+            pick_size: Vec3::ONE,
+            object_id: "stall_04".into(),
+            interaction_id: "talk_04".into(),
+            name: "Indigo Textiles".into(),
+        };
+        session.work.push(crate::protocol::Work {
+            object_id: target.object_id.clone(),
+            interaction_id: "lift_raw_silk_stall".into(),
+            owner: Some(7),
+            remaining: 4.,
+            gathering: None,
+            bout: None,
+        });
+        assert!(recovering(&session, &content, &target).is_none());
+        session.work[0].owner = None;
+        for id in ["lift_raw_silk_stall", "lift_river_silk_stall"] {
+            session.work[0].interaction_id = id.into();
+            assert!(recovering(&session, &content, &target).is_some());
+        }
+        session.work[0].object_id = "stall_10".into();
+        assert!(recovering(&session, &content, &target).is_none());
+        session.work[0].object_id = target.object_id.clone();
+        session.work[0].interaction_id = "browse_silk".into();
+        assert!(recovering(&session, &content, &target).is_none());
+    }
 
     #[test]
     fn market_sight_lines_preserve_clear_views() {

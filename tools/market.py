@@ -66,9 +66,6 @@ def stall(name,cloth,trim,goods,silk=False):
     for i,col in enumerate(goods):
         x=(i-2)*.93
         if silk:
-            for j in range(4):
-                box(goods[(i+j)%5],x,1.28+j*.136,1.31,.82,.13,.92)
-                box(gold,x-.21,1.28+j*.136,1.31,.04,.14,.94)
             box(col,x,2.22,-.96,.79,1.55,.11)
             for y in [1.57,1.66,2.87]:
                 box(gold,x,y,-.89,.8,.04,.04)
@@ -79,13 +76,6 @@ def stall(name,cloth,trim,goods,silk=False):
             for j in range(16):
                 a=j*pi/8
                 lathe('e4ab61',x+.435*cos(a),1.422,1.35+.435*sin(a),[(0,.018),(.071,.019)],5)
-            for j in range(12):
-                a=j*pi/3.5
-                radius=.29 if j<7 else (.14 if j<11 else 0)
-                lathe(col,x+radius*cos(a),1.48+(.16 if j>=7 else 0)+(.15 if j==11 else 0),1.35+radius*sin(a),
-                      [(-.09,.08),(0,.14),(.10,.09),(.125,.04)],8)
-                if j>=7:
-                    box('657b2a',x+radius*cos(a)+.038,1.77+.15*(j==11),1.35+radius*sin(a),.14,.024,.067,.43)
     for x in [-2.52,2.52]:
         box(dark,x,2.81,1.91,.036,.56,.036)
         lathe('cf3921' if not silk else 'f78526',x,2.40,1.91,[(-.31,.14),(-.15,.262),(.15,.262),(.31,.14)])
@@ -113,6 +103,65 @@ def stall(name,cloth,trim,goods,silk=False):
                     face(col,*tri)
                     face(col,*reversed(tri))
     save_with_cutaway(name, 1.88)
+
+    # Independent of the roof and counter so either view can show a restock.
+    for i,col in enumerate(goods):
+        x=(i-2)*.93
+        if silk:
+            for j in range(4):
+                box(goods[(i+j)%5],x,1.28+j*.136,1.31,.82,.13,.92)
+                box(gold,x-.21,1.28+j*.136,1.31,.04,.14,.94)
+                box(gold,x+.28,1.28+j*.136,1.31,.018,.14,.94)
+        elif name=='herbs' and i%2==0:
+            # Folded leaves radiate from the basket in two tiers.
+            for j in range(19):
+                angle=j*2.4
+                reach=.45 if j<11 else .26
+                h=1.72+.06*(j%3)+.12*(j>=11)
+                def point(r,y,w):
+                    return (x+r*cos(angle)-w*sin(angle),y,1.35+r*sin(angle)+w*cos(angle))
+                for sign,tint in [(-1,'397632'),(1,col)]:
+                    blade=[point(0,1.44,0),point(.6*reach,h-.07,sign*.105),
+                           point(reach,h,0),point(.57*reach,h-.025,0)]
+                    face(tint,*blade)
+                    face(tint,*reversed(blade))
+        else:
+            for j in range(12):
+                a=j*pi/3.5
+                radius=.29 if j<7 else (.14 if j<11 else 0)
+                lathe(col,x+radius*cos(a),1.48+(.16 if j>=7 else 0)+(.15 if j==11 else 0),1.35+radius*sin(a),
+                      [(-.09,.08),(0,.14),(.10,.09),(.125,.04)],8)
+                if j>=7:
+                    box('657b2a',x+radius*cos(a)+.038,1.77+.15*(j==11),1.35+radius*sin(a),.14,.024,.067,.43)
+    save(name+'-stock')
+
+def closed_counter(baskets):
+    y=1.525 if baskets else 1.22
+    if baskets:
+        for i in range(5):
+            x=(i-2)*.93
+            lathe('b78145',x,1.49,1.35,[(0,.46),(.034,.43)])
+    # Cinnabar runner with gilt borders and a hanging hourglass panel.
+    box('a12e25',0,y+.015,1.32,4.84,.03,1.21)
+    for z in [.79,1.85]:
+        box(gold,0,y+.036,z,4.82,.012,.042)
+    for i in range(-4,5):
+        x=i*.5
+        box('edab51',x,y+.037,1.32,.23,.012,.23,0,0)
+        box('72211b',x,y+.047,1.32,.13,.012,.13)
+    box('79201b',0,(y+.32)/2,1.96,1.04,y-.25,.08)
+    for x in [-.46,.46]:
+        box(gold,x,(y+.32)/2,2.01,.035,y-.28,.03)
+    mid=(y+.32)/2
+    for sign in [-1,1]:
+        box(gold,0,mid+.31*sign,2.02,.66,.06,.04)
+        tri=[(-.27,mid+.26*sign,2.03),(.27,mid+.26*sign,2.03),(0,mid,2.03)]
+        face('ffe497',*tri)
+        face('ffe497',*reversed(tri))
+    save('closed-baskets' if baskets else 'closed-cloth')
+
+closed_counter(True)
+closed_counter(False)
 
 stall('orchard','b83b28','ffdf9b',['ec9222','99bf35','c52423','f1c337','733758'])
 stall('herbs','2c7661','d3c883',['7a9c31','e4a52d','589c3c','b34920','afd348'])
