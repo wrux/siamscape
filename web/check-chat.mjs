@@ -7,7 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const origin='http://127.0.0.1:'+(process.env.SIAMSCAPE_WEB_PORT||4174);
 assert.ok(process.env.SIAMSCAPE_ACCOUNTS_DB?.includes('test'));
-const timeout=setTimeout(()=>{throw Error('Chat test timed out');},35000);
+const timeout=setTimeout(()=>{throw Error('Chat test timed out');},75000);
 const sockets=[];
 async function join(prefix,start='bangkok',previous,displayName){
   const name=displayName??previous?.name??prefix+Date.now().toString().slice(-8);
@@ -26,7 +26,7 @@ async function join(prefix,start='bangkok',previous,displayName){
   });
   socket.on('message',raw=>{
     const packet=JSON.parse(raw);
-    if(['whisper','whisper_unavailable','speech','rally','following','ignore_notice'].includes(packet.type))events.push(packet);
+    if(['group_state','group_chat','whisper','whisper_unavailable','speech','rally','following','ignore_notice'].includes(packet.type))events.push(packet);
     else assert.ok(!raw.toString().includes('ChatTestSecret'));
   });
   await once(socket,'open');
@@ -144,6 +144,108 @@ try{
   await delay(150);
   assert.ok(!owner.events.some(e=>e.text==='still hidden'));
   console.log('Saved ignores passed matching names, chat, rally, follow cancellation, private replies, redaction, reconnects and offline removal.');
+
+  const host=await join('Nok'), guest=await join('Bee'), third=await join('Lek');
+  const group=action=>({type:'group',action});
+  const invite=target=>group({kind:'invite',player_id:target.id});
+  const respond=(token,accept=true)=>group({kind:'respond',token,accept});
+  const send=(revision,text)=>group({kind:'send',revision,text,player_name:'Fake'});
+  const state=p=>p.wait('group_state');
+  const unavailable=await request(far,invite(host),'group_state');
+  assert.match(unavailable.text,/unavailable/);
+  const offer=async target=>{
+    const pending=state(target);
+    const notice=await request(host,invite(target),'group_state');
+    assert.match(notice.text,/Invited/);
+    const {invitation:[token,leader]}=await pending;
+    assert.equal(leader,host.name);
+    return token;
+  };
+  const token=await offer(guest);
+  witness.send(respond(token));
+  guest.send(respond(token+1));
+  const pair=Promise.all([state(host),state(guest)]);
+  guest.send(respond(token));
+  const [one,two]=await pair;
+  assert.deepEqual(one,two);
+  assert.deepEqual(one.members,[[host.id,host.name],[guest.id,guest.name]]);
+  const outsiders=await request(witness,send(one.revision,'intrusion'),'group_state');
+  assert.deepEqual(outsiders.members,[]);
+  const pairSpeech=Promise.all([host.wait('group_chat'),guest.wait('group_chat')]);
+  host.send(send(one.revision,' ChatTestSecret\n group '));
+  host.send({type:'say',text:'leaked'});
+  for(const line of await pairSpeech){
+    assert.deepEqual(line,{type:'group_chat',player_id:host.id,player_name:host.name,text:'ChatTestSecret group'});
+  }
+  await delay(2100);
+  const another=await offer(third);
+  const trio=Promise.all([state(host),state(guest),state(third)]);
+  third.send(respond(another));
+  const [three]=await trio;
+  assert.equal(three.members.length,3);
+  assert.notEqual(one.revision,three.revision);
+  const rejectedDraft=await request(host,send(one.revision,'stale'),'group_state');
+  assert.match(rejectedDraft.text,/not sent/);
+  guest.send({type:'teleport',city:'hatyai'});
+  while(!(await guest.wait('snapshot')).players.some(p=>p.id===far.id)){}
+  const afterTravel=Promise.all([host,guest,third].map(p=>p.wait('group_chat')));
+  guest.send(send(three.revision,'across cities'));
+  for(const line of await afterTravel)assert.equal(line.text,'across cities');
+  const direct=guest.wait('whisper');
+  third.send({type:'whisper',player_id:guest.id,text:'across the roster'});
+  assert.equal((await direct).peer_id,third.id);
+  const reduced=Promise.all([state(guest),state(third)]);
+  await leave(host);
+  const [remaining]=await reduced;
+  assert.deepEqual(remaining.members,[[guest.id,guest.name],[third.id,third.name]]);
+  const split=Promise.all([state(guest),state(third)]);
+  third.send({type:'ignore',player_id:guest.id});
+  for(const packet of await split)assert.deepEqual(packet.members,[]);
+  await delay(150);
+  for(const p of [far,witness,guest,third]){
+    const lines=p.events.filter(e=>e.type==='group_chat').map(e=>e.text);
+    assert.deepEqual(lines,p===guest?['ChatTestSecret group','across cities']:p===third?['across cities']:[]);
+    assert.ok(!p.events.some(e=>e.text==='leaked'));
+  }
+  console.log('Group invitations, identity, channel isolation, stale drafts, travel, leadership and ignore checks passed.');
+
+  const lead=await join('Wan'), visitor=await join('Kit');
+  const ask=async who=>{
+    const pending=state(who);
+    const notice=await request(lead,invite(who),'group_state');
+    assert.match(notice.text,/Invited/);
+    return (await pending).invitation[0];
+  };
+  const declined=await request(visitor,respond(await ask(visitor),false),'group_state');
+  assert.equal(declined.invitation,null);
+  assert.deepEqual(declined.members,[]);
+  const party=[lead];
+  let full;
+  for(const member of [visitor,third,witness,owner]){
+    await delay(2080);
+    const token=await ask(member);
+    party.push(member);
+    const ready=Promise.all(party.map(state));
+    member.send(respond(token));
+    [full]=await ready;
+    assert.deepEqual(full.members.map(([id])=>id),party.map(p=>p.id));
+  }
+  await delay(2080);
+  const outside=await join('Sun');
+  assert.match((await request(lead,invite(outside),'group_state')).text,/unavailable/);
+  const left=Promise.all(party.map(state));
+  visitor.send(group({kind:'leave',revision:full.revision}));
+  const afterLeave=await left;
+  assert.deepEqual(afterLeave[1].members,[]);
+  assert.equal(afterLeave[0].members.length,4);
+  const disabled=Promise.all([state(lead),state(witness)]);
+  witness.send({type:'set_private_chat',enabled:false});
+  const [remainingGroup,former]=await disabled;
+  assert.equal(remainingGroup.members.length,3);
+  assert.deepEqual(former.members,[]);
+  await delay(2080);
+  assert.match((await request(lead,invite(witness),'group_state')).text,/unavailable/);
+  console.log('Group decline, five-member capacity, explicit leave and privacy checks passed.');
 } finally {
   for(const socket of sockets) socket.close();
   clearTimeout(timeout);

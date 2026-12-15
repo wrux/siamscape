@@ -29,6 +29,7 @@ impl Speaker {
 pub(crate) struct RecentSpeakers {
     nearby: VecDeque<Speaker>,
     private: VecDeque<Speaker>,
+    group: VecDeque<Speaker>,
 }
 
 impl RecentSpeakers {
@@ -42,6 +43,7 @@ impl RecentSpeakers {
         self.nearby
             .iter()
             .chain(&self.private)
+            .chain(&self.group)
             .find(|speaker| speaker.id == id)
             .cloned()
     }
@@ -80,6 +82,7 @@ pub(crate) fn ignore_player(
         id != peer
             && !other.account_id.is_empty()
             && (actor.contacts.contains(&peer)
+                || actor.group.includes(peer)
                 || Vec3::from_array(actor.position)
                     .xz()
                     .distance(Vec3::from_array(other.position).xz())
@@ -154,6 +157,9 @@ pub(crate) fn ignore_player(
         Some(peer),
         format!("Ignoring {name} (entry {slot}). Right-click Private to undo."),
     );
+    if live.is_some_and(|peer| actor.group.includes(peer)) {
+        crate::groups::leave(players, id);
+    }
     let Some(other) = live.and_then(|live| players.get_mut(&live)) else {
         return;
     };
@@ -201,7 +207,8 @@ pub(crate) fn whisper(
             && !other.ignores(&actor.account_id)
             && !actor.state.private_chat_off
             && !other.state.private_chat_off
-            && (actor.contacts.contains(&peer) && other.contacts.contains(&sender)
+            && (actor.group.includes(peer)
+                || actor.contacts.contains(&peer) && other.contacts.contains(&sender)
                 || Vec3::from_array(actor.position)
                     .xz()
                     .distance(Vec3::from_array(other.position).xz())
@@ -227,6 +234,26 @@ pub(crate) fn whisper(
             peer_id: speaker.id,
             peer_name: speaker.name,
             outgoing: id == sender,
+            text: text.clone(),
+        });
+    }
+}
+
+pub(crate) fn group_line(
+    players: &mut HashMap<u64, ServerPlayer>,
+    sender: u64,
+    members: Vec<u64>,
+    text: String,
+) {
+    let speaker = Speaker::new(sender, &players[&sender]);
+    for member in members {
+        let recipient = players.get_mut(&member).unwrap();
+        if member != sender {
+            RecentSpeakers::remember(&mut recipient.recent.group, speaker.clone());
+        }
+        recipient.updates.push(ServerMessage::GroupChat {
+            player_id: sender,
+            player_name: speaker.name.clone(),
             text: text.clone(),
         });
     }

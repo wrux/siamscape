@@ -3,6 +3,7 @@ use std::collections::HashMap;
 
 pub const TICK_MS: u32 = 50;
 pub const FOLLOW_RANGE: f32 = 24.;
+pub const GROUP_LIMIT: usize = 5;
 pub const CHAT_LIMIT: usize = 80;
 pub const CHAT_DELAY_MS: u64 = 900;
 pub const RALLY_DELAY_MS: u64 = 3000;
@@ -50,8 +51,20 @@ impl Gesture {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum GroupAction {
+    Invite { player_id: u64 },
+    Respond { token: u64, accept: bool },
+    Leave { revision: u64 },
+    Send { revision: u64, text: String },
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ClientMessage {
+    Group {
+        action: GroupAction,
+    },
     Storage {
         object_id: String,
         order: StorageOrder,
@@ -160,6 +173,17 @@ pub enum ClientMessage {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ServerMessage {
+    GroupState {
+        revision: u64,
+        members: Vec<(u64, String)>,
+        invitation: Option<(u64, String)>,
+        text: String,
+    },
+    GroupChat {
+        player_id: u64,
+        player_name: String,
+        text: String,
+    },
     Storage {
         object_id: String,
         notice: String,

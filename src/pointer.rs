@@ -5,6 +5,7 @@ use crate::{
     content::ContentDatabase,
     cursor::{Feedback, Intent},
     game::{FollowCamera, GameSession, MoveTarget, PendingInteraction},
+    protocol::GroupAction,
     ui::{WardMap, label, pack},
     world::WorldInteractable,
 };
@@ -30,6 +31,7 @@ pub enum Choice {
     Compare(u64),
     Message(u64, String),
     PrivateChat(bool),
+    Group(GroupAction),
     Ignore(u64),
     Unignore(u8),
     Greet(u64),
@@ -140,6 +142,7 @@ pub fn point(
         mut gains,
         mut chat,
         private_tab,
+        group_tab,
         chat_lines,
     ): (
         Res<crate::ui::guide::Guide>,
@@ -151,6 +154,7 @@ pub fn point(
         ResMut<crate::ui::gains::Tracking>,
         ResMut<crate::chat::Chat>,
         Single<&RelativeCursorPosition, With<crate::chat::PrivateTab>>,
+        Single<&RelativeCursorPosition, With<crate::chat::GroupTab>>,
         Query<(&crate::chat::Line, &RelativeCursorPosition)>,
     ),
     mut commands: Commands,
@@ -348,6 +352,7 @@ pub fn point(
                 Choice::Message(id, name) => chat.message(*id, name.clone()),
                 Choice::Ignore(id) => network.ignore(*id),
                 Choice::Unignore(slot) => network.unignore(*slot),
+                Choice::Group(action) => network.group(action.clone()),
                 Choice::PrivateChat(enabled) => network.private_chat(*enabled),
                 Choice::Compare(id) => {
                     feedback.mark(menu.origin, Intent::Use);
@@ -501,6 +506,60 @@ pub fn point(
                 window.size() / scale.0,
                 pointer / scale.0,
                 name,
+                options,
+            );
+            menu.consumed = true;
+        }
+        return;
+    }
+    if group_tab.cursor_over() && network.connected {
+        feedback.interactive = true;
+        feedback.hint = Some("Right-click for invitations and group members".into());
+        if right {
+            let mut options = vec![];
+            let title = if let Some((token, name)) = &chat.invitation {
+                for (label, accept) in [("Accept invitation", true), ("Decline", false)] {
+                    options.push((
+                        label.into(),
+                        Choice::Group(GroupAction::Respond {
+                            token: *token,
+                            accept,
+                        }),
+                    ));
+                }
+                format!("Invitation from {name}")
+            } else if !chat.members.is_empty() {
+                for (idx, (id, name)) in chat.members.iter().enumerate() {
+                    let role = if idx == 0 { "Leader" } else { "Member" };
+                    if *id == session.actor {
+                        options.push((format!("{role}  {name} (you)"), Choice::Cancel));
+                    } else {
+                        options.push((
+                            format!("{role}  {name}"),
+                            Choice::Message(*id, name.clone()),
+                        ));
+                    }
+                }
+                options.push((
+                    "Leave group".into(),
+                    Choice::Group(GroupAction::Leave {
+                        revision: chat.revision,
+                    }),
+                ));
+                format!(
+                    "Group   {}/{}",
+                    chat.members.len(),
+                    crate::protocol::GROUP_LIMIT
+                )
+            } else {
+                "Invite a nearby player".into()
+            };
+            options.push(("Cancel".into(), Choice::Cancel));
+            menu.open(
+                &mut commands,
+                window.size() / scale.0,
+                pointer / scale.0,
+                &title,
                 options,
             );
             menu.consumed = true;
@@ -784,6 +843,15 @@ pub fn point(
         }
         if !session.state.private_chat_off {
             choices.push((format!("Message {name}"), Choice::Message(id, name.into())));
+            if chat.members.first().is_none_or(|m| m.0 == session.actor)
+                && chat.members.len() < crate::protocol::GROUP_LIMIT
+                && !chat.members.iter().any(|m| m.0 == id)
+            {
+                choices.push((
+                    "Invite to group".into(),
+                    Choice::Group(GroupAction::Invite { player_id: id }),
+                ));
+            }
         }
         choices.push((format!("Wai to {name}"), Choice::Greet(id)));
         let short_name: String = name.chars().take(11).collect();

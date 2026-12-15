@@ -29,6 +29,8 @@ mod delivery;
 mod exchange;
 #[path = "../follow.rs"]
 mod follow;
+#[path = "../groups.rs"]
+mod groups;
 #[cfg(test)]
 #[path = "../guidance.rs"]
 mod guidance;
@@ -87,6 +89,7 @@ struct ServerPlayer {
     last_speech: Option<Instant>,
     last_ignore: Option<Instant>,
     contacts: HashSet<u64>,
+    group: groups::Group,
     recent: RecentSpeakers,
     speech: VecDeque<ServerMessage>,
     market: Option<ServerMessage>,
@@ -193,6 +196,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         last_speech: None,
                         last_ignore: None,
                         contacts: HashSet::new(),
+                        group: Default::default(),
                         recent: RecentSpeakers::default(),
                         speech: VecDeque::new(),
                         market: None,
@@ -232,6 +236,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 hits,
                 ..
             } = &mut *shared;
+            groups::expire(players);
             for (&id, player) in players.iter_mut() {
                 if player.state.advance_trial(TICK_RATE.as_millis() as u32) {
                     player.persist(&mut store.lock().unwrap());
@@ -621,6 +626,10 @@ fn read_client(
                         changed_state = player.state.private_chat_off != off;
                         player.state.private_chat_off = off;
                     }
+                    ClientMessage::Group { action } => {
+                        groups::handle(players, player_id, action);
+                        continue;
+                    }
                     ClientMessage::Whisper {
                         player_id: peer,
                         text,
@@ -879,9 +888,10 @@ fn read_client(
                 if changed_state {
                     player.persist(&mut store.lock().unwrap());
                     player.queue_state(player_id);
-                    if player.state.private_chat_off && !player.contacts.is_empty() {
+                    if player.state.private_chat_off {
                         let contacts = std::mem::take(&mut player.contacts);
                         forget_contacts(players, player_id, contacts);
+                        groups::leave(players, player_id);
                     }
                 }
             }
@@ -918,6 +928,7 @@ fn spawn_point(
 
 fn disconnect(shared: &mut SharedState, store: &Mutex<accounts::Store>, id: u64) {
     actions::cancel(&mut shared.work, id);
+    groups::leave(&mut shared.players, id);
     let Some(mut player) = shared.players.remove(&id) else {
         return;
     };

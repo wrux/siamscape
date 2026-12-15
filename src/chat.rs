@@ -28,6 +28,9 @@ pub struct Chat {
     draft: Option<Draft>,
     reply: Option<Peer>,
     next_send: f64,
+    pub(crate) members: Vec<(u64, String)>,
+    pub(crate) invitation: Option<(u64, String)>,
+    pub(crate) revision: u64,
 }
 
 #[derive(Component)]
@@ -37,6 +40,36 @@ struct Speech {
 }
 
 impl Chat {
+    pub fn group_state(
+        &mut self,
+        revision: u64,
+        members: Vec<(u64, String)>,
+        invitation: Option<(u64, String)>,
+        text: String,
+    ) {
+        self.revision = revision;
+        self.members = members;
+        self.invitation = invitation;
+        self.history.push(Channel::Group, text);
+        if self
+            .draft
+            .as_ref()
+            .and_then(|d| d.group)
+            .is_some_and(|old| old != revision)
+        {
+            self.draft = None;
+            self.history
+                .push(Channel::Group, "Group changed. Draft cancelled.".into());
+        }
+    }
+    pub fn group_line(&mut self, id: u64, name: String, text: String, outgoing: bool) {
+        self.history.append(
+            Channel::Group,
+            format!("[Group] {name}  >  {text}"),
+            (!outgoing).then_some(Peer { id, name }),
+            outgoing,
+        );
+    }
     pub fn welcome(&mut self, journal: &[String]) {
         self.history.sync(journal);
         self.history
@@ -48,6 +81,7 @@ impl Chat {
         self.reply = Some(peer.clone());
         self.draft = Some(Draft {
             to: Some(peer),
+            group: None,
             text: String::new(),
         });
     }
@@ -104,6 +138,16 @@ impl Chat {
                 self.message(peer.id, peer.name);
             }
         } else {
+            if self.history.filter == Channel::Group {
+                if !self.members.is_empty() {
+                    self.history.show(Channel::Group);
+                    self.draft = Some(Draft {
+                        group: Some(self.revision),
+                        ..default()
+                    });
+                }
+                return;
+            }
             self.history.show(if self.history.filter == Channel::Game {
                 Channel::Nearby
             } else {
@@ -184,7 +228,14 @@ fn compose(
                         if time.elapsed_secs_f64() < chat.next_send {
                             chat.draft = Some(draft);
                         } else {
-                            network.say(draft.to.map(|peer| peer.id), draft.text);
+                            if let Some(revision) = draft.group {
+                                network.group(crate::protocol::GroupAction::Send {
+                                    revision,
+                                    text: draft.text,
+                                });
+                            } else {
+                                network.say(draft.to.map(|peer| peer.id), draft.text);
+                            }
                             chat.next_send = time.elapsed_secs_f64() + CHAT_DELAY_MS as f64 / 1000.;
                         }
                     }
@@ -243,6 +294,8 @@ struct Thumb;
 struct Caption(Channel);
 #[derive(Component)]
 pub(crate) struct PrivateTab;
+#[derive(Component)]
+pub(crate) struct GroupTab;
 const INK: Color = Color::srgb(0.17, 0.094, 0.065);
 const TEAL: Color = Color::srgb(0.015, 0.26, 0.28);
 const ROWS: usize = 5;
@@ -274,7 +327,11 @@ fn channel_tab(assets: &AssetServer, channel: Channel) -> impl Bundle {
         Part::Filter(channel),
         RelativeCursorPosition::default(),
         Node {
-            width: px(99),
+            width: px(match channel {
+                Channel::Group => 82,
+                Channel::Private => 96,
+                _ => 85,
+            }),
             height: px(32),
             align_items: AlignItems::Center,
             justify_content: JustifyContent::Center,
@@ -381,13 +438,14 @@ pub fn panel(assets: &AssetServer) -> impl Bundle {
                     ..default()
                 },
                 children![
-                    tab(assets, Part::Filter(Channel::All), "All", 52.),
-                    tab(assets, Part::Filter(Channel::Game), "Game", 64.),
+                    tab(assets, Part::Filter(Channel::All), "All", 43.),
+                    tab(assets, Part::Filter(Channel::Game), "Game", 55.),
                     channel_tab(assets, Channel::Nearby),
                     (PrivateTab, channel_tab(assets, Channel::Private)),
-                    tab(assets, Part::Gesture(Emote::Wai), "Wai", 56.),
-                    tab(assets, Part::Gesture(Emote::Wave), "Wave", 65.),
-                    tab(assets, Part::Gesture(Emote::Cheer), "Cheer", 69.)
+                    (GroupTab, channel_tab(assets, Channel::Group)),
+                    tab(assets, Part::Gesture(Emote::Wai), "Wai", 43.),
+                    tab(assets, Part::Gesture(Emote::Wave), "Wave", 49.),
+                    tab(assets, Part::Gesture(Emote::Cheer), "Cheer", 49.)
                 ]
             )
         ],
@@ -395,6 +453,9 @@ pub fn panel(assets: &AssetServer) -> impl Bundle {
 }
 
 fn ink(channel: Channel, text: &str) -> Color {
+    if channel == Channel::Group {
+        return Color::srgb(0.015, 0.30, 0.22);
+    }
     if channel == Channel::Private {
         return Color::srgb(0.43, 0.09, 0.43);
     }
@@ -493,6 +554,7 @@ fn update_panel(
         }
     }
     let drafting = chat.draft.is_some();
+    let invited = chat.invitation.is_some();
     let h = &mut chat.history;
     let max_offset = h.visible().count().saturating_sub(1);
     h.offset = h.offset.min(max_offset);
@@ -527,7 +589,15 @@ fn update_panel(
                 h.private_unread,
             )
         } else {
-            ("Nearby", h.unread)
+            if channel.0 == Channel::Group {
+                if invited {
+                    ("Invite!", 0)
+                } else {
+                    ("Group", h.group_unread)
+                }
+            } else {
+                ("Nearby", h.unread)
+            }
         };
         let value = if unread > 0 {
             format!("{name} ({})", unread.min(99))
@@ -554,6 +624,10 @@ fn update_panel(
         }
         let (channel, body) = match shown[ROWS - 1 - idx.0] {
             Some((c, s, _)) => (*c, s.as_str()),
+            None if idx.0 == ROWS - 1 && h.filter == Channel::Group => (
+                Channel::Group,
+                "Right-click a nearby player to invite them.",
+            ),
             None if idx.0 == ROWS - 1 && h.filter == Channel::Private => (
                 Channel::Private,
                 if session.state.private_chat_off {
@@ -589,7 +663,9 @@ fn update_panel(
     } else if !network.connected {
         "Nearby chat is available when connected.".into()
     } else if let Some(draft) = &chat.draft {
-        let prefix = if let Some(peer) = &draft.to {
+        let prefix = if draft.group.is_some() {
+            "Group".into()
+        } else if let Some(peer) = &draft.to {
             format!("To {}", peer.name)
         } else {
             "Nearby".into()
@@ -608,6 +684,19 @@ fn update_panel(
             .skip(draft.text.chars().count().saturating_sub(room))
             .collect::<String>();
         format!("{wait}{prefix}  >  {tail}|")
+    } else if chat.history.filter == Channel::Group {
+        if session.state.private_chat_off {
+            "Right-click Private to enable invitations".into()
+        } else if chat.invitation.is_some() {
+            "Right-click Invite! to accept or decline".into()
+        } else if chat.members.is_empty() {
+            "Right-click a player to start a group".into()
+        } else {
+            format!(
+                "{} members   /   Enter to chat   /   Right-click Group for roster",
+                chat.members.len()
+            )
+        }
     } else if chat.history.filter == Channel::Private {
         if session.state.private_chat_off {
             "Right-click Private to enable messages".into()

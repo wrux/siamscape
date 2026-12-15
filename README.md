@@ -273,11 +273,11 @@ Open **Skills** with **1**. Read the current value above the slash and your base
 
 The interface uses [Alegreya Sans](https://github.com/google/fonts/tree/main/ofl/alegreyasans) under the [SIL Open Font License](assets/fonts/OFL.txt). Run `python3 tools/lacquer.py` with Pillow to regenerate the wood, parchment, brass trim and buttons.
 
-## Nearby and private chat
+## Nearby, private and group chat
 
 Open the [temple gym](http://127.0.0.1:4173/?start=yard&name=Anan) and [temple courtyard](http://127.0.0.1:4173/?start=temple&name=Dao) in separate tabs. Cyan dots on the ward map show other players.
 
-Press **Enter** or click the chat bar to start typing. **Enter** sends and **Escape** cancels. Other players within 18 world units see your message above your character for five seconds and in their **Nearby** tab. **All** combines game events, nearby speech and private messages. The other three tabs show one stream each. Scroll the log or drag its brass handle to review older entries. Select the channel again to return to the latest message.
+Press **Enter** or click the chat bar to start typing. **Enter** sends and **Escape** cancels. Other players within 18 world units see your message above your character for five seconds and in their **Nearby** tab. **All** combines game events, nearby speech, private messages and group chat. The other four tabs show one stream each. Scroll the log or drag its brass handle to review older entries. Select the channel again to return to the latest message.
 
 Right-click another player within 24 world units and choose **Message**. The input shows the recipient. Switching tabs while typing preserves the draft and its destination. **Shift+Enter** opens the latest private conversation from any tab. On **Private**, Enter replies to the name shown in the input bar. Click a purple message to reply to that specific player. With no recipient, the Private tab never sends to Nearby. Messages appear only in the two participants’ logs.
 
@@ -287,7 +287,15 @@ Right-click a player or one of their chat messages and choose **Ignore**. Ignore
 
 Right-click **Private** to review up to 16 saved entries and choose **Unignore** by name and entry number. This also works while that character is offline. The server matches characters independently of their display names. Choosing **Ignore** again on the same character tells you which list entry belongs to them.
 
-The server accepts up to 80 characters per message, with a shared 900 ms delay between nearby and private messages. Chat stays out of character saves. Each client keeps up to 32 entries per stream until disconnect.
+The server accepts up to 80 characters per message, with a shared 900 ms delay across nearby, private and group messages. Chat stays out of character saves. Each client keeps up to 32 entries per stream until disconnect.
+
+### Group chat
+
+Right-click a player within 24 units and choose **Invite to group**. The recipient can right-click **Invite!** to accept or decline. Invitations last 30 seconds and expire if either player moves out of range or the roster changes. The leader can invite up to four other players, one at a time. Wait two seconds between offers.
+
+Select **Group** and press **Enter** to write. Switching tabs keeps the draft addressed to the same group. A roster change cancels an unfinished group draft. The server also rejects messages addressed to an old roster. Group messages reach members across cities and never appear in overhead speech.
+
+Right-click **Group** to view members, select a teammate for a private message or **Leave group**. Disconnecting, turning private chat off or ignoring a teammate takes you out of the group. Leadership passes to the longest-serving remaining member. The group closes when fewer than two members remain. Group membership and history are temporary.
 
 ## Headless server
 

@@ -7,6 +7,7 @@ pub(super) enum Channel {
     Game,
     Nearby,
     Private,
+    Group,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -18,6 +19,7 @@ pub(super) struct Peer {
 #[derive(Default)]
 pub(super) struct Draft {
     pub to: Option<Peer>,
+    pub group: Option<u64>,
     pub text: String,
 }
 
@@ -28,6 +30,7 @@ pub(super) struct History {
     pub filter: Channel,
     pub offset: usize,
     pub unread: u32,
+    pub group_unread: u32,
     pub private_unread: u32,
 }
 
@@ -35,6 +38,9 @@ impl History {
     pub fn show(&mut self, channel: Channel) {
         self.filter = channel;
         self.offset = 0;
+        if matches!(channel, Channel::All | Channel::Group) {
+            self.group_unread = 0;
+        }
         if matches!(channel, Channel::All | Channel::Private) {
             self.private_unread = 0;
         }
@@ -52,6 +58,8 @@ impl History {
             if self.offset > 0 {
                 self.offset += 1;
             }
+        } else if !outgoing && channel == Channel::Group {
+            self.group_unread = self.group_unread.saturating_add(1);
         } else if !outgoing && channel == Channel::Private {
             self.private_unread = self.private_unread.saturating_add(1);
         } else if !outgoing && channel == Channel::Nearby {
@@ -127,6 +135,25 @@ mod tests {
     }
 
     #[test]
+    fn group_draft_and_unread_are_independent_of_view() {
+        let mut h = History::default();
+        h.show(Channel::Group);
+        let draft = Draft {
+            group: Some(72),
+            text: "Hello".into(),
+            ..Default::default()
+        };
+        h.show(Channel::Private);
+        h.append(Channel::Group, draft.text, None, true);
+        h.push(Channel::Group, "Reply".into());
+        h.show(Channel::Nearby);
+        assert_eq!(draft.group, Some(72));
+        assert_eq!((h.group_unread, h.visible().count()), (1, 0));
+        h.show(Channel::All);
+        assert_eq!((h.group_unread, h.visible().count()), (0, 2));
+    }
+
+    #[test]
     fn chat_and_game_have_independent_limits() {
         let mut h = History::default();
         h.push(Channel::Game, "hello".into());
@@ -174,6 +201,7 @@ mod tests {
         };
         let draft = Draft {
             to: Some(peer.clone()),
+            group: None,
             text: "Meet here".into(),
         };
         h.show(Channel::Nearby);

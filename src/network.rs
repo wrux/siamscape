@@ -249,6 +249,11 @@ impl NetworkClient {
             let _ = outbound.send(ClientMessage::SetPrivateChat { enabled });
         }
     }
+    pub fn group(&self, action: crate::protocol::GroupAction) {
+        if let Some(tx) = &self.outbound {
+            let _ = tx.send(ClientMessage::Group { action });
+        }
+    }
     pub fn say(&self, to: Option<u64>, text: String) {
         if let Some(outbound) = &self.outbound {
             let _ = outbound.send(match to {
@@ -708,6 +713,26 @@ fn apply_server_messages(
                     client.rally = None;
                 }
                 chat.ignore_notice(ignored, text);
+            }
+            NetworkEvent::Message(ServerMessage::GroupState {
+                revision,
+                members,
+                invitation,
+                text,
+            }) => {
+                chat.group_state(revision, members, invitation, text);
+            }
+            NetworkEvent::Message(ServerMessage::GroupChat {
+                player_id,
+                player_name,
+                text,
+            }) => {
+                chat.group_line(
+                    player_id,
+                    player_name,
+                    text,
+                    client.local_player_id == Some(player_id),
+                );
             }
             NetworkEvent::Message(ServerMessage::Whisper {
                 peer_id,
