@@ -286,7 +286,7 @@ To connect a native player to the same world use `SIAMSCAPE_SERVER_ADDR=127.0.0.
 
 ## Browser profiles and saves
 
-The server saves each online character’s position and run energy every two seconds when either changes, and on disconnect. After an abrupt server stop, the last few steps may be lost. Movement and unfinished tasks stop on logout. If the saved spot becomes blocked, the server looks for a safe district entry, starting with the market. The server saves the whole character on disconnect and after progression changes. It retries failed writes while running and prevents a stale login while a final write is pending. Permanent storage errors or terminating the server during a failed write can still lose unsaved changes.
+The server saves each online character’s position and run energy every two seconds when either changes, and on disconnect. On Ctrl+C or SIGTERM, the world stops accepting connections and writes the complete state of every connected character and pending save. The preview waits for the world to exit. A failed final write gets two retries and a persistent error produces a nonzero exit status. A crash or forced kill can still lose movement since the last checkpoint. Movement and unfinished tasks stop on logout. If the saved spot becomes blocked, the server looks for a safe district entry, starting with the market. The server saves the whole character on disconnect and after progression changes. It retries failed writes while running and prevents a stale login while a final write is pending. Permanent storage errors or terminating the server during a failed write can still lose unsaved changes.
 
 Character data includes item counts, private chest contents, pack layout, worn equipment, outfit, skill XP, training goal, XP display settings, private chat preference, ignore list, quest status and steps, map pin, flags, journal, location, run toggle and energy. Levels are calculated from XP. Market offers and proceeds use the same character ID. Chat, animations, camera position, UI panels, active bouts, follow targets and unfinished actions are temporary.
 
@@ -297,6 +297,8 @@ The default preview starts Laravel and applies migrations automatically. For a m
 Laravel issues a single-use world ticket lasting 30 seconds. Rust consumes it in SQLite before sending character state and rejects a second live session for the same character. The loopback native client can request a ticket with Artisan for a separate native profile. To override the database path set `SIAMSCAPE_ACCOUNTS_DB` to the same absolute path for every component. The standalone JSON server and an external server started without this setting use the original development login.
 
 To copy a pre-migration save, open the intended new character once, then disconnect it. Run `php accounts/artisan game:characters` to find the new ID. Run `php accounts/artisan game:import 1 Wayfarer` with that ID and the old name, then reconnect. This command reads `target/browser-players.json` or a file supplied with `--file=PATH`. It leaves the original untouched and refuses to replace progress.
+
+After building the world server, run `node web/check-shutdown.mjs` to test a restart with two connected characters. It starts its own preview on temporary ports and uses a disposable SQLite database.
 
 To run the multiplayer suites without filling the preview database with test characters, launch a separate world and run the tests from another terminal.
 

@@ -105,14 +105,32 @@ bridge.on('connection', socket => {
   socket.on('error', () => tcp.destroy()).on('close', () => tcp.destroy());
 });
 
-const children = [];
+const children = new Set();
+let stopping = false;
+let exitCode = 0;
+function shutdown(code,signal='SIGTERM') {
+  if (code) exitCode = code;
+  if (!stopping) {
+    stopping = true;
+    server.close();
+    clearInterval(heartbeat);
+    // Keep the gateway alive until the world has flushed its final saves.
+    // An external world is owned by another process and receives no signal.
+    for (const child of children) child.kill(signal);
+  }
+  if (!children.size) process.exit(exitCode);
+}
 function launch(command,args,settings) {
   const child=spawn(command,args,{stdio:'inherit',env:settings});
-  children.push(child);
-  child.on('exit',code => process.exit(code ?? 1));
+  children.add(child);
+  child.on('exit',(code,signal) => {
+    children.delete(child);
+    const interrupted = signal === 'SIGTERM' || signal === 'SIGINT';
+    shutdown(code ?? (interrupted ? 0 : 1));
+  });
 }
-process.on('exit', () => children.forEach(child=>child.kill()));
-for (const signal of ['SIGINT','SIGTERM']) process.on(signal, () => process.exit(0));
+process.on('exit', () => { for (const child of children) child.kill(); });
+for (const signal of ['SIGINT','SIGTERM']) process.on(signal, () => shutdown(0,signal));
 server.listen(port, '127.0.0.1', () => {
   if (accounts) launch('php',['-S',`127.0.0.1:${apiPort}`,'-t','accounts/public','accounts/public/index.php'],env);
   if (!external) launch('target/debug/game-server',[],{...env, SIAMSCAPE_BIND:`127.0.0.1:${gamePort}`});

@@ -8,7 +8,7 @@ use std::{
     path::PathBuf,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     thread,
     time::{Duration, Instant},
@@ -132,6 +132,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     let store = Arc::new(Mutex::new(accounts::Store::open(db, save_path)?));
 
+    let stopping = Arc::new(AtomicBool::new(false));
+    let signal = Arc::clone(&stopping);
+    ctrlc::set_handler(move || signal.store(true, Ordering::Relaxed))?;
     let listener = TcpListener::bind(&addr)?;
     listener.set_nonblocking(true)?;
     println!("Siamscape world server listening on {addr}");
@@ -169,7 +172,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut tick = 0_u64;
     let mut next_tick = Instant::now();
 
-    loop {
+    while !stopping.load(Ordering::Relaxed) {
         match listener.accept() {
             Ok((stream, address)) => {
                 // macOS can inherit O_NONBLOCK from the listener. Each reader thread blocks.
@@ -292,6 +295,50 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             thread::sleep(Duration::from_millis(2));
         }
     }
+    drop(listener);
+    // Serialize with the last tick, client updates and any in-flight checkpoint.
+    // Draining players also retires their writers. Late readers can no longer
+    // change a character or overwrite its final position on disconnect.
+    let mut shared = state.lock().unwrap();
+    let mut storage = store.lock().unwrap();
+    for (_, player) in std::mem::take(&mut shared.players) {
+        if !player.account_id.is_empty() {
+            let checkpoint = player.checkpoint();
+            shared
+                .pending_saves
+                .insert(player.account_id, (player.state, checkpoint));
+        }
+    }
+    flush_shutdown(&mut shared.pending_saves, &mut storage)?;
+    Ok(())
+}
+
+fn flush_shutdown(
+    pending: &mut HashMap<String, (PlayerGameState, accounts::Checkpoint)>,
+    storage: &mut accounts::Store,
+) -> Result<(), String> {
+    let count = pending.len();
+    for attempt in 1..=3 {
+        pending.retain(|id, (state, checkpoint)| {
+            if let Err(err) = storage.save(id, state, *checkpoint) {
+                eprintln!("Shutdown save {attempt} failed for character {id}: {err}");
+                true
+            } else {
+                false
+            }
+        });
+        if pending.is_empty() {
+            println!("World stopped. Saved {count} character(s).");
+            return Ok(());
+        }
+        if attempt < 3 {
+            thread::sleep(Duration::from_millis(250));
+        }
+    }
+    Err(format!(
+        "World stopped with {} unsaved character(s)",
+        pending.len()
+    ))
 }
 
 fn read_client(
@@ -1294,6 +1341,54 @@ mod spawn_tests {
         world.spatial.take();
         world.blocked.push(world.bounds.map(|v| v as f32));
         assert_eq!(spawn_point(&world, None, None), None);
+    }
+}
+
+#[cfg(test)]
+mod shutdown_tests {
+    use super::*;
+
+    #[test]
+    fn failed_character_remains_pending_without_rewriting_successes() {
+        let db = rusqlite::Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            "CREATE TABLE characters (
+            id TEXT PRIMARY KEY, progress TEXT, run_energy REAL, energy_saved_ms INTEGER,
+            last_x REAL, last_z REAL, updated_at TEXT);
+            INSERT INTO characters(id) VALUES ('online');
+            CREATE TABLE writes(id TEXT);
+            CREATE TRIGGER counted AFTER UPDATE ON characters
+            BEGIN INSERT INTO writes VALUES (NEW.id); END;",
+        )
+        .unwrap();
+        let mut store = accounts::Store::Accounts(db);
+        let mut pending = HashMap::new();
+        for id in ["online", "pending"] {
+            pending.insert(
+                id.to_owned(),
+                (
+                    PlayerGameState::default(),
+                    accounts::Checkpoint {
+                        position: [-517., -636.],
+                        energy: 67.,
+                    },
+                ),
+            );
+        }
+        assert!(flush_shutdown(&mut pending, &mut store).is_err());
+        assert_eq!(pending.len(), 1);
+        assert!(pending.contains_key("pending"));
+        let accounts::Store::Accounts(db) = &store else {
+            unreachable!()
+        };
+        let writes: i64 = db
+            .query_row("SELECT count(*) FROM writes", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(writes, 1);
+        db.execute("INSERT INTO characters(id) VALUES ('pending')", [])
+            .unwrap();
+        flush_shutdown(&mut pending, &mut store).unwrap();
+        assert!(pending.is_empty());
     }
 }
 
