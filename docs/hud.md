@@ -160,3 +160,9 @@ Other details from the same wiki guide help distinguish actions in a crowded mar
 - **Use** selects an item for a second click on a target. If there is no valid combination, the game gives feedback.
 - **Examine** posts a description in chat and leaves the current action running. This is a useful test while walking or gathering.
 - **Menu colours** distinguish the target from the verb. The reference uses a white verb, then white for players, yellow for NPCs, cyan for scenery, orange for items and green for spells. A displayed combat level has its own colour relative to the player’s level.
+
+### Walking and the destination flag
+
+The red minimap flag follows the route endpoint. Its tooltip sums the remaining path segments, then estimates how long the walk will take at current run energy. The estimate changes when you toggle running, exhaust energy or take another route. It excludes time spent interacting on arrival.
+
+Right-click the flag to stop, or press Escape with no menu, chat draft or item selection active. This clears the queued action and tells the server to stop the route. A tracked quest or training pin stays visible so you can resume later.

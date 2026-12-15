@@ -176,6 +176,13 @@ impl NetworkClient {
         }
     }
 
+    pub fn stop_walking(&mut self) {
+        self.last_destination = None;
+        if let Some(tx) = &self.outbound {
+            let _ = tx.send(ClientMessage::StopWalking);
+        }
+    }
+
     pub fn stop_gathering(&self) {
         if let Some(tx) = &self.outbound {
             let _ = tx.send(ClientMessage::StopGathering);

@@ -159,6 +159,7 @@ pub enum ClientMessage {
     MoveInput {
         direction: [f32; 2],
     },
+    StopWalking,
     StopGathering,
     Cast {
         spell: String,

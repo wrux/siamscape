@@ -696,6 +696,10 @@ fn read_client(
                             player.position = point.to_array();
                         }
                     }
+                    ClientMessage::StopWalking => {
+                        player.destination = None;
+                        player.route = navigation::Route::default();
+                    }
                     ClientMessage::MoveTo { destination } => {
                         if destination.iter().all(|value| value.is_finite())
                             && world.clamp_point(Vec3::from_array(destination).xz())

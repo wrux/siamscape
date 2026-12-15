@@ -22,6 +22,7 @@ const DOTS: usize = 64;
 
 #[derive(Component)]
 pub(crate) enum MapControl {
+    Destination,
     Compass,
     Checkpoint,
     Rally(Vec2),
@@ -497,28 +498,44 @@ pub(super) fn setup(
         }
         p.spawn((
             Mark::Destination,
+            MapControl::Destination,
+            RelativeCursorPosition::default(),
             Node {
                 position_type: PositionType::Absolute,
-                width: px(2),
-                height: px(14),
+                width: px(16),
+                height: px(16),
                 display: Display::None,
                 ..default()
             },
-            UiTransform::from_translation(Val2::percent(-50., -100.)),
-            BackgroundColor(CREAM),
+            // Keep the pole's foot on the route endpoint.
+            UiTransform::from_translation(Val2::percent(-12.5, -100.)),
             ZIndex(4),
-            children![(
-                Node {
-                    position_type: PositionType::Absolute,
-                    left: px(1),
-                    width: px(12),
-                    height: px(8),
-                    border: UiRect::all(px(1)),
-                    ..default()
-                },
-                BackgroundColor(Color::srgb(0.94, 0.16, 0.07)),
-                BorderColor::all(INK)
-            )],
+            children![
+                (
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left: px(1),
+                        bottom: px(0),
+                        width: px(2),
+                        height: px(14),
+                        ..default()
+                    },
+                    BackgroundColor(CREAM)
+                ),
+                (
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left: px(3),
+                        top: px(2),
+                        width: px(12),
+                        height: px(8),
+                        border: UiRect::all(px(1)),
+                        ..default()
+                    },
+                    BackgroundColor(Color::srgb(0.94, 0.16, 0.07)),
+                    BorderColor::all(INK)
+                )
+            ],
         ));
         p.spawn((
             Mark::Heading,
@@ -703,7 +720,10 @@ pub(super) fn update(
             }
             Mark::Pin => tracking.point.map(|point| on_rim(point, here, 11.)),
             Mark::Heading => Some(here + forward * 5.5),
-            Mark::Destination => target.point().map(|p| on_rim(p.xz(), here, 20.)),
+            Mark::Destination => target
+                .point()
+                .and_then(|_| route.points.first())
+                .map(|&p| on_rim(p, here, 20.)),
             Mark::Trail(i) => target
                 .point()
                 .and_then(|_| route.points.iter().rev().nth(i * stride).copied()),

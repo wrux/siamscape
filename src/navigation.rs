@@ -424,6 +424,22 @@ impl Route {
         p
     }
 
+    // Points are stored in reverse travel order. Include the partial leg
+    // from the avatar, even when there is just one point left.
+    #[cfg(any(feature = "client", test))]
+    pub fn remaining_distance(&self, position: Vec2) -> f32 {
+        let mut from = position;
+        self.points
+            .iter()
+            .rev()
+            .map(|&point| {
+                let distance = from.distance(point);
+                from = point;
+                distance
+            })
+            .sum()
+    }
+
     pub fn finished(&self) -> bool {
         self.points.is_empty()
     }

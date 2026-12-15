@@ -232,6 +232,14 @@ async function checkTravel(actors) {
   actor.socket.send(JSON.stringify({type:'move_to',destination:[-128,0,500]}));
   for(let n=0;n<3;n++)await position(actor);
   assert.ok((await position(actor))[2]<522,'expected an active walk');
+  actor.socket.send(JSON.stringify({type:'stop_walking'}));
+  for(let n=0;n<3;n++)await position(actor);
+  const stopped=await position(actor);
+  assert.ok(stopped[2]>500,'stopped before reaching destination');
+  for(let n=0;n<5;n++)assert.deepEqual(await position(actor),stopped);
+  actor.socket.send(JSON.stringify({type:'move_to',destination:[-128,0,500]}));
+  for(let n=0;n<4;n++)await position(actor);
+  assert.ok((await position(actor))[2]<stopped[2],'can restart the same route');
   await teleport(actor,'bangkok');
   await visibility(actors.bangkok,actor,true);
   for(const city of ['canal','unknown']){

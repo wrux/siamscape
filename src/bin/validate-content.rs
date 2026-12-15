@@ -670,6 +670,41 @@ mod tests {
     }
 
     #[test]
+    fn walking_between_city_entries_reaches_each_flag() {
+        let world: WorldDefinition =
+            ron::from_str(include_str!("../../assets/definitions/world.ron")).unwrap();
+        let cities: Vec<_> = world.districts.iter().filter(|d| d.city).collect();
+        for from in &cities {
+            for to in &cities {
+                if from.id == to.id {
+                    continue;
+                }
+                let mut route = navigation::Route::default();
+                let start = Vec2::from_array(from.entry);
+                let goal = Vec2::from_array(to.entry);
+                route.plan(&world, start, goal);
+                assert_eq!(
+                    route.points.first(),
+                    Some(&goal),
+                    "{} to {}",
+                    from.id,
+                    to.id
+                );
+                let mut here = start;
+                for &point in route.points.iter().rev() {
+                    assert!(
+                        navigation::clear(&world, here, point),
+                        "{} to {}",
+                        from.id,
+                        to.id
+                    );
+                    here = point;
+                }
+            }
+        }
+    }
+
+    #[test]
     fn all_journal_destinations_are_in_reach_from_every_city() {
         let game: GameDefinitions =
             ron::from_str(include_str!("../../assets/definitions/gameplay.ron")).unwrap();

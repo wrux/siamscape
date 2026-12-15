@@ -39,6 +39,17 @@ impl crate::protocol::Run {
         }
     }
 
+    #[cfg(any(feature = "client", test))]
+    pub fn travel_seconds(self, distance: f32) -> f32 {
+        let walk = distance / crate::navigation::SPEED;
+        // Each second of running saves one second of walking.
+        if self.enabled {
+            walk - (walk * 0.5).min(self.energy / Self::COST)
+        } else {
+            walk
+        }
+    }
+
     pub fn update(&mut self, dt: f32, moved: bool, state: &crate::protocol::PlayerGameState) {
         if self.enabled && moved {
             self.energy = (self.energy - dt * Self::COST).max(0.);
@@ -1289,6 +1300,23 @@ mod tests {
         run.energy = 10.;
         assert!(!restore_energy(&mut run, &mut state, &game, "balm"));
         assert_eq!(run.energy, 10.);
+    }
+
+    #[test]
+    fn travel_estimate_counts_turns_and_the_remaining_energy_budget() {
+        let mut route = crate::navigation::Route::default();
+        route.points = vec![bevy_math::Vec2::new(3., 4.), bevy_math::Vec2::new(3., 0.)];
+        assert_eq!(route.remaining_distance(bevy_math::Vec2::ZERO), 7.);
+        assert_eq!(route.remaining_distance(bevy_math::Vec2::X), 6.);
+        route.points.clear();
+        assert_eq!(route.remaining_distance(bevy_math::Vec2::X), 0.);
+        let mut run = crate::protocol::Run::default();
+        let distance = 10. * crate::navigation::SPEED;
+        assert_eq!(run.travel_seconds(distance), 10.);
+        run.toggle();
+        assert_eq!(run.travel_seconds(distance), 5.);
+        run.energy = 10.;
+        assert_eq!(run.travel_seconds(distance), 8.);
     }
 
     #[test]

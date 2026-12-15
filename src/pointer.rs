@@ -339,7 +339,7 @@ pub fn point(
     keys: Res<ButtonInput<KeyCode>>,
     windows: Query<&Window>,
     scale: Res<UiScale>,
-    (panels, mut orbit, mut here, mut atlas, controls, mut network, others): (
+    (panels, mut orbit, mut here, mut atlas, controls, mut network, others, route): (
         Query<(&RelativeCursorPosition, Has<WardMap>), Without<Choice>>,
         ResMut<crate::game::OrbitCamera>,
         Single<&mut Transform, With<crate::game::Player>>,
@@ -347,6 +347,7 @@ pub fn point(
         Query<(&MapControl, &RelativeCursorPosition)>,
         ResMut<crate::network::NetworkClient>,
         Query<(&crate::network::RemotePlayer, &GlobalTransform, &Name)>,
+        Res<crate::navigation::Route>,
     ),
     cameras: Query<(&Camera, &GlobalTransform), With<FollowCamera>>,
     targets: Query<(
@@ -366,6 +367,7 @@ pub fn point(
 ) {
     let left = buttons.just_pressed(MouseButton::Left);
     let right = buttons.just_pressed(MouseButton::Right);
+    let had_selection = selection.0.is_some();
     feedback.interactive = false;
     feedback.hovered = None;
     feedback.hint = None;
@@ -405,7 +407,7 @@ pub fn point(
             .iter()
             .filter(|(_, c)| c.cursor_over())
             .min_by_key(|(kind, _)| match kind {
-                MapControl::Objective | MapControl::ClearPin => 0,
+                MapControl::Destination | MapControl::Objective | MapControl::ClearPin => 0,
                 MapControl::Chart | MapControl::Teammate(_) => 2,
                 _ => 1,
             });
@@ -633,6 +635,32 @@ pub fn point(
     if keys.just_pressed(KeyCode::KeyR) {
         network.toggle_run();
         return;
+    }
+    let on_flag = matches!(hover, Some((MapControl::Destination, _)));
+    if target.point().is_some() || pending.0.is_some() {
+        if (on_flag && right) || (keys.just_pressed(KeyCode::Escape) && !had_selection) {
+            target.set(None);
+            pending.0 = None;
+            if network.connected {
+                network.stop_walking();
+            }
+            menu.consumed = true;
+            return;
+        }
+        if on_flag && !left && !route.finished() {
+            let remaining = route.remaining_distance(here.translation.xz());
+            let seconds = network.run.travel_seconds(remaining).ceil() as u32;
+            let eta = if seconds >= 60 {
+                format!("{}m {:02}s", seconds / 60, seconds % 60)
+            } else {
+                format!("{seconds}s")
+            };
+            feedback.hint = Some(format!(
+                "{:.0} units  /  About {eta}\nRight-click to stop [Esc]",
+                remaining.ceil()
+            ));
+            return;
+        }
     }
     let Ok(window) = windows.single() else { return };
     let Some(pointer) = window.cursor_position() else {
