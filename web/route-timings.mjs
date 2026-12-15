@@ -9,8 +9,17 @@ export function traceRoutes(canvas, world) {
   panel.append(frames, route);
   // Bevy drains its inbound queue once per Update. Count the final empty
   // read, not the number of packets or browser animation callbacks.
+  let scene = '';
   let last, elapsed = 0;
   const intervals = [];
+  window.siamSceneSize = (width, height) => {
+    scene = width + ' x ' + height;
+    // A resize or new preset starts a separate timing sample.
+    last = undefined;
+    elapsed = 0;
+    intervals.length = 0;
+    frames.textContent = '';
+  };
   window.siamRead = () => {
     const packet = world.read();
     if (packet === undefined) {
@@ -22,7 +31,7 @@ export function traceRoutes(canvas, world) {
           intervals.sort((a,b) => a - b);
           const p95 = intervals[Math.ceil(intervals.length * 0.95) - 1];
           frames.textContent = (1000 * intervals.length / elapsed).toFixed(1) +
-            ' updates/s    p95 ' + p95.toFixed(1) + ' ms    ' + canvas.width + ' x ' + canvas.height;
+            ' updates/s    p95 ' + p95.toFixed(1) + ' ms    World ' + scene + '    HUD ' + canvas.width + ' x ' + canvas.height;
           panel.hidden = false;
           intervals.length = 0;
           elapsed = 0;

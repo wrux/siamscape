@@ -104,13 +104,19 @@ try {
   window.siamSend = world.send;
   // Graphics preferences belong to this browser, independent of character saves.
   window.siamGraphics = () => {
-    try { return Number(localStorage.getItem('siamscape.graphics')); }
-    catch { return 0; }
+    try {
+      const saved = localStorage.getItem('siamscape.graphics');
+      if (['0', '1', '2'].includes(saved)) return Number(saved);
+    } catch { /* Private browsing can disable storage. */ }
+    return window.devicePixelRatio > 1.5 ? 1 : 0;
   };
   window.siamSaveGraphics = mode => {
     try { localStorage.setItem('siamscape.graphics', String(mode)); }
     catch { /* Storage is optional in private browsing. */ }
   };
+  window.siamCanvasWidth = () => canvas.clientWidth;
+  window.siamCanvasHeight = () => canvas.clientHeight;
+  window.siamSceneSize = () => {};
   window.siamRouteStart = window.siamRouteEnd = () => {};
   if (params.get('timings') === '1') {
     const { traceRoutes } = await import('./route-timings.mjs');
