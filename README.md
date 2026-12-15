@@ -16,6 +16,17 @@ Open the [exchange counter](http://127.0.0.1:4173/?start=exchange) and a [second
 
 Trading requires the Laravel-backed world. The standalone JSON server supports gathering but has no exchange. Define a suggested unit price with `market_price: Some(2)` on an item in gameplay.ron to allow trading.
 
+### The Evening Bell
+
+Start at [Wat Saphan](http://127.0.0.1:4173/?start=temple). Read the plaque at the small pavilion north of the kiln, or start by casting a bell. The quest appears on page two of the journal.
+
+1. Mine the copper outcrop south of the kiln. Dark stone means another player has already mined it. The vein recovers after 5.4 seconds.
+2. Smelt the ore at the kiln, then right-click the kiln and choose **Cast a copper bell**.
+3. Right-click the writing desk west of the gym and choose **Engrave a lotus**.
+4. Right-click the bell pavilion and choose **Hang a lotus bell**.
+
+Each offering pays 12 baht and 26 Prayer XP. Completing the quest also grants 30 Metalwork, 55 Inscription and 57 Prayer XP once. At level 2 in the corresponding skill, the outcrop offers a deep seam, the kiln can smelt two ingots and the desk can engrave two bells at once. Both bell types can be traded through the exchange.
+
 ### Other starting points
 
 Open [Khlong Market](http://127.0.0.1:4173/?start=canal) to start on the canal bridge or [Wat Saphan](http://127.0.0.1:4173/?start=temple) to start near the temple. Native players can set `SIAMSCAPE_START=canal` when connecting to the server. The server chooses coordinates from `districts` in world.ron. The default starting point is Chatuchak Market.

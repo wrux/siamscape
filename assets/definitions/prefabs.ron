@@ -31,7 +31,12 @@
     (id: "kiln", lamps: [
         (kind: Flame, position: (0.0000,1.5700,0.0000), size: 1.45, lumens: 55000.0),
     ], model: Some("models/kiln.glb"), pick_size: Some((2.0,2.0,2.0)), parts: []),
-    (id: "ore-rock", model: Some("models/ore-rock.glb"), pick_size: Some((2.4,1.6,2.4)), parts: []),
+    (id: "bell_pavilion", model: Some("models/bell-pavilion.glb"), cutaway_model: Some("models/bell-pavilion-low.glb"),
+        sight_boxes: [(0.,2.98,0.,4.4,3.24,2.72), (0.,0.85,0.,1.58,2.3,1.58)],
+        pick_size: Some((3.2,4.1,2.35)), cutaway_pick_box: Some((0.,0.,0.,3.2,1.1,2.35)),
+        lamps: [(kind: Paper, position: (-1.27,2.7,1.17), size: 0.64, lumens: 47000.),
+                (kind: Paper, position: (1.27,2.7,1.17), size: 0.64, lumens: 47000.)], parts: []),
+    (id: "ore-rock", depleted_model: Some("models/spent-ore.glb"), model: Some("models/ore-rock.glb"), pick_size: Some((2.4,1.6,2.4)), parts: []),
     (id: "scriptorium", model: Some("models/scriptorium.glb"), pick_size: Some((2.6,1.6,1.5)), parts: []),
     (id: "medicine", model: Some("models/medicine.glb"), pick_size: Some((2.6,2.0,1.5)), parts: []),
     (id: "lotus-altar", lamps: [

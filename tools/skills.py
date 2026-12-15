@@ -108,3 +108,18 @@ start()
 oval('#c68f61',12,26,52,58)
 for x,y in [(9,20),(24,12),(40,12),(55,20)]:oval(gold,x-7,y-9,x+7,y+9)
 save('hunter')
+
+for decorated in (False,True):
+    start()
+    oval(gold,24,3,40,19)
+    oval(ink,30,8,34,12)
+    poly('#c8713b',(6,47),(12,38),(16,22),(22,15),(42,15),(48,22),(52,38),(58,47),(56,51),(8,51))
+    line('#8e3e2b',(41,19),(45,27),(48,41),w=5)
+    line('#ffd478',(21,23),(17,36),w=4)
+    rect(gold,5,43,59,52)
+    if decorated:
+        poly(jade,(16,28),(28,31),(32,20),(37,31),(49,28),(40,40),(24,40))
+        poly(red,(32,49),(40,56),(32,63),(24,56))
+    else:
+        oval('#b65c38',26,50,38,60)
+    save('lotus_bell' if decorated else 'copper_bell')

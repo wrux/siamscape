@@ -95,7 +95,60 @@ async function checkTraining(observer,name) {
   assert.equal(after.quests.silk_balm,'completed');
   assert.equal(after.skill_xp.herblore,83);
   console.log('Conversation checks passed for distance, shop, quest state and one-time rewards.');
-  return done.skill_xp;
+  return checkBell(student,observer);
+}
+
+async function checkBell(student,observer) {
+  const pavilion=[-22,0,-8];
+  await walk(student,observer,pavilion,2.3);
+  const started=await interact(student,'bell_pavilion','bell_plaque');
+  assert.equal(started.quest_steps.evening_bell,0);
+  const empty=await interact(student,'bell_pavilion','hang_bell');
+  assert.match(empty.journal.at(-1),/need Lotus Bell/);
+  assert.deepEqual(empty.inventory,started.inventory);
+  await walk(student,observer,[-21,0,5],1.85);
+  const locked=await interact(student,'kiln','smelt_pair');
+  assert.match(locked.journal.at(-1),/level 2 Metalwork/);
+  const cast=await interact(student,'kiln','cast_bell');
+  assert.equal(cast.quest_steps.evening_bell,1);
+  assert.equal(cast.inventory.ingot,undefined);
+  assert.equal(cast.inventory.bell,1);
+  await walk(student,observer,[-30,0,2],1.85);
+  const engraved=await interact(student,'scriptorium','engrave_bell');
+  assert.equal(engraved.quest_steps.evening_bell,2);
+  assert.equal(engraved.inventory.bell,undefined);
+  assert.equal(engraved.inventory.lotus_bell,1);
+  await walk(student,observer,pavilion,2.3);
+  const hung=await interact(student,'bell_pavilion','hang_bell');
+  assert.equal(hung.quests.evening_bell,'completed');
+  assert.deepEqual(hung.inventory,{baht:36,holy_basil:1});
+  assert.equal(hung.skill_xp.smithing,83);
+  assert.equal(hung.skill_xp.runecraft,99);
+  assert.equal(hung.skill_xp.prayer,101);
+  const reread=await interact(student,'bell_pavilion','bell_plaque');
+  assert.equal(reread.quests.evening_bell,'completed');
+  await walk(student,observer,[-21,0,10],1.85);
+  const mined=await interact(student,'ore-rock','mine');
+  assert.equal(mined.inventory.copper,1);
+  await walk(student,observer,[-21,0,5],1.85);
+  const short=await interact(student,'kiln','smelt_pair');
+  assert.match(short.journal.at(-1),/need Copper Ore x2/);
+  assert.deepEqual(short.inventory,mined.inventory);
+  await interact(student,'kiln','smelt');
+  await interact(student,'kiln','cast_bell');
+  await walk(student,observer,[-30,0,2],1.85);
+  const missing=await interact(student,'scriptorium','engrave_pair');
+  assert.match(missing.journal.at(-1),/need Copper Bell x2/);
+  assert.equal(missing.inventory.bell,1);
+  await interact(student,'scriptorium','engrave_bell');
+  await walk(student,observer,pavilion,2.3);
+  const repeat=await interact(student,'bell_pavilion','hang_bell');
+  assert.equal(repeat.inventory.baht,48);
+  assert.equal(repeat.skill_xp.smithing,136);
+  assert.equal(repeat.skill_xp.runecraft,127);
+  assert.equal(repeat.skill_xp.prayer,127);
+  console.log('Bell quest, skill unlocks, ingredient checks and repeat offerings passed.');
+  return repeat.skill_xp;
 }
 
 async function checkSpeech(speaker, name, witness, distant) {
@@ -222,12 +275,13 @@ try {
   assert.match(busy.journal.at(-1),/already working/);
   send(rival,{type:'move_to',destination:[33,0,-8]});
   await wait(observer,p=>p.type==='snapshot' && !p.work.some(w=>w.object_id==='trap_0'));
-  const start = Date.now();
+  const start = performance.now();
   const result = interact(angler,'trap_0','fish_prawns');
   await reserved(angler.player);
   send(angler,trap);
   const caught = await result;
-  assert.ok(Date.now()-start>=2150,'Trap paid too early');
+  const elapsed = performance.now()-start;
+  assert.ok(elapsed>=2150, `Trap response after ${Math.round(elapsed)} ms: ${caught.journal.at(-1)}`);
   await reserved(null);
   const retry = await interact(rival,'trap_0','fish_prawns');
   assert.match(retry.journal.at(-1),/Try again/);

@@ -5,7 +5,7 @@
         (id: "mining", name: "Prospecting", short: Some("Mine"), icon: Some("ui/ore.png"), hint: "Find the copper outcrop south of the temple kiln.", color: "#ac864a"),
         (id: "strength", name: "Power", short: Some("Power"), icon: Some("ui/strength.png"), hint: "Power and Muay Thai count together towards your sparring damage.", color: "#b66c3b"),
         (id: "agility", name: "Footwork", short: Some("Agile"), icon: Some("ui/agility.png"), hint: "Right-click the training bag and choose footwork.", color: "#7c8c5a"),
-        (id: "smithing", name: "Metalwork", short: Some("Smith"), icon: Some("ui/smithing.png"), hint: "Mine copper south of the kiln, then smelt it into ingots.", color: "#ac864a"),
+        (id: "smithing", name: "Metalwork", short: Some("Smith"), icon: Some("ui/smithing.png"), hint: "Smelt copper at the kiln. Right-click it to cast a bell.", color: "#ac864a"),
         (id: "defence", name: "Guard", short: Some("Guard"), icon: Some("ui/defence.png"), hint: "Guard reduces incoming damage by one at level 4 and every three levels after that.", color: "#b66c3b"),
         (id: "herblore", name: "Herbal Lore", short: Some("Herbs"), icon: Some("ui/herblore.png"), hint: "Bring holy basil from a green market stall to the herbal mortar.", color: "#7c8c5a"),
         (id: "fishing", name: "Fishing", short: Some("Fish"), icon: Some("ui/fish.png"), hint: "Check the striped traps along the canal. Sell your catch to a prawn trader.", color: "#ac864a"),
@@ -18,13 +18,15 @@
         (id: "sak_yant", name: "Sak Yant", short: Some("Magic"), icon: Some("ui/magic.png"), hint: "Study charms at the temple desk or help calm the river spirit.", color: "#b66c3b"),
         (id: "fletching", name: "Featherwork", short: Some("Quill"), icon: Some("ui/feather.png"), hint: "Right-click the writing desk and choose to sort plumes.", color: "#7c8c5a"),
         (id: "woodcraft", name: "Woodcutting", short: Some("Wood"), icon: Some("ui/bamboo.png"), hint: "Harvest bamboo along the canal to supply the weaving tables.", color: "#ac864a"),
-        (id: "runecraft", name: "Inscription", short: Some("Seal"), icon: Some("ui/inscription.png"), hint: "Right-click the temple writing desk to inscribe a seal.", color: "#b66c3b"),
+        (id: "runecraft", name: "Inscription", short: Some("Seal"), icon: Some("ui/inscription.png"), hint: "Engrave copper bells at the temple writing desk.", color: "#b66c3b"),
         (id: "warden", name: "Spirit Warden", short: Some("Ward"), icon: Some("ui/warden.png"), hint: "Take an assignment at the temple notice board before visiting the blue spirit to the north.", color: "#7c8c5a"),
         (id: "hunter", name: "Tracking", short: Some("Track"), icon: Some("ui/hunter.png"), hint: "Right-click a canal trap to look for otter tracks.", color: "#ac864a"),
     ],
     items: [
+        (id: "bell", market_price: Some(9), icon: Some("ui/copper_bell.png"), name: "Copper Bell", description: "Engrave it at the writing desk.", color: "#c67843", stackable: true),
+        (id: "lotus_bell", market_price: Some(14), icon: Some("ui/lotus_bell.png"), name: "Lotus Bell", description: "Hang it at the bell pavilion.", color: "#e5ac41", stackable: true),
         (id: "copper", market_price: Some(3), icon: Some("ui/ore.png"), name: "Copper Ore", description: "Smelt this at the kiln.", color: "#ba7241", stackable: true),
-        (id: "ingot", market_price: Some(6), icon: Some("ui/smithing.png"), name: "Copper Ingot", description: "Warm from the kiln.", color: "#c37649", stackable: true),
+        (id: "ingot", market_price: Some(6), icon: Some("ui/smithing.png"), name: "Copper Ingot", description: "Cast a bell at the copper kiln.", color: "#c37649", stackable: true),
         (id: "balm", market_price: Some(6), icon: Some("ui/herblore.png"), name: "Basil Balm", description: "A jar of fragrant herbal balm.", color: "#72ab51", stackable: true),
         (id: "bamboo", market_price: Some(3), icon: Some("ui/bamboo.png"), name: "Bamboo Bundle", description: "Weave this at the canal worktable.", color: "#92aa4e", stackable: true),
         (id: "basket", market_price: Some(8), icon: Some("ui/basket.png"), name: "Woven Basket", description: "Canal fishers buy these for 6 baht.", color: "#c08a44", stackable: true),
@@ -55,8 +57,60 @@
                 (id: "deliver_dish", name: "Serve the meal", description: "Bring one Pad Kra Pao back to Mae Som for 15 baht."),
             ],
         ),
+        (id: "evening_bell", name: "The Evening Bell", summary: "Read the plaque at the bell pavilion north of the kiln.",
+            steps: [
+                (id: "cast", name: "Cast a bell", description: "Smelt copper ore. Right-click the kiln to cast a bell."),
+                (id: "engrave", name: "Engrave a lotus", description: "Take a copper bell to the writing desk west of the gym."),
+                (id: "hang", name: "Hang a lotus bell", description: "Return to the pavilion north of the kiln. Hang the bell under its eaves."),
+            ],
+        ),
     ],
     interactions: [
+        (id: "bell_plaque", prompt: "Read the bell plaque", actions: [
+            StartQuest(quest_id: "evening_bell"),
+            ShowMessage(text: "Each family hangs a small bell here. Cast yours at the kiln, engrave it at the desk, then hang it here for 12 baht."),
+        ]),
+        (id: "cast_bell", motion: Gather, prompt: "Cast a copper bell", duration_ms: 2200, working: Some("Casting a bell"), actions: [
+            ConsumeItem(item_id: "ingot", amount: 1),
+            GiveItem(item_id: "bell", amount: 1),
+            GrantExperience(skill_id: "smithing", amount: 30),
+            StartQuest(quest_id: "evening_bell"),
+            AdvanceQuest(quest_id: "evening_bell", step_id: "cast"),
+            ShowMessage(text: "Take the copper bell to the temple writing desk."),
+        ]),
+        (id: "engrave_bell", motion: Study, prompt: "Engrave a lotus", duration_ms: 2100, working: Some("Engraving lotus petals"), actions: [
+            ConsumeItem(item_id: "bell", amount: 1),
+            GiveItem(item_id: "lotus_bell", amount: 1),
+            GrantExperience(skill_id: "runecraft", amount: 28),
+            AdvanceQuest(quest_id: "evening_bell", step_id: "engrave"),
+            ShowMessage(text: "Hang the lotus bell at the pavilion north of the kiln."),
+        ]),
+        (id: "hang_bell", motion: Lift, prompt: "Hang a lotus bell", duration_ms: 1800, working: Some("Tying the red cord"), actions: [
+            ConsumeItem(item_id: "lotus_bell", amount: 1),
+            GiveItem(item_id: "baht", amount: 12),
+            GrantExperience(skill_id: "prayer", amount: 26),
+            ShowMessage(text: "A breeze catches the brass leaf. A clear note drifts across the courtyard."),
+            AdvanceQuest(quest_id: "evening_bell", step_id: "hang", on_advance: [
+                GrantExperience(skill_id: "smithing", amount: 30),
+                GrantExperience(skill_id: "runecraft", amount: 55),
+                GrantExperience(skill_id: "prayer", amount: 57),
+            ]),
+        ]),
+        (id: "mine_seam", motion: Gather, requirement: Some(("mining", 2)), resource: Some("vein"), prompt: "Work the deep seam", duration_ms: 3400, recovery_ms: 5400, working: Some("Mining the seam"), actions: [
+            GiveItem(item_id: "copper", amount: 2),
+            GrantExperience(skill_id: "mining", amount: 32),
+        ]),
+        (id: "smelt_pair", motion: Gather, requirement: Some(("smithing", 2)), prompt: "Smelt two ingots", duration_ms: 2800, working: Some("Smelting two ingots"), actions: [
+            ConsumeItem(item_id: "copper", amount: 2),
+            GiveItem(item_id: "ingot", amount: 2),
+            GrantExperience(skill_id: "smithing", amount: 46),
+        ]),
+        (id: "engrave_pair", motion: Study, requirement: Some(("runecraft", 2)), prompt: "Engrave two bells", duration_ms: 3000, working: Some("Engraving two bells"), actions: [
+            ConsumeItem(item_id: "bell", amount: 2),
+            GiveItem(item_id: "lotus_bell", amount: 2),
+            GrantExperience(skill_id: "runecraft", amount: 56),
+            AdvanceQuest(quest_id: "evening_bell", step_id: "engrave"),
+        ]),
         (id: "buy_basil", prompt: "Buy holy basil", actions: [
             ConsumeItem(item_id: "baht", amount: 2),
             GiveItem(item_id: "holy_basil", amount: 1),
@@ -182,7 +236,7 @@
         (id: "smelt", motion: Gather, prompt: "Smelt copper", duration_ms: 1800, recovery_ms: 0, working: Some("Smelting"), actions: [
             ConsumeItem(item_id: "copper", amount: 1), GrantExperience(skill_id: "smithing", amount: 23), GiveItem(item_id: "ingot", amount: 1),
         ]),
-        (id: "mine", motion: Gather, prompt: "Mine copper", duration_ms: 2400, recovery_ms: 5400, working: Some("Mining copper"), actions: [
+        (id: "mine", motion: Gather, resource: Some("vein"), prompt: "Mine copper", duration_ms: 2400, recovery_ms: 5400, working: Some("Mining copper"), actions: [
             GrantExperience(skill_id: "mining", amount: 18), GiveItem(item_id: "copper", amount: 1),
         ]),
         (id: "brew", motion: Stir, prompt: "Prepare basil balm", duration_ms: 1800, recovery_ms: 0, working: Some("Grinding basil"), actions: [
