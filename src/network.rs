@@ -750,6 +750,21 @@ fn apply_server_messages(
             }) => {
                 chat.group_state(revision, members, invitation, text);
             }
+            NetworkEvent::Message(ServerMessage::GroupPlace {
+                revision,
+                player_id,
+                object_id,
+            }) => {
+                if let Some((i, object)) = content
+                    .world
+                    .objects
+                    .iter()
+                    .enumerate()
+                    .find(|(_, o)| o.id == object_id && o.interaction.is_some())
+                {
+                    chat.group_place(revision, player_id, i, &object.name);
+                }
+            }
             NetworkEvent::Message(ServerMessage::GroupChat {
                 player_id,
                 player_name,

@@ -31,6 +31,7 @@ pub(crate) struct Group {
     members: Vec<u64>,
     invitation: Option<Invitation>,
     last_invite: Option<Instant>,
+    last_share: Option<Instant>,
 }
 
 impl Group {
@@ -125,7 +126,12 @@ pub(crate) fn expire(players: &mut Players) {
     }
 }
 
-pub(crate) fn handle(players: &mut Players, id: u64, action: GroupAction) {
+pub(crate) fn handle(
+    players: &mut Players,
+    id: u64,
+    action: GroupAction,
+    world: &crate::content::WorldDefinition,
+) {
     let actor = players.get_mut(&id).unwrap();
     match action {
         GroupAction::Invite { player_id: guest } => {
@@ -197,6 +203,40 @@ pub(crate) fn handle(players: &mut Players, id: u64, action: GroupAction) {
         GroupAction::Leave { revision } => {
             if revision == actor.group.revision {
                 leave(players, id);
+            }
+        }
+        GroupAction::SharePlace {
+            revision,
+            object_id,
+        } => {
+            if actor
+                .group
+                .last_share
+                .is_some_and(|t| t.elapsed() < Duration::from_secs(3))
+            {
+                return;
+            }
+            actor.group.last_share = Some(Instant::now());
+            if revision != actor.group.revision || actor.group.members.is_empty() {
+                update(players, id, "Group changed. Place not shared.".into());
+                return;
+            }
+            // Only named destinations from the shared map index can be sent.
+            if !world
+                .objects
+                .iter()
+                .any(|o| o.id == object_id && o.interaction.is_some())
+            {
+                update(players, id, "Unknown place. Place not shared.".into());
+                return;
+            }
+            let packet = ServerMessage::GroupPlace {
+                revision,
+                player_id: id,
+                object_id,
+            };
+            for peer in actor.group.members.clone() {
+                players.get_mut(&peer).unwrap().updates.push(packet.clone());
             }
         }
         GroupAction::Send { revision, text } => {

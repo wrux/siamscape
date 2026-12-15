@@ -28,6 +28,15 @@ pub(crate) struct Search {
 }
 
 impl Search {
+    pub(crate) fn focus_object(&mut self, object: usize) -> bool {
+        let Some(index) = self.places.iter().position(|p| p.object == Some(object)) else {
+            return false;
+        };
+        self.focus = Some(index);
+        self.pending = true;
+        self.open = false;
+        true
+    }
     fn refresh(&mut self, here: Vec2) {
         self.results = matches(&self.places, &self.query, here);
         self.selected = 0;

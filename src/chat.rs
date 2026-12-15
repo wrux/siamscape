@@ -38,6 +38,7 @@ pub struct Chat {
     pub(crate) members: Vec<(u64, String)>,
     pub(crate) invitation: Option<(u64, String)>,
     pub(crate) revision: u64,
+    pub(crate) shared_place: Option<usize>,
 }
 
 #[derive(Component)]
@@ -64,6 +65,9 @@ impl Chat {
         invitation: Option<(u64, String)>,
         text: String,
     ) {
+        if revision != self.revision {
+            self.shared_place = None;
+        }
         self.revision = revision;
         self.members = members;
         self.invitation = invitation;
@@ -79,6 +83,20 @@ impl Chat {
                 .push(Channel::Group, "Group changed. Draft cancelled.".into());
         }
     }
+    pub fn group_place(&mut self, revision: u64, sender: u64, index: usize, name: &str) {
+        if revision != self.revision {
+            return;
+        }
+        let Some((_, player)) = self.members.iter().find(|m| m.0 == sender) else {
+            return;
+        };
+        self.shared_place = Some(index);
+        self.history.push(
+            Channel::Group,
+            format!("{player} shared {name}. Right-click Group to view."),
+        );
+    }
+
     pub fn group_line(&mut self, id: u64, name: String, text: String, outgoing: bool) {
         self.history.append(
             Channel::Group,

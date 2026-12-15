@@ -40,6 +40,7 @@ pub enum Choice {
     Message(u64, String),
     PrivateChat(bool),
     Group(GroupAction),
+    ShowPlace(u64, usize),
     Friends { manage: bool },
     Friend(u8),
     AddFriend(u64),
@@ -337,7 +338,7 @@ pub fn point(
         mut selection,
         mut tracking,
         chart,
-        search,
+        mut search,
         mut gains,
         mut chat,
         private_tab,
@@ -351,7 +352,7 @@ pub fn point(
         ResMut<pack::Selection>,
         ResMut<crate::ui::Tracking>,
         Res<wayfinding::ChartState>,
-        Res<wayfinding::search::Search>,
+        ResMut<wayfinding::search::Search>,
         ResMut<crate::ui::gains::Tracking>,
         ResMut<crate::chat::Chat>,
         Single<&RelativeCursorPosition, With<crate::chat::PrivateTab>>,
@@ -657,6 +658,14 @@ pub fn point(
                 Choice::Ignore(id) => network.ignore(*id),
                 Choice::Unignore(slot) => network.unignore(*slot),
                 Choice::Group(action) => network.group(action.clone()),
+                Choice::ShowPlace(revision, index) => {
+                    if *revision == chat.revision
+                        && chat.shared_place == Some(*index)
+                        && search.focus_object(*index)
+                    {
+                        atlas.display = Display::Flex;
+                    }
+                }
                 Choice::PrivateChat(enabled) => network.private_chat(*enabled),
                 Choice::Compare(id) => {
                     feedback.mark(menu.origin, Intent::Use);
@@ -862,6 +871,21 @@ pub fn point(
                 }
                 format!("Invitation from {name}")
             } else if !chat.members.is_empty() {
+                if let Some(i) = chat.shared_place {
+                    options.push((
+                        format!("Map: {}", content.world.objects[i].name),
+                        Choice::ShowPlace(chat.revision, i),
+                    ));
+                }
+                if let Some(stop) = tracking.station {
+                    options.push((
+                        "Share my map pin".into(),
+                        Choice::Group(GroupAction::SharePlace {
+                            revision: chat.revision,
+                            object_id: content.world.objects[stop.chosen].id.clone(),
+                        }),
+                    ));
+                }
                 for (idx, (id, name)) in chat.members.iter().enumerate() {
                     let role = if idx == 0 { "Leader" } else { "Member" };
                     if *id == session.actor {
@@ -1290,6 +1314,15 @@ pub fn point(
                 selected.repeat = true;
                 choices.push((format!("{title} x{count}"), Choice::Use(pos, selected)));
             }
+        }
+        if !chat.members.is_empty() && object.interaction.is_some() {
+            choices.push((
+                "Share place with group".into(),
+                Choice::Group(GroupAction::SharePlace {
+                    revision: chat.revision,
+                    object_id: object.id.clone(),
+                }),
+            ));
         }
         if let Some(text) = &object.examine {
             choices.push(("Examine".into(), Choice::Examine(text.clone())));

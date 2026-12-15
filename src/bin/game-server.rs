@@ -667,7 +667,7 @@ fn read_client(
                         player.state.private_chat_off = off;
                     }
                     ClientMessage::Group { action } => {
-                        groups::handle(players, player_id, action);
+                        groups::handle(players, player_id, action, &world);
                         continue;
                     }
                     ClientMessage::Whisper {

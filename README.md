@@ -372,6 +372,10 @@ Select **Group** and press **Enter** to write. Switching tabs keeps the draft ad
 
 On the minimap, a gold diamond marks the group leader and green dots mark other teammates. Hover to see a name and distance. Right-click to walk to their current spot, message them or follow within 24 units. Teammates outside the circle stay on its edge while their characters are still loaded nearby. Group chat continues across cities even when markers disappear.
 
+To meet in another city, right-click an interactive station or resident and choose **Share place with group**. You can also right-click **Group** and choose **Share my map pin** to share the current stop of a quest or training route. The server accepts one place per player every three seconds.
+
+Right-click **Group** and select **Map** beside the shared name. The chart opens at the pink search ring. Your turquoise pin and current walk stay intact until you choose a destination. The group keeps only the latest shared destination and clears the shortcut when membership changes. Sharing a quest stop sends the place alone, without your quest progress.
+
 Right-click **Group** to view members, select a teammate for a private message or **Leave group**. Disconnecting, turning private chat off or ignoring a teammate takes you out of the group. Leadership passes to the longest-serving remaining member. The group closes when fewer than two members remain. Group membership and history are temporary.
 
 ## Headless server

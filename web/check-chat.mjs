@@ -26,7 +26,7 @@ async function join(prefix,start='bangkok',previous,displayName){
   });
   socket.on('message',raw=>{
     const packet=JSON.parse(raw);
-    if(['friend_presence','group_state','group_chat','whisper','whisper_unavailable','speech','rally','following','ignore_notice'].includes(packet.type))events.push(packet);
+    if(['friend_presence','group_state','group_chat','group_place','whisper','whisper_unavailable','speech','rally','following','ignore_notice'].includes(packet.type))events.push(packet);
     else assert.ok(!raw.toString().includes('ChatTestSecret'));
   });
   await once(socket,'open');
@@ -186,8 +186,21 @@ try{
   assert.notEqual(one.revision,three.revision);
   const rejectedDraft=await request(host,send(one.revision,'stale'),'group_state');
   assert.match(rejectedDraft.text,/not sent/);
+  const share=(revision,object_id)=>group({kind:'share_place',revision,object_id,player_id:witness.id});
+  const stalePlace=await request(host,share(one.revision,'trap_1'),'group_state');
+  assert.match(stalePlace.text,/Group changed/);
+  const invalid=await request(third,share(three.revision,'missing_place'),'group_state');
+  assert.match(invalid.text,/Unknown place/);
+  const outsidePlace=await request(witness,share(three.revision,'trap_1'),'group_state');
+  assert.deepEqual(outsidePlace.members,[]);
   guest.send({type:'teleport',city:'hatyai'});
   while(!(await guest.wait('snapshot')).players.some(p=>p.id===far.id)){}
+  const shared=Promise.all([host,guest,third].map(p=>p.wait('group_place')));
+  guest.send(share(three.revision,'south_trap'));
+  guest.send(share(three.revision,'trap_1'));
+  for(const packet of await shared){
+    assert.deepEqual(packet,{type:'group_place',revision:three.revision,player_id:guest.id,object_id:'south_trap'});
+  }
   const afterTravel=Promise.all([host,guest,third].map(p=>p.wait('group_chat')));
   guest.send(send(three.revision,'across cities'));
   for(const line of await afterTravel)assert.equal(line.text,'across cities');
@@ -202,6 +215,10 @@ try{
   third.send({type:'ignore',player_id:guest.id});
   for(const packet of await split)assert.deepEqual(packet.members,[]);
   await delay(150);
+  for(const p of [far,witness,host,guest,third]){
+    const destinations=p.events.filter(e=>e.type==='group_place').map(e=>e.object_id);
+    assert.deepEqual(destinations,[far,witness].includes(p)?[]:['south_trap']);
+  }
   for(const p of [far,witness,guest,third]){
     const lines=p.events.filter(e=>e.type==='group_chat').map(e=>e.text);
     assert.deepEqual(lines,p===guest?['ChatTestSecret group','across cities']:p===third?['across cities']:[]);
