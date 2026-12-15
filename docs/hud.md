@@ -390,7 +390,9 @@ Other details from the same wiki guide help distinguish actions in a crowded mar
 
 ### Walking and the destination flag
 
-The [OSRS world map](https://oldschool.runescape.wiki/w/Map) supports keyword search, zoom and a clickable key that highlights matching locations. Siamscape uses the key to browse matching services in order of straight-line distance. The nearest fishing spot may be across a river. Compare the pink walking routes before choosing a bank.
+The [OSRS world map](https://oldschool.runescape.wiki/w/Map) supports keyword search, drag panning, zoom and a clickable key that highlights matching locations. Siamscape uses the key to browse matching services in order of straight-line distance. The nearest fishing spot may be across a river. Compare the pink walking routes before choosing a bank.
+
+Drag the zoomed map with the left mouse button to pan. Moving five map pixels cancels teleport for that press, even when the map hits its edge. Leaving the map cancels the gesture. Right-click still starts a walk immediately.
 
 Select a result with Enter or click a category. The pink dots trace a proposed walk, while the red trail still shows the current walk. The estimate includes detours and uses the same run energy calculation as the destination flag. An incomplete path gives a warning and no estimate. A moving resident can change the final approach as their district loads. **Home** dismisses the preview without cancelling movement.
 

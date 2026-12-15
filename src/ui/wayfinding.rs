@@ -84,14 +84,63 @@ pub(super) struct Overview;
 #[derive(Component)]
 pub(super) struct Site(usize, bool);
 
+// Keep a press pending until release. Crossing the threshold permanently
+// cancels travel, even if the map is clamped or the cursor returns to its start.
+#[derive(Default)]
+struct MapDrag {
+    last: Option<Vec2>,
+    moving: bool,
+}
+
+impl MapDrag {
+    fn step(
+        &mut self,
+        view: &mut crate::chart::View,
+        bounds: Rect,
+        cursor: Option<Vec2>,
+        pressed: bool,
+        released: bool,
+    ) -> bool {
+        let Some(cursor) = cursor else {
+            *self = default();
+            return false;
+        };
+        if pressed {
+            self.last = Some(cursor);
+            self.moving = false;
+        }
+        let Some(last) = self.last else { return false };
+        if self.moving || ((cursor - last) * crate::chart::PANEL).length() >= 5. {
+            self.moving = true;
+            if view.level > 0 {
+                view.pan(bounds, last - cursor);
+            }
+            self.last = Some(cursor);
+        }
+        let click = released && !self.moving;
+        if released {
+            *self = default();
+        }
+        click
+    }
+}
+
 #[derive(Resource, Default)]
 pub(crate) struct ChartState {
     pub view: crate::chart::View,
     pub site: Option<(usize, Vec2)>,
     pub entrance: Option<Vec2>,
     cursor: Option<Vec2>,
+    drag: MapDrag,
+    pub click: bool,
     scroll: f32,
     availability: Option<String>,
+}
+
+impl ChartState {
+    pub fn over_surface(&self) -> bool {
+        self.cursor.is_some()
+    }
 }
 
 pub(super) fn navigate(
@@ -103,6 +152,7 @@ pub(super) fn navigate(
     mut sites: Query<(&Site, &mut Node, &mut BackgroundColor), (Without<Overview>, Without<Atlas>)>,
     mut wheels: MessageReader<bevy::input::mouse::MouseWheel>,
     keys: Res<ButtonInput<KeyCode>>,
+    buttons: Res<ButtonInput<MouseButton>>,
     time: Res<Time>,
     player: Single<&Transform, With<Player>>,
     db: Res<ContentDatabase>,
@@ -111,6 +161,11 @@ pub(super) fn navigate(
 ) {
     let bounds = map_rect(&db.world);
     let old = state.view.level;
+    state.click = false;
+    if atlas.display == Display::None || search.open || search.consumed || search.pending {
+        state.drag = default();
+        state.cursor = None;
+    }
     if atlas.display == Display::None {
         wheels.clear();
         if old == 0 {
@@ -154,7 +209,8 @@ pub(super) fn navigate(
             delta = state.scroll.signum() as i8;
             state.scroll = 0.;
         }
-        if keys.just_pressed(KeyCode::Home) {
+        let home = keys.just_pressed(KeyCode::Home);
+        if home {
             search.focus = None;
             state.view = default();
         } else if delta != 0 {
@@ -170,6 +226,23 @@ pub(super) fn navigate(
             axis(KeyCode::ArrowRight, KeyCode::ArrowLeft),
             axis(KeyCode::ArrowDown, KeyCode::ArrowUp),
         );
+        if home
+            || delta != 0
+            || dir != Vec2::ZERO
+            || search.consumed
+            || buttons.just_pressed(MouseButton::Right)
+        {
+            state.drag = default();
+        } else {
+            let state = &mut *state;
+            state.click = state.drag.step(
+                &mut state.view,
+                bounds,
+                cursor,
+                buttons.just_pressed(MouseButton::Left),
+                buttons.just_released(MouseButton::Left),
+            );
+        }
         if dir != Vec2::ZERO && state.view.level > 0 {
             state
                 .view
@@ -690,7 +763,13 @@ pub(super) fn update(
     let pin_hovered = controls
         .iter()
         .any(|(control, c)| matches!(control, MapControl::Objective) && c.cursor_over());
-    let caption = if search.open {
+    let caption = if state.drag.moving {
+        if state.view.level == 0 {
+            "Scroll to zoom in before dragging the terrain.".into()
+        } else {
+            "Release to finish panning   /   Home resets the map".into()
+        }
+    } else if search.open {
         "Choose a result to centre the map without travelling.".into()
     } else if let (Some((i, _)), Some(status)) = (state.site, &state.availability) {
         format!(
@@ -751,7 +830,7 @@ pub(super) fn update(
             })
             .map_or("Country Roads", |d| d.name.as_str());
         format!(
-            "{district} ({:.0}, {:.0})  |  Arrows pan / Home resets  |  Zoom {}",
+            "{district} ({:.0}, {:.0})  |  Drag or arrows pan / Home resets  |  Zoom {}",
             p.x, p.y, state.view.level
         )
     } else {
@@ -943,5 +1022,58 @@ pub(super) fn show_rally(
         }
     } else {
         flag.display = Display::None;
+    }
+}
+
+#[cfg(test)]
+mod drag_tests {
+    use super::*;
+    use crate::chart::View;
+
+    #[test]
+    fn terrain_follows_pointer_and_backtracking_does_not_teleport() {
+        let bounds = Rect::new(-600., -600., 600., 600.);
+        for level in 0..=5 {
+            let mut view = View::default();
+            if level > 0 {
+                view.focus(bounds, Vec2::ZERO, level);
+            }
+            let mut drag = MapDrag::default();
+            let start = Vec2::new(-0.2, 0.1);
+            let end = Vec2::new(0.2, -0.15);
+            let anchor = view.point(bounds, start);
+            assert!(!drag.step(&mut view, bounds, Some(start), true, false));
+            assert!(!drag.step(&mut view, bounds, Some(end), false, false));
+            if level > 0 {
+                assert!(anchor.distance(view.point(bounds, end)) < 0.001);
+            }
+            assert!(!drag.step(&mut view, bounds, Some(start), false, true));
+            assert!(anchor.distance(view.point(bounds, start)) < 0.001);
+        }
+    }
+
+    #[test]
+    fn release_distinguishes_click_jitter_from_drag_and_cancel() {
+        let bounds = Rect::new(-600., -600., 600., 600.);
+        let mut view = View::default();
+        let mut drag = MapDrag::default();
+        let origin = Some(Vec2::ZERO);
+        assert!(drag.step(&mut view, bounds, origin, true, true));
+        for (pixels, click) in [(3., true), (6., false)] {
+            drag.step(&mut view, bounds, origin, true, false);
+            assert_eq!(
+                drag.step(
+                    &mut view,
+                    bounds,
+                    Some(Vec2::X * pixels / crate::chart::PANEL),
+                    false,
+                    true
+                ),
+                click
+            );
+        }
+        drag.step(&mut view, bounds, origin, true, false);
+        drag.step(&mut view, bounds, None, false, false);
+        assert!(!drag.step(&mut view, bounds, origin, false, true));
     }
 }

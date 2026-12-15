@@ -635,6 +635,13 @@ pub fn point(
     let toggle = keys.just_pressed(KeyCode::KeyM)
         || (left && menu.root.is_none() && matches!(hover, Some((MapControl::Toggle, _))));
     if open || toggle {
+        // Header controls act on press. The terrain, including its markers,
+        // only commits a click after we know this was not a pan.
+        let left = if open && chart.over_surface() {
+            chart.click
+        } else {
+            left
+        };
         menu.close(&mut commands);
         menu.consumed = true;
         if toggle || keys.just_pressed(KeyCode::Escape) {
