@@ -966,7 +966,7 @@ fn sync_players(
         if let Some(prefab) = crate::character::outfit_prefab(content, p.outfit.as_deref()) {
             spawn_prefab_visual(commands, meshes, materials, asset_server, entity, prefab);
         }
-        crate::chat::nameplate(commands, entity, &p.name);
+        crate::chat::nameplate(commands, entity, *id, &p.name);
         client.remote_players.insert(*id, entity);
     }
     let departed = client

@@ -14,7 +14,7 @@ use bevy::{
 };
 pub use history::Channel;
 use history::{Draft, History, Peer};
-pub(crate) use overhead::nameplate;
+pub(crate) use overhead::{SpeakerTarget, nameplate};
 use std::collections::HashMap;
 
 pub fn install(app: &mut App) {
@@ -224,7 +224,7 @@ impl Chat {
                     border_radius: BorderRadius::all(px(5)),
                     ..default()
                 },
-                overhead::anchor(),
+                overhead::anchor(owner),
                 BackgroundColor(Color::srgba(0.1, 0.055, 0.03, 0.84)),
                 TextLayout::justify(Justify::Center),
                 label(text, 17., Color::srgb(1., 0.89, 0.36)),

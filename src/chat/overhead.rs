@@ -11,8 +11,13 @@ use std::cmp::Reverse;
 #[derive(Component)]
 pub(super) struct Nameplate(Entity);
 
-pub(super) fn anchor() -> impl Bundle {
+#[derive(Component)]
+pub(crate) struct SpeakerTarget(pub u64);
+
+pub(super) fn anchor(id: u64) -> impl Bundle {
     (
+        SpeakerTarget(id),
+        bevy::ui::RelativeCursorPosition::default(),
         UiTransform::from_translation(Val2::percent(-50., -100.)),
         Visibility::Hidden,
         FocusPolicy::Pass,
@@ -20,7 +25,7 @@ pub(super) fn anchor() -> impl Bundle {
     )
 }
 
-pub(crate) fn nameplate(commands: &mut Commands, actor: Entity, name: &str) {
+pub(crate) fn nameplate(commands: &mut Commands, actor: Entity, id: u64, name: &str) {
     commands.spawn((
         Nameplate(actor),
         label(name, 14., Color::WHITE),
@@ -32,7 +37,7 @@ pub(crate) fn nameplate(commands: &mut Commands, actor: Entity, name: &str) {
             border_radius: BorderRadius::all(px(4)),
             ..default()
         },
-        anchor(),
+        anchor(id),
     ));
 }
 
@@ -54,7 +59,14 @@ pub(super) fn position(
     camera: Single<(&Camera, &GlobalTransform), With<FollowCamera>>,
     local: Single<&GlobalTransform, With<Player>>,
     players: Query<(&GlobalTransform, &Name, &RemotePlayer)>,
-    mut labels: Query<(Entity, &Nameplate, &mut Text, &mut TextColor)>,
+    feedback: Res<crate::cursor::Feedback>,
+    mut labels: Query<(
+        Entity,
+        &Nameplate,
+        &mut Text,
+        &mut TextColor,
+        &mut BackgroundColor,
+    )>,
     mut bubbles: Query<(Entity, &mut Speech)>,
     mut nodes: Query<
         (&ComputedNode, &mut Node, &mut Visibility),
@@ -101,7 +113,7 @@ pub(super) fn position(
             speech: Some(speech),
         });
     }
-    for (entity, label, mut text, mut color) in &mut labels {
+    for (entity, label, mut text, mut color, mut background) in &mut labels {
         let Ok((transform, name, remote)) = players.get(label.0) else {
             commands.entity(entity).despawn();
             continue;
@@ -121,7 +133,13 @@ pub(super) fn position(
                 PlayerRole::Visitor => (0, Color::srgb(1., 0.89, 0.52)),
             }
         };
-        color.set_if_neq(TextColor(tint));
+        let selected = feedback.player == Some(id);
+        background.set_if_neq(BackgroundColor(if selected {
+            Color::srgb(0.49, 0.19, 0.07)
+        } else {
+            Color::srgba(0.08, 0.05, 0.03, 0.8)
+        }));
+        color.set_if_neq(TextColor(if selected { Color::WHITE } else { tint }));
         if text.0 != name.as_str() {
             text.0 = name.to_string();
         }

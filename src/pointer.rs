@@ -361,6 +361,49 @@ pub(crate) fn hit_distance(ray: &Ray3d, transform: &GlobalTransform, size: Vec3)
     (near <= far).then_some(near)
 }
 
+// Use the same session-bound choices for a character and its overhead labels.
+// A name can be shared by multiple players and is never an address.
+fn player_actions(
+    choices: &mut Vec<(String, Choice)>,
+    id: u64,
+    name: &str,
+    chat: &crate::chat::Chat,
+    network: &crate::network::NetworkClient,
+    session: &GameSession,
+) {
+    if !session.state.private_chat_off {
+        choices.push((format!("Message {name}"), Choice::Message(id, name.into())));
+        if chat.can_invite(session.actor, id) {
+            choices.push((
+                "Invite to group".into(),
+                Choice::Group(GroupAction::Invite { player_id: id }),
+            ));
+        }
+    }
+    choices.push((format!("Wai to {name}"), Choice::Greet(id)));
+    let short_name: String = name.chars().take(11).collect();
+    let suffix = if short_name.len() < name.len() {
+        "..."
+    } else {
+        ""
+    };
+    choices.push((
+        format!("Compare skills - {short_name}{suffix}"),
+        Choice::Compare(id),
+    ));
+    if network
+        .following
+        .as_ref()
+        .is_some_and(|(leader, _)| *leader == id)
+    {
+        choices.push(("Stop following".into(), Choice::Follow(None)));
+    } else {
+        choices.push((format!("Follow {name}"), Choice::Follow(Some(id))));
+    }
+    choices.push((format!("Add friend  {name}"), Choice::AddFriend(id)));
+    choices.push((format!("Ignore {name}"), Choice::Ignore(id)));
+}
+
 pub fn point(
     (
         guide,
@@ -374,6 +417,7 @@ pub fn point(
         mut chat,
         chat_tabs,
         chat_lines,
+        speakers,
         mut graphics,
     ): (
         Res<crate::ui::guide::Guide>,
@@ -387,6 +431,11 @@ pub fn point(
         ResMut<crate::chat::Chat>,
         Query<(&ChatPart, &RelativeCursorPosition)>,
         Query<(&crate::chat::Line, &RelativeCursorPosition)>,
+        Query<(
+            &crate::chat::SpeakerTarget,
+            &RelativeCursorPosition,
+            &Visibility,
+        )>,
         ResMut<crate::lighting::Graphics>,
     ),
     mut commands: Commands,
@@ -395,7 +444,10 @@ pub fn point(
     windows: Query<&Window>,
     scale: Res<UiScale>,
     (panels, mut orbit, mut here, mut atlas, controls, mut network, others, route): (
-        Query<(&RelativeCursorPosition, Has<WardMap>), Without<Choice>>,
+        Query<
+            (&RelativeCursorPosition, Has<WardMap>),
+            (Without<Choice>, Without<crate::chat::SpeakerTarget>),
+        >,
         ResMut<crate::game::OrbitCamera>,
         Single<&mut Transform, With<crate::game::Player>>,
         Single<&mut Node, With<Atlas>>,
@@ -425,6 +477,7 @@ pub fn point(
     let had_selection = selection.0.is_some();
     feedback.interactive = false;
     feedback.hovered = None;
+    feedback.player = None;
     feedback.hint = None;
     if keys.any_just_pressed([
         KeyCode::Escape,
@@ -1180,6 +1233,45 @@ pub fn point(
     if over_panel {
         return;
     }
+    // HUD controls above the world take precedence. A raised name or bubble
+    // belongs to the speaker even when a different character stands behind it.
+    if selection.0.is_none()
+        && let Some(id) = speakers.iter().find_map(|(speaker, cursor, visible)| {
+            (speaker.0 != session.actor && *visible != Visibility::Hidden && cursor.cursor_over())
+                .then_some(speaker.0)
+        })
+        && let Some((_, pose, name)) = others.iter().find(|(other, ..)| other.id == id)
+        && pose
+            .translation()
+            .xz()
+            .distance_squared(here.translation.xz())
+            <= crate::protocol::FOLLOW_RANGE.powi(2)
+    {
+        let position = pose.translation();
+        let name = name.as_str();
+        feedback.interactive = true;
+        feedback.player = Some(id);
+        feedback.hint = Some(format!("Walk to {name}\nRight-click for options"));
+        if right {
+            let mut choices = vec![(format!("Walk to {name}"), Choice::Walk(position))];
+            player_actions(&mut choices, id, name, &chat, &network, &session);
+            choices.push(("Cancel".into(), Choice::Cancel));
+            menu.origin = pointer;
+            menu.open(
+                &mut commands,
+                window.size() / scale.0,
+                pointer / scale.0,
+                name,
+                choices,
+            );
+        } else if left {
+            feedback.mark(pointer, Intent::Walk);
+            target.set(Some(position));
+            pending.0 = None;
+        }
+        menu.consumed = left || right;
+        return;
+    }
     let Ok((camera, view)) = cameras.single() else {
         return;
     };
@@ -1324,7 +1416,10 @@ pub fn point(
     let other = others
         .iter()
         .filter_map(|(p, pose, name)| {
-            if pose.translation().distance_squared(here.translation)
+            if pose
+                .translation()
+                .xz()
+                .distance_squared(here.translation.xz())
                 > crate::protocol::FOLLOW_RANGE.powi(2)
             {
                 return None;
@@ -1339,10 +1434,12 @@ pub fn point(
         })
         .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
     let front_player = other.filter(|p| hit.is_none_or(|h| p.0 < h.0));
-    if let Some((_, _, name)) = front_player
+    if let Some((_, id, name)) = front_player
         && selection.0.is_none()
     {
         feedback.interactive = true;
+        feedback.player = Some(id);
+        feedback.hovered = None;
         let verb = if ground.is_some() {
             "Walk here  /  "
         } else {
@@ -1423,37 +1520,7 @@ pub fn point(
     }
     for (depth, id, name) in players {
         let mut choices = ground_actions.clone();
-        if !session.state.private_chat_off {
-            choices.push((format!("Message {name}"), Choice::Message(id, name.into())));
-            if chat.can_invite(session.actor, id) {
-                choices.push((
-                    "Invite to group".into(),
-                    Choice::Group(GroupAction::Invite { player_id: id }),
-                ));
-            }
-        }
-        choices.push((format!("Wai to {name}"), Choice::Greet(id)));
-        let short_name: String = name.chars().take(11).collect();
-        let suffix = if short_name.len() < name.len() {
-            "..."
-        } else {
-            ""
-        };
-        choices.push((
-            format!("Compare skills - {short_name}{suffix}"),
-            Choice::Compare(id),
-        ));
-        if network
-            .following
-            .as_ref()
-            .is_some_and(|(leader, _)| *leader == id)
-        {
-            choices.push(("Stop following".into(), Choice::Follow(None)));
-        } else {
-            choices.push((format!("Follow {name}"), Choice::Follow(Some(id))));
-        }
-        choices.push((format!("Add friend  {name}"), Choice::AddFriend(id)));
-        choices.push((format!("Ignore {name}"), Choice::Ignore(id)));
+        player_actions(&mut choices, id, name, &chat, &network, &session);
         pages.push((
             depth,
             TargetPage {

@@ -193,9 +193,13 @@ Press **2** to open the pack. Hover for the quantity and description, right-clic
 
 The client measures each overhead message and name in HUD units, then moves the pair up together to clear other labels. The local player's speech gets first choice. Among other players, speakers take priority, followed by the player you follow, group leaders, group members, friends and visitors. Ties use a stable player ID for the duration of the session.
 
-The stack stops after 116 units of vertical displacement to keep names near their owners. If a name disappears, right-click the crowd and use **Prev** or **Next** to reach that player. **Nearby** retains the messages even after the bubbles disappear.
+The stack stops after 116 units of vertical displacement to keep names near their owners. If a name disappears, right-click the crowd and use **Prev** or **Next** to reach that player. With normal logging enabled, **Nearby** retains the messages even after the bubbles disappear.
 
-To check this in a test world, put six visitors at the same city entrance. Have two speak at once, one with a message long enough to wrap. Rotate the camera, then follow the last visitor from the target menu. After the speech clears, the followed name should appear in green nearest the character.
+Each visible name and speech bubble within 24 units has its own click target. A warm highlight identifies the selected name. Left-click to walk to the player’s position, or right-click and choose **Follow** to keep moving with them. The menu uses the player’s session ID even if speech expires or the labels swap positions while it is open.
+
+On an isolated local preview, run `SIAMSCAPE_ACCOUNTS_DB="$PWD/target/accounts-test.sqlite" SIAMSCAPE_WEB_PORT=4174 node web/preview-crowd.mjs` and [enter Guardian Court](http://localhost:4174/?start=guardians). Four test characters gather on the mosaic for just over two minutes. Right-click a raised name and compare skills after the bubbles fade. Check that the comparison still shows the selected name.
+
+To check the stacking limit in a test world, put six visitors at the same city entrance. Have two speak at once, one with a message long enough to wrap. Rotate the camera, then follow the last visitor from the target menu. After the speech clears, the followed name should appear in green nearest the character.
 
 ### Keeping a place in storage
 
