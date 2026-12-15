@@ -48,17 +48,9 @@ impl Source {
                 .objects
                 .iter()
                 .position(|o| o.id == earlier[index].at)?;
-            let obj = &db.world.objects[station];
-            let producer = obj
-                .interaction
-                .iter()
-                .chain(&obj.alternatives)
-                .find_map(|id| {
-                    db.game
-                        .interactions
-                        .iter()
-                        .position(|d| &d.id == id && d.produces(missing))
-                })?;
+            let producer = db
+                .game
+                .producer(&db.world.objects[station], &earlier[index])?;
             target = (station, producer);
             chain = &earlier[..=index];
         }
@@ -947,6 +939,59 @@ mod diary_tests {
     }
 
     #[test]
+    fn every_workshop_recipe_can_be_made_from_an_empty_pack() {
+        let db = definitions();
+        let mut verified = 0;
+        for (object, station) in db.world.objects.iter().enumerate() {
+            for id in station.interaction.iter().chain(&station.alternatives) {
+                let action = db
+                    .game
+                    .interactions
+                    .iter()
+                    .position(|a| a.id == *id)
+                    .unwrap();
+                let method = &db.game.interactions[action];
+                if !method.batch_recipe() {
+                    continue;
+                }
+                let recipe = Source::Training(object, action)
+                    .recipe(&db)
+                    .unwrap_or_else(|| panic!("Missing supply route for {} at {}", id, station.id));
+                let mut session = GameSession::default();
+                for skill in &db.game.skills {
+                    session.state.skill_xp.insert(skill.id.clone(), 13034431);
+                }
+                let mut previous = None;
+                let mut actions = Vec::new();
+                loop {
+                    let stop = recipe
+                        .stop(&db, &session, previous)
+                        .unwrap_or_else(|| panic!("Broken route to {id} after {actions:?}"));
+                    let next = &db.game.interactions[stop.action];
+                    actions.push(next.id.as_str());
+                    assert!(actions.len() <= 16, "Loop for {id}: {actions:?}");
+                    assert!(
+                        db.game
+                            .offers(&db.world.objects[stop.chosen], &next.id, |_| true)
+                    );
+                    assert!(
+                        apply_interaction(&mut session.state, &db.game, next),
+                        "{id}: {actions:?} {:?}",
+                        session.state.journal
+                    );
+                    if stop.action == action {
+                        assert_eq!(stop.primary, object);
+                        verified += 1;
+                        break;
+                    }
+                    previous = Some(stop);
+                }
+            }
+        }
+        assert!(verified >= 27, "verified {verified} station recipes");
+    }
+
+    #[test]
     fn nested_recipes_preserve_the_final_action_and_require_the_full_quantity() {
         let db = definitions();
         let direct = |obj: &str, method: &str| {
@@ -959,7 +1004,7 @@ mod diary_tests {
                     .unwrap(),
             )
         };
-        assert!(direct("wok_station", "prawn_wok").recipe(&db).is_none());
+        assert!(direct("wok_station", "check_wok").recipe(&db).is_none());
         let desk = direct("scriptorium", "engrave_pair");
         let route = desk.recipe(&db).unwrap();
         let mut session = GameSession::default();

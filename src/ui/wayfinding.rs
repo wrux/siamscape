@@ -712,7 +712,11 @@ pub(super) fn update(
     controls: Query<(&MapControl, &RelativeCursorPosition)>,
     mut labels: Query<(&MapControl, &mut BackgroundColor), With<CityLabel>>,
     db: Res<ContentDatabase>,
-    (cache, network): (Res<crate::world::ChunkCache>, Res<NetworkClient>),
+    (cache, network, session): (
+        Res<crate::world::ChunkCache>,
+        Res<NetworkClient>,
+        Res<GameSession>,
+    ),
 ) {
     let here = player.translation.xz();
     let bounds = map_rect(&db.world);
@@ -766,7 +770,30 @@ pub(super) fn update(
     let recipe_step = tracking
         .station
         .filter(|_| matches!(tracking.source, Some(journal::Source::Recipe(..))))
-        .map(|stop| db.game.interactions[stop.action].prompt.as_str());
+        .map(|stop| {
+            let step = &db.game.interactions[stop.action];
+            if let Some((skill, needed)) = &step.requirement
+                && level_progress(
+                    session
+                        .state
+                        .skill_xp
+                        .get(skill)
+                        .copied()
+                        .unwrap_or_default(),
+                )
+                .0 < *needed
+            {
+                let name = db
+                    .game
+                    .skills
+                    .iter()
+                    .find(|s| s.id == *skill)
+                    .map_or(skill.as_str(), |s| s.name.as_str());
+                format!("Need {name} {needed}")
+            } else {
+                step.prompt.clone()
+            }
+        });
     let caption = if state.drag.moving {
         if state.view.level == 0 {
             "Scroll to zoom in before dragging the terrain.".into()
@@ -781,7 +808,7 @@ pub(super) fn update(
             db.world.objects[i].name
         )
     } else if pin_hovered {
-        if let Some(step) = recipe_step {
+        if let Some(step) = recipe_step.as_deref() {
             format!(
                 "{}  /  {step}  |  Click to teleport or right-click to walk",
                 tracking.name
@@ -855,7 +882,7 @@ pub(super) fn update(
             ),
             (None, Some(city)) => format!(
                 "{}  /  {}   |   Near {}   |   Right-click to walk",
-                if let Some(step) = recipe_step {
+                if let Some(step) = recipe_step.as_deref() {
                     step
                 } else if matches!(tracking.source, Some(journal::Source::Quest(_))) {
                     "Quest"

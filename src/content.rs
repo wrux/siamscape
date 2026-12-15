@@ -31,6 +31,8 @@ pub struct GameDefinitions {
     pub diary: Vec<DiaryTask>,
     #[serde(default)]
     pub music: Vec<Song>,
+    #[serde(default)]
+    pub workshop_routes: Vec<Vec<QuestSupply>>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -406,6 +408,18 @@ pub struct InteractionDefinition {
     pub actions: Vec<GameAction>,
 }
 
+pub fn item_cost(actions: &[GameAction], item: &str) -> u64 {
+    actions
+        .iter()
+        .filter_map(|a| match a {
+            GameAction::ConsumeItem { item_id, amount } if item_id == item => {
+                Some(u64::from(*amount))
+            }
+            _ => None,
+        })
+        .sum()
+}
+
 impl InteractionDefinition {
     pub fn repeatable(&self) -> bool {
         (2..=10).contains(&self.rounds)
@@ -439,16 +453,22 @@ impl InteractionDefinition {
             .any(|a| matches!(a,GameAction::GiveItem{item_id,amount:1..} if item_id==item))
     }
 
-    pub fn item_cost(&self, item: &str) -> u64 {
-        self.actions
-            .iter()
-            .filter_map(|a| match a {
-                GameAction::ConsumeItem { item_id, amount } if item_id == item => {
-                    Some(u64::from(*amount))
-                }
-                _ => None,
+    // Match the whole recipe, since alternate actions can produce the same
+    // item from different inputs. Quantities come from the selected action.
+    pub fn matches_supply(&self, supply: &QuestSupply) -> bool {
+        self.produces(&supply.item)
+            && supply.needs.iter().all(|id| self.item_cost(id) > 0)
+            && self.actions.iter().all(|a| match a {
+                GameAction::ConsumeItem {
+                    item_id,
+                    amount: 1..,
+                } => supply.needs.contains(item_id),
+                _ => true,
             })
-            .sum()
+    }
+
+    pub fn item_cost(&self, item: &str) -> u64 {
+        item_cost(&self.actions, item)
     }
 
     pub fn repeat_count(&self, inventory: &HashMap<String, u32>) -> u8 {
@@ -556,22 +576,28 @@ impl GameDefinitions {
     // Use the production chain authored for this workshop, even outside a quest.
     // Both the output and station must match. A kiln may offer several recipes.
     pub fn recipe_chain(&self, object: &str, action: &str) -> Option<&[QuestSupply]> {
-        use GameAction::ConsumeItem;
         let method = self.interactions.iter().find(|a| a.id == action)?;
-        self.quests.iter().find_map(|q| {
-            let end = q.supplies.iter().position(|s| {
-                s.at == object
-                    && !s.needs.is_empty()
-                    && method.produces(&s.item)
-                    // Alternate recipes for the same output can need different materials.
-                    && s.needs.iter().all(|id| method.item_cost(id) > 0)
-                    && method.actions.iter().all(|a| match a {
-                        ConsumeItem { item_id, amount: 1.. } => s.needs.contains(item_id),
-                        _ => true,
-                    })
-            })?;
-            Some(&q.supplies[..=end])
-        })
+        self.workshop_routes
+            .iter()
+            .chain(self.quests.iter().map(|q| &q.supplies))
+            .find_map(|chain| {
+                let end = chain.iter().position(|s| {
+                    s.at == object && !s.needs.is_empty() && method.matches_supply(s)
+                })?;
+                Some(&chain[..=end])
+            })
+    }
+
+    pub fn producer(&self, object: &WorldObjectDefinition, supply: &QuestSupply) -> Option<usize> {
+        object
+            .interaction
+            .iter()
+            .chain(&object.alternatives)
+            .find_map(|id| {
+                self.interactions
+                    .iter()
+                    .position(|d| &d.id == id && d.matches_supply(supply))
+            })
     }
 
     pub fn unlocks(&self, skill: &str) -> Vec<Unlock<'_>> {

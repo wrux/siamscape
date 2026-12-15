@@ -328,6 +328,31 @@
         (title: "Clay and Ember", icon: "ui/red-clay.png", file: "music/kiln.ogg", stamp: Some("dig_clay")),
         (title: "Tea Terrace", icon: "ui/tea-tips.png", file: "music/tea.ogg", stamp: Some("pick_tea")),
     ],
+    // Local production chains that don't belong to a quest, in ingredient order.
+    workshop_routes: [
+        [
+            (item: "holy_basil", at: "stall_03"),
+            (item: "river_prawn", at: "trap_0"),
+            (item: "pad_kra_pao", at: "wok_station", needs: ["holy_basil", "river_prawn"]),
+        ],
+        [
+            (item: "mulberry_wood", at: "mulberry_0"),
+            (item: "saa_paper", at: "grove_vat", needs: ["mulberry_wood"]),
+        ],
+        [
+            (item: "teak_log", at: "teak_1"),
+            (item: "teak_elephant", at: "grove_table", needs: ["teak_log"]),
+        ],
+        [
+            (item: "bamboo", at: "bamboo_5"),
+            (item: "basket", at: "weave_1", needs: ["bamboo"]),
+        ],
+        [
+            (item: "sticky_rice", at: "grain_1"),
+            (item: "bamboo", at: "culm_4"),
+            (item: "khao_lam", at: "hearth_1", needs: ["sticky_rice", "bamboo"]),
+        ],
+    ],
     diary: [
         (city: "bangkok", action: "sort_goods", at: "exchange_counter", hint: "Right-click the exchange and sort herbs for the clerk."),
         (city: "ayutthaya", action: "take_silk", at: "silk_frame", hint: "Lift two skeins from the silk rack beside the river."),

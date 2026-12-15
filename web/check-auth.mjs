@@ -145,8 +145,8 @@ try {
   const renewed=await join((await call('ticket',{username,name},reset.cookie)).ticket);
   assert.deepEqual(renewed.state.map_pin,map_pin);
   const training={training:{object:'notice_board',action:'read_notice'}};
-  const recipe={training:{object:'shade_bench',action:'paint_parasol',supplies:true}};
-  for(const invalid of [{...training.training,supplies:true},{object:'wok_station',action:'prawn_wok',supplies:true}]){
+  const recipe={training:{object:'wok_station',action:'prawn_wok',supplies:true}};
+  for(const invalid of [{...training.training,supplies:true},{object:'wok_station',action:'check_wok',supplies:true}]){
     renewed.socket.send(JSON.stringify({type:'set_pin',pin:{training:invalid}}));
   }
   renewed.socket.send(JSON.stringify({type:'set_pin',pin:training}));

@@ -26,6 +26,7 @@ pub(crate) struct Guide {
     overlay: Option<(Entity, View)>,
     // Inventory and shared resource availability may change while the guide is open.
     shown_sources: Vec<(Source, Option<usize>)>,
+    shown_pack: std::collections::HashMap<String, u32>,
 }
 impl Guide {
     pub(crate) fn has_goal(&self) -> bool {
@@ -266,6 +267,46 @@ fn nearest_station(db: &ContentDatabase, origin: Vec2, method: usize) -> Option<
         .map(|(i, _)| i)
 }
 
+fn append_materials(
+    info: &mut String,
+    db: &ContentDatabase,
+    session: &GameSession,
+    actions: &[GameAction],
+) {
+    let mut seen = Vec::new();
+    let mut costs = Vec::new();
+    let mut products = Vec::new();
+    for action in actions {
+        let (id, amount) = match action {
+            GameAction::ConsumeItem { item_id, .. } if !seen.contains(&item_id) => {
+                seen.push(item_id);
+                (item_id, None)
+            }
+            GameAction::GiveItem { item_id, amount } => (item_id, Some(amount)),
+            _ => continue,
+        };
+        let name = db
+            .game
+            .items
+            .iter()
+            .find(|v| v.id == *id)
+            .map_or(id.as_str(), |v| v.name.as_str());
+        if let Some(count) = amount {
+            products.push(format!("{count} x {name}"));
+        } else {
+            let have = session.state.inventory.get(id).copied().unwrap_or_default();
+            let need = crate::content::item_cost(actions, id);
+            costs.push(format!("{have}/{need} {name}"));
+        }
+    }
+    if !costs.is_empty() {
+        info.push_str(&format!("\nPack  {}", costs.join(", ")));
+    }
+    if !products.is_empty() {
+        info.push_str(&format!("\nGives {}", products.join(", ")));
+    }
+}
+
 fn activities(
     db: &ContentDatabase,
     id: &str,
@@ -356,28 +397,7 @@ fn activities(
                                 }
                             }
                         }
-                        let mut costs = Vec::new();
-                        let mut products = Vec::new();
-                        for action in actions {
-                            let (target, item_id, count) = match action {
-                                GameAction::ConsumeItem { item_id, amount } => {
-                                    (&mut costs, item_id, amount)
-                                }
-                                GameAction::GiveItem { item_id, amount } => {
-                                    (&mut products, item_id, amount)
-                                }
-                                _ => continue,
-                            };
-                            if let Some(item) = db.game.items.iter().find(|v| v.id == *item_id) {
-                                target.push(format!("{count} x {}", item.name));
-                            }
-                        }
-                        if !costs.is_empty() {
-                            info.push_str(&format!("\nRequires {}", costs.join(", ")));
-                        }
-                        if !products.is_empty() {
-                            info.push_str(&format!("\nGives {}", products.join(", ")));
-                        }
+                        append_materials(&mut info, db, session, actions);
                         let (title, source) = if let Some((i, q)) = db
                             .game
                             .quests
@@ -1010,6 +1030,7 @@ pub(super) fn update(
     };
     if let Some((root, old)) = guide.overlay {
         if Some(old) == view
+            && (guide.shown_sources.is_empty() || guide.shown_pack == session.state.inventory)
             && guide
                 .shown_sources
                 .iter()
@@ -1057,6 +1078,9 @@ pub(super) fn update(
         locate(&mut panel);
         root.insert((panel, BorderColor::all(EDGE), BackgroundColor(DARK)))
             .with_children(|p| draw(p, view, &db, &assets, &session, &mut guide.shown_sources));
+    }
+    if !guide.shown_sources.is_empty() {
+        guide.shown_pack.clone_from(&session.state.inventory);
     }
     guide.overlay = Some((root.id(), view));
 }
@@ -1196,6 +1220,34 @@ mod tests {
             crafting
                 .iter()
                 .any(|a| a.info.contains("Bamboo Bundle") && a.xp == 24)
+        );
+    }
+
+    #[test]
+    fn guide_shows_current_pack_counts_for_the_selected_recipe() {
+        let db = ContentDatabase {
+            game: ron::from_str(include_str!("../../assets/definitions/gameplay.ron")).unwrap(),
+            world: ron::from_str(include_str!("../../assets/definitions/world.ron")).unwrap(),
+            ..default()
+        };
+        let mut session = GameSession::default();
+        session.state.inventory.insert("bamboo".into(), 1);
+        let crafting = activities(&db, "crafting", Vec2::ZERO, &session, None);
+        assert!(
+            crafting
+                .iter()
+                .any(|a| a.info.contains("Pack  1/2 Bamboo Bundle"))
+        );
+        session.state.inventory.insert("river_prawn".into(), 3);
+        let cooking = activities(&db, "street_wok", Vec2::ZERO, &session, None);
+        let prawns = cooking
+            .iter()
+            .find(|a| a.title == "Fry basil prawns")
+            .unwrap();
+        assert!(
+            prawns.info.contains("3/1 River Prawn") && prawns.info.contains("0/1 Holy Basil"),
+            "{}",
+            prawns.info
         );
     }
 

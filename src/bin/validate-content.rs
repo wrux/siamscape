@@ -763,6 +763,9 @@ fn main() -> ExitCode {
         }
     }
 
+    if let Err(reason) = validate_workshops(&game, &world) {
+        return fail(reason);
+    }
     if let Err(reason) = validate_diary(&game, &world) {
         return fail(reason);
     }
@@ -777,6 +780,31 @@ fn main() -> ExitCode {
         world.objects.len()
     );
     ExitCode::SUCCESS
+}
+
+fn validate_workshops(game: &GameDefinitions, world: &WorldDefinition) -> Result<(), String> {
+    for chain in &game.workshop_routes {
+        if chain.last().is_none_or(|s| s.needs.is_empty()) {
+            return Err("Workshop route needs a final recipe".into());
+        }
+        let mut known = HashSet::new();
+        for supply in chain {
+            if !game.items.iter().any(|i| i.id == supply.item)
+                || supply.needs.iter().any(|id| !known.contains(id))
+                || !known.insert(supply.item.clone())
+                || !world
+                    .objects
+                    .iter()
+                    .any(|o| o.id == supply.at && game.producer(o, supply).is_some())
+            {
+                return Err(format!(
+                    "Invalid workshop supply {} at {}",
+                    supply.item, supply.at
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 // Stamps are keyed by action, so every station offering it must be local.
@@ -844,6 +872,24 @@ mod tests {
     use super::*;
     use bevy_math::{Vec2, Vec3, Vec3Swizzles};
     use std::collections::HashMap;
+
+    #[test]
+    fn workshop_routes_reject_incomplete_out_of_order_and_wrong_station_sources() {
+        let mut game: GameDefinitions =
+            ron::from_str(include_str!("../../assets/definitions/gameplay.ron")).unwrap();
+        let world: WorldDefinition =
+            ron::from_str(include_str!("../../assets/definitions/world.ron")).unwrap();
+        validate_workshops(&game, &world).unwrap();
+        let original = game.workshop_routes[0].clone();
+        game.workshop_routes[0][0].at = "kiln".into();
+        assert!(validate_workshops(&game, &world).is_err());
+        game.workshop_routes[0] = original.clone();
+        game.workshop_routes[0].swap(0, 2);
+        assert!(validate_workshops(&game, &world).is_err());
+        game.workshop_routes[0] = original;
+        game.workshop_routes[0][2].needs.remove(0);
+        assert!(validate_workshops(&game, &world).is_err());
+    }
 
     #[test]
     fn diary_covers_every_city_and_rejects_ambiguous_sources() {
@@ -982,6 +1028,7 @@ mod tests {
                 targets.insert(&source.at);
             }
         }
+        targets.extend(game.workshop_routes.iter().flatten().map(|s| &s.at));
         targets.extend(world.station_groups.iter().flatten());
         for id in targets {
             let obj = world.objects.iter().find(|o| o.id == *id).unwrap();

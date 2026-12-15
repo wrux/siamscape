@@ -279,7 +279,7 @@ When two quests lead to Fresh Limes, the books sit side by side. Hover either bo
 
 The **Supplies** button in a skill guide sets a pin for the full recipe. The current destination depends on the ingredients in your pack. For example, a pin for engraving two bells can lead to the copper outcrop, the kiln for smelting, the same kiln for casting and finally the writing desk. The map shows the action for the current stop. **Map** and **Walk** still target the selected workshop directly.
 
-A recipe needs a matching workshop, output and ingredient list in the quest supply definitions. Each material must come from an earlier entry. The server stores the final object and action with the supplies option so the client can resolve the next stop after login. Ordinary training pins omit the option.
+The guide shows carried and required amounts for one action. The map warns when the current stop needs a higher skill level. A recipe needs a matching workshop, output and ingredient list in either `workshop_routes` or the quest supply definitions. Use a separate route for an alternate recipe with different materials, as with basil prawns at the Street Wok. Each material must come from an earlier entry. The server stores the final object and action with the supplies option so the client can resolve the next stop after login. Ordinary training pins omit the option.
 
 ### City diary
 
