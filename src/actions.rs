@@ -413,10 +413,24 @@ pub fn bout_capacity(state: &PlayerGameState) -> (u16, u16) {
     (11 + level("vitality"), 2 + (level("prayer") - 1) / 2)
 }
 
+/// Project the next bout using the same equipment and skill rules as the server.
+pub fn bout_stats(state: &PlayerGameState, game: &GameDefinitions) -> (u16, u16) {
+    let level =
+        |id: &str| u16::from(level_progress(state.skill_xp.get(id).copied().unwrap_or(0)).0);
+    let power = 3 + (level("muay_thai") + level("strength") - 2) / 3;
+    let guard = (level("defence") - 1) / 3
+        + state
+            .worn
+            .iter()
+            .filter_map(|id| game.equipment(id))
+            .map(|e| u16::from(e.guard))
+            .sum::<u16>();
+    (power, guard)
+}
+
 impl Bout {
     fn new(state: &PlayerGameState, game: &GameDefinitions, health: u16) -> Self {
-        let level =
-            |id: &str| u16::from(level_progress(state.skill_xp.get(id).copied().unwrap_or(0)).0);
+        let (power, guard) = bout_stats(state, game);
         let (maximum, prayer) = bout_capacity(state);
         Self {
             manual: state.manual_combat,
@@ -426,15 +440,8 @@ impl Bout {
             health: maximum,
             maximum,
             opponent: health,
-            power: 3 + (level("muay_thai") + level("strength") - 2) / 3,
-            // Equipment bonuses are fixed for the duration of this bout.
-            guard: (level("defence") - 1) / 3
-                + state
-                    .worn
-                    .iter()
-                    .filter_map(|id| game.equipment(id))
-                    .map(|e| u16::from(e.guard))
-                    .sum::<u16>(),
+            power,
+            guard,
             prayer,
             protected: false,
             food_wait: 0,
@@ -774,6 +781,29 @@ pub fn advance(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn equipment_panel_projects_trained_levels_and_next_bout() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let mut state = PlayerGameState::default();
+        for (skill, level) in [
+            ("muay_thai", 13),
+            ("strength", 7),
+            ("defence", 10),
+            ("vitality", 9),
+        ] {
+            state.skill_xp.insert(skill.into(), LEVEL_XP[level - 1]);
+        }
+        assert_eq!(bout_stats(&state, &game), (9, 3));
+        state.inventory.insert("boxing_wraps".into(), 1);
+        assert!(state.set_worn(&game, "boxing_wraps", true));
+        let preview = bout_stats(&state, &game);
+        assert_eq!(preview, (9, 4));
+        let bout = Bout::new(&state, &game, 16);
+        assert_eq!(preview, (bout.power, bout.guard));
+        assert_eq!(bout.maximum, 20);
+    }
 
     #[test]
     fn gear_bonus_is_fixed_at_bout_start() {

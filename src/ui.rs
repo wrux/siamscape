@@ -5,6 +5,7 @@ pub(crate) mod gains;
 pub(crate) mod guide;
 mod journal;
 mod orbs;
+mod portrait;
 mod xp_panel;
 pub(crate) use journal::Tracking;
 pub(crate) mod market;
@@ -21,6 +22,7 @@ use bevy::{prelude::*, ui::RelativeCursorPosition};
 pub struct UiPlugin;
 impl Plugin for UiPlugin {
     fn build(&self, app: &mut App) {
+        portrait::install(app);
         app.add_systems(Update, combat::update.after(switch_page))
             .init_resource::<wayfinding::ChartState>()
             .add_systems(
@@ -254,7 +256,12 @@ fn trial_clock(
     }));
 }
 
-fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<AssetServer>) {
+fn setup_ui(
+    mut commands: Commands,
+    mut images: ResMut<Assets<Image>>,
+    content: Res<ContentDatabase>,
+    assets: Res<AssetServer>,
+) {
     commands.spawn((
         ReconnectNotice,
         Visibility::Hidden,
@@ -519,7 +526,8 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
     let quests = pane(Page::Quests);
     let fight = pane(Page::Combat);
     let gear = pane(Page::Gear);
-    combat::setup(&mut commands, &assets, fight, gear);
+    let portrait = portrait::camera(&mut commands, &mut images);
+    combat::setup(&mut commands, &assets, fight, gear, portrait);
     let skill_grid = commands
         .spawn(Node {
             display: Display::Grid,

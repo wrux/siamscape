@@ -131,13 +131,15 @@ Each chest uses the same `storage: true` interaction. The server checks the stat
 
 ### Wearing items
 
-Press **2**, right-click an item and choose **Wear** or **Remove**. A teal slot and a **W** in the upper left mark worn items. Left-click still selects them for crafting and deliveries. Selling or spending the last item in a worn stack removes it from the character. Other players can see equipped models without seeing stack counts.
+Press **2**, right-click an item and choose **Wear** or **Remove**. A teal slot and a **W** in the upper right mark worn items. Left-click still selects them for crafting and deliveries. Selling or spending the last item in a worn stack removes it from the character. Other players can see equipped models without seeing stack counts.
 
 | Slot | Item | Where to find it |
 | --- | --- | --- |
 | Hands | Muay Thai Wraps | Win a practice bout against Kru Dao. Adds one point of Guard from the start of the next bout. |
 | Back | Woven Basket | Weave bamboo at the canal. The basket is cosmetic. |
 | Waist | River Sash | Weave blue and raw silk at Silk Landing. The sash is cosmetic. |
+
+Press **5** for worn equipment. Click the character to turn the preview a quarter turn or right-click to turn back. Click an occupied slot to remove its item. Click an empty slot to wear a matching item from inventory. If several match, choose one from the menu. Right-click an occupied slot to examine the item or switch directly to another. Power, Guard and maximum HP show the next bout's starting stats. The training line follows your selected style.
 
 The test account starts with wraps and baskets. You can wear one item per slot. Changes persist through outfit fittings, logout and travel. Practice bouts use the equipment bonus at the start of the bout.
 

@@ -15,6 +15,9 @@ pub(super) enum Caption {
     Equipment,
     Level,
     Category,
+    Stats,
+    Training,
+    Guide,
     Button(Control),
 }
 
@@ -28,6 +31,7 @@ fn button(
     width: f32,
     height: f32,
 ) {
+    let equipment = matches!(control, Control::Gear(_));
     let square = matches!(control, Control::Style(_) | Control::Strike);
     let icon = matches!(
         control,
@@ -49,7 +53,7 @@ fn button(
                 } else {
                     FlexDirection::Row
                 },
-                column_gap: px(10),
+                column_gap: px(if equipment { 2 } else { 10 }),
                 ..default()
             },
         ))
@@ -65,6 +69,24 @@ fn button(
                     },
                 ));
             }
+            if let Control::Gear(slot) = control {
+                b.spawn(Node {
+                    width: px(106),
+                    flex_direction: FlexDirection::Column,
+                    align_items: AlignItems::Center,
+                    ..default()
+                })
+                .with_children(|labels| {
+                    labels.spawn(lettering(assets, &format!("{slot:?}"), 15., GOLD, true));
+                    labels.spawn((
+                        Caption::Button(control),
+                        lettering(assets, "", 15., CREAM, true),
+                        bevy::text::LineHeight::Px(15.),
+                        TextLayout::justify(Justify::Center),
+                    ));
+                });
+                return;
+            }
             b.spawn((
                 Caption::Button(control),
                 lettering(assets, "", 16., CREAM, true),
@@ -74,7 +96,13 @@ fn button(
         });
 }
 
-pub(super) fn setup(commands: &mut Commands, assets: &AssetServer, fight: Entity, gear: Entity) {
+pub(super) fn setup(
+    commands: &mut Commands,
+    assets: &AssetServer,
+    fight: Entity,
+    gear: Entity,
+    portrait: Handle<Image>,
+) {
     let center = || Node {
         width: percent(100),
         align_items: AlignItems::Center,
@@ -115,20 +143,44 @@ pub(super) fn setup(commands: &mut Commands, assets: &AssetServer, fight: Entity
     });
     commands.entity(gear).with_children(|parent| {
         parent.spawn(center()).with_children(|p| {
-            p.spawn(lettering(assets, "Worn equipment", 21., GOLD, true));
-            for slot in [
-                EquipmentSlot::Hands,
-                EquipmentSlot::Back,
-                EquipmentSlot::Waist,
-            ] {
-                button(p, assets, Control::Gear(slot), 254., 64.);
-            }
-            p.spawn(lettering(
-                assets,
-                "Select an item to remove it.",
-                15.,
-                CREAM,
-                false,
+            p.spawn((Caption::Level, lettering(assets, "", 20., GOLD, true)));
+            p.spawn(Node {
+                column_gap: px(6),
+                ..default()
+            })
+            .with_children(|row| {
+                portrait::panel(row, portrait);
+                row.spawn(Node {
+                    flex_direction: FlexDirection::Column,
+                    row_gap: px(4),
+                    ..default()
+                })
+                .with_children(|slots| {
+                    for slot in [
+                        EquipmentSlot::Hands,
+                        EquipmentSlot::Back,
+                        EquipmentSlot::Waist,
+                    ] {
+                        button(slots, assets, Control::Gear(slot), 152., 60.);
+                    }
+                });
+            });
+            p.spawn((
+                Node {
+                    width: percent(100),
+                    height: px(29),
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::Center,
+                    ..default()
+                },
+                BackgroundColor(Color::srgb(0.09, 0.065, 0.04)),
+                children![(Caption::Stats, lettering(assets, "", 17., GOLD, true))],
+            ));
+            p.spawn((Caption::Training, lettering(assets, "", 16., CREAM, true)));
+            p.spawn((
+                Caption::Guide,
+                lettering(assets, "", 15., GOLD, false),
+                TextLayout::justify(Justify::Center),
             ));
         });
     });
@@ -141,7 +193,10 @@ pub(super) fn update(
     trim: Res<Trim>,
     mut session: ResMut<GameSession>,
     network: Res<NetworkClient>,
-    menu: Res<crate::pointer::Menu>,
+    mut menu: ResMut<crate::pointer::Menu>,
+    mut commands: Commands,
+    window: Single<&Window>,
+    scale: Res<UiScale>,
     mouse: Res<ButtonInput<MouseButton>>,
     mut feedback: ResMut<crate::cursor::Feedback>,
     mut buttons: Query<(&Control, &RelativeCursorPosition, &mut Node, &mut ImageNode)>,
@@ -170,7 +225,8 @@ pub(super) fn update(
     let charged = bout.is_some_and(|b| b.charged);
     let queued = bout.is_some_and(|b| b.queued);
     let mut input = None;
-    let mut remove = None;
+    let mut change = None;
+    let mut guide = None;
     for (control, cursor, mut node, mut image) in &mut buttons {
         if matches!(control, Control::Gear(_)) != (*page == Page::Gear) {
             continue;
@@ -263,13 +319,75 @@ pub(super) fn update(
                 )
             }
             Control::Gear(slot) => {
-                if let Some(item) = worn(slot) {
-                    if click {
-                        remove = Some(item.id.clone());
+                use crate::pointer::Choice;
+                let current = worn(slot);
+                let options: Vec<_> = db
+                    .game
+                    .items
+                    .iter()
+                    .filter(|item| {
+                        item.equipment.as_ref().is_some_and(|e| e.slot == slot)
+                            && state.inventory.get(&item.id).is_some_and(|n| *n > 0)
+                            && !state.worn.contains(&item.id)
+                    })
+                    .collect();
+                let first = options.first().copied();
+                let action = current.or(first);
+                let picking = current.is_none() && options.len() > 1;
+                if action.is_some()
+                    && (mouse.just_pressed(MouseButton::Right) || click && picking)
+                    && let Some(point) = window.cursor_position()
+                {
+                    let mut choices = vec![];
+                    if let Some(item) = current {
+                        choices.push((
+                            format!("Remove {}", item.name),
+                            Choice::SetWorn(item.id.clone(), false),
+                        ));
                     }
-                    format!("Remove {}", item.name)
+                    for item in options {
+                        choices.push((
+                            format!("Wear {}", item.name),
+                            Choice::SetWorn(item.id.clone(), true),
+                        ));
+                    }
+                    if let Some(item) = current {
+                        choices.push(("Examine".into(), Choice::Examine(item.description.clone())));
+                    }
+                    choices.push(("Cancel".into(), Choice::Cancel));
+                    menu.origin = point;
+                    menu.open(
+                        &mut commands,
+                        window.size() / scale.0,
+                        point / scale.0,
+                        &format!("{slot:?}"),
+                        choices,
+                    );
+                } else if click && let Some(item) = action {
+                    change = Some((item.id.clone(), current.is_none()));
+                }
+                if let Some(item) = action {
+                    let guard = item.equipment.as_ref().map_or(0, |e| e.guard);
+                    let (verb, sign) = if current.is_some() {
+                        ("Remove", "-")
+                    } else {
+                        ("Wear", "+")
+                    };
+                    let bonus = if guard > 0 {
+                        format!("   ({sign}{guard} Guard)")
+                    } else {
+                        String::new()
+                    };
+                    let hint = if picking {
+                        format!("Choose {slot:?} equipment")
+                    } else {
+                        format!("{verb} {}{bonus}", item.name)
+                    };
+                    guide = Some(hint.clone());
+                    hint
                 } else {
-                    "Wear an item from your pack".into()
+                    feedback.interactive = false;
+                    format!("No equipment for {slot:?} in inventory")
                 }
             }
         });
@@ -305,6 +423,30 @@ pub(super) fn update(
             Caption::Equipment => worn(EquipmentSlot::Hands)
                 .map_or_else(|| kit.name.clone(), |item| item.name.clone()),
             Caption::Level => format!("Combat level   {}", state.combat_level()),
+            Caption::Stats => {
+                let (power, guard) = crate::actions::bout_stats(state, &db.game);
+                let (hp, _) = crate::actions::bout_capacity(state);
+                format!("Power  {power}      Guard  {guard}      HP  {hp}")
+            }
+            Caption::Training => {
+                let name = db
+                    .game
+                    .skills
+                    .iter()
+                    .find(|s| s.id == style.skill)
+                    .map_or("", |s| s.name.as_str());
+                format!("{}   /   Trains {name}", style.name)
+            }
+            Caption::Guide => guide.clone().unwrap_or_else(|| {
+                if let Some(b) = bout {
+                    format!(
+                        "This bout   Power {}   Guard {}\nGear changes apply next bout",
+                        b.power, b.guard
+                    )
+                } else {
+                    "Click character to rotate\nClick a slot to wear or remove".into()
+                }
+            }),
             Caption::Category => format!("Category   /   {}", kit.name),
             Caption::Button(control) => match control {
                 Control::Style(n) => {
@@ -329,10 +471,7 @@ pub(super) fn update(
                         "0%"
                     }
                 ),
-                Control::Gear(slot) => format!(
-                    "{slot:?}\n{}",
-                    worn(slot).map_or("Empty", |i| i.name.as_str())
-                ),
+                Control::Gear(slot) => worn(slot).map_or("Empty", |i| i.name.as_str()).into(),
             },
         };
         if text.0 != value {
@@ -349,11 +488,11 @@ pub(super) fn update(
             crate::actions::combat_input(&db.game, state, work, *actor, input);
         }
     }
-    if let Some(id) = remove {
+    if let Some((id, wear)) = change {
         if network.connected {
-            network.set_worn(id, false);
+            network.set_worn(id, wear);
         } else {
-            session.state.set_worn(&db.game, &id, false);
+            session.state.set_worn(&db.game, &id, wear);
         }
     }
 }
