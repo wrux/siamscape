@@ -193,6 +193,9 @@ fn main() -> ExitCode {
         }
     }
     for item in &game.items {
+        if item.run_energy.is_some_and(|v| !(1..=100).contains(&v)) {
+            return fail(format!("Invalid run energy for {}", item.id));
+        }
         if item.healing == Some(0) {
             return fail(format!("Invalid healing amount for {}", item.id));
         }

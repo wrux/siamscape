@@ -36,6 +36,9 @@ pub enum ClientMessage {
     Teleport {
         city: String,
     },
+    RestoreEnergy {
+        item_id: String,
+    },
     ToggleRun,
     MoveTo {
         destination: [f32; 3],

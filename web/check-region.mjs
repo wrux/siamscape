@@ -234,6 +234,36 @@ async function checkRun(actor) {
   assert.ok(tired.run.energy<20);
   assert.ok((await self()).run.energy>tired.run.energy);
   console.log('Running speed, nearby visibility, exhaustion, continued walking and rest passed.');
+  async function reconnect(){
+    actor.socket.close();
+    await once(actor.socket,'close');
+    actor=await join(null,actor.cookie,actor.name);
+    return (await self()).run;
+  }
+  const rested=await reconnect();
+  assert.equal(rested.enabled,false);
+  assert.ok(rested.energy>tired.run.energy && rested.energy<30);
+  await teleport(actor,'bangkok');
+  assert.ok((await self()).run.energy<30);
+  const act=async (object_id,interaction_id)=>{
+    actor.socket.send(JSON.stringify({type:'interact',object_id,interaction_id}));
+    return (await read(actor.socket,'player_state')).state;
+  };
+  await walk(actor,-3.65,10);
+  assert.equal((await act('stall_07','lift_basil')).inventory.holy_basil,1);
+  await walk(actor,-18.2,-5);
+  assert.equal((await act('medicine','brew')).inventory.balm,1);
+  const before=(await self()).run.energy;
+  actor.socket.send(JSON.stringify({type:'restore_energy',item_id:'balm'}));
+  const used=(await read(actor.socket,'player_state')).state;
+  assert.equal(used.inventory.balm,undefined);
+  assert.match(used.journal.at(-1),/apply Basil Balm/);
+  const after=(await self()).run.energy;
+  assert.ok(after>=before+29.99 && after<before+32);
+  assert.ok((await reconnect()).energy>=after);
+  assert.equal(actor.state.inventory.balm,undefined);
+  assert.equal(actor.state.skill_xp.herblore,28);
+  console.log('Run energy survived reconnect and teleport. Crafted balm restored energy once and stayed consumed.');
 }
 
 async function checkGathering(actor) {

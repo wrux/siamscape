@@ -263,6 +263,45 @@ impl Bout {
     }
 }
 
+fn take_one(state: &mut PlayerGameState, item_id: &str) -> bool {
+    let Some(quantity) = state.inventory.get_mut(item_id).filter(|n| **n > 0) else {
+        return false;
+    };
+    *quantity -= 1;
+    if *quantity == 0 {
+        state.inventory.remove(item_id);
+    }
+    true
+}
+
+pub fn restore_energy(
+    run: &mut crate::protocol::Run,
+    state: &mut PlayerGameState,
+    game: &GameDefinitions,
+    item_id: &str,
+) -> bool {
+    let Some(item) = game.items.iter().find(|item| item.id == item_id) else {
+        return false;
+    };
+    let Some(amount) = item.run_energy.filter(|n| *n > 0) else {
+        return false;
+    };
+    if run.energy >= 100. || !take_one(state, item_id) {
+        return false;
+    }
+    let before = run.energy;
+    run.energy = (before + f32::from(amount)).min(100.);
+    state.journal.push(format!(
+        "You apply {}. Run energy rises to {}%.",
+        item.name,
+        run.energy.floor() as u8
+    ));
+    state
+        .journal
+        .drain(..state.journal.len().saturating_sub(32));
+    true
+}
+
 pub fn eat(
     work: &mut [Work],
     actor: u64,
@@ -286,12 +325,8 @@ pub fn eat(
     let Some(heal) = item.healing.filter(|n| *n > 0) else {
         return false;
     };
-    let Some(quantity) = state.inventory.get_mut(item_id).filter(|n| **n > 0) else {
+    if !take_one(state, item_id) {
         return false;
-    };
-    *quantity -= 1;
-    if *quantity == 0 {
-        state.inventory.remove(item_id);
     }
     let restored = heal.min(bout.maximum - bout.health);
     bout.health += restored;
@@ -484,6 +519,31 @@ pub fn advance(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn energy_items_require_stock_and_room_to_recover() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let mut state = PlayerGameState::default();
+        let mut run = crate::protocol::Run::default();
+        state.inventory.insert("balm".into(), 2);
+        state.inventory.insert("baht".into(), 1);
+        assert!(!restore_energy(&mut run, &mut state, &game, "balm"));
+        assert_eq!(state.inventory["balm"], 2);
+        run.energy = 60.;
+        assert!(!restore_energy(&mut run, &mut state, &game, "baht"));
+        assert!(!restore_energy(&mut run, &mut state, &game, "unknown"));
+        assert_eq!(state.inventory["baht"], 1);
+        assert!(restore_energy(&mut run, &mut state, &game, "balm"));
+        assert_eq!(run.energy, 90.);
+        assert_eq!(state.inventory["balm"], 1);
+        assert!(restore_energy(&mut run, &mut state, &game, "balm"));
+        assert_eq!(run.energy, 100.);
+        assert!(!state.inventory.contains_key("balm"));
+        run.energy = 10.;
+        assert!(!restore_energy(&mut run, &mut state, &game, "balm"));
+        assert_eq!(run.energy, 10.);
+    }
 
     #[test]
     fn running_spends_only_while_moving_and_footwork_speeds_recovery() {

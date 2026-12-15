@@ -16,7 +16,9 @@ Press **M** or click **REGION MAP** to open the north-up travel chart. The red p
 
 The corner map stays centred on the player and rotates with the camera. Click it to travel in the direction shown. Click **N** above the minimap to face north. The map shows nearby players, residents, interactions, bridges and the next stretch of your route.
 
-Press **R** or click the energy gauge next to the minimap to switch between walking and running. Running doubles travel speed for up to 20 seconds at full energy. At zero you keep walking along the same route. Walking and standing still restore energy, faster at higher Footwork levels. You need at least 5% to start running again. Each login starts at full energy in walking mode. Teleporting keeps your current energy.
+Press **R** or click the energy gauge next to the minimap to switch between walking and running. Running doubles travel speed for up to 20 seconds at full energy. At zero you keep walking along the same route. Walking and standing still restore energy, faster at higher Footwork levels. You need at least 5% to start running again. Logging back in starts you walking with your saved energy plus normal recovery for the time spent offline. New characters and older saves without an energy record start full. Teleporting keeps your current energy.
+
+For a boost on the road, prepare **Basil Balm** at the herbal mortar west of Chatuchak. Open the pack with **2**, right-click the jar and choose **Apply**. Each jar restores up to 30 percentage points of run energy. At full energy the jar stays in your pack. Left-click still selects it for delivery to Bua. Items opt in with `run_energy: Some(30)` in `gameplay.ron` (1–100).
 
 These links put your character at a city entrance on login. Use a separate character name to leave your regular save where it is. The routes and distances are compressed for play. Bangkok retains the detailed starting district. The other nine cities are rough layouts for testing travel, sight lines and scale.
 
@@ -114,7 +116,7 @@ To connect a native player to the same world use `SIAMSCAPE_SERVER_ADDR=127.0.0.
 
 ## Browser profiles and saves
 
-The server saves each online character’s position every two seconds when it changes and on disconnect. After an abrupt server stop, the last few steps may be lost. Movement and unfinished tasks stop on logout. If the saved spot becomes blocked, the server looks for a safe district entry, starting with the market. Offline solo movement stays local.
+The server saves each online character’s position and run energy every two seconds when either changes, and on disconnect. After an abrupt server stop, the last few steps may be lost. Movement and unfinished tasks stop on logout. If the saved spot becomes blocked, the server looks for a safe district entry, starting with the market. Offline solo movement stays local.
 
 The default preview starts Laravel and applies migrations automatically. For a manually managed SQLite world, set `SIAMSCAPE_ACCOUNTS_DB` and run `php accounts/artisan migrate --force` before starting the updated server. A one-year HTTP-only guest cookie identifies this browser on this host. A character name selects a separate save within that guest profile. Another browser can use the same display name with independent progress. Keep the cookie and use the same hostname to retain access. This local prototype has no password login or account recovery.
 

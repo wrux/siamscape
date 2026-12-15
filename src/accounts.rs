@@ -1,11 +1,42 @@
 // Laravel owns the schema and issues tickets. Only the world writes progress.
-use crate::protocol::PlayerGameState;
+use crate::protocol::{PlayerGameState, Run};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{collections::HashMap, fs, path::PathBuf, time::Duration};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as i64
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize)]
+struct Rest {
+    energy: f32,
+    saved_ms: i64,
+}
+
+impl Rest {
+    fn resume(self, state: &PlayerGameState, now: i64) -> Run {
+        let mut run = Run {
+            enabled: false,
+            energy: self.energy.clamp(0., 100.),
+        };
+        let elapsed = now.saturating_sub(self.saved_ms).max(0) as f32 / 1000.;
+        run.update(elapsed, false, state);
+        run
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub struct Checkpoint {
+    pub position: [f32; 2],
+    pub energy: f32,
+}
+
 // Flattening keeps development saves compatible with the original JSON and
 // the Laravel importer. Position checkpoints never replace game progress.
 #[derive(Default, Serialize, Deserialize)]
@@ -14,6 +45,8 @@ pub struct LocalCharacter {
     state: PlayerGameState,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     position: Option<[f32; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    rest: Option<Rest>,
 }
 
 pub enum Store {
@@ -26,6 +59,7 @@ pub struct Character {
     pub name: String,
     pub state: PlayerGameState,
     pub position: Option<[f32; 2]>,
+    pub run: Run,
 }
 
 impl Store {
@@ -33,7 +67,7 @@ impl Store {
         if let Some(path) = db {
             let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
             db.busy_timeout(Duration::from_millis(1500))?;
-            db.prepare("SELECT id, name, progress, last_x, last_z FROM characters LIMIT 0")?;
+            db.prepare("SELECT id, name, progress, last_x, last_z, run_energy, energy_saved_ms FROM characters LIMIT 0")?;
             db.prepare("SELECT digest FROM world_tickets LIMIT 0")?;
             Ok(Self::Accounts(db))
         } else {
@@ -55,6 +89,10 @@ impl Store {
         match self {
             Self::Local(_, states) => Ok(Some(Character {
                 state: states.get(&id).map(|v| v.state.clone()).unwrap_or_default(),
+                run: states
+                    .get(&id)
+                    .and_then(|v| v.rest.map(|r| r.resume(&v.state, now_ms())))
+                    .unwrap_or_default(),
                 position: states.get(&id).and_then(|v| v.position),
                 name,
                 id,
@@ -76,12 +114,25 @@ impl Store {
                     |row| row.get(0),
                 ).optional()?;
                 let Some(id) = id else { return Ok(None) };
-                let (name, progress, x, z): (String, Option<String>, Option<f32>, Option<f32>) = db
-                    .query_row(
-                        "SELECT name, progress, last_x, last_z FROM characters WHERE id=?",
-                        [id],
-                        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
-                    )?;
+                let (name, progress, position, rest) = db.query_row(
+                    "SELECT name, progress, last_x, last_z, run_energy, energy_saved_ms
+                         FROM characters WHERE id=?",
+                    [id],
+                    |row| {
+                        let x: Option<f32> = row.get(2)?;
+                        let energy: Option<f32> = row.get(4)?;
+                        let position = x.zip(row.get(3)?).map(|(x, z)| [x, z]);
+                        let rest = energy
+                            .zip(row.get(5)?)
+                            .map(|(energy, saved_ms)| Rest { energy, saved_ms });
+                        Ok((
+                            row.get(0)?,
+                            row.get::<_, Option<String>>(1)?,
+                            position,
+                            rest,
+                        ))
+                    },
+                )?;
                 let state = progress
                     .as_deref()
                     .map(serde_json::from_str)
@@ -89,33 +140,38 @@ impl Store {
                     .unwrap_or_default();
                 Ok(Some(Character {
                     id: id.to_string(),
-                    position: x.zip(z).map(|(x, z)| [x, z]),
+                    position,
+                    run: rest.map(|r| r.resume(&state, now_ms())).unwrap_or_default(),
                     name,
                     state,
                 }))
             }
         }
     }
-    pub fn save(&mut self, id: &str, state: &PlayerGameState) -> Result<()> {
+    pub fn save(&mut self, id: &str, state: &PlayerGameState, energy: f32) -> Result<()> {
+        let saved_ms = now_ms();
         match self {
             Self::Accounts(db) => {
                 let rows = db.execute(
-                    "UPDATE characters SET progress=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
-                    params![serde_json::to_string(state)?, id],
+                    "UPDATE characters SET progress=?,run_energy=?,energy_saved_ms=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                    params![serde_json::to_string(state)?, energy, saved_ms, id],
                 )?;
                 if rows != 1 {
                     return Err("Character missing".into());
                 }
             }
             Self::Local(path, states) => {
-                states.entry(id.to_owned()).or_default().state = state.clone();
+                let entry = states.entry(id.to_owned()).or_default();
+                entry.state = state.clone();
+                entry.rest = Some(Rest { energy, saved_ms });
                 save_local(path, states)?;
             }
         }
         Ok(())
     }
 
-    pub fn save_positions(&mut self, positions: &[(String, [f32; 2])]) -> Result<()> {
+    pub fn save_checkpoints(&mut self, positions: &[(String, Checkpoint)]) -> Result<()> {
+        let saved_ms = now_ms();
         if positions.is_empty() {
             return Ok(());
         }
@@ -123,10 +179,12 @@ impl Store {
             Self::Accounts(db) => {
                 let tx = db.transaction()?;
                 {
-                    let mut stmt =
-                        tx.prepare_cached("UPDATE characters SET last_x=?, last_z=? WHERE id=?")?;
-                    for (id, [x, z]) in positions {
-                        if stmt.execute(params![x, z, id])? != 1 {
+                    let mut stmt = tx.prepare_cached(
+                        "UPDATE characters SET last_x=?, last_z=?, run_energy=?, energy_saved_ms=? WHERE id=?"
+                    )?;
+                    for (id, checkpoint) in positions {
+                        let [x, z] = checkpoint.position;
+                        if stmt.execute(params![x, z, checkpoint.energy, saved_ms, id])? != 1 {
                             return Err("Character missing".into());
                         }
                     }
@@ -134,8 +192,13 @@ impl Store {
                 tx.commit()?;
             }
             Self::Local(path, states) => {
-                for (id, position) in positions {
-                    states.entry(id.clone()).or_default().position = Some(*position);
+                for (id, checkpoint) in positions {
+                    let entry = states.entry(id.clone()).or_default();
+                    entry.position = Some(checkpoint.position);
+                    entry.rest = Some(Rest {
+                        energy: checkpoint.energy,
+                        saved_ms,
+                    });
                 }
                 save_local(path, states)?;
             }
@@ -157,6 +220,26 @@ fn save_local(path: &std::path::Path, states: &HashMap<String, LocalCharacter>) 
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn checkpoint(position: [f32; 2]) -> Checkpoint {
+        Checkpoint {
+            position,
+            energy: 23.5,
+        }
+    }
+    #[test]
+    fn rest_uses_footwork_and_clamps_elapsed_time() {
+        let mut state = PlayerGameState::default();
+        let rest = Rest {
+            energy: 23.5,
+            saved_ms: 10000,
+        };
+        assert_eq!(rest.resume(&state, 9000).energy, 23.5);
+        assert_eq!(rest.resume(&state, 11500).energy, 26.5);
+        state.skill_xp.insert("agility".into(), 13_034_431);
+        assert_eq!(rest.resume(&state, 11500).energy, 29.5);
+        assert_eq!(rest.resume(&state, i64::MAX).energy, 100.);
+    }
+
     #[test]
     fn legacy_json_keeps_progress_and_location_across_independent_saves() {
         let path = std::env::temp_dir().join(format!(
@@ -183,15 +266,18 @@ mod tests {
         };
         let mut store = open();
         assert_eq!(load(&mut store).position, None);
+        assert_eq!(load(&mut store).run.energy, 100.);
         store
-            .save_positions(&[("mali".into(), [35.25, 0.])])
+            .save_checkpoints(&[("mali".into(), checkpoint([35.25, 0.]))])
             .unwrap();
         let mut store = open();
         let mut player = load(&mut store);
         assert_eq!(player.state.inventory["ingot"], 3);
         player.state.inventory.insert("ingot".into(), 2);
-        store.save("mali", &player.state).unwrap();
+        assert!((23.5..30.).contains(&player.run.energy));
+        store.save("mali", &player.state, 53.5).unwrap();
         let restored = load(&mut open());
+        assert!((53.5..60.).contains(&restored.run.energy));
         assert_eq!(restored.position, Some([35.25, 0.]));
         assert_eq!(restored.state.inventory["ingot"], 2);
         fs::remove_file(path).unwrap();
@@ -200,13 +286,13 @@ mod tests {
     #[test]
     fn position_batch_is_atomic_and_leaves_progress_alone() {
         let db = Connection::open_in_memory().unwrap();
-        db.execute_batch("CREATE TABLE characters (id INTEGER PRIMARY KEY, progress TEXT, last_x REAL, last_z REAL);
-            INSERT INTO characters VALUES (7,'old',NULL,NULL),(8,NULL,NULL,NULL);").unwrap();
+        db.execute_batch("CREATE TABLE characters (id INTEGER PRIMARY KEY, progress TEXT, last_x REAL, last_z REAL, run_energy REAL, energy_saved_ms INTEGER);
+            INSERT INTO characters VALUES (7,'old',NULL,NULL,NULL,NULL),(8,NULL,NULL,NULL,NULL,NULL);").unwrap();
         let mut store = Store::Accounts(db);
-        let point = ("7".to_string(), [1., 2.]);
+        let point = ("7".to_string(), checkpoint([1., 2.]));
         assert!(
             store
-                .save_positions(&[point.clone(), ("99".into(), [3., 4.])])
+                .save_checkpoints(&[point.clone(), ("99".into(), checkpoint([3., 4.]))])
                 .is_err()
         );
         let Store::Accounts(db) = &store else {
@@ -219,16 +305,16 @@ mod tests {
             None
         );
         store
-            .save_positions(&[point, ("8".into(), [3., 4.])])
+            .save_checkpoints(&[point, ("8".into(), checkpoint([3., 4.]))])
             .unwrap();
         let Store::Accounts(db) = &store else {
             unreachable!()
         };
         assert_eq!(
             db.query_row(
-                "SELECT count(*) FROM characters WHERE
+                "SELECT count(*) FROM characters WHERE run_energy=23.5 AND energy_saved_ms>0 AND (
             (id=7 AND progress='old' AND last_x=1 AND last_z=2) OR
-            (id=8 AND progress IS NULL AND last_x=3 AND last_z=4)",
+            (id=8 AND progress IS NULL AND last_x=3 AND last_z=4))",
                 [],
                 |r| r.get::<_, i64>(0)
             )

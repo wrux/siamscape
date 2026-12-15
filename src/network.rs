@@ -119,6 +119,11 @@ impl NetworkClient {
             let _ = outbound.send(ClientMessage::Say { text });
         }
     }
+    pub fn restore_energy(&self, item_id: String) {
+        if let Some(tx) = &self.outbound {
+            let _ = tx.send(ClientMessage::RestoreEnergy { item_id });
+        }
+    }
     pub fn eat(&self, item_id: String) {
         if let Some(tx) = &self.outbound {
             let _ = tx.send(ClientMessage::Eat { item_id });

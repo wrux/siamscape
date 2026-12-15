@@ -12,13 +12,14 @@ use crate::{
 #[derive(Resource, Default)]
 pub struct Menu {
     pub(crate) root: Option<Entity>,
-    origin: Vec2,
+    pub(crate) origin: Vec2,
     pub consumed: bool,
 }
 
 #[derive(Component)]
 pub enum Choice {
     Use(Vec3, WorldInteractable),
+    RestoreEnergy(String),
     Examine(String),
     Walk(Vec3),
     Follow(Option<u64>),
@@ -37,7 +38,7 @@ impl Menu {
         }
     }
 
-    fn open(
+    pub(crate) fn open(
         &mut self,
         commands: &mut Commands,
         bounds: Vec2,
@@ -286,6 +287,24 @@ pub fn point(
                     feedback.mark(menu.origin, Intent::Use);
                     target.0 = Some(*pos);
                     pending.0 = Some(action.clone());
+                }
+                Choice::RestoreEnergy(item_id) => {
+                    feedback.mark(menu.origin, Intent::Use);
+                    if network.run.energy >= 100. {
+                        session
+                            .state
+                            .journal
+                            .push("Your run energy is already full.".into());
+                    } else if network.connected {
+                        network.restore_energy(item_id.clone());
+                    } else {
+                        crate::actions::restore_energy(
+                            &mut network.run,
+                            &mut session.state,
+                            &content.game,
+                            item_id,
+                        );
+                    }
                 }
                 Choice::Examine(text) => {
                     feedback.mark(menu.origin, Intent::Use);

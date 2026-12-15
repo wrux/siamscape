@@ -199,11 +199,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     };
                     let success = actions::finish(&mut player.state, &game, definition, won);
                     if success {
-                        if let Err(error) = store
-                            .lock()
-                            .unwrap()
-                            .save(&player.account_id, &player.state)
-                        {
+                        if let Err(error) = store.lock().unwrap().save(
+                            &player.account_id,
+                            &player.state,
+                            player.run.energy,
+                        ) {
                             eprintln!("Could not save player {id}: {error}");
                         }
                     }
@@ -322,6 +322,7 @@ fn read_client(
                     player.account_id = character.id;
                     player.name = character.name;
                     player.state = character.state;
+                    player.run = character.run;
                     if reader.get_ref().set_read_timeout(None).is_err()
                         || !player.outbox.handshake(ServerMessage::Welcome {
                             player_id,
@@ -442,6 +443,14 @@ fn read_client(
                             player.input = [0.0, 0.0];
                         }
                     }
+                    ClientMessage::RestoreEnergy { item_id } => {
+                        changed_state = actions::restore_energy(
+                            &mut player.run,
+                            &mut player.state,
+                            &game,
+                            &item_id,
+                        );
+                    }
                     ClientMessage::ToggleRun => player.run.toggle(),
                     ClientMessage::MoveInput { direction } => {
                         let mut direction = [direction[0], direction[1]];
@@ -532,11 +541,11 @@ fn read_client(
                     }
                 }
                 if changed_state {
-                    if let Err(error) = store
-                        .lock()
-                        .unwrap()
-                        .save(&player.account_id, &player.state)
-                    {
+                    if let Err(error) = store.lock().unwrap().save(
+                        &player.account_id,
+                        &player.state,
+                        player.run.energy,
+                    ) {
                         eprintln!("Could not save player {player_id}: {error}");
                     }
                     player.queue_state(player_id);
@@ -579,12 +588,12 @@ fn disconnect(shared: &mut SharedState, store: &Mutex<accounts::Store>, id: u64)
         return;
     };
     if !player.account_id.is_empty() {
-        let [x, _, z] = player.position;
+        let checkpoint = player.checkpoint();
         // Keep the join path serialized with this final save, even on queue overflow.
         if let Err(err) = store
             .lock()
             .unwrap()
-            .save_positions(&[(player.account_id, [x, z])])
+            .save_checkpoints(&[(player.account_id, checkpoint)])
         {
             eprintln!("Could not save final position for {id}: {err}");
         }
@@ -592,7 +601,7 @@ fn disconnect(shared: &mut SharedState, store: &Mutex<accounts::Store>, id: u64)
     println!("Player {id} disconnected");
 }
 
-// Only moved characters are written. The store lock is acquired before releasing
+// Only changed checkpoints are written. The store lock is acquired before releasing
 // the world lock so a later disconnect save always wins over an in-flight batch.
 fn checkpoint_loop(state: Arc<Mutex<SharedState>>, store: Arc<Mutex<accounts::Store>>) {
     let mut previous = HashMap::new();
@@ -603,19 +612,19 @@ fn checkpoint_loop(state: Arc<Mutex<SharedState>>, store: Arc<Mutex<accounts::St
         let mut changed = vec![];
         let mut batch = vec![];
         for (&id, player) in &shared.players {
-            let [x, _, z] = player.position;
-            if player.account_id.is_empty() || previous.get(&id) == Some(&[x, z]) {
+            let checkpoint = player.checkpoint();
+            if player.account_id.is_empty() || previous.get(&id) == Some(&checkpoint) {
                 continue;
             }
-            changed.push((id, [x, z]));
-            batch.push((player.account_id.clone(), [x, z]));
+            changed.push((id, checkpoint));
+            batch.push((player.account_id.clone(), checkpoint));
         }
         if batch.is_empty() {
             continue;
         }
         let mut storage = store.lock().unwrap();
         drop(shared);
-        match storage.save_positions(&batch) {
+        match storage.save_checkpoints(&batch) {
             Ok(()) => previous.extend(changed),
             Err(err) => eprintln!("Could not save character positions: {err}"),
         }
@@ -780,6 +789,14 @@ fn step_world(state: &mut SharedState, world: &WorldDefinition) {
 }
 
 impl ServerPlayer {
+    fn checkpoint(&self) -> accounts::Checkpoint {
+        let [x, _, z] = self.position;
+        accounts::Checkpoint {
+            position: [x, z],
+            energy: self.run.energy,
+        }
+    }
+
     fn stop_following(&mut self) {
         if self.following.take().is_some() {
             self.follow_update = Some(ServerMessage::Following { leader: None });

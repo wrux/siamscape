@@ -44,6 +44,8 @@ pub struct ItemDefinition {
     #[serde(default)]
     pub healing: Option<u16>,
     #[serde(default)]
+    pub run_energy: Option<u8>,
+    #[serde(default)]
     pub market_price: Option<u32>,
     #[serde(default)]
     pub icon: Option<String>,

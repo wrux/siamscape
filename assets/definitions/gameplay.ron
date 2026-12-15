@@ -32,7 +32,7 @@
         (id: "lotus_bell", market_price: Some(14), icon: Some("ui/lotus_bell.png"), name: "Lotus Bell", description: "Hang it at the bell pavilion.", color: "#e5ac41", stackable: true),
         (id: "copper", market_price: Some(3), icon: Some("ui/ore.png"), name: "Copper Ore", description: "Smelt this at the kiln.", color: "#ba7241", stackable: true),
         (id: "ingot", market_price: Some(6), icon: Some("ui/smithing.png"), name: "Copper Ingot", description: "Cast a bell at the copper kiln.", color: "#c37649", stackable: true),
-        (id: "balm", market_price: Some(6), icon: Some("ui/herblore.png"), name: "Basil Balm", description: "A jar of fragrant herbal balm.", color: "#72ab51", stackable: true),
+        (id: "balm", run_energy: Some(30), market_price: Some(6), icon: Some("ui/herblore.png"), name: "Basil Balm", description: "Apply for 30% run energy or bring to Bua.", color: "#72ab51", stackable: true),
         (id: "bamboo", market_price: Some(3), icon: Some("ui/bamboo.png"), name: "Bamboo Bundle", description: "Weave a basket or roast sticky rice in it.", color: "#92aa4e", stackable: true),
         (id: "basket", market_price: Some(8), icon: Some("ui/basket.png"), name: "Woven Basket", description: "Canal fishers buy these for 6 baht.", color: "#c08a44", stackable: true),
         (id: "river_prawn", market_price: Some(4), icon: Some("ui/river_prawn.png"), name: "River Prawn", description: "Cook it with basil or coconut milk.", color: "#e57138", stackable: true),

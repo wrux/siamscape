@@ -21,7 +21,10 @@ pub(super) fn update(
     mut session: ResMut<GameSession>,
     client: Res<NetworkClient>,
     page: Res<Page>,
-    menu: Res<crate::pointer::Menu>,
+    mut menu: ResMut<crate::pointer::Menu>,
+    mut commands: Commands,
+    windows: Query<&Window>,
+    scale: Res<UiScale>,
     mouse: Res<ButtonInput<MouseButton>>,
     mut feedback: ResMut<crate::cursor::Feedback>,
     mut slots: Query<(
@@ -53,7 +56,32 @@ pub(super) fn update(
     };
     if let Some(item) = hovered {
         feedback.interactive = true;
-        if mouse.just_pressed(MouseButton::Left) {
+        if mouse.just_pressed(MouseButton::Right)
+            && let Some(amount) = item.run_energy
+            && let Ok(window) = windows.single()
+            && let Some(pointer) = window.cursor_position()
+        {
+            use crate::pointer::Choice;
+            let mut choices = vec![];
+            if client.run.energy < 100. {
+                choices.push((
+                    format!("Apply (+{amount}% run energy)"),
+                    Choice::RestoreEnergy(item.id.clone()),
+                ));
+            } else {
+                choices.push(("Energy already full".into(), Choice::Cancel));
+            }
+            choices.push(("Examine".into(), Choice::Examine(item.description.clone())));
+            choices.push(("Cancel".into(), Choice::Cancel));
+            menu.origin = pointer;
+            menu.open(
+                &mut commands,
+                window.size() / scale.0,
+                pointer / scale.0,
+                &item.name,
+                choices,
+            );
+        } else if mouse.just_pressed(MouseButton::Left) {
             if item.healing.is_some() && active_bout(&session).is_some() {
                 selected.0 = None;
                 let GameSession {

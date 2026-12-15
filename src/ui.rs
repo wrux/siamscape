@@ -667,7 +667,14 @@ fn refresh_hud(
                 {
                     format!("Use {} on...\nEsc to cancel", item.name)
                 } else if let Some((item, count)) = hovered {
-                    if let (Some(heal), Some(bout)) = (item.healing, pack::active_bout(&session)) {
+                    if let Some(amount) = item.run_energy {
+                        format!(
+                            "{} x{}\nRight-click for +{amount}% energy",
+                            item.name, count
+                        )
+                    } else if let (Some(heal), Some(bout)) =
+                        (item.healing, pack::active_bout(&session))
+                    {
                         let status = if bout.health >= bout.maximum {
                             "Already at full health".to_string()
                         } else if bout.food_wait > 0 {
