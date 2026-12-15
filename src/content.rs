@@ -764,7 +764,11 @@ pub struct StockDefinition {
 pub struct IdlePart {
     pub model: String,
     pub pivot: [f32; 3],
+    #[serde(default)]
     pub radians: [f32; 3],
+    /// A full revolution per period, in the model's local coordinates.
+    #[serde(default)]
+    pub spin_axis: Option<[f32; 3]>,
     pub period: f32,
 }
 

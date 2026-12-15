@@ -75,6 +75,14 @@ Edit `tools/region.py` for city layout, roads and landmarks. `tools/terrain.py` 
 2. Detail Chiang Mai and Luang Prabang first, with distinct architecture, local residents and useful destinations.
 3. Expand the other cities in groups, connecting their resources, stories and trading routes to Bangkok.
 
+### The Mill Catch
+
+[Visit Mill Bend](http://localhost:4174/?start=mill_bend) on the southern road where the trail turns west towards Hatyai. On the world map search for **The Mill Catch** or **North Lift Net**. Ask Lek for work, raise either red-flagged net beside the waterwheel and return one prawn to him. An existing prawn alone cannot complete a fresh order.
+
+Each lift takes 2.5 seconds and awards one river prawn and 18 Fishing XP. The flag turns grey for ten seconds for everyone in the area. The nets recover independently. When tracking the quest, the route can switch to the other net if the first is occupied. Lek pays 7 baht and another 26 Fishing XP per order. Two orders bring a new character to Fishing level 2.
+
+The models and placements live in `tools/mill_bend.py` and rebuild with `python3 tools/region.py`. An idle part with a unit `spin_axis` turns once per `period` in seconds around its local pivot. Leave `radians` unset for rotating parts. The frame and collision stay stationary.
+
 ### Thieving at Chatuchak
 
 [Start at the exchange](http://127.0.0.1:4174/?start=exchange) in the isolated preview, or use [the regular preview](http://127.0.0.1:4173/?start=exchange). Right-click the striped exchange counter and choose **Start Magpie Run**. You have 45 seconds to collect the tail feather at Mangoes, the wing at Paper Lanterns and the brass beak at Orchard Fruit, then hand them in at the exchange. Click the timer once for each stop, or click the stall yourself. The token action takes priority only for the current checkpoint. Right-click to access the ordinary stall options.

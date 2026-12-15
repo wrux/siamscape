@@ -75,6 +75,15 @@ def draw_atlas(towns,roads):
         else:
             tower(u-21,v-4,41,'#ffcd55')
             hall(u+7,v,'#347266' if key in ('hatyai','sipsongbana') else '#b5402a')
+    # Mill Bend beside the elbow of the road to Hatyai.
+    x,y=xy(14,256)
+    draw.ellipse((x-18,y-5,x+21,y+9),fill='#4a9896',outline=ink,width=2)
+    for r in (15,10):
+        draw.ellipse((x-r,y-r-6,x+r,y+r-6),outline=ink,width=3)
+    for i in range(8):
+        a=i*pi/4
+        draw.line([(x,y-6),(x+15*cos(a),y-6+15*sin(a))],fill=ink,width=2)
+    oval(x,y-6,4,'#ffcb65',ink)
     # Compass rose in the south-east margin.
     x,y=1032,1018
     for r in (80,75,53):

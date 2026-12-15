@@ -8,7 +8,7 @@
         (id: "smithing", name: "Smithing", icon: Some("ui/smithing.png"), hint: "Smelt copper at the kiln. Right-click it to cast a bell.", color: "#ac864a"),
         (id: "defence", name: "Defence", icon: Some("ui/defence.png"), hint: "Defence reduces incoming damage by one at level 4 and every three levels after that.", color: "#b66c3b"),
         (id: "herblore", name: "Herblore", icon: Some("ui/herblore.png"), hint: "Pick tea in Sipsongbana or grind holy basil at the herbal mortar.", color: "#7c8c5a"),
-        (id: "fishing", name: "Fishing", icon: Some("ui/fish.png"), hint: "Check the striped traps along the canal. Sell your catch to a prawn trader.", color: "#ac864a"),
+        (id: "fishing", name: "Fishing", icon: Some("ui/fish.png"), hint: "Check canal traps in Bangkok or raise the lift nets at Mill Bend on the southern road.", color: "#ac864a"),
         (id: "archery", name: "Ranged", icon: Some("ui/archery.png"), hint: "Practise at the straw target in Bangkok or borrow festival rings in Lamphun.", color: "#b66c3b"),
         (id: "streetwise", name: "Thieving", icon: Some("ui/streetwise.png"), hint: "Swipe basil at green stalls or right-click the Chatuchak Exchange to start the Magpie Run.", color: "#7c8c5a"),
         (id: "street_wok", name: "Cooking", icon: Some("ui/hud-pot.png"), hint: "Take holy basil to the market wok. Mae Som needs a meal for the evening bell.", color: "#ac864a"),
@@ -263,8 +263,37 @@
                 (id: "return", at: Some("mya"), name: "Return to Mya", description: "Tell Mya the sun has returned to the gate."),
             ],
         ),
+        (id: "mill_catch", name: "The Mill Catch", repeatable: true,
+            summary: "Find Lek at Mill Bend on the road from Bangkok to Hatyai.",
+            start_at: Some("lek_mill"),
+            supplies: [(item: "river_prawn", at: "mill_north")],
+            steps: [
+                (id: "lift", at: Some("mill_north"), name: "Raise a lift net", description: "Raise either net on the west bank while its flag is red."),
+                (id: "deliver", at: Some("lek_mill"), needs: ["river_prawn"], name: "Bring the catch to Lek", description: "Give Lek one river prawn for the mill kitchen."),
+            ],
+        ),
     ],
     interactions: [
+        (id: "talk_miller", prompt: "Talk to Lek", dialogue: Some((speaker: "Lek", text: "See the wheel stirring up the pond? The prawns slip into our nets to hide. I need one for the millers' soup.", choices: [
+            (label: "I'll raise a net.", reply: Act("accept_catch"), when: Some(("mill_catch","new"))),
+            (label: "Here's your prawn.", reply: Act("deliver_catch"), when: Some(("mill_catch","started"))),
+            (label: "Another catch for the kitchen?", reply: Act("accept_catch"), when: Some(("mill_catch","completed"))),
+            (label: "Which net?", reply: Ask("Look for a red flag by the water. Grey means somebody just emptied it. Try the other one.")),
+        ]))),
+        (id: "accept_catch", prompt: "Help Lek", actions: [StartQuest(quest_id: "mill_catch")]),
+        (id: "raise_net", prompt: "Raise lift net", motion: Lift, resource: Some("mill_net"), duration_ms: 2500, recovery_ms: 10000, working: Some("Lifting the net"), actions: [
+            GiveItem(item_id: "river_prawn", amount: 1),
+            GrantExperience(skill_id: "fishing", amount: 18),
+            AdvanceQuest(quest_id: "mill_catch", step_id: "lift", on_advance: []),
+        ]),
+        (id: "deliver_catch", prompt: "Give Lek a prawn", actions: [
+            AdvanceQuest(quest_id: "mill_catch", step_id: "deliver", required_message: Some("Lek: Raise a net for this order first."), on_advance: [
+                ConsumeItem(item_id: "river_prawn", amount: 1),
+                GiveItem(item_id: "baht", amount: 7),
+                GrantExperience(skill_id: "fishing", amount: 26),
+                ShowMessage(text: "Lek: Just in time. The stock is starting to boil!"),
+            ]),
+        ]),
         (id: "talk_mya", prompt: "Talk to Mya", dialogue: Some((speaker: "Mya", text: "My grandmother could catch the last ray of sunset in a tile. For a moment, even the shadows on the gate turned gold.", choices: [
             (label: "Show me how.", reply: Act("accept_sun"), when: Some(("sun_gate","new"))),
             (label: "I lit the gate.", reply: Act("report_sun"), when: Some(("sun_gate","started"))),

@@ -205,6 +205,10 @@ fn main() -> ExitCode {
                 || prefab.idle_parts.iter().any(|p| {
                     !p.period.is_finite()
                         || p.period <= 0.
+                        || p.spin_axis.is_some_and(|axis| {
+                            p.radians != [0.; 3]
+                                || !bevy_math::Vec3::from_array(axis).is_normalized()
+                        })
                         || p.pivot.iter().chain(&p.radians).any(|v| !v.is_finite())
                 }))
         {

@@ -454,6 +454,9 @@ ring_court(prefabs, objects, dot, tup)
 from bagan import build as bagan_plains
 bagan_plains(prefabs, objects, districts, place, dot, tup)
 
+from mill_bend import build as mill_bend
+mill_bend(prefabs, objects, districts, place, blocked_rect, rect, dot, tup)
+
 # A north-up route chart. City names are live UI controls in the game.
 from atlas import draw_atlas
 atlas=draw_atlas(towns,roads)

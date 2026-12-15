@@ -426,6 +426,7 @@ pub(crate) fn spawn_prefab_visual(
                 WorldAssetRoot(scene),
                 Transform::from_translation(Vec3::from_array(part.pivot)),
                 IdlePart {
+                    spin_axis: part.spin_axis.map(Vec3::from_array),
                     amplitude: Vec3::from_array(part.radians),
                     speed: std::f32::consts::TAU / part.period,
                     offset: (root.index().index() % 113) as f32 * 2.4,
@@ -551,6 +552,7 @@ fn spawn_box(
 // fixed for pathfinding, picking and interaction distances.
 #[derive(Component)]
 struct IdlePart {
+    spin_axis: Option<Vec3>,
     amplitude: Vec3,
     speed: f32,
     offset: f32,
@@ -559,6 +561,10 @@ struct IdlePart {
 fn animate_parts(time: Res<Time>, mut parts: Query<(&IdlePart, &mut Transform)>) {
     for (part, mut pose) in &mut parts {
         let phase = time.elapsed_secs() * part.speed + part.offset;
+        if let Some(axis) = part.spin_axis {
+            pose.rotation = Quat::from_axis_angle(axis, phase);
+            continue;
+        }
         let a = part.amplitude;
         pose.rotation = Quat::from_euler(
             EulerRot::YXZ,

@@ -3,6 +3,7 @@
     bounds: (-576,-832,320,576),
     // Interchangeable workstations for guided visits. Manual clicks stay exact.
     station_groups: [
+        ["mill_north", "mill_south"],
         ["clay_south","clay_north"],
         ["tea_south", "tea_north"],
         ["west_post", "east_post"],
@@ -30,6 +31,7 @@
         (id: "temple", name: "Wat Saphan", bounds: (-58., -58., -18., 58.), entry: (-24.,0.)),
         (id: "market", name: "Chatuchak Market", bounds: (-18., -58., 28., 58.), entry: (0.,12.)),
     // BEGIN REGION districts
+        (id: "mill_bend", name: "Mill Bend", bounds: (-10.,239.,36.,273.), entry: (4.,266.)),
         (id: "tamarind", name: "Tamarind Walk", bounds: (-485.,-661.,-436.,-620.), entry: (-474.75,-640.)),
         (id: "silk_landing", name: "Silk Landing", bounds: (-8.,-113.,8.,-97.), entry: (0.,-108.)),
         (id: "parasol", name: "Parasol Lane", bounds: (-264.,-518.,-248.,-486.), entry: (-256.,-498.)),
@@ -109,6 +111,7 @@
         (-252.67,-491.27,-252.13,-490.73),
         (-259.87,-506.27,-259.33,-505.73),
         (-252.67,-506.27,-252.13,-505.73),
+        (4.84,248.8,29.16,265.2),
     // END REGION
     ],
     objects: [
@@ -2413,6 +2416,33 @@
         (id: "region_2061", name: "Court Lamp", prefab: "court_lamp", position: (-451.0,0.0,-636.5), yaw: -1.571, collision_radius: 0.42),
         (id: "region_2062", name: "Court Lamp", prefab: "court_lamp", position: (-422.0,0.0,-643.5), yaw: 1.571, collision_radius: 0.42),
         (id: "region_2063", name: "Court Lamp", prefab: "court_lamp", position: (-422.0,0.0,-636.5), yaw: -1.571, collision_radius: 0.42),
+        (id: "region_2064", name: "Mill Pond", prefab: "mill-pond", position: (17.0,0.0,257.0), yaw: 0.0, collision_radius: 0.0),
+        (id: "region_2065", name: "Mill Frame", prefab: "mill-frame", position: (8.5,0.0,251.0), yaw: 0.0, collision_radius: 0.0),
+        (id: "region_2066", name: "Reed Bank", prefab: "reed-bank", position: (9.0,0.0,249.0), yaw: -1.571, collision_radius: 0.0),
+        (id: "region_2067", name: "Reed Bank", prefab: "reed-bank", position: (26.0,0.0,249.0), yaw: -1.571, collision_radius: 0.0),
+        (id: "region_2068", name: "Reed Bank", prefab: "reed-bank", position: (29.0,0.0,253.0), yaw: 3.142, collision_radius: 0.0),
+        (id: "region_2069", name: "Reed Bank", prefab: "reed-bank", position: (29.0,0.0,261.0), yaw: 3.142, collision_radius: 0.0),
+        (id: "region_2070", name: "Reed Bank", prefab: "reed-bank", position: (10.0,0.0,265.0), yaw: 1.571, collision_radius: 0.0),
+        (id: "region_2071", name: "Reed Bank", prefab: "reed-bank", position: (23.0,0.0,265.0), yaw: 1.571, collision_radius: 0.0),
+        (id: "region_2072", name: "Palm", prefab: "palm", position: (-5.0,0.0,250.0), yaw: -1.8, collision_radius: 0.8),
+        (id: "region_2073", name: "Palm", prefab: "palm", position: (-7.0,0.0,259.0), yaw: -2.52, collision_radius: 0.8),
+        (id: "region_2074", name: "Palm", prefab: "palm", position: (6.0,0.0,246.0), yaw: 2.16, collision_radius: 0.8),
+        (id: "region_2075", name: "Palm", prefab: "palm", position: (19.0,0.0,245.0), yaw: 6.84, collision_radius: 0.8),
+        (id: "region_2076", name: "Palm", prefab: "palm", position: (27.0,0.0,246.0), yaw: 9.72, collision_radius: 0.8),
+        (id: "region_2077", name: "Palm", prefab: "palm", position: (31.0,0.0,256.0), yaw: 11.16, collision_radius: 0.8),
+        (id: "region_2078", name: "Palm", prefab: "palm", position: (30.0,0.0,266.0), yaw: 10.8, collision_radius: 0.8),
+        (id: "region_2079", name: "Palm", prefab: "palm", position: (13.0,0.0,267.0), yaw: 4.68, collision_radius: 0.8),
+        (id: "region_2080", name: "Palm", prefab: "palm", position: (-1.0,0.0,271.0), yaw: -0.36, collision_radius: 0.8),
+        (id: "region_2081", name: "Palm", prefab: "palm", position: (-6.0,0.0,264.0), yaw: -2.16, collision_radius: 0.8),
+        (id: "region_2082", name: "Rice Cart", prefab: "rice-cart", position: (-4.0,0.0,253.0), yaw: 0.3, collision_radius: 1.45),
+        (id: "region_2083", name: "Rice Granary", prefab: "rice-granary", position: (-5.0,0.0,265.0), yaw: 0.36, collision_radius: 3.12),
+        (id: "region_2084", name: "Court Lamp", prefab: "court_lamp", position: (-3.0,0.0,248.0), yaw: 1.571, collision_radius: 0.42),
+        (id: "region_2085", name: "Court Lamp", prefab: "court_lamp", position: (4.0,0.0,250.0), yaw: -1.571, collision_radius: 0.42),
+        (id: "region_2086", name: "Court Lamp", prefab: "court_lamp", position: (1.0,0.0,263.0), yaw: -1.571, collision_radius: 0.42),
+        (id: "region_2087", name: "Court Lamp", prefab: "court_lamp", position: (-3.0,0.0,259.0), yaw: 1.571, collision_radius: 0.42),
+        (id: "lek_mill", name: "Lek", prefab: "fisher", position: (2.5,0.0,254.0), yaw: -0.64, interaction: Some("talk_miller"), examine: Some("A coil of fishing line hangs from his belt.")),
+        (id: "mill_north", name: "North Lift Net", prefab: "mill-net", position: (5.0,0.0,252.0), yaw: 0.0, interaction: Some("raise_net"), examine: Some("A red pennant means the net is ready.")),
+        (id: "mill_south", name: "South Lift Net", prefab: "mill-net", position: (5.0,0.0,258.0), yaw: 0.0, interaction: Some("raise_net"), examine: Some("A bamboo lever raises the mesh out of the pond.")),
     // END REGION
     ],
 )
