@@ -1,9 +1,11 @@
 use crate::content::{GameAction, GameDefinitions};
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 
 type Message = (Channel, String, Option<Peer>);
 
 struct Entry {
+    // Only local discovery events carry a link. Never parse player speech.
+    item: Option<usize>,
     lines: Vec<Message>,
     summary: Option<Message>,
 }
@@ -92,6 +94,7 @@ pub(super) struct History {
     receipts: Vec<Receipt>,
     pub compact: bool,
     journal: Vec<String>,
+    known: BTreeSet<String>,
     pub filter: Channel,
     search: Option<String>,
     needle: String,
@@ -103,6 +106,34 @@ pub(super) struct History {
 }
 
 impl History {
+    pub fn welcome(&mut self, state: &crate::protocol::PlayerGameState) {
+        self.known.clone_from(&state.collected);
+        self.sync(&state.journal);
+    }
+
+    pub fn discoveries(&mut self, collected: &BTreeSet<String>, game: &GameDefinitions) {
+        if self.known == *collected {
+            return;
+        }
+        for (index, item) in game.items.iter().enumerate() {
+            if collected.contains(&item.id) && !self.known.contains(&item.id) {
+                self.add(
+                    Entry {
+                        item: Some(index),
+                        lines: vec![(
+                            Channel::Game,
+                            format!("New find: {}   [ View collection ]", item.name),
+                            None,
+                        )],
+                        summary: None,
+                    },
+                    false,
+                );
+            }
+        }
+        self.known.clone_from(collected);
+    }
+
     pub fn configure(&mut self, game: &GameDefinitions) {
         self.receipts = Receipt::catalog(game);
     }
@@ -243,6 +274,7 @@ impl History {
     pub fn append(&mut self, channel: Channel, line: String, peer: Option<Peer>, outgoing: bool) {
         self.add(
             Entry {
+                item: None,
                 lines: vec![(channel, line, peer)],
                 summary: None,
             },
@@ -312,6 +344,7 @@ impl History {
                 let (lines, rest) = pending.split_at(receipt.lines.len());
                 self.add(
                     Entry {
+                        item: None,
                         lines: lines
                             .iter()
                             .map(|line| (Channel::Game, line.clone(), None))
@@ -330,16 +363,61 @@ impl History {
         self.journal.extend_from_slice(journal);
     }
 
-    pub fn visible(&self) -> impl DoubleEndedIterator<Item = &(Channel, String, Option<Peer>)> {
-        self.transcript().filter(|(c, line, _)| {
-            (self.filter == Channel::All || self.filter == *c) && self.matches(line)
-        })
+    pub fn visible(&self) -> impl DoubleEndedIterator<Item = &Message> {
+        self.rows().map(|(message, _)| message)
+    }
+
+    pub fn rows(&self) -> impl DoubleEndedIterator<Item = (&Message, Option<usize>)> {
+        self.messages
+            .iter()
+            .filter(|entry| self.filter == Channel::All || self.filter == entry.channel())
+            .flat_map(|entry| {
+                entry
+                    .display(self.compact)
+                    .iter()
+                    .map(move |line| (line, entry.item))
+            })
+            .filter(|((_, line, _), _)| self.matches(line))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn discoveries_link_once_and_survive_search_without_linking_speech() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../../assets/definitions/gameplay.ron")).unwrap();
+        let mut h = History::default();
+        let mut state = crate::protocol::PlayerGameState::default();
+        state.collected.insert(game.items[0].id.clone());
+        h.welcome(&state);
+        h.discoveries(&state.collected, &game);
+        assert_eq!(h.rows().count(), 0);
+        for i in [2, 1] {
+            state.collected.insert(game.items[i].id.clone());
+        }
+        h.discoveries(&state.collected, &game);
+        h.discoveries(&state.collected, &game);
+        assert_eq!(
+            h.rows().map(|(_, i)| i).collect::<Vec<_>>(),
+            [Some(1), Some(2)]
+        );
+        let copy = h.visible().next().unwrap().1.clone();
+        h.speech(5, "Other", &copy, false);
+        h.set_compact(true);
+        h.start_search(Channel::All);
+        h.edit_search(Some(&game.items[1].name));
+        assert_eq!(
+            h.rows().map(|(_, i)| i).collect::<Vec<_>>(),
+            [Some(1), None]
+        );
+        h.clear(Channel::Game);
+        h.welcome(&state);
+        h.discoveries(&state.collected, &game);
+        assert_eq!(h.rows().count(), 1);
+        assert!(h.rows().next().unwrap().1.is_none());
+    }
     #[test]
     fn compact_work_preserves_progress_failures_and_the_original_transcript() {
         let game: GameDefinitions =

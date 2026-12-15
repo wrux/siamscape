@@ -42,6 +42,7 @@ pub enum Choice {
     RestoreEnergy(String),
     Cast(String, bool),
     Examine(String),
+    Collection(String),
     Walk(Vec3),
     Rally(Vec2),
     Follow(Option<u64>),
@@ -1009,6 +1010,13 @@ pub fn point(
                 }
                 Choice::Swap(action) => network.swap_action(action.clone()),
                 Choice::Group(action) => network.group(action.clone()),
+                Choice::Collection(id) => {
+                    if let Some(index) = content.game.items.iter().position(|item| item.id == *id) {
+                        selection.0 = None;
+                        *request = OpenJournal::Collection(index);
+                        *page = crate::ui::Page::Quests;
+                    }
+                }
                 Choice::Prices(id, buy) => {
                     search.compare(id, *buy, here.translation.xz());
                     if search.open {
@@ -1248,6 +1256,21 @@ pub fn point(
             pending.0 = Some(action.clone());
             menu.consumed = true;
         }
+        return;
+    }
+    if let Some(index) = chat_lines
+        .iter()
+        .find_map(|(line, pos)| pos.cursor_over().then_some(line.item).flatten())
+        && let Some(item) = content.game.items.get(index)
+    {
+        feedback.interactive = true;
+        feedback.hint = Some(format!("View collection  /  {}", item.name));
+        if left {
+            selection.0 = None;
+            *request = OpenJournal::Collection(index);
+            *page = crate::ui::Page::Quests;
+        }
+        menu.consumed = left || right;
         return;
     }
     if let Some(token) = chat_lines

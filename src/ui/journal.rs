@@ -371,6 +371,10 @@ impl Book {
         match request {
             OpenJournal::None => (),
             OpenJournal::Quest(index) => self.focus(index),
+            OpenJournal::Collection(index) => {
+                self.view = View::Collection;
+                self.item = index;
+            }
             OpenJournal::Diary(index) => {
                 self.view = View::Diary;
                 self.stamp = index;

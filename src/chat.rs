@@ -130,8 +130,8 @@ impl Chat {
         self.history.push(Channel::Game, text);
     }
 
-    pub fn welcome(&mut self, journal: &[String]) {
-        self.history.sync(journal);
+    pub fn welcome(&mut self, state: &crate::protocol::PlayerGameState) {
+        self.history.welcome(state);
         self.history
             .push(Channel::Game, "Welcome to Siamscape.".into());
     }
@@ -368,6 +368,7 @@ pub(crate) struct Line {
     index: usize,
     speaker: Option<Peer>,
     private: bool,
+    pub(crate) item: Option<usize>,
     pub(crate) trade_token: Option<u64>,
 }
 impl Line {
@@ -440,6 +441,7 @@ fn line(assets: &AssetServer, index: usize) -> impl Bundle {
             index,
             speaker: None,
             private: false,
+            item: None,
             trade_token: None,
         },
         RelativeCursorPosition::default(),
@@ -576,7 +578,7 @@ fn ink(channel: Channel, text: &str) -> Color {
 
 fn update_panel(
     mut chat: ResMut<Chat>,
-    session: Res<GameSession>,
+    (session, db): (Res<GameSession>, Res<crate::content::ContentDatabase>),
     mut network: ResMut<NetworkClient>,
     orbit: Res<crate::game::OrbitCamera>,
     target: Res<crate::game::MoveTarget>,
@@ -605,6 +607,7 @@ fn update_panel(
 ) {
     chat.history.set_compact(session.state.compact_game);
     chat.history.sync(&session.state.journal);
+    chat.history.discoveries(&session.state.collected, &db.game);
     let (cursor, mut input, mut bg) = entry.into_inner();
     let click = buttons.just_pressed(MouseButton::Left) && !menu.consumed;
     if click && cursor.cursor_over() && network.connected {
@@ -748,7 +751,7 @@ fn update_panel(
     }
     let pinned = pin.filter(|_| h.offset == 0);
     let shown: [Option<_>; ROWS] = {
-        let mut messages = h.visible().rev().skip(h.offset);
+        let mut messages = h.rows().rev().skip(h.offset);
         std::array::from_fn(|i| {
             if i == 0 && pinned.is_some() {
                 None
@@ -758,7 +761,12 @@ fn update_panel(
         })
     };
     for (mut line, _, mut text, mut color) in &mut lines {
-        let current = shown[ROWS - 1 - line.index];
+        let row = shown[ROWS - 1 - line.index];
+        let item = row.and_then(|(_, item)| item);
+        if line.item != item {
+            line.item = item;
+        }
+        let current = row.map(|(msg, _)| msg);
         let request = pinned.filter(|_| line.index == ROWS - 1);
         let token = request.map(|v| v.token);
         if line.trade_token != token {
@@ -819,7 +827,11 @@ fn update_panel(
         if text.0 != body {
             text.0 = body.into();
         }
-        color.set_if_neq(TextColor(ink(channel, body)));
+        color.set_if_neq(TextColor(if item.is_some() {
+            TEAL
+        } else {
+            ink(channel, body)
+        }));
     }
     bg.set_if_neq(BackgroundColor(if chat.history.search().is_some() {
         Color::srgba(0.93, 0.76, 0.32, 0.45)

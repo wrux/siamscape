@@ -462,6 +462,8 @@ For content authors, top-level GrantStyleExperience and GrantExperience in a bou
 
 ### Collection log
 
+A new item adds a **New find** line to All and Game chat. Click it to open that item, even from a history search. The link is local to the discovery event. Signing in again does not replay it. Right-click a pack item or worn piece of equipment and choose **Collection log** to revisit it.
+
 Bright icons with green names mark items the character has owned. Dim icons are still missing. Select any row to see pack and chest quantities, including zero for items since consumed or sold. Use the arrows to browse three items per page. **Track** pins a source and **Walk there** starts travelling. For workshop recipes the destination follows missing ingredients in the pack. Withdraw any stored supplies before following the route.
 
 The server counts items acquired through play, purchases and trades once they enter the pack. An empty reserved slot or an unclaimed market offer gives no credit. Older saves start with their current pack and chest contents. Items disposed of before the log was introduced must be acquired again.

@@ -772,7 +772,7 @@ fn apply_server_messages(
                 client.last_input_sent = None;
                 apply_game_state(&mut session, state);
                 info!("Connected to world server as player {player_id}");
-                chat.welcome(&session.state.journal);
+                chat.welcome(&session.state);
             }
             NetworkEvent::Message(ServerMessage::PlayerState { player_id, state }) => {
                 if Some(player_id) == client.local_player_id {

@@ -402,6 +402,7 @@ pub(super) fn update(
                     ));
                 }
             }
+            choices.push(("Collection log".into(), Choice::Collection(item.id.clone())));
             choices.push(("Examine".into(), Choice::Examine(item.description.clone())));
             choices.push(("Cancel".into(), Choice::Cancel));
             menu.origin = point;

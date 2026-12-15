@@ -12,6 +12,7 @@ pub(crate) enum OpenJournal {
     None,
     Quest(usize),
     Diary(usize),
+    Collection(usize),
 }
 
 #[derive(Component)]
