@@ -29,6 +29,45 @@ The [interface overview](https://oldschool.runescape.wiki/w/Interface) groups fo
 
 The world remains a separate input surface. See [minimap and orbs](#reading-the-corner-of-the-screen), [world actions](#world-actions-and-recovery) and [destination flag](#walking-and-the-destination-flag). The [layout notes](#how-controls-share-the-screen) cover temporary interfaces and keyboard focus.
 
+### How a click becomes an action
+
+The [Choose Option guide](https://oldschool.runescape.wiki/w/Choose_Option) describes a useful way to read a crowded scene. The first row normally tells you what a single click or tap will do. Remaining actions follow in priority order. A player can open the menu to check the default before committing to it.
+
+The [official client and mobile controls](https://oldschool.runescape.wiki/w/Old_School_RuneScape_Mobile#Menu_Entry_Swapper) go a step further. Players can promote another available action to the default, hide some common entries and increase row spacing. This changes which action gets the easiest input. It gives no extra permission to perform that action.
+
+**Worked example at the canal**
+
+| Player input | Current Siamscape result | What to check |
+| --- | --- | --- |
+| Hover a ready prawn trap | The cursor and hint identify the interaction. | Open the menu and compare its first action with the hint. |
+| Left-click the trap | Approach it and attempt one catch. | The red click marker acknowledges the request. Wait for the reward before counting the catch. |
+| Right-click and choose the three-round entry | Start a batch on this trap. | The progress panel counts completed catches. A second player can claim the recovered trap between rounds. |
+| Click Stop during recovery | End the remaining work. | Keep the first catch and its XP. The trap keeps its shared recovery timer. |
+| Left-click a player standing in front of the trap over walkable ground | Walk to the ground under the pointer. | Right-click to inspect overlapping targets. A player crossing the view should never turn a walk into a social request. |
+
+The input paths are in [pointer.rs](../src/pointer.rs). A normal click resolves the front target directly. The menu separately builds rows for single actions, batches, guides, group sharing, examination and ground movement. These paths can drift apart as content grows.
+
+**Recommended first change.** Resolve the hover hint, click and first menu row from the same action. Test with a recipe that has enough ingredients for several rounds, then repeat with only one round available. If a preferred batch becomes unavailable, show the new default before the player clicks. A preference should never silently spend ingredients on a different recipe. Keep quest guidance to an available station separate from an active batch on a specific station.
+
+### Reading the map at two scales
+
+The [minimap](https://oldschool.runescape.wiki/w/Minimap) answers who and what is close. In the wiki legend, a white square marks the player. White dots are other players, yellow denotes NPCs and red denotes dropped items. Green identifies friends, purple chat-channel members and orange clan members. The same colour can mean something else on another surface, such as the red position pin on Siamscape’s travel chart.
+
+The [world map](https://oldschool.runescape.wiki/w/World_Map) answers where to go. Clicking a symbol in the key highlights matching locations. Search, pan and zoom change the view. The player marker offers a way to return the view to the character. Opening the fullscreen map also gives nearby players a visual cue that someone is consulting it.
+
+In Siamscape, try **M → / → North Lift Net → Enter**. Enter centres the chart while leaving the character in place. **Home** clears the ring and restores the overview. Clicking the result ring teleports and right-clicking it starts a walk. Teleporting from the chart is a prototype convenience. A clickable key could highlight all banks or fishing spots without triggering either travel action.
+
+### Controls beyond the seven tabs
+
+| Reference | What the player can do | Implication for Siamscape |
+| --- | --- | --- |
+| [Mobile side panels and hotkeys](https://oldschool.runescape.wiki/w/Old_School_RuneScape_Mobile#Hotkeys) | Assign five shortcuts, choose which side opens a panel and long-press for secondary actions. Collapsed chat keeps filters available through the speech bubble. | The current number bindings work on desktop. A touch layout would need a visible route to secondary actions, including batches and private chat controls. |
+| [Emotes](https://oldschool.runescape.wiki/w/Emotes) | Perform a gesture from a visual list. Some are available immediately and others come from quests or events. | Keep the three chat gestures easy to reach. A future gesture list could show the quest that unlocks each unavailable gesture. |
+| [Music Player](https://oldschool.runescape.wiki/w/Music_Player) | See the playing track, select an unlocked title or shuffle unlocked tracks. Exploring places unlocks music. Looping lives in audio settings. | A regional music library would need a saved discovery record and a separate playback preference. Loading a neighbouring terrain chunk should never count as visiting it. |
+| [Account Management](https://oldschool.runescape.wiki/w/Account_Management) | Switch between Account, Community and Links. Looking up an available display name and confirming a change are separate steps. | Keep account actions separate from the character’s progression journal. If renaming is added, friends and private delivery should continue to use character identity. |
+
+These observations come from the wiki pages linked above. The mobile controls describe a different layout from the desktop screenshots. The proposed changes and test cases are design notes.
+
 ### Chat and privacy
 
 The [Chat Interface](https://oldschool.runescape.wiki/w/Chat_interface) separates four decisions. A useful example is a player reading game messages at Chatuchak who wants to reply privately without broadcasting to the market.
