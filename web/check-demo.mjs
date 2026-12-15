@@ -53,8 +53,19 @@ try {
   }
   assert.deepEqual((await wear(first,'boxing_wraps')).state.worn,['boxing_wraps']);
   assert.deepEqual((await wear(first,'basket')).state.worn,['boxing_wraps','basket']);
+  const slots=first.state.pack_slots;
+  const settings={digits:[1,2,3,4,5,6,7],bottom:false,insert_stacks:true};
+  const prefs=await first.request({type:'set_tab_hud',settings},'player_state');
+  assert.deepEqual(prefs.state.tab_hud,settings);
+  const insert={type:'move_item',from:3,to:0,item_id:slots[3],swap:slots[0],insert:true};
+  const reordered=(await first.request(insert,'player_state')).state;
+  assert.deepEqual(reordered.pack_slots,[slots[3],...slots.slice(0,3),...slots.slice(4)]);
+  assert.deepEqual(reordered.inventory,first.state.inventory);
+  assert.deepEqual(reordered.worn,['boxing_wraps','basket']);
+  first.socket.send(JSON.stringify(insert)); // A stale drag cannot reorder a second time.
   const {state}=await first.request({type:'interact',object_id:'exchange_counter',interaction_id:'sort_goods'},'player_state');
   assert.equal(state.inventory.holy_basil,31);
+  assert.deepEqual(state.pack_slots,reordered.pack_slots);
   const closed=once(first.socket,'close');
   first.socket.close();
   await closed;
@@ -64,9 +75,12 @@ try {
   const second=await enter();
   assert.notEqual(first.id,second.id);
   assert.equal(second.state.inventory.holy_basil,30);
+  assert.deepEqual(second.state.pack_slots,slots);
+  assert.equal(second.state.tab_hud,undefined);
   const resumed=await enter(first.browser);
   assert.equal(first.id,resumed.id);
   assert.deepEqual(resumed.state,state);
+  console.log('Inventory insertion, saved mode and independent layouts passed.');
   async function seeGear(expected){
     for(let i=0;i<15;i++){
       const [raw]=await once(second.socket,'message');
@@ -243,6 +257,8 @@ try {
   const savedCast=await enter(caster.browser);
   assert.deepEqual(savedCast.state,cast);
   assert.equal(second.state.inventory.holy_basil,30);
+  assert.deepEqual(second.state.pack_slots,slots);
+  assert.equal(second.state.tab_hud,undefined);
   const mage=await enter('','yard');
   const autocast=spell=>({kind:'autocast',spell});
   mage.socket.send(JSON.stringify({type:'combat',input:autocast('spell_dew')}));

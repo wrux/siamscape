@@ -306,6 +306,8 @@ pub struct SlotMove {
     pub to: usize,
     pub item_id: String,
     pub swap: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub insert: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -388,6 +390,8 @@ impl SpellKind {
 pub struct TabHud {
     pub digits: [u8; 7],
     pub bottom: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub insert_stacks: bool,
     #[serde(skip_serializing_if = "SpellKind::is_all")]
     pub spells: SpellKind,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -398,6 +402,7 @@ impl Default for TabHud {
         Self {
             digits: [1, 2, 3, 4, 5, 6, 7],
             bottom: false,
+            insert_stacks: false,
             spells: SpellKind::All,
             ready_only: false,
         }

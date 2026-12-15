@@ -229,21 +229,48 @@ impl PlayerGameState {
     }
 
     pub fn move_item(&mut self, request: &SlotMove) -> bool {
-        // Both ends must still match the drag. A scheduled action may have
-        // completed while the mouse button was held.
-        if request.from == request.to
-            || request.to >= self.pack_pages() * PAGE_SIZE
-            || self.pack_id(request.from) != Some(request.item_id.as_str())
-            || self.pack_id(request.to) != request.swap.as_deref()
-        {
+        if !self.accepts_move(request) {
             return false;
         }
-        if request.to >= self.pack_slots.len() {
-            self.pack_slots.resize(request.to + 1, None);
-        }
-        self.pack_slots.swap(request.from, request.to);
+        request.reorder(&mut self.pack_slots);
         self.trim_pack();
         true
+    }
+
+    fn accepts_move(&self, request: &SlotMove) -> bool {
+        // Both ends must still match the drag. A scheduled action may have
+        // completed while the mouse button was held.
+        request.from != request.to
+            && request.to < self.pack_pages() * PAGE_SIZE
+            && self.pack_id(request.from) == Some(request.item_id.as_str())
+            && self.pack_id(request.to) == request.swap.as_deref()
+    }
+}
+
+impl SlotMove {
+    // The preview and server use the same permutation. Empty destinations
+    // always mean a direct move so deliberately spaced groups stay intact.
+    fn reorder(&self, slots: &mut Vec<Option<String>>) {
+        if self.to >= slots.len() {
+            slots.resize(self.to + 1, None);
+        }
+        if !self.insert || self.swap.is_none() {
+            slots.swap(self.from, self.to);
+        } else if self.from < self.to {
+            slots[self.from..=self.to].rotate_left(1);
+        } else {
+            slots[self.to..=self.from].rotate_right(1);
+        }
+    }
+
+    #[cfg(any(feature = "client", test))]
+    pub fn preview(&self, state: &PlayerGameState) -> Option<Vec<Option<String>>> {
+        if !state.accepts_move(self) {
+            return None;
+        }
+        let mut slots = state.pack_slots.clone();
+        self.reorder(&mut slots);
+        Some(slots)
     }
 }
 
@@ -405,6 +432,7 @@ mod tests {
             to: 19,
             item_id: "balm".into(),
             swap: None,
+            insert: false,
         };
         assert!(s.move_item(&request));
         assert!(!s.move_item(&request));
@@ -440,6 +468,46 @@ mod tests {
     }
 
     #[test]
+    fn insert_matches_preview_across_pages_and_rejects_stale_targets() {
+        let mut s = PlayerGameState::default();
+        let g = game();
+        for item in &g.items {
+            s.inventory.insert(item.id.clone(), 3);
+        }
+        s.sync_pack(&g);
+        let original = s.clone();
+        let mut req = SlotMove {
+            from: 29,
+            to: 26,
+            item_id: s.pack_id(29).unwrap().into(),
+            swap: s.pack_slots[26].clone(),
+            insert: true,
+        };
+        let expected = req.preview(&s).unwrap();
+        assert_eq!(s.pack_slots, original.pack_slots);
+        assert!(s.move_item(&req));
+        assert_eq!(s.pack_slots, expected);
+        assert_eq!(s.pack_id(26), original.pack_id(29));
+        assert_eq!(&s.pack_slots[27..30], &original.pack_slots[26..29]);
+        assert!(!s.move_item(&req));
+        req.from = 26;
+        req.to = 29;
+        assert!(req.preview(&s).is_none());
+        assert!(!s.move_item(&req));
+        req.swap = s.pack_slots[29].clone();
+        assert!(s.move_item(&req));
+        assert_eq!(s.pack_slots, original.pack_slots);
+        req.from = 29;
+        req.to = 42;
+        req.swap = None;
+        assert!(s.move_item(&req));
+        assert_eq!(s.pack_id(42), original.pack_id(29));
+        assert_eq!(s.pack_id(29), None);
+        assert_eq!(s.pack_id(30), original.pack_id(30));
+        assert_eq!(s.inventory, original.inventory);
+    }
+
+    #[test]
     fn overflow_pages_shrink_only_after_the_last_stack_is_removed() {
         let mut g = game();
         let mut s = PlayerGameState::default();
@@ -462,7 +530,8 @@ mod tests {
             from: 56,
             to: 1,
             item_id: "test56".into(),
-            swap: None
+            swap: None,
+            insert: false,
         }));
         assert_eq!(s.pack_pages(), 2);
         assert_eq!(s.pack_id(1), Some("test56"));

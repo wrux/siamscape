@@ -290,10 +290,16 @@ The [bank controls](https://oldschool.runescape.wiki/w/Bank_tab) separate quanti
 | Move the same amount repeatedly | The quantity selector changes what a left click does. Right-click X to replace the remembered amount. | Use **Set X** and Enter. The number remains a button when another preset is active. |
 | Find an item across pages | The search reports its match count in the chat area. | Press **/** to search both grids. Counts refer to stacks, so 17 baht is one match. Enter keeps results visible while transferring. |
 | Keep a slot in a familiar position | A placeholder holds an empty slot. Withdraw-All but one leaves one real item behind. | Chest order follows the item catalogue. Neither placeholders nor a leave-one withdrawal are available. **Store spare items** only retains worn copies in the pack. |
-| Reorder a row | Drag C over A in a row of A, B, C. Swap gives C, B, A. Inserting C before A gives C, A, B. | The pack supports swaps. Chest search results follow catalogue order. |
+| Reorder a row | Drag C over A in a row of A, B, C. Swap gives C, B, A. Inserting C before A gives C, A, B. | The pack supports both modes. Chest search results follow catalogue order. |
 | Organise supplies | Drag an item onto **+** to create a tab. The combined view keeps groups together. Collapsing a tab returns its contents to the main group. | The chest has one collection. Search narrows the view without moving items. |
 
 To check the distinction, search for baht with at least 18 in the pack and none stored. Set X to 17, deposit once, switch to 1 and reselect 17. Withdraw once. The chest should show no matches and the pack should regain its original balance. Clear the search to inspect the original arrangement.
+
+### Previewing inventory moves
+
+Right-click the Inventory tab and pick **Swap** or **Insert**. The choice stays with the character. Hold Shift during a drag to reverse it temporarily. The footer names the active mode. The top-left hint identifies the destination slot. Empty destinations always move a single stack.
+
+Start with four stacks A, B, C, D. Drag A onto C in Insert mode. B and C slide left to preview B, C, A, D, with A still attached to the pointer. Escape restores the original row. Release over C to commit. The same move in Swap mode gives C, B, A, D. Counts and worn markers follow the stacks. The server checks both endpoints before changing the saved order.
 
 ### Tab shortcuts
 

@@ -873,7 +873,7 @@ fn refresh_hud(
 ) {
     let game = &content.game;
     let stack = |index| {
-        let id = session.state.pack_id(view.index(index))?;
+        let id = view.displayed(&session.state, view.index(index))?;
         let item = game.items.iter().find(|i| i.id == id)?;
         Some((item, *session.state.inventory.get(id)?))
     };
@@ -946,7 +946,11 @@ fn refresh_hud(
             }
             Field::Details => {
                 if view.dragging() {
-                    "Move to an empty slot or\nswap with another item.".into()
+                    if view.inserting() {
+                        "Insert   /   Shift to swap\nEsc to cancel".into()
+                    } else {
+                        "Swap   /   Shift to insert\nEsc to cancel".into()
+                    }
                 } else if let Some(item) = game
                     .items
                     .iter()
@@ -997,8 +1001,13 @@ fn refresh_hud(
                     }
                 } else {
                     format!(
-                        "Inventory   {} stacks\nClick to use. Drag to move.",
-                        session.state.inventory.len()
+                        "Inventory   {} stacks\nDrag to {}. Shift to switch.",
+                        session.state.inventory.len(),
+                        if session.state.tab_hud.insert_stacks {
+                            "insert"
+                        } else {
+                            "swap"
+                        }
                     )
                 }
             }

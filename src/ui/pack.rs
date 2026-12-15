@@ -21,9 +21,46 @@ struct Drag {
     origin: Vec2,
     moving: bool,
     turn_after: f32,
+    original: Vec<Option<String>>,
+    insert: bool,
+    target: Option<usize>,
+    preview: Option<Vec<Option<String>>>,
+}
+
+impl Drag {
+    fn request(&self, to: usize) -> crate::protocol::SlotMove {
+        crate::protocol::SlotMove {
+            from: self.from,
+            to,
+            item_id: self.item.clone(),
+            swap: self.original.get(to).cloned().flatten(),
+            insert: self.insert,
+        }
+    }
 }
 
 impl View {
+    pub(super) fn displayed<'a>(
+        &'a self,
+        state: &'a PlayerGameState,
+        index: usize,
+    ) -> Option<&'a str> {
+        if let Some(drag) = self.drag.as_ref().filter(|d| d.moving) {
+            // The cursor already carries this icon.
+            if index == drag.target.unwrap_or(drag.from) {
+                return None;
+            }
+            if let Some(slots) = &drag.preview {
+                return slots.get(index)?.as_deref();
+            }
+        }
+        state.pack_id(index)
+    }
+
+    pub(super) fn inserting(&self) -> bool {
+        self.drag.as_ref().is_some_and(|d| d.insert)
+    }
+
     pub(super) fn has_pair(&self, state: &PlayerGameState) -> bool {
         self.partners
             .iter()
@@ -261,7 +298,7 @@ pub(super) fn update(
         || view
             .drag
             .as_ref()
-            .is_some_and(|d| session.state.pack_id(d.from) != Some(d.item.as_str()))
+            .is_some_and(|d| session.state.pack_slots != d.original)
     {
         view.drag = None;
     }
@@ -393,6 +430,10 @@ pub(super) fn update(
                 origin: point,
                 moving: false,
                 turn_after: 0.42,
+                original: session.state.pack_slots.clone(),
+                insert: false,
+                target: None,
+                preview: None,
             });
         }
     }
@@ -406,16 +447,29 @@ pub(super) fn update(
         if over.is_some() {
             drag.turn_after = 0.42;
         }
+        if drag.moving {
+            let insert = session.state.tab_hud.insert_stacks
+                ^ keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
+            let target = over.filter(|&to| to != drag.from);
+            if target != drag.target || insert != drag.insert {
+                drag.insert = insert;
+                drag.target = target;
+                drag.preview = target.and_then(|to| drag.request(to).preview(&session.state));
+            }
+            feedback.hint = Some(match target {
+                Some(to) if session.state.pack_id(to).is_none() => {
+                    format!("Move to slot {}", to + 1)
+                }
+                Some(to) if insert => format!("Insert at slot {}", to + 1),
+                Some(to) => format!("Swap with slot {}", to + 1),
+                None => "Release to cancel".into(),
+            });
+        }
     }
     if mouse.just_released(MouseButton::Left) {
         if let (Some(drag), Some(to)) = (view.drag.take(), over) {
             if drag.moving && to != drag.from {
-                let request = crate::protocol::SlotMove {
-                    from: drag.from,
-                    to,
-                    item_id: drag.item,
-                    swap: session.state.pack_id(to).map(str::to_owned),
-                };
+                let request = drag.request(to);
                 if client.connected {
                     client.move_item(request);
                 } else {
@@ -478,13 +532,15 @@ pub(super) fn update(
     }
     for (slot, _, mut border, mut bg) in &mut slots {
         let index = view.index(slot.0);
-        let id = session.state.pack_id(index);
+        let id = view.displayed(&session.state, index);
         let worn = id.is_some_and(|key| session.state.worn.iter().any(|i| i == key));
         let chosen = id.is_some() && id == selected.0.as_deref();
         let partner = id.is_some_and(|id| view.partners.contains(id));
         let hot = over == Some(index) && (id.is_some() || view.dragging());
         border.set_if_neq(BorderColor::all(if chosen {
             GOLD
+        } else if hot && view.inserting() {
+            Color::srgb(0.43, 0.94, 0.79)
         } else if hot {
             CREAM
         } else if partner {

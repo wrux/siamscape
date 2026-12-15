@@ -199,6 +199,30 @@ pub(super) fn settings(
                     );
                 }
             });
+            if page == Page::Pack {
+                p.spawn(lettering(
+                    assets,
+                    "Drag stacks   /   Shift to reverse",
+                    17.,
+                    GOLD,
+                    true,
+                ));
+                p.spawn(row()).with_children(|r| {
+                    for (name, insert_stacks) in [("Swap", false), ("Insert", true)] {
+                        button(
+                            r,
+                            assets,
+                            name,
+                            None,
+                            hud.insert_stacks == insert_stacks,
+                            Choice::Tabs(TabHud {
+                                insert_stacks,
+                                ..hud
+                            }),
+                        );
+                    }
+                });
+            }
             use crate::lighting::Graphics;
             p.spawn(lettering(assets, "Graphics", 17., GOLD, true));
             p.spawn(row()).with_children(|r| {
@@ -225,6 +249,7 @@ pub(super) fn settings(
                     None,
                     false,
                     Choice::Tabs(TabHud {
+                        insert_stacks: hud.insert_stacks,
                         spells: hud.spells,
                         ready_only: hud.ready_only,
                         ..TabHud::default()
