@@ -1,7 +1,7 @@
 """Generate the Wat Saphan compound, plaza and handcart."""
 from math import sin,cos,pi
 from random import Random
-from geometry import lamp,box,face,lathe,save,save_with_cutaway,gold,dark,wood,rim
+from geometry import foliage,lamp,box,face,lathe,save,save_with_cutaway,gold,dark,wood,rim
 
 rng=Random(40)
 ivory='f3dfb8'
@@ -151,22 +151,6 @@ for s in [-1,1]:
 spire(0,1.3,0,1.88)
 save_with_cutaway('chedi',1.4)
 
-# A spreading crown with faceted leaf clusters and small flowers.
-def crown(x,y,z,r,color):
-    rings=[]
-    for v,width in [(-.54,.23),(-.22,.86),(.08,1),(.48,.64),(.65,.12)]:
-        ring=[]
-        for i in range(8):
-            a=i*pi/4
-            k=width*r*rng.uniform(.86,1.14)
-            ring.append((x+cos(a)*k,y+r*(v+rng.uniform(-.07,.07)),z+sin(a)*k))
-        rings.append(ring)
-    for i in range(8):
-        face(color,(x,y+.71*r,z),rings[-1][i],rings[-1][i-1])
-        face(color,(x,y-.57*r,z),rings[0][i-1],rings[0][i])
-        for a,b in zip(rings,rings[1:]):
-            face(color,a[i-1],b[i-1],b[i],a[i])
-
 lathe('70432d',0,0,0,[(0,.76),(.56,.49),(1.19,.42),(2.9,.34),(4.4,.22)],9)
 for i in range(7):
     a=i*2*pi/7
@@ -177,14 +161,14 @@ for i in range(7):
         lathe('764932',dx*t*1.64,2.5+t*1.72,dz*t*1.64,[(0,.26),(.44,.23)],7)
     x,z=dx*2.41,dz*2.41
     h=4.43+rng.uniform(0,.74)
-    crown(x,h,z,1.84,rng.choice(['639040','70973b','41743a','5e8437']))
-    crown(x*.75,h+1.32,z*.75,1.58,rng.choice(['84a13c','759c40','9eaf48']))
+    foliage(rng,x,h,z,1.84,rng.choice(['639040','70973b','41743a','5e8437']))
+    foliage(rng,x*.75,h+1.32,z*.75,1.58,rng.choice(['84a13c','759c40','9eaf48']))
     for j in range(7):
         spread=rng.uniform(-.73,.73)
         ox=x+1.55*dx+spread*dz
         oz=z+1.55*dz-spread*dx
-        crown(ox,h+rng.uniform(.08,.67),oz,.22,rng.choice(['ffd3a2','fc958a','faafa0']))
-crown(0,6.99,0,1.93,'91ad4b')
+        foliage(rng,ox,h+rng.uniform(.08,.67),oz,.22,rng.choice(['ffd3a2','fc958a','faafa0']))
+foliage(rng,0,6.99,0,1.93,'91ad4b')
 save_with_cutaway('blossom-tree',1.22)
 
 # Ceramic planters for the edges of the tiled walk.

@@ -140,6 +140,9 @@
     (id: "lotus", model: Some("models/lotus.glb"), parts: []),
     (id: "glints", model: Some("models/water-glints.glb"), parts: []),
     (id: "canal_bridge", model: Some("models/plank-bridge.glb"), parts: []),
+    (id: "bridge_lamp", model: Some("models/bridge-lamp.glb"),
+        lamps: [(kind: Paper, position: (0.,1.85,0.), size: 0.78, lumens: 22500.)],
+        sight_boxes: [(0.,1.55,0.,0.56,0.91,0.56)], parts: []),
     (id: "prawn_trap", depleted_model: Some("models/empty-trap.glb"), model: Some("models/bamboo-trap.glb"), pick_size: Some((1.4,2.,1.2)), parts: []),
     (id: "temple", lamps: [
         (kind: Paper, position: (-2.4300,3.2900,4.3000), size: 0.93, lumens: 98000.0),

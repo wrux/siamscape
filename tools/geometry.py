@@ -135,3 +135,20 @@ def lamp(x,y,z,scale):
         piece('832b20',[(s*.221-.013,.321),(s*.221+.013,.321)])
     piece('ffe198',[(-.041,.355),(.041,.355)])
     piece('b3341d',[(-.648,.06),(-.46,.021),(-.405,.05)])
+
+
+# A spreading crown with faceted leaf clusters and small flowers.
+def foliage(rng,x,y,z,r,color,sides=8):
+    rings=[]
+    for v,width in [(-.54,.23),(-.22,.86),(.08,1),(.48,.64),(.65,.12)]:
+        ring=[]
+        for i in range(sides):
+            a=i*2*pi/sides
+            k=width*r*rng.uniform(.86,1.14)
+            ring.append((x+cos(a)*k,y+r*(v+rng.uniform(-.07,.07)),z+sin(a)*k))
+        rings.append(ring)
+    for i in range(sides):
+        face(color,(x,y+.71*r,z),rings[-1][i],rings[-1][i-1])
+        face(color,(x,y-.57*r,z),rings[0][i-1],rings[0][i])
+        for a,b in zip(rings,rings[1:]):
+            face(color,a[i-1],b[i-1],b[i],a[i])

@@ -1,7 +1,8 @@
 """Vertex-painted canal scenery. All dimensions are in world units."""
 from math import pi,cos,sin,hypot
 from random import Random
-from geometry import lamp,box,lathe,face,painted_face,save,wood,dark,rim,gold
+from characters import head, woven_hat, oval, skin
+from geometry import foliage,verts,lamp,box,lathe,face,painted_face,save,wood,dark,rim,gold
 
 rng=Random(36)
 boards=['8e603e','a77248','97673d','9c704c','835637']
@@ -21,14 +22,71 @@ def rod(color,a,b,r):
     face(color,*reversed(lo))
     face(color,*hi)
 
-def basket(x,y,z,color):
+def bloom(x,y,z,size,colors):
+    # Two whorls of folded petals with distinct tips and shaded undersides.
+    for layer in range(2):
+        for k in range(7):
+            angle=(k+.5*layer)*2*pi/7
+            def petal(u,v,h):
+                return (x+size*(u*cos(angle)-v*sin(angle)),y+size*h,z+size*(u*sin(angle)+v*cos(angle)))
+            base=petal(.11,0,0)
+            tip=petal(1.-.37*layer,0,.56+.32*layer)
+            fold=petal(.58-.21*layer,0,.14+.16*layer)
+            for side in [-1,1]:
+                edge=petal(.65-.21*layer,side*(.31-.08*layer),.42+.18*layer)
+                for tri in [(base,edge,fold),(fold,edge,tip)]:
+                    top=tri[::side]
+                    face(colors[layer],*top)
+                    face(colors[2],*reversed(top))
+    lathe('ffcb38',x,y,z,[(.03*size,.16*size),(.49*size,.24*size)],7)
+
+pink=('ff9da9','ffe0cb','c64169')
+def basket(x,y,z,color,flowers):
     lathe('b68145',x,y,z,[(0,.29),(.34,.46),(.40,.47)],12)
     for t in [.10,.23,.37]:
         lathe('734725',x,y+t,z,[(0,.32+t*.45),(.032,.34+t*.45)],12)
+    for k in range(12):
+        a=k*pi/6
+        rod('d79e56',(x+.3*cos(a),y,z+.3*sin(a)),(x+.47*cos(a),y+.395,z+.47*sin(a)),.014)
+    if flowers:
+        lathe('4e752f',x,y+.4,z,[(0,.48),(.18,.38),(.3,.15)],9)
     for count,r,h in [(7,.305,.46),(4,.15,.59),(1,0,.72)]:
         for i in range(count):
             a=i*2*pi/count
-            lathe(rng.choice(color),x+cos(a)*r,y+h,z+sin(a)*r,[(-.12,.05),(0,.151),(.12,.08)],6)
+            c=rng.choice(color)
+            u,v=x+cos(a)*r,z+sin(a)*r
+            if flowers:
+                bloom(u,y+h,v,.21,c)
+            else:
+                lathe(c,u,y+h,v,[(-.12,.05),(-.064,.125),(.037,.153),(.118,.082)],8)
+                rod('5e7c27',(u,y+h+.104,v),(u+.078,y+h+.172,v+.03),.032)
+
+def seller(shirt,florist):
+    # Use the same head and hat as the walking residents, facing the bow.
+    start=len(verts)
+    head(florist,'florist' if florist else 'fisher')
+    woven_hat()
+    for i in range(start,len(verts)):
+        x,y,z,nx,ny,nz,*color=verts[i]
+        verts[i]=(-x,y-.34,1.64-z,-nx,ny,-nz,*color)
+    lathe(shirt,0,.56,1.7,[(0,.27),(.18,.253),(.55,.31),(.71,.297),(.815,.129)],14)
+    lathe('933637',0,.63,1.7,[(0,.282),(.13,.27)],14)
+    lathe(gold,0,.71,1.7,[(0,.28),(.025,.278)],14)
+    for side in [-1,1]:
+        rod('363540',(.15*side,.64,1.65),(.22*side,.65,1.08),.155)
+        rod('363540',(.22*side,.65,1.08),(.32*side,.26,1.08),.108)
+        oval(skin,.32*side,.24,.99,.093,.063,.159)
+        rod(gold,(.14*side,1.34,1.61),(0,1.06,1.39),.023)
+        elbow=(side*.43,.97,1.5)
+        rod(shirt,(side*.246,1.24,1.7),elbow,.121)
+        oval(shirt,side*.253,1.229,1.695,.129,.134,.126)
+        x=.46+side*.31
+        y=1.45-(x+.08)*1.54/2.63
+        hand=(x,y,1.13)
+        rod(skin,elbow,hand,.079)
+        oval(skin,x,y,1.13,.093,.089,.084)
+    rod(rim,(-.08,1.45,1.13),(2.55,-.09,1.13),.049)
+    box(wood,2.28,.087,1.13,.92,.073,.32,-.53)
 
 def boat(name,shirt,produce):
     # Flared gunwales, raised stem and a narrow flat floor.
@@ -55,28 +113,28 @@ def boat(name,shirt,produce):
         box(rng.choice(boards),0,.12+.003*i**2,i*.49,1.29-.00025*i**4,.12,.485)
     for z in [-2.8,-.85,1.74]:
         box(rim,0,.54,z,1.74,.115,.43)
-    for i,colors in enumerate(produce): basket(0,.2,-2.03+i*1.23,colors)
+    for i,colors in enumerate(produce): basket(0,.2,-2.03+i*1.23,colors,name=="flower-canoe")
     # Bamboo crook and suspended lamp over the water.
     rod(wood,(-.86,.48,-1.28),(-.96,2.51,-1.28),.044)
     rod(rim,(-.84,2.44,-1.28),(-1.59,2.48,-1.28),.039)
     rod(dark,(-1.48,2.48,-1.28),(-1.48,2.16,-1.28),.017)
     lamp(-1.48,1.87,-1.28,.79)
-    # Seated oarsman with a broad woven hat.
-    skin='ac6540'
-    lathe(shirt,0,.56,1.7,[(0,.27),(.66,.34),(.83,.19)],8)
-    lathe(skin,0,1.38,1.64,[(-.06,.12),(.04,.23),(.33,.24),(.41,.14)],8)
-    lathe('804727',0,1.66,1.64,[(0,.5),(.05,.52)],12)
-    lathe('d5a55b',0,1.71,1.64,[(0,.53),(.28,.05)],12)
-    for s in [-1,1]:
-        rod('363540',(.15*s,.64,1.65),(.22*s,.65,1.08),.155)
-        rod(shirt,(s*.27,1.24,1.7),(s*.43,.97,1.5),.121)
-        rod(skin,(s*.43,.97,1.5),(.65+s*.34,1.05-s*.18,1.13),.082)
-    rod(rim,(-.08,1.45,1.13),(2.55,-.09,1.13),.049)
-    box(wood,2.28,.087,1.13,.92,.073,.32,-.53)
+    seller(shirt,name=="flower-canoe")
+    # Draped flower garlands on both sides of the prow.
+    for side in [-1,1]:
+        for i in range(15):
+            t=i/14
+            x=side*(.11+.77*t)
+            z=-4.58+1.64*t
+            y=1.52-.74*t-1.19*t*(1.-t)
+            c=('ed9315','ffc12a','fff2be','fff2be','b42a27')[i%5]
+            lathe(c,x,y,z,[(-.083,.057),(0,.108),(.083,.057)],7)
     save(name)
 
 boat('fruit-canoe','257577',[['b84420','da6323'],['749334','668638'],['edb92a','ffcf40']])
-boat('flower-canoe','804478',[['e6c9a8','ef8db3'],['e89a13','f4c527'],['799244','668630']])
+boat('flower-canoe','804478',[[pink,('fe789a','ffc8db','b94869')],
+                              [('ffb127','ffec7c','c86813'),('ffcc2e','fff598','dc8911')],
+                              [('fff2db','ffffff','e79899'),('ffe0db','ffffff','eda598')]])
 
 def deck():
     # Bridge centred at x=43, between the two banks.
@@ -88,15 +146,41 @@ def deck():
                 lathe(dark,x,.095,z,[(0,.028),(.009,.028)],6)
     for s in [-1,1]:
         z=1.4*s
-        for y in [-.06,.57,1.18]:
-            box(dark,0,y,z,18.8,.14,.14)
+        box(dark,0,.027,z,18.8,.23,.24)
+        box('b36932',0,.15,z,18.8,.063,.26)
+        for y in [.52,1.13]:
+            box('652d21',0,y,z,18.8,.123,.13)
+            box('bc6838',0,y+.068,z,18.8,.035,.159)
         for i in range(-4,5):
             x=i*2.26
-            box(wood,x,.58,z,.19,1.66,.19)
-            box(rim,x,1.41,z,.23,.09,.23)
-            for y in [1.06,1.13,1.2]:
-                box('c79e68',x,y,z,.224,.05,.224)
+            box(wood,x,.64,z,.216,1.47,.216)
+            box(dark,x,.265,z,.282,.22,.282)
+            box('943523',x,1.295,z,.29,.184,.29)
+            box(gold,x,1.367,z,.299,.037,.299)
+            for y in [.38,1.03,1.09,1.15]:
+                box('d4a769',x,y,z,.232,.043,.232)
+            if abs(i) in (1,3):
+                lathe(dark,x,1.38,z,[(0,.188),(.12,.136),(.17,.245)],12)
+            else:
+                lathe('a74525',x,1.38,z,[(0,.14),(.085,.16),(.18,.08)],8)
+                lathe(gold,x,1.55,z,[(0,.086),(.106,.018)],8)
+            if i==4:
+                continue
+            # Open diamond fretwork leaves the crossing visible from low angles.
+            mid=x+1.13
+            for side in [-1,1]:
+                for dy in [-.226,.226]:
+                    rod('9b492c',(mid+.42*side,.83,z),(mid,.83+dy,z),.044)
+                box('752c24',mid+.67*side,.832,z,.068,.5,.085)
+            box('9b492c',mid,.83,z,.052,.45,.065)
+            box(gold,mid,.83,z,.19,.19,.085,pi/4)
+            box('23837b',mid,.83,z,.109,.109,.096,pi/4)
     save('plank-bridge')
+    # Separate instances let the camera hide only the lantern in its sight line.
+    lamp(0,1.85,0,.78)
+    lathe('763326',0,2.14,0,[(0,.298),(.056,.298),(.137,.158)],12)
+    lathe(gold,0,2.26,0,[(0,.116),(.067,.136),(.207,.012)],10)
+    save('bridge-lamp')
 
 def bank():
     for i in range(90):
@@ -117,15 +201,18 @@ def bank():
 def plants():
     for i in range(32):
         x,z=rng.uniform(-.76,.76),rng.uniform(-1.85,1.85)
-        y=rng.uniform(-.022,.005)
+        y=rng.uniform(.012,.051)
         r=rng.uniform(.12,.34)
-        lathe(rng.choice(['426832','547b3b','6f8c37']),x,y,z,[(0,r),(.012,r)],8)
+        green=rng.choice(['426832','547b3b','6f8c37'])
+        # Shallow cupped leaves, with a radial cleft pointing away from the stem.
+        def edge(k):
+            a=i*2.399+k*pi/8
+            return (x+r*cos(a),y+.04+.013*sin(a*3),z+r*sin(a))
+        for k in range(15):
+            face(green if k%3 else '699443',(x,y,z),edge(k+1),edge(k))
         if i%5==0:
-            rod('50682c',(x,y,z),(x,.3,z),.018)
-            for k in range(7):
-                a=k*2*pi/7
-                rod('ef85a5',(x,.26,z),(x+.141*cos(a),.42,z+.141*sin(a)),.049)
-            lathe('ffd050',x,.35,z,[(0,.07),(.09,.045)],7)
+            rod('50682c',(x,y,z),(x,.29,z),.018)
+            bloom(x,.27,z,.243,pink)
     save('lotus')
 
 def water():
@@ -175,19 +262,36 @@ trap()
 trap(True)
 
 def grove():
+    # One shared 22 m strip. Break up the skyline and close the gaps at ground level.
+    rng=Random(934)
     for i in range(7):
-        x,z=(i-3)*3.15,rng.uniform(-2.,2.)
-        h=rng.uniform(5.,10.)
+        x,z=(i-3)*3.15,rng.uniform(-1.7,1.7)
+        h=rng.uniform(5.4,10.2)
         lathe('69442c',x,-.15,z,[(0,.73),(.8,.4),(h,.21)],7)
-        for j in range(6):
-            a=j*2.4
-            dx,dz=cos(a)*2.45,sin(a)*2.45
-            y=h+1-j*.55
-            rod('62402c',(x,y-2.7,z),(x+dx,y,z+dz),.18)
-            lathe(rng.choice(['577336','355a35','70843f','466f38']),x+dx,y,z+dz,[(-.68,1.3),(.1,2.47),(1.23,1.76),(1.73,.63)],7)
-        lathe('829344',x,h+2,z,[(-1.,2.),(0,2.81),(1.25,1.41),(1.62,.52)],8)
         for j in range(5):
-            lathe(rng.choice(['556f2e','61762c','41632e']),x+rng.uniform(-1,1),.12,z+rng.uniform(-2,2),[(-.3,1.2),(.59,1.66),(1.48,.6)],7)
+            a=j*2.4+i
+            dx,dz=cos(a)*2.25,sin(a)*2.25
+            y=h+.5-j*.58
+            fork=(x+dx*.49,y-.99,z+dz*.49)
+            rod('62402c',(x,y-2.82,z),fork,.187)
+            rod('765037',fork,(x+dx,y,z+dz),.12)
+            foliage(rng,x+dx,y,z+dz,rng.uniform(1.9,2.56),rng.choice(['537b37','396535','728d38','426e38']),7)
+            foliage(rng,x+dx*1.54,y+.19,z+dz*1.54,1.39,rng.choice(['658937','859f43','578538']),6)
+            for k in range(3):
+                t=k*.29-.26
+                foliage(rng,x+dx*1.64+dz*t,y-.53,z+dz*1.64-dx*t,.77,rng.choice(['497439','6f9039','375f31']),5)
+            if j%2==0:
+                for k in range(3):
+                    t=.11*(k-1)
+                    lathe('efad31',x+dx*1.84+dz*t,y-.83+.19*(k%2),z+dz*1.84-dx*t,[(-.21,.056),(-.04,.149),(.1,.118),(.16,.041)],6)
+        foliage(rng,x,h+1.74,z,2.91,'829344')
+        for j in range(5):
+            a=j*2.4
+            foliage(rng,x+1.84*cos(a),h+1.47+.42*sin(a),z+1.84*sin(a),1.7,rng.choice(['91a841','70913a','5f8637']),6)
+        for j in range(6):
+            u,v=x+rng.uniform(-1.3,1.3),z+rng.uniform(-2.9,2.9)
+            foliage(rng,u,.52,v,rng.uniform(1.38,2.29),rng.choice(['3a6233','627e30','41632e']),6)
+            foliage(rng,u+.53,1.24,v+.36,1.16,rng.choice(['698839','91a743','598337']),6)
     save('orchard-grove')
 
 grove()

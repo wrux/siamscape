@@ -95,6 +95,12 @@ def head(vendor,name):
         for s in [-1,1]:
             box(red,-.062+s*.059,1.94,-.239,.048,.253,.027,s*.45)
 
+def woven_hat():
+    lathe('956537',0,2.115,0,[(0,.47),(.04,.49)],12)
+    lathe('e4b467',0,2.155,0,[(0,.49),(.047,.41),(.268,.09),(.29,.035)],24)
+    for i in range(5):
+        lathe('b78242',0,2.169+.05*i,0,[(0,.475-i*.074),(.012,.46-i*.074)],24)
+
 def body(vendor, name=None, dye=None):
     cloth=dye or ('1e746c' if vendor else '254978')
     sash='862b43' if vendor else 'c22c21'
@@ -141,10 +147,7 @@ def body(vendor, name=None, dye=None):
     save(base)
     head(vendor,name)
     if name in ('fisher','merchant','porter','florist'):
-        lathe('956537',0,2.115,0,[(0,.47),(.04,.49)],12)
-        lathe('e4b467',0,2.155,0,[(0,.49),(.047,.41),(.268,.09),(.29,.035)],24)
-        for i in range(5):
-            lathe('b78242',0,2.169+.05*i,0,[(0,.475-i*.074),(.012,.46-i*.074)],24)
+        woven_hat()
     save_joint(base+'-head',1.69)
     form(cloth,[(-.24,.107,.116,0),(-.065,.122,.122,0),(.048,.103,.104,0),(.089,.06,.068,0)])
     band(gold,-.23,.113,.12,.026)
@@ -162,30 +165,31 @@ def forearm(vendor):
     oval(skin,0,-.654,.108,.052,.047,.04,8)
     save_joint('gold-cuff' if vendor else 'cotton-wrap',-.345)
 
-for vendor in [False,True]:
-    body(vendor)
-    forearm(vendor)
-form('433555',[(-.51,.092,.1,0),(-.285,.144,.158,0),(-.08,.157,.17,0),(.077,.112,.111,0)])
-band('ad412b',-.351,.143,.161,.064)
-band(gold,-.356,.145,.164,.018)
-save('trousers')
-form('552939',[(-.516,.07,.069,0),(-.22,.078,.081,0),(.02,.075,.082,0)],8)
-save('lining')
-form(skin,[(-.47,.064,.075,0),(-.254,.089,.104,-.019),(-.137,.102,.109,-.023),(.028,.085,.092,0)])
-for i in range(4):
-    band(linen,-.435+.034*i,.087,.101,.031)
-save('calf')
-form('43262a',[(-.538,.077,.147,.052),(-.513,.09,.162,.055),(-.489,.088,.159,.055)],14)
-oval(skin,0,-.464,.051,.083,.049,.151)
-oval('99512e',0,-.456,.079,.086,.058,.057)
-oval(gold,0,-.402,.079,.023,.009,.021,8)
-save_joint('sandals',-.44)
+if __name__ == '__main__':
+    for vendor in [False,True]:
+        body(vendor)
+        forearm(vendor)
+    form('433555',[(-.51,.092,.1,0),(-.285,.144,.158,0),(-.08,.157,.17,0),(.077,.112,.111,0)])
+    band('ad412b',-.351,.143,.161,.064)
+    band(gold,-.356,.145,.164,.018)
+    save('trousers')
+    form('552939',[(-.516,.07,.069,0),(-.22,.078,.081,0),(.02,.075,.082,0)],8)
+    save('lining')
+    form(skin,[(-.47,.064,.075,0),(-.254,.089,.104,-.019),(-.137,.102,.109,-.023),(.028,.085,.092,0)])
+    for i in range(4):
+        band(linen,-.435+.034*i,.087,.101,.031)
+    save('calf')
+    form('43262a',[(-.538,.077,.147,.052),(-.513,.09,.162,.055),(-.489,.088,.159,.055)],14)
+    oval(skin,0,-.464,.051,.083,.049,.151)
+    oval('99512e',0,-.456,.079,.086,.058,.057)
+    oval(gold,0,-.402,.079,.023,.009,.021,8)
+    save_joint('sandals',-.44)
 
-body(False,'fisher','bd572c')
-body(True,'merchant','85629a')
+    body(False,'fisher','bd572c')
+    body(True,'merchant','85629a')
 
-body(False,'porter','2d8275')
-body(True,'florist','c24145')
+    body(False,'porter','2d8275')
+    body(True,'florist','c24145')
 
-body(False,'trainer','a12a26')
-body(False,'apprentice','52874b')
+    body(False,'trainer','a12a26')
+    body(False,'apprentice','52874b')
