@@ -49,6 +49,7 @@ pub(crate) struct RemotePlayer {
     pub id: u64,
     pub outfit: Option<String>,
     pub running: bool,
+    pub facing: i16,
     pub worn: Vec<String>,
 }
 
@@ -80,6 +81,7 @@ pub struct Rally {
 #[derive(Resource, Default)]
 pub struct NetworkClient {
     pub character_name: String,
+    pub facing: i16,
     pub rally: Option<Rally>,
     last_mark: Option<Instant>,
     pub run: crate::protocol::Run,
@@ -737,6 +739,7 @@ fn apply_server_messages(
                 // A reconnect may reuse the old actor ID after a world restart.
                 tracking.welcome(player_id, &state, &content.game);
                 session.actor = player_id;
+                client.facing = state.facing;
                 client.local_player_id = Some(player_id);
                 client.connected = true;
                 client.last_destination = None;
@@ -945,6 +948,7 @@ fn sync_players(
             if client.character_name != snapshot.name {
                 client.character_name.clone_from(&snapshot.name);
             }
+            client.facing = snapshot.facing;
             client.run = snapshot.run;
             if let Ok(mut local) = player.single_mut() {
                 let authoritative = Vec3::from_array(snapshot.position);
@@ -1002,6 +1006,7 @@ fn sync_players(
     }
     for (mut remote, mut target, mut name) in remote_query.iter_mut() {
         if let Some(p) = remote_positions.get(&remote.id) {
+            remote.facing = p.facing;
             remote.running = p.run.enabled;
             if remote.outfit != p.outfit {
                 remote.outfit.clone_from(&p.outfit);
@@ -1021,11 +1026,13 @@ fn sync_players(
         }
         let entity = commands
             .spawn((
-                Transform::from_translation(Vec3::from_array(p.position)),
+                Transform::from_translation(Vec3::from_array(p.position))
+                    .with_rotation(Quat::from_rotation_y(f32::from(p.facing).to_radians())),
                 RemotePlayer {
                     id: *id,
                     outfit: p.outfit.clone(),
                     running: p.run.enabled,
+                    facing: p.facing,
                     worn: p.worn.clone(),
                 },
                 RemotePosition(crate::motion::Motion::new(

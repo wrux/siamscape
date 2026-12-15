@@ -194,7 +194,12 @@ async function checkGestures() {
   assert.equal(await pose(a),undefined);
   send('wave');
   assert.equal((await expectPose('wave')).yaw,1.2);
+  const arriving=await join('chiang-mai');
+  const observed=async ()=>(await read(arriving.socket,'snapshot')).players.find(p=>p.id===a.id);
+  assert.equal((await observed()).facing,69);
   await walk(a,-256,-465);
+  assert.equal((await observed()).facing,0);
+  arriving.socket.close();
   assert.equal(await pose(b),undefined);
   send('cheer');
   await expectPose('cheer');
@@ -358,6 +363,9 @@ async function checkRun(actor) {
   }
   const rested=await reconnect();
   assert.equal(rested.enabled,false);
+  assert.equal(Math.abs(tired.facing),180);
+  assert.equal(actor.state.facing,tired.facing);
+  assert.equal((await self()).facing,tired.facing);
   assert.ok(rested.energy>tired.run.energy && rested.energy<30);
   await teleport(actor,'bangkok');
   assert.ok((await self()).run.energy<30);
@@ -373,7 +381,11 @@ async function checkRun(actor) {
     assert.ok(Math.abs(2*x - 3.65*(z-12)) < 0.001, 'off-line market step '+[x,z]);
   });
   assert.ok(between, 'expected intermediate market steps');
-  assert.equal((await act('stall_07','lift_basil')).inventory.holy_basil,1);
+  const lifted=await act('stall_07','lift_basil');
+  assert.equal(lifted.inventory.holy_basil,1);
+  assert.equal(lifted.facing,-90);
+  assert.equal((await self()).facing,-90);
+  console.log('Idle facing survived reconnect and turned toward the market stall.');
   await walk(actor,-18.2,-5);
   assert.equal((await act('medicine','brew')).inventory.balm,1);
   const before=(await self()).run.energy;

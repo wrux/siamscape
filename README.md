@@ -385,6 +385,8 @@ To test with two characters, open [the south gate](http://127.0.0.1:4173/?start=
 
 ## Gestures
 
+Players keep facing the direction of their last step, gesture or interaction. Someone entering the area later sees the same heading. A normal sign-out saves that direction for your next session.
+
 Stand still and click **Wai**, **Wave** or **Cheer** below the chat log to face the camera and perform a gesture. Right-click another player within 24 units and choose **Wai to** to turn towards them and bow. Nearby players see the same gesture. Walking, teleporting, following or starting work ends it. Gestures are unavailable during work or travel. A gesture in progress ends when you leave the game.
 
 Click **More** beside Cheer or right-click any quick gesture to open the gallery. Hover a locked gesture to see the required quest. Click **View quest** to open its journal entry. **Perform** plays an unlocked gesture while you stand still.

@@ -507,7 +507,9 @@ fn read_client(
                         yaw
                     };
                     if let Some(actor) = players.get_mut(&player_id) {
-                        actor.gesture = Some(protocol::Gesture::new(kind, facing));
+                        let gesture = protocol::Gesture::new(kind, facing);
+                        actor.state.facing = gesture.yaw.to_degrees().round() as i16 % 360;
+                        actor.gesture = Some(gesture);
                     }
                     continue;
                 }
@@ -1056,6 +1058,7 @@ fn read_client(
                                     {
                                         continue;
                                     }
+                                    player.face(pos - Vec3::from_array(player.position).xz());
                                     player.gesture = None;
                                     player.stop_following();
                                     player.destination = None;
@@ -1348,6 +1351,7 @@ fn step_world(state: &mut SharedState, world: &WorldDefinition) {
             }
             next
         };
+        player.face(next - here);
         player.run.update(dt, next != here, &player.state);
         if player.state.run_enabled != player.run.enabled {
             player.state.run_enabled = player.run.enabled;
@@ -1358,6 +1362,12 @@ fn step_world(state: &mut SharedState, world: &WorldDefinition) {
 }
 
 impl ServerPlayer {
+    fn face(&mut self, delta: Vec2) {
+        if delta.length_squared() > 0.000004 {
+            self.state.facing = delta.x.atan2(delta.y).to_degrees().round() as i16;
+        }
+    }
+
     fn client_state(&self) -> PlayerGameState {
         let mut state = self.state.clone();
         for entry in state.ignored.iter_mut().chain(&mut state.friends) {

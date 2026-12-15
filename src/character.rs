@@ -432,12 +432,19 @@ fn track_motion(
         });
         let target = job.and_then(|job| {
             if actor.is_some() {
-                content
-                    .world
-                    .objects
-                    .iter()
-                    .find(|o| o.id == job.object_id)
-                    .map(|o| Vec3::from_array(o.position).xz())
+                network
+                    .npcs
+                    .get(&job.object_id)
+                    .copied()
+                    .map(Vec2::from_array)
+                    .or_else(|| {
+                        content
+                            .world
+                            .objects
+                            .iter()
+                            .find(|o| o.id == job.object_id)
+                            .map(|o| Vec3::from_array(o.position).xz())
+                    })
             } else {
                 positions.get(&job.owner?).copied()
             }
@@ -446,6 +453,20 @@ fn track_motion(
             let toward = position - at;
             let facing = Quat::from_rotation_y(toward.x.atan2(toward.y));
             transform.rotation = transform.rotation.slerp(facing, 1. - (-14. * dt).exp());
+        }
+        // Let footsteps lead while walking. Once still, converge to the
+        // heading seen by late arrivals without competing with emotes.
+        if network.connected
+            && gait.since_step >= 0.085
+            && target.is_none()
+            && let Some(id) = actor
+            && !network.gestures.contains_key(&id)
+        {
+            let degrees = remote.map_or(network.facing, |r| r.facing);
+            let facing = Quat::from_rotation_y(f32::from(degrees).to_radians());
+            if transform.rotation.dot(facing).abs() < 0.999999 {
+                transform.rotation = transform.rotation.slerp(facing, 1. - (-14. * dt).exp());
+            }
         }
         let bout = job.and_then(|w| w.bout.as_ref());
         let guard = if bout.is_some() { 1. } else { 0. };

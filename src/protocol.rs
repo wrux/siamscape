@@ -552,6 +552,9 @@ pub struct SocialEntry {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct PlayerGameState {
+    /// Degrees about +Y, measured from +Z. Older saves and snapshots face south.
+    #[serde(default)]
+    pub facing: i16,
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub left_clicks: HashMap<String, LeftClick>,
     #[serde(default, skip_serializing_if = "TabHud::is_default")]
@@ -617,6 +620,9 @@ pub struct PlayerGameState {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PlayerSnapshot {
+    /// Degrees about +Y, measured from +Z. Older saves and snapshots face south.
+    #[serde(default)]
+    pub facing: i16,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub worn: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
