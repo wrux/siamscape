@@ -1,4 +1,4 @@
-import { forwardTicket } from './ticket-response.mjs';
+import { accountQueue } from './ticket-response.mjs';
 import { createServer } from 'node:http';
 import { connect } from 'node:net';
 import { serveAsset } from './asset-response.mjs';
@@ -24,6 +24,8 @@ if (accounts) {
   execFileSync('php',['accounts/artisan','migrate','--force','--no-interaction'],{stdio:'inherit',env});
 }
 
+const enqueueAccount = accountQueue();
+
 async function accountRequest(req,res,path) {
   if (req.method !== 'POST' || req.headers.origin !== 'http://' + req.headers.host ||
       req.headers['content-type'] !== 'application/json') return res.writeHead(403).end();
@@ -34,7 +36,7 @@ async function accountRequest(req,res,path) {
     body += chunk;
     if (body.length > 2048) return res.writeHead(413).end();
   }
-  return forwardTicket(res, fetch(`http://127.0.0.1:${apiPort}${path}`, {
+  return enqueueAccount(res, () => fetch(`http://127.0.0.1:${apiPort}${path}`, {
     method:'POST',headers:{'content-type':'application/json',accept:'application/json',
       'x-siam-gateway':'1',cookie:req.headers.cookie || ''},body,signal:AbortSignal.timeout(4000)
   }));

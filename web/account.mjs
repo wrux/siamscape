@@ -6,8 +6,12 @@ const params = new URLSearchParams(location.search);
 async function request(path, data = {}) {
   const response = await fetch('/api/' + path, {
     method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data),
-    signal:AbortSignal.timeout(10000), cache:'no-store',
+    signal:AbortSignal.timeout(12000), cache:'no-store',
   });
+  if (response.status === 503) {
+    const error = await response.json().catch(() => null);
+    throw Error(error?.message || 'Account service unavailable. Please try again.');
+  }
   if (response.status >= 500) throw Error('Account service unavailable. Please try again.');
   const result = await response.json();
   if (!response.ok) throw Error(result.message || 'Please check your details and try again.');

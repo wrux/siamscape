@@ -5,6 +5,7 @@ const progress = loading.querySelector('progress');
 const retry = loading.querySelector('form');
 
 let failed = false;
+let waitingForTicket = false;
 let joining = false;
 const definitions = new Map();
 const params = new URLSearchParams(location.search);
@@ -27,13 +28,17 @@ async function connect() {
   let session;
   try {
     const response = await fetch('/api/ticket',{method:'POST',
-      headers:{'Content-Type':'application/json'},body:JSON.stringify({name,username}),signal:AbortSignal.timeout(6000)});
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({name,username}),signal:AbortSignal.timeout(12000)});
     if (response.status===401) { leaveWorld(); location.replace('/'); return; }
     if (response.status===403) return fail('This test login is disabled. Sign out and use a regular account.',true);
     if (response.status===422) return fail((await response.json()).message,true);
     if (!response.ok) throw Error('Account service unavailable');
     session=await response.json();
+    waitingForTicket = false;
   } catch {
+    if (failed) return;
+    waitingForTicket = true;
+    if (!loading.hidden) status.textContent = 'Waiting for the account service… Retrying shortly.';
     setTimeout(connect,2000);
     return;
   }
@@ -50,7 +55,7 @@ window.siamBegin = () => {
   connect();
 };
 window.siamLoading = (loaded,total,waiting) => {
-  if (failed || total === 0) return;
+  if (failed || waitingForTicket || total === 0) return;
   progress.max = total;
   progress.value = loaded;
   const message = loaded < total ? 'Preparing the scenery…'

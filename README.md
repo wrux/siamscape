@@ -348,6 +348,8 @@ To copy a pre-migration save, open the intended new character once, then disconn
 
 After building the world server, run `node web/check-shutdown.mjs` to test a restart with two connected characters. It starts its own preview on temporary ports and uses a disposable SQLite database.
 
+The local PHP preview handles one account request at a time. The gateway can hold up to 32 waiting requests for six seconds each, with a separate four-second timeout once processing starts. If the queue fills, the form reports that the service is busy. The browser retries world tickets automatically. It never resubmits a registration form automatically.
+
 To run the multiplayer suites without filling the preview database with test characters, launch a separate world and run the tests from another terminal.
 
 ```sh
@@ -365,6 +367,12 @@ SIAMSCAPE_ACCOUNTS_DB="$PWD/target/accounts-test.sqlite" SIAMSCAPE_WEB_PORT=4174
 node --test web/check-world-link.mjs
 SIAMSCAPE_WEB_PORT=4174 node web/check-region.mjs
 SIAMSCAPE_WEB_PORT=4174 node web/check.mjs
+```
+
+To test a burst of 20 new players, use a fresh isolated preview database. The check creates disposable accounts and verifies each ticket and character roster.
+
+```sh
+SIAMSCAPE_ACCOUNTS_DB="$PWD/target/accounts-test.sqlite" SIAMSCAPE_WEB_PORT=4174 node web/check-arrivals.mjs
 ```
 
 ## Comparing skills
