@@ -45,7 +45,12 @@ impl Plugin for NetworkPlugin {
 }
 
 #[derive(Component)]
-pub(crate) struct RemotePlayer(pub u64, pub Option<String>, pub bool);
+pub(crate) struct RemotePlayer {
+    pub id: u64,
+    pub outfit: Option<String>,
+    pub running: bool,
+    pub worn: Vec<String>,
+}
 
 /// Server snapshots arrive every 50 ms. Keep the last target between
 /// packets and blend on render frames, snapping only across discontinuities.
@@ -189,6 +194,11 @@ impl NetworkClient {
     pub fn move_item(&self, request: crate::protocol::SlotMove) {
         if let Some(tx) = &self.outbound {
             let _ = tx.send(ClientMessage::MoveItem(request));
+        }
+    }
+    pub fn set_worn(&self, item_id: String, worn: bool) {
+        if let Some(tx) = &self.outbound {
+            let _ = tx.send(ClientMessage::SetWorn { item_id, worn });
         }
     }
     pub fn restore_energy(&self, item_id: String) {
@@ -667,29 +677,22 @@ fn sync_players(
             }
         } else {
             present.insert(snapshot.id);
-            remote_positions.insert(
-                snapshot.id,
-                (
-                    snapshot.position,
-                    snapshot.name,
-                    snapshot.outfit,
-                    snapshot.run.enabled,
-                ),
-            );
+            remote_positions.insert(snapshot.id, snapshot);
         }
     }
 
     // Distant players remain online without allocating character rigs or labels.
     if let Some(here) = client.position {
         if let Some(other) = &client.comparison
-            && !remote_positions.get(&other.id).is_some_and(|(p, _, _, _)| {
-                Vec3::from_array(*p).xz().distance(here.xz()) <= crate::protocol::FOLLOW_RANGE
+            && !remote_positions.get(&other.id).is_some_and(|p| {
+                Vec3::from_array(p.position).xz().distance(here.xz())
+                    <= crate::protocol::FOLLOW_RANGE
             })
         {
             client.comparison = None;
         }
-        remote_positions.retain(|id, (p, _, _, _)| {
-            let near = Vec3::from_array(*p).distance_squared(here) < 90. * 90.;
+        remote_positions.retain(|id, p| {
+            let near = Vec3::from_array(p.position).distance_squared(here) < 90. * 90.;
             if !near {
                 present.remove(id);
             }
@@ -697,35 +700,43 @@ fn sync_players(
         });
     }
     for (mut remote, mut target, mut name) in remote_query.iter_mut() {
-        if let Some((position, username, outfit, running)) = remote_positions.get(&remote.0) {
-            remote.2 = *running;
-            if &remote.1 != outfit {
-                remote.1.clone_from(outfit);
+        if let Some(p) = remote_positions.get(&remote.id) {
+            remote.running = p.run.enabled;
+            if remote.outfit != p.outfit {
+                remote.outfit.clone_from(&p.outfit);
             }
-            if name.as_str() != username {
-                *name = Name::new(username.clone());
+            if remote.worn != p.worn {
+                remote.worn.clone_from(&p.worn);
             }
-            target.0 = Vec3::from_array(*position);
+            if name.as_str() != p.name {
+                *name = Name::new(p.name.clone());
+            }
+            target.0 = Vec3::from_array(p.position);
         }
     }
-    for (id, (position, name, outfit, running)) in &remote_positions {
+    for (id, p) in &remote_positions {
         if client.remote_players.contains_key(id) {
             continue;
         }
         let entity = commands
             .spawn((
-                Transform::from_translation(Vec3::from_array(*position)),
-                RemotePlayer(*id, outfit.clone(), *running),
-                RemotePosition(Vec3::from_array(*position)),
-                Name::new(name.clone()),
+                Transform::from_translation(Vec3::from_array(p.position)),
+                RemotePlayer {
+                    id: *id,
+                    outfit: p.outfit.clone(),
+                    running: p.run.enabled,
+                    worn: p.worn.clone(),
+                },
+                RemotePosition(Vec3::from_array(p.position)),
+                Name::new(p.name.clone()),
             ))
             .id();
-        if let Some(prefab) = crate::character::outfit_prefab(content, outfit.as_deref()) {
+        if let Some(prefab) = crate::character::outfit_prefab(content, p.outfit.as_deref()) {
             spawn_prefab_visual(commands, meshes, materials, asset_server, entity, prefab);
         }
         commands.spawn((
             Nameplate(entity),
-            Text::new(name.clone()),
+            Text::new(p.name.clone()),
             TextFont {
                 font_size: FontSize::Px(14.),
                 ..default()
@@ -775,7 +786,7 @@ fn place_names(
         let leader = network
             .following
             .as_ref()
-            .is_some_and(|(id, _)| *id == remote.0);
+            .is_some_and(|(id, _)| *id == remote.id);
         color.set_if_neq(TextColor(if leader {
             Color::srgb(0.5, 1., 0.62)
         } else {

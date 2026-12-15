@@ -40,7 +40,7 @@ enum Part {
 pub fn install(app: &mut App) {
     app.add_systems(
         PostUpdate,
-        (change_outfits, track_motion, pose)
+        (change_outfits, update_equipment, track_motion, pose)
             .chain()
             .before(TransformSystems::Propagate),
     );
@@ -49,8 +49,64 @@ pub fn install(app: &mut App) {
 #[derive(Component)]
 struct RigModel {
     hips: Entity,
+    body: Entity,
+    elbows: Vec<Entity>,
+    accessories: Vec<(String, Vec<Entity>)>,
     prefab: String,
     pending: Option<(String, Vec<WorldAssetRoot>)>,
+}
+
+// Keep unaffected attachments when a single slot changes. A replacement
+// skeleton starts with empty attachments and picks up the same worn IDs.
+fn update_equipment(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    db: Res<crate::content::ContentDatabase>,
+    session: Res<crate::game::GameSession>,
+    mut players: Query<
+        (&mut RigModel, Option<&crate::network::RemotePlayer>),
+        Or<(
+            With<crate::game::Player>,
+            With<crate::network::RemotePlayer>,
+        )>,
+    >,
+) {
+    use crate::content::EquipmentSlot;
+    for (mut rig, remote) in &mut players {
+        let worn = remote.map_or(&session.state.worn, |r| &r.worn);
+        if rig.accessories.is_empty() && worn.is_empty() {
+            continue;
+        }
+        rig.accessories.retain(|(id, entities)| {
+            if worn.contains(id) {
+                return true;
+            }
+            for &entity in entities {
+                commands.entity(entity).despawn();
+            }
+            false
+        });
+        for id in worn {
+            if rig.accessories.iter().any(|(key, _)| key == id) {
+                continue;
+            }
+            let Some(gear) = db.game.equipment(id) else {
+                continue;
+            };
+            let joints = match gear.slot {
+                EquipmentSlot::Hands => rig.elbows.as_slice(),
+                EquipmentSlot::Back | EquipmentSlot::Waist => std::slice::from_ref(&rig.body),
+            };
+            let scene = assets.load(GltfAssetLabel::Scene(0).from_asset(gear.model.clone()));
+            let mut entities = Vec::new();
+            for &joint in joints {
+                let entity = commands.spawn(WorldAssetRoot(scene.clone())).id();
+                commands.entity(joint).add_child(entity);
+                entities.push(entity);
+            }
+            rig.accessories.push((id.clone(), entities));
+        }
+    }
 }
 
 pub(crate) fn outfit_prefab<'a>(
@@ -84,7 +140,7 @@ fn change_outfits(
 ) {
     for (actor, mut model, mut gait, remote) in &mut players {
         let outfit = match remote {
-            Some(player) => player.1.as_deref(),
+            Some(player) => player.outfit.as_deref(),
             None => session.state.outfit.as_deref(),
         };
         let Some(prefab) = outfit_prefab(&db, outfit) else {
@@ -173,6 +229,7 @@ fn attach(
     if let Some(path) = &rig.head {
         joint(body, Some(path), Part::Head, 0., Vec3::Y * 1.69);
     }
+    let mut elbows = Vec::new();
     for side in [-1., 1.] {
         let arm = joint(
             body,
@@ -182,7 +239,13 @@ fn attach(
             Vec3::new(side * 0.306, 1.58, 0.),
         );
         if let Some(path) = &rig.forearm {
-            joint(arm, Some(path), Part::Forearm, side, -Vec3::Y * 0.345);
+            elbows.push(joint(
+                arm,
+                Some(path),
+                Part::Forearm,
+                side,
+                -Vec3::Y * 0.345,
+            ));
         }
         let width = if rig.long_skirt { 0.098 } else { 0.138 };
         let thigh = joint(
@@ -199,6 +262,9 @@ fn attach(
     }
     commands.entity(root).insert(RigModel {
         hips,
+        body,
+        elbows,
+        accessories: Vec::new(),
         prefab: prefab.to_owned(),
         pending: None,
     });
@@ -226,7 +292,7 @@ fn track_motion(
                 positions.insert(session.actor, transform.translation.xz());
             }
             if let Some(remote) = remote {
-                positions.insert(remote.0, transform.translation.xz());
+                positions.insert(remote.id, transform.translation.xz());
             }
         }
     }
@@ -237,7 +303,7 @@ fn track_motion(
         let running = if local {
             network.run.enabled
         } else {
-            remote.is_some_and(|r| r.2)
+            remote.is_some_and(|r| r.running)
         };
         gait.run += (f32::from(running) - gait.run) * (1. - (-12. * dt).exp());
         gait.since_step += dt;
@@ -257,7 +323,7 @@ fn track_motion(
         let actor = if local {
             Some(session.actor)
         } else {
-            remote.map(|id| id.0)
+            remote.map(|r| r.id)
         };
         let job = session.work.iter().find(|job| {
             job.owner.is_some()

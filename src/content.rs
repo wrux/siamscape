@@ -38,7 +38,24 @@ pub struct SkillDefinition {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+pub struct Equipment {
+    pub slot: EquipmentSlot,
+    pub model: String,
+    #[serde(default)]
+    pub guard: u8,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Hash)]
+pub enum EquipmentSlot {
+    Hands,
+    Back,
+    Waist,
+}
+
+#[derive(Clone, Debug, Deserialize)]
 pub struct ItemDefinition {
+    #[serde(default)]
+    pub equipment: Option<Equipment>,
     #[serde(default)]
     pub confirm_use: bool,
     #[serde(default)]

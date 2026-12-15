@@ -80,6 +80,7 @@ enum Field {
     Connection,
     Prompt,
     Skill(usize),
+    Worn(usize),
     Count(usize),
     Details,
     Total,
@@ -521,6 +522,16 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
                         }
                     ),
                     (
+                        Field::Worn(i),
+                        label("", 12., Color::srgb(0.52, 1., 0.92)),
+                        Node {
+                            position_type: PositionType::Absolute,
+                            left: px(1),
+                            top: px(0),
+                            ..default()
+                        }
+                    ),
+                    (
                         Field::Count(i),
                         label("", 13., GOLD),
                         BackgroundColor(Color::srgba(0.08, 0.04, 0.02, 0.91)),
@@ -731,7 +742,17 @@ fn refresh_hud(
                         format!("Use {} on...\nEsc to cancel", item.name)
                     }
                 } else if let Some((item, count)) = hovered {
-                    if let Some(amount) = item.run_energy {
+                    if let Some(gear) = &item.equipment {
+                        let action = if session.state.worn.contains(&item.id) {
+                            "remove"
+                        } else {
+                            "wear"
+                        };
+                        format!(
+                            "{} x{}\nRight-click to {action} / {:?}",
+                            item.name, count, gear.slot
+                        )
+                    } else if let Some(amount) = item.run_energy {
                         format!(
                             "{} x{}\nRight-click for +{amount}% energy",
                             item.name, count
@@ -758,6 +779,13 @@ fn refresh_hud(
                         "Pack   {} item types\nClick to use. Drag to move.",
                         session.state.inventory.len()
                     )
+                }
+            }
+            Field::Worn(i) => {
+                if stack(*i).is_some_and(|(item, _)| session.state.worn.contains(&item.id)) {
+                    "W".into()
+                } else {
+                    String::new()
                 }
             }
             Field::Count(i) => stack(*i)

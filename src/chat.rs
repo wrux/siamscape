@@ -396,7 +396,7 @@ fn place_speech(
     for (entity, mut speech, mut node) in &mut bubbles {
         let target = players
             .iter()
-            .find(|(_, remote)| remote.map_or(session.actor, |remote| remote.0) == speech.owner);
+            .find(|(_, remote)| remote.map_or(session.actor, |remote| remote.id) == speech.owner);
         if chat.bubbles.get(&speech.owner) != Some(&entity)
             || speech.remaining <= time.delta_secs()
             || target.is_none()

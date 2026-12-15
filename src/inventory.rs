@@ -22,7 +22,31 @@ impl GameDefinitions {
     }
 }
 
+impl GameDefinitions {
+    pub fn equipment(&self, id: &str) -> Option<&crate::content::Equipment> {
+        self.items.iter().find(|i| i.id == id)?.equipment.as_ref()
+    }
+}
+
 impl PlayerGameState {
+    // Worn IDs reference owned stacks. Equipping never moves or copies items.
+    pub fn set_worn(&mut self, game: &GameDefinitions, id: &str, worn: bool) -> bool {
+        let Some(gear) = game.equipment(id) else {
+            return false;
+        };
+        if !self.inventory.get(id).is_some_and(|n| *n > 0)
+            || self.worn.iter().any(|v| v == id) == worn
+        {
+            return false;
+        }
+        self.worn
+            .retain(|other| game.equipment(other).is_some_and(|e| e.slot != gear.slot));
+        if worn {
+            self.worn.push(id.to_string());
+        }
+        true
+    }
+
     pub fn pack_pages(&self) -> usize {
         self.pack_slots.len().div_ceil(PAGE_SIZE).max(1)
     }
@@ -34,6 +58,11 @@ impl PlayerGameState {
     // Legacy profiles begin in definition order. Keep existing stacks in
     // place and fill gaps with newly acquired items, including trade results.
     pub fn sync_pack(&mut self, game: &GameDefinitions) {
+        let mut slots = HashSet::new();
+        self.worn.retain(|id| {
+            self.inventory.get(id).is_some_and(|n| *n > 0)
+                && game.equipment(id).is_some_and(|e| slots.insert(e.slot))
+        });
         let mut missing: HashSet<&str> = game
             .items
             .iter()
@@ -93,6 +122,43 @@ mod tests {
     fn game() -> GameDefinitions {
         ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap()
     }
+    #[test]
+    fn worn_stacks_keep_their_slots_and_clear_on_last_use() {
+        let mut g = game();
+        let mut s = PlayerGameState::default();
+        s.inventory.insert("basket".into(), 2);
+        s.inventory.insert("baht".into(), 1);
+        s.sync_pack(&g);
+        let slots = s.pack_slots.clone();
+        assert!(!s.set_worn(&g, "baht", true));
+        assert!(!s.set_worn(&g, "river_sash", true));
+        assert!(s.set_worn(&g, "basket", true));
+        assert!(!s.set_worn(&g, "basket", true));
+        assert_eq!(s.pack_slots, slots);
+        let sell = g
+            .interactions
+            .iter()
+            .find(|d| d.id == "sell_basket")
+            .unwrap();
+        assert!(crate::actions::apply_interaction(&mut s, &g, sell));
+        assert_eq!(s.worn, ["basket"]);
+        assert!(crate::actions::apply_interaction(&mut s, &g, sell));
+        assert!(s.worn.is_empty());
+        let mut other = g.items.iter().find(|i| i.id == "basket").unwrap().clone();
+        other.id = "another".into();
+        g.items.push(other);
+        s.inventory.insert("basket".into(), 1);
+        s.inventory.insert("another".into(), 1);
+        assert!(s.set_worn(&g, "basket", true));
+        assert!(s.set_worn(&g, "another", true));
+        assert!(!s.set_worn(&g, "basket", false));
+        assert_eq!(s.worn, ["another"]);
+        s.worn
+            .extend(["basket".into(), "baht".into(), "removed_item".into()]);
+        s.sync_pack(&g);
+        assert_eq!(s.worn, ["another"]);
+    }
+
     #[test]
     fn ingredient_pairs_find_all_matching_workshops_in_both_orders() {
         let g = game();

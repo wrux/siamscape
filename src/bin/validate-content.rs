@@ -209,6 +209,14 @@ fn main() -> ExitCode {
         }
     }
     for item in &game.items {
+        if let Some(gear) = &item.equipment {
+            let model = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("assets")
+                .join(&gear.model);
+            if !model.is_file() || !gear.model.ends_with(".glb") {
+                return fail(format!("Invalid equipment model for {}", item.id));
+            }
+        }
         if item.run_energy.is_some_and(|v| !(1..=100).contains(&v)) {
             return fail(format!("Invalid run energy for {}", item.id));
         }

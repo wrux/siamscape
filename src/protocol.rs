@@ -99,6 +99,10 @@ pub enum ClientMessage {
     TeleportTo {
         point: [f32; 2],
     },
+    SetWorn {
+        item_id: String,
+        worn: bool,
+    },
     RestoreEnergy {
         item_id: String,
     },
@@ -198,6 +202,8 @@ pub enum MapPin {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct PlayerGameState {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub worn: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub map_pin: Option<MapPin>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -220,6 +226,8 @@ pub struct PlayerGameState {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PlayerSnapshot {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub worn: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gesture: Option<Gesture>,
     #[serde(default, skip_serializing_if = "Run::rested")]

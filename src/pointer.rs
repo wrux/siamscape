@@ -20,6 +20,7 @@ pub struct Menu {
 pub enum Choice {
     Use(Vec3, WorldInteractable),
     MapRecipe(crate::navigation::Stop),
+    SetWorn(String, bool),
     RestoreEnergy(String),
     Examine(String),
     Walk(Vec3),
@@ -352,6 +353,15 @@ pub fn point(
                     target.set(Some(*pos));
                     pending.0 = Some(action.clone());
                 }
+                Choice::SetWorn(id, worn) => {
+                    feedback.mark(menu.origin, Intent::Use);
+                    selection.0 = None;
+                    if network.connected {
+                        network.set_worn(id.clone(), *worn);
+                    } else {
+                        session.state.set_worn(&content.game, id, *worn);
+                    }
+                }
                 Choice::RestoreEnergy(item_id) => {
                     feedback.mark(menu.origin, Intent::Use);
                     if network.run.energy >= 100. {
@@ -552,7 +562,7 @@ pub fn point(
                 return None;
             }
             hit_distance(&ray, pose, Vec3::new(1., 2.4, 1.))
-                .map(|distance| (distance, p.0, name.as_str()))
+                .map(|distance| (distance, p.id, name.as_str()))
         })
         .min_by(|a, b| a.0.total_cmp(&b.0));
     if let Some((dist, _, name)) = other

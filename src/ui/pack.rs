@@ -307,6 +307,19 @@ pub(super) fn update(
         if right {
             use crate::pointer::Choice;
             let mut choices = vec![];
+            if let Some(gear) = &item.equipment {
+                let worn = session.state.worn.contains(&item.id);
+                let action = if worn { "Remove" } else { "Wear" };
+                let bonus = if gear.guard > 0 {
+                    format!("  (+{} Guard)", gear.guard)
+                } else {
+                    String::new()
+                };
+                choices.push((
+                    format!("{action}  /  {:?}{bonus}", gear.slot),
+                    Choice::SetWorn(item.id.clone(), !worn),
+                ));
+            }
             if let Some(amount) = item.run_energy {
                 if client.run.energy < 100. {
                     choices.push((
@@ -420,6 +433,7 @@ pub(super) fn update(
     for (slot, _, mut border, mut bg) in &mut slots {
         let index = view.index(slot.0);
         let id = session.state.pack_id(index);
+        let worn = id.is_some_and(|key| session.state.worn.iter().any(|i| i == key));
         let chosen = id.is_some() && id == selected.0.as_deref();
         let partner = id.is_some_and(|id| view.partners.contains(id));
         let hot = over == Some(index) && (id.is_some() || view.dragging());
@@ -429,6 +443,8 @@ pub(super) fn update(
             CREAM
         } else if partner {
             Color::srgb(0.63, 0.87, 0.42)
+        } else if worn {
+            Color::srgb(0.27, 0.86, 0.84)
         } else {
             Color::srgb(0.42, 0.30, 0.19)
         }));
@@ -438,6 +454,8 @@ pub(super) fn update(
             Color::srgb(0.32, 0.17, 0.08)
         } else if partner {
             Color::srgb(0.17, 0.27, 0.12)
+        } else if worn {
+            Color::srgb(0.06, 0.24, 0.22)
         } else {
             Color::srgba(0.11, 0.06, 0.04, 0.6)
         }));

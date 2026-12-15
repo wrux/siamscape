@@ -90,6 +90,7 @@ pub fn packets(
                 position: player.position,
                 name: player.name.clone(),
                 outfit: player.state.outfit.clone(),
+                worn: player.state.worn.clone(),
             }),
         );
     }

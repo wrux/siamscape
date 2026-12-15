@@ -113,6 +113,20 @@ Teleport to **Chiang Mai** and walk south from the moat, or [start on Rice Road]
 
 The bins and bamboo regrow for everyone. Follow the dry paths between the rice paddies. The village layout and models come from `tools/rice_lane.py`, called by `python3 tools/region.py`. The quest, recipe and rewards live in `assets/definitions/gameplay.ron`.
 
+### Wearing items
+
+Press **2**, right-click an item and choose **Wear** or **Remove**. A teal slot and a **W** in the upper left mark worn items. Left-click still selects them for crafting and deliveries. Selling or spending the last item in a worn stack removes it from the character. Other players can see equipped models without seeing stack counts.
+
+| Slot | Item | Where to find it |
+| --- | --- | --- |
+| Hands | Muay Thai Wraps | Win a practice bout against Kru Dao. Adds one point of Guard from the start of the next bout. |
+| Back | Woven Basket | Weave bamboo at the canal. The basket is cosmetic. |
+| Waist | River Sash | Weave blue and raw silk at Silk Landing. The sash is cosmetic. |
+
+The test account starts with wraps and baskets. You can wear one item per slot. Changes persist through outfit fittings, logout and travel. Practice bouts use the equipment bonus at the start of the bout.
+
+To add another wearable to an item in `gameplay.ron`, use `equipment: Some((slot: Hands, model: "models/crimson-wraps.glb", guard: 1))`. Hand models attach at both elbows. Back and waist models use torso coordinates. Run `python3 tools/accessories.py` to regenerate all three overlays.
+
 ### Changing clothes
 
 Right-click **Woven Shawls** just east of the [exchange](http://127.0.0.1:4173/?start=exchange) or any of the five textile stalls and choose **Change outfit**. Pick jade cotton, lotus silk, marigold or the original indigo travelling clothes. Fittings are free. Nearby players see the change immediately, and your choice follows your character across sessions.
@@ -180,7 +194,7 @@ To connect a native player to the same world use `SIAMSCAPE_SERVER_ADDR=127.0.0.
 
 The server saves each online character’s position and run energy every two seconds when either changes, and on disconnect. After an abrupt server stop, the last few steps may be lost. Movement and unfinished tasks stop on logout. If the saved spot becomes blocked, the server looks for a safe district entry, starting with the market. The server saves the whole character on disconnect and after progression changes. It retries failed writes while running and prevents a stale login while a final write is pending. Permanent storage errors or terminating the server during a failed write can still lose unsaved changes.
 
-Character data includes item counts, pack layout, outfit, skill XP, training goal, quest status and steps, map pin, flags, journal, location, run toggle and energy. Levels are calculated from XP. Market offers and proceeds use the same character ID. Chat, animations, camera position, UI panels, active bouts, follow targets and unfinished actions are temporary.
+Character data includes item counts, pack layout, worn equipment, outfit, skill XP, training goal, quest status and steps, map pin, flags, journal, location, run toggle and energy. Levels are calculated from XP. Market offers and proceeds use the same character ID. Chat, animations, camera position, UI panels, active bouts, follow targets and unfinished actions are temporary.
 
 After an online disconnect, the client pauses gameplay and clears pending commands until the server restores the character. The browser retries every two seconds and reconnects after 12 seconds without a world snapshot. The initial district override only applies to the first successful join in that page. The server may still finish an action before detecting a lost connection.
 

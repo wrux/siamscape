@@ -47,6 +47,12 @@ try {
   const trade=await first.request({type:'market',object_id:'exchange_counter',
     order:{kind:'list',item:'holy_basil',quantity:1,price:2}},'market');
   assert.match(trade.notice,/cannot trade/);
+  const wear=(who,item_id,worn=true)=>who.request({type:'set_worn',item_id,worn},'player_state');
+  for(const item_id of ['river_sash','baht']){
+    first.socket.send(JSON.stringify({type:'set_worn',item_id,worn:true}));
+  }
+  assert.deepEqual((await wear(first,'boxing_wraps')).state.worn,['boxing_wraps']);
+  assert.deepEqual((await wear(first,'basket')).state.worn,['boxing_wraps','basket']);
   const {state}=await first.request({type:'interact',object_id:'exchange_counter',interaction_id:'sort_goods'},'player_state');
   assert.equal(state.inventory.holy_basil,31);
   const closed=once(first.socket,'close');
@@ -61,6 +67,26 @@ try {
   const resumed=await enter(first.browser);
   assert.equal(first.id,resumed.id);
   assert.deepEqual(resumed.state,state);
+  async function seeGear(expected){
+    for(let i=0;i<15;i++){
+      const [raw]=await once(second.socket,'message');
+      const packet=JSON.parse(raw);
+      const actor=packet.players?.find(p=>p.id===resumed.player_id);
+      if(!actor || (actor.worn??[]).length!==expected.length)continue;
+      assert.deepEqual(actor.worn??[],expected);
+      assert.equal(actor.inventory,undefined);
+      return;
+    }
+    assert.fail('Nearby player did not see equipment change');
+  }
+  await seeGear(['boxing_wraps','basket']);
+  await wear(resumed,'basket',false);
+  await seeGear(['boxing_wraps']);
+  const removed=(await wear(resumed,'boxing_wraps',false)).state;
+  await seeGear([]);
+  assert.deepEqual(removed.inventory,state.inventory);
+  assert.deepEqual(removed.pack_slots,state.pack_slots);
+  console.log('Owned equipment, saved gear, nearby changes and removal passed.');
   const distant=await enter('','hatyai');
   const replies=[];
   for(const actor of [second,resumed,distant]){

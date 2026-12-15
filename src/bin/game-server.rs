@@ -564,6 +564,9 @@ fn read_client(
                             player.input = [0.0, 0.0];
                         }
                     }
+                    ClientMessage::SetWorn { item_id, worn } => {
+                        changed_state = player.state.set_worn(&game, &item_id, worn);
+                    }
                     ClientMessage::RestoreEnergy { item_id } => {
                         changed_state = actions::restore_energy(
                             &mut player.run,

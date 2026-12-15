@@ -250,7 +250,7 @@ fn execute(
 use crate::protocol::{Bout, Work};
 
 impl Bout {
-    fn new(state: &PlayerGameState, health: u16) -> Self {
+    fn new(state: &PlayerGameState, game: &GameDefinitions, health: u16) -> Self {
         let level =
             |id: &str| u16::from(level_progress(state.skill_xp.get(id).copied().unwrap_or(0)).0);
         let maximum = 11 + level("vitality");
@@ -259,7 +259,14 @@ impl Bout {
             maximum,
             opponent: health,
             power: 3 + (level("muay_thai") + level("strength") - 2) / 3,
-            guard: (level("defence") - 1) / 3,
+            // Equipment bonuses are fixed for the duration of this bout.
+            guard: (level("defence") - 1) / 3
+                + state
+                    .worn
+                    .iter()
+                    .filter_map(|id| game.equipment(id))
+                    .map(|e| u16::from(e.guard))
+                    .sum::<u16>(),
             prayer: 2 + (level("prayer") - 1) / 2,
             protected: false,
             food_wait: 0,
@@ -510,7 +517,7 @@ pub fn begin_action(
             completed: 0,
             yielding: false,
         }),
-        bout: def.bout.as_ref().map(|b| Bout::new(state, b.health)),
+        bout: def.bout.as_ref().map(|b| Bout::new(state, game, b.health)),
         object_id: object.to_owned(),
         interaction_id: def.id.clone(),
         owner: Some(player),
@@ -586,6 +593,19 @@ pub fn advance(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gear_bonus_is_fixed_at_bout_start() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let mut s = PlayerGameState::default();
+        s.inventory.insert("boxing_wraps".into(), 1);
+        assert!(s.set_worn(&game, "boxing_wraps", true));
+        let bout = Bout::new(&s, &game, 16);
+        assert!(s.set_worn(&game, "boxing_wraps", false));
+        assert_eq!(bout.guard, 1);
+        assert_eq!(Bout::new(&s, &game, 16).guard, 0);
+    }
 
     #[test]
     fn energy_items_require_stock_and_room_to_recover() {
