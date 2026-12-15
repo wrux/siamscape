@@ -23,6 +23,9 @@
         (id: "hunter", name: "Tracking", short: Some("Track"), icon: Some("ui/hunter.png"), hint: "Right-click a canal trap to look for otter tracks.", color: "#ac864a"),
     ],
     items: [
+        (id: "coconut", market_price: Some(2), icon: Some("ui/coconut.png"), name: "Coconut", description: "Squeeze it at the orchard press.", color: "#afba45", stackable: true),
+        (id: "coconut_milk", market_price: Some(5), icon: Some("ui/coconut-milk.png"), name: "Coconut Milk", description: "Add a river prawn at the curry pot.", color: "#fff2ce", stackable: true),
+        (id: "prawn_curry", healing: Some(9), market_price: Some(12), icon: Some("ui/prawn-curry.png"), name: "Prawn Curry", description: "Restores 9 HP in a bout.", color: "#ee932e", stackable: true),
         (id: "bell", market_price: Some(9), icon: Some("ui/copper_bell.png"), name: "Copper Bell", description: "Engrave it at the writing desk.", color: "#c67843", stackable: true),
         (id: "lotus_bell", market_price: Some(14), icon: Some("ui/lotus_bell.png"), name: "Lotus Bell", description: "Hang it at the bell pavilion.", color: "#e5ac41", stackable: true),
         (id: "copper", market_price: Some(3), icon: Some("ui/ore.png"), name: "Copper Ore", description: "Smelt this at the kiln.", color: "#ba7241", stackable: true),
@@ -30,7 +33,7 @@
         (id: "balm", market_price: Some(6), icon: Some("ui/herblore.png"), name: "Basil Balm", description: "A jar of fragrant herbal balm.", color: "#72ab51", stackable: true),
         (id: "bamboo", market_price: Some(3), icon: Some("ui/bamboo.png"), name: "Bamboo Bundle", description: "Weave this at the canal worktable.", color: "#92aa4e", stackable: true),
         (id: "basket", market_price: Some(8), icon: Some("ui/basket.png"), name: "Woven Basket", description: "Canal fishers buy these for 6 baht.", color: "#c08a44", stackable: true),
-        (id: "river_prawn", market_price: Some(4), icon: Some("ui/river_prawn.png"), name: "River Prawn", description: "A fresh prawn from the canal.", color: "#e57138", stackable: true),
+        (id: "river_prawn", market_price: Some(4), icon: Some("ui/river_prawn.png"), name: "River Prawn", description: "Cook it with basil or coconut milk.", color: "#e57138", stackable: true),
         (id: "pad_kra_pao", healing: Some(6), market_price: Some(5), icon: Some("ui/pad_kra_pao.png"), name: "Pad Kra Pao", description: "Restores 6 HP in a bout.", color: "#d27e3e", stackable: false),
         (id: "holy_basil", market_price: Some(2), icon: Some("ui/holy_basil.png"), name: "Holy Basil", description: "Fresh bai krapow from the market.", color: "#648b4d", stackable: true),
         (id: "baht", confirm_use: true, icon: Some("ui/baht.png"), name: "Baht", description: "A small handful of old Siamese coins.", color: "#d6ac4a", stackable: true),
@@ -64,8 +67,49 @@
                 (id: "hang", name: "Hang a lotus bell", description: "Return to the pavilion north of the kiln. Hang the bell under its eaves."),
             ],
         ),
+        (id: "orchard_supper", name: "Supper for the Pickers", summary: "Find Ploy south of the market gym, behind the teak houses.",
+            steps: [
+                (id: "milk", name: "Press a coconut", description: "Take a coconut from a basket. Use the wooden press by the kitchen."),
+                (id: "simmer", name: "Cook a curry", description: "Follow the stones east to a prawn trap. Use milk and one prawn at the curry pot."),
+                (id: "serve", name: "Serve Ploy", description: "Give Ploy one bowl of prawn curry at Coconut Court."),
+            ],
+        ),
     ],
     interactions: [
+        (id: "talk_ploy", prompt: "Talk to Ploy", dialogue: Some((speaker: "Ploy", text: "The pickers have been up in the palms since dawn. Can you help me feed them?", choices: [
+            (label: "Let me cook a curry.", reply: Act("accept_supper"), when: Some(("orchard_supper","new"))),
+            (label: "Give Ploy a bowl of curry.", reply: Act("serve_supper"), when: Some(("orchard_supper","started"))),
+            (label: "How did the pickers like it?", reply: Ask("You should have seen the empty bowls. Even the last grain of rice was gone!"), when: Some(("orchard_supper","completed"))),
+            (label: "How do I make it?", reply: Ask("Take a coconut from a basket and use the press. Follow the stone path east to a prawn trap. Bring the catch and milk to my pot.")),
+        ]))),
+        (id: "accept_supper", prompt: "Help the orchard pickers", actions: [StartQuest(quest_id: "orchard_supper")]),
+        (id: "gather_coconut", prompt: "Take a coconut", motion: Lift, duration_ms: 1400, recovery_ms: 11000, resource: Some("harvest"), working: Some("Sorting coconuts"), actions: [
+            GiveItem(item_id: "coconut", amount: 1),
+            ShowMessage(text: "You find a ripe coconut. Take it to the press."),
+        ]),
+        (id: "press_milk", prompt: "Press coconut milk", motion: Weave, duration_ms: 2100, working: Some("Pressing coconut"), actions: [
+            ConsumeItem(item_id: "coconut", amount: 1),
+            GiveItem(item_id: "coconut_milk", amount: 1),
+            GrantExperience(skill_id: "crafting", amount: 16),
+            AdvanceQuest(quest_id: "orchard_supper", step_id: "milk", on_advance: [SetFlag(name: "supper_milk", value: true)]),
+        ]),
+        (id: "simmer_curry", prompt: "Simmer prawn curry", motion: Stir, duration_ms: 2800, working: Some("Simmering curry"), actions: [
+            ConsumeItem(item_id: "coconut_milk", amount: 1),
+            ConsumeItem(item_id: "river_prawn", amount: 1),
+            GiveItem(item_id: "prawn_curry", amount: 1),
+            GrantExperience(skill_id: "street_wok", amount: 36),
+            AdvanceQuest(quest_id: "orchard_supper", step_id: "simmer", on_advance: [SetFlag(name: "supper_cooked", value: true)]),
+        ]),
+        (id: "serve_supper", prompt: "Offer Ploy a bowl", actions: [
+            RequireFlag(name: "supper_milk", value: true, message: "Ploy: Try the coconut press first."),
+            RequireFlag(name: "supper_cooked", value: true, message: "Ploy: Cook your milk and a prawn at my pot first."),
+            AdvanceQuest(quest_id: "orchard_supper", step_id: "serve", on_advance: [
+                ConsumeItem(item_id: "prawn_curry", amount: 1),
+                GiveItem(item_id: "baht", amount: 24),
+                GrantExperience(skill_id: "street_wok", amount: 55),
+                ShowMessage(text: "Ploy: A feast for the crew! Here is your share."),
+            ]),
+        ]),
         (id: "bell_plaque", prompt: "Read the bell plaque", actions: [
             StartQuest(quest_id: "evening_bell"),
             ShowMessage(text: "Each family hangs a small bell here. Cast yours at the kiln, engrave it at the desk, then hang it here for 12 baht."),
@@ -164,6 +208,7 @@
             (label: "What will you pay?", reply: Ask("Eighteen baht for one jar. I only need the one."), when: Some(("silk_balm", "new"))),
         ]))),
         (id: "talk_09", prompt: "Talk to Anan", dialogue: Some((speaker: "Anan", text: "The gym takes half my mangoes before the first practice bout.", choices: [
+            (label: "Where can I find coconuts?", reply: Ask("Walk south past the gym. Go between the teak houses and look for Ploy in yellow. She needs a hand with supper.")),
             (label: "Where do they train?", reply: Ask("Follow the lane south to the training mat. Ask Somchai for a practice bout.")),
             (label: "Show me the fruit.", reply: Act("browse_fruit")),
         ]))),

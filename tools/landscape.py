@@ -29,6 +29,11 @@ for _ in range(1190):
         leaf=[(u-w*sin(a),-.07,v+w*cos(a)),(u+w*sin(a),-.07,v-w*cos(a)),
               (u+h*.56*cos(a),h-.07,v+h*.56*sin(a))]
         col=rng.choice(['6f923d','5b812d','8da941','486638'])
+        # Keep the same random sequence in the rest of the ward.
+        if (-11<x<7 and 38.7<z<50.9) or (-3.6<x<-.4 and 30<z<39):
+            continue
+        if (7<x<33 and abs(z-45.9+.104*(x-7.55))<1.1) or (31<x<33 and 37<z<43):
+            continue
         face(col,*leaf)
         face(col,*reversed(leaf))
 save('meadow')

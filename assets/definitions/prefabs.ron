@@ -1,4 +1,22 @@
 [
+    (id: "ploy", character: Some((
+        long_skirt: true,
+        head: Some("models/ploy-head.glb"), forearm: Some("models/gold-cuff.glb"), foot: Some("models/sandals.glb"),
+        body: "models/ploy.glb", arm: "models/ploy-arm.glb",
+        thigh: "models/lining.glb", shin: "models/calf.glb",
+    )), pick_size: Some((1.0,2.46,0.8)), parts: []),
+    (id: "court_lamp", model: Some("models/court-lamp.glb"), lamps: [
+        (kind: Paper, position: (0.,2.32,0.78), size: 0.86, lumens: 125000.),
+    ], parts: []),
+    (id: "orchard_court", model: Some("models/orchard-court.glb"), parts: []),
+    (id: "coconut_basket", model: Some("models/coconut-basket.glb"), depleted_model: Some("models/coconut-empty.glb"), pick_size: Some((1.7,1.7,1.7)), parts: []),
+    (id: "milk_press", model: Some("models/milk-press.glb"), pick_size: Some((2.25,2.5,1.25)), parts: []),
+    (id: "orchard_kitchen", lamps: [
+        (kind: Paper, position: (-1.48,2.56,0.735), size: 0.63, lumens: 59000.),
+        (kind: Paper, position: (1.48,2.56,0.735), size: 0.63, lumens: 59000.),
+        (kind: Flame, position: (0.,1.43,0.41), size: 0.36, lumens: 9000.),
+    ], sight_boxes: [(0.,2.6,0.,4.2,1.4,2.7)], cutaway_model: Some("models/orchard-kitchen-low.glb"),
+        cutaway_pick_box: Some((0.,0.,0.,3.4,2.1,1.4)), model: Some("models/orchard-kitchen.glb"), pick_size: Some((4.1,3.8,2.2)), parts: []),
     (id: "meadow", model: Some("models/meadow.glb"), parts: []),
     (id: "quay_paving", model: Some("models/quay-paving.glb"), parts: []),
     (id: "market_floor", model: Some("models/market-stonework.glb"), parts: []),

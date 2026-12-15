@@ -53,6 +53,51 @@ async function walk(client, observer, destination, range=4.45) {
   await wait(observer, msg => msg.type === 'snapshot' && msg.players.some(({id,position:p}) =>
     id === client.player && Math.hypot(p[0]-destination[0],p[2]-destination[2]) < range));
 }
+async function checkOrchard(observer,name) {
+  const cook=await join('Cook'+name,'orchard');
+  const picker=await join('Picker'+name,'orchard');
+  const act=(object,action)=>interact(cook,object,action);
+  const approach=(x,z,r)=>walk(cook,observer,[x,0,z],r);
+  assert.equal((await act('ploy','accept_supper')).quest_steps.orchard_supper,0);
+  const early=await act('ploy','serve_supper');
+  assert.match(early.journal.at(-1),/press first/);
+  await Promise.all([approach(-8,43,1.7),walk(picker,observer,[-8,0,43],1.7)]);
+  const fruit=await act('harvest_0','gather_coconut');
+  assert.deepEqual(fruit.inventory,{coconut:1});
+  const empty=await interact(picker,'harvest_0','gather_coconut');
+  assert.deepEqual(empty.inventory,{});
+  assert.match(empty.journal.at(-1),/Try again/);
+  await approach(2,42,1.94);
+  const milk=await act('press','press_milk');
+  assert.deepEqual(milk.inventory,{coconut_milk:1});
+  assert.equal(milk.skill_xp.crafting,16);
+  assert.equal(milk.quest_steps.orchard_supper,1);
+  await approach(-2,40.5,2.58);
+  const missing=await act('curry_pot','simmer_curry');
+  assert.match(missing.journal.at(-1),/River Prawn/);
+  assert.deepEqual(missing.inventory,milk.inventory);
+  assert.equal(missing.quest_steps.orchard_supper,1);
+  await approach(34.4,38,1.7);
+  const catchResult=await act('south_trap','fish_prawns');
+  assert.equal(catchResult.inventory.river_prawn,1);
+  const refill=await interact(picker,'harvest_0','gather_coconut');
+  assert.deepEqual(refill.inventory,{coconut:1});
+  await approach(-2,40.5,2.58);
+  const cooked=await act('curry_pot','simmer_curry');
+  assert.deepEqual(cooked.inventory,{prawn_curry:1});
+  assert.equal(cooked.quest_steps.orchard_supper,2);
+  await approach(-4.8,42.2,2.2);
+  const served=await act('ploy','serve_supper');
+  assert.deepEqual(served.inventory,{baht:24});
+  assert.equal(served.skill_xp.street_wok,91);
+  assert.equal(served.quests.orchard_supper,'completed');
+  send(cook,{type:'interact',object_id:'ploy',interaction_id:'serve_supper'});
+  const repeat=await act('ploy','talk_ploy');
+  assert.deepEqual(repeat.inventory,served.inventory);
+  assert.deepEqual(repeat.skill_xp,served.skill_xp);
+  console.log('Coconut Court harvest, recovery, press, missing ingredients, canal route and one-time supper reward passed.');
+}
+
 async function checkTraining(observer,name) {
   const student=await join('Temple'+name,'temple');
   await walk(student,observer,[-25,0,-12],1.85);
@@ -243,6 +288,7 @@ try {
   const observer = await join('Witness');
   const visitor=await join('Bridge'+name,'canal');
   await checkSpeech(player,name,observer,visitor);
+  const orchard=checkOrchard(observer,name);
   const temple=checkTraining(observer,name);
   const bridge=checkPatrol(observer,visitor);
   await interact(player,'mae_som','greet_mae');
@@ -325,7 +371,7 @@ try {
   await walk(player,observer,[-3,0,17],1.85);
   const practice=await interact(player,'range-target','target');
   const tracked=await interact(rival,'trap_0','track');
-  await bridge;
+  await Promise.all([bridge,orchard]);
   const xp={...await temple,...practice.skill_xp,...sale.skill_xp,...tracked.skill_xp};
   assert.equal(Object.keys(xp).length,21,JSON.stringify(xp));
   assert.ok(Object.values(xp).every(value=>value>0));

@@ -37,6 +37,17 @@ Start at [Wat Saphan](http://127.0.0.1:4173/?start=temple). Read the plaque at t
 
 Each offering pays 12 baht and 26 Prayer XP. Completing the quest also grants 30 Metalwork, 55 Inscription and 57 Prayer XP once. At level 2 in the corresponding skill, the outcrop offers a deep seam, the kiln can smelt two ingots and the desk can engrave two bells at once. Both bell types can be traded through the exchange.
 
+### Supper for the Pickers
+
+Visit [Coconut Court](http://127.0.0.1:4173/?start=orchard) or walk south from the gym between the two teak houses. Talk to Ploy in yellow and offer to cook for the crew.
+
+1. Take a coconut from a full basket. Each basket refills after 11 seconds for everyone.
+2. Click the wooden press to the right of the kitchen to make coconut milk for 16 Crafting XP.
+3. Follow the lanterns east and turn north at the canal to catch a river prawn. A prawn from another trap or the exchange also works.
+4. Return to the curry pot and simmer the milk and prawn for 36 Street Wok XP. Talk to Ploy and give her the bowl for 24 baht and 55 bonus Street Wok XP.
+
+The quest pays once. Make more bowls to trade at the exchange or eat during a bout for up to 9 HP. Pressing and cooking are available outside the quest too. Run `python3 tools/orchard.py` with Pillow to regenerate the court, cook, stations and inventory icons. Run `python3 tools/landscape.py` to rebuild the surrounding ground cover.
+
 ### Other starting points
 
 Open [Khlong Market](http://127.0.0.1:4173/?start=canal) to start on the canal bridge or [Wat Saphan](http://127.0.0.1:4173/?start=temple) to start near the temple. Native players can set `SIAMSCAPE_START=canal` when connecting to the server. The server chooses coordinates from `districts` in world.ron. New characters start at Chatuchak Market. Opening a district link or launching with `SIAMSCAPE_START` overrides the saved location on the first successful connection. Automatic reconnects use the character’s last saved position. Open the [regular preview](http://127.0.0.1:4173/) without a district to resume a previous session.
@@ -54,7 +65,7 @@ cargo install wasm-bindgen-cli --version 0.2.130 --locked
 
 For art and interface textures, refresh the page. After changing client Rust, run `./web/preview.sh --build-only` in another terminal and refresh. Restart the launcher after editing server code or world definitions so the server and client use matching data. The browser loads the three RON files over HTTP. F12 capture is native only.
 
-To connect a native player to the same world use `SIAMSCAPE_SERVER_ADDR=127.0.0.1:7788 SIAMSCAPE_PLAYER_NAME=Mali cargo run`. To use an already running local server, launch with `SIAMSCAPE_EXTERNAL_SERVER=1 SIAMSCAPE_GAME_PORT=7777 ./web/preview.sh`. Override the preview port with `SIAMSCAPE_WEB_PORT`. The Laravel port defaults to the preview port plus 1000 and accepts `SIAMSCAPE_API_PORT`. Run `node web/check.mjs` against the preview to exercise nearby chat, all 21 skills, NPC movement, quest completion, shared gathering, cancellation, recovery and trading with six test clients.
+To connect a native player to the same world use `SIAMSCAPE_SERVER_ADDR=127.0.0.1:7788 SIAMSCAPE_PLAYER_NAME=Mali cargo run`. To use an already running local server, launch with `SIAMSCAPE_EXTERNAL_SERVER=1 SIAMSCAPE_GAME_PORT=7777 ./web/preview.sh`. Override the preview port with `SIAMSCAPE_WEB_PORT`. The Laravel port defaults to the preview port plus 1000 and accepts `SIAMSCAPE_API_PORT`. Run `node web/check.mjs` against the preview to exercise nearby chat, all 21 skills, NPC movement, quest completion, shared gathering, cancellation, recovery and trading with eight test clients.
 
 ## Browser profiles and saves
 

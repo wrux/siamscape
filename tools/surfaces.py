@@ -39,8 +39,8 @@ def surface(wood):
             chunk(b'IDAT',zlib.compress(rows))+chunk(b'IEND',b''))
 
 def apply_surface(name,doc,blob,points):
-    stone=name in ('market-stonework','wat-plaza','meadow','quay-paving','water-glints')
-    if not stone and name.removesuffix('-low') not in ('teak','river','plank-bridge','quay','weaving-table','training-mat'):
+    stone=name in ('orchard-court','market-stonework','wat-plaza','meadow','quay-paving','water-glints')
+    if not stone and name.removesuffix('-low') not in ('teak','river','orchard-kitchen','milk-press','plank-bridge','quay','weaving-table','training-mat'):
         return blob
     def uv(p):
         x,y,z,nx,ny,nz=p[:6]
