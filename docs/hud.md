@@ -303,8 +303,8 @@ The [Chat Interface](https://oldschool.runescape.wiki/w/Chat_Interface) supports
 | Action | Expected scope for Siamscape |
 | --- | --- |
 | Change channel view | Change visible lines and preserve the draft recipient. Already supported. |
-| Filter by words | Proposed local view preference. Removing the filter should reveal retained messages again. |
-| Clear private history | Proposed local action. Also remove private lines from All. Leave the other player's history alone. |
+| Filter by words | Right-click a channel and choose **Search history**. Search by name or phrase and switch tabs to narrow the results. Enter restores the surrounding lines with the bottom match in view. Escape returns to the latest messages. |
+| Clear private history | Right-click Private and choose **Clear private history**. This also removes those lines from All on your client. The other player keeps their copy. |
 | Disable private contact | Existing server preference. Check delivery and friend presence from a second character. |
 
 The [logout interface](https://oldschool.runescape.wiki/w/Logout_button) also offers a world list with two favourites. A world switch changes the server session while retaining the account. Siamscape currently has a browser sign-out control and one world per server. Travelling between cities stays within that world.

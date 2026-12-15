@@ -28,6 +28,8 @@ pub(super) struct History {
     messages: VecDeque<(Channel, String, Option<Peer>)>,
     journal: Vec<String>,
     pub filter: Channel,
+    search: Option<String>,
+    needle: String,
     pub overhead_only: bool,
     pub offset: usize,
     pub unread: u32,
@@ -39,7 +41,65 @@ impl History {
     pub fn show(&mut self, channel: Channel) {
         self.filter = channel;
         self.offset = 0;
-        self.mark_read(channel);
+        if self.search.is_none() {
+            self.mark_read(channel);
+        }
+    }
+
+    pub fn search(&self) -> Option<&str> {
+        self.search.as_deref()
+    }
+
+    pub fn start_search(&mut self, channel: Channel) {
+        self.search.get_or_insert_with(String::new);
+        self.show(channel);
+    }
+
+    pub fn edit_search(&mut self, input: Option<&str>) {
+        let Some(query) = &mut self.search else {
+            return;
+        };
+        if let Some(text) = input {
+            let room = 32usize.saturating_sub(query.chars().count());
+            query.extend(text.chars().filter(|c| !c.is_control()).take(room));
+        } else {
+            query.pop();
+        }
+        self.needle = query.trim().to_lowercase();
+        self.offset = 0;
+    }
+
+    fn matches(&self, line: &str) -> bool {
+        self.needle.is_empty() || line.to_lowercase().contains(&self.needle)
+    }
+
+    // Return to the full transcript with the selected match on its bottom row.
+    pub fn end_search(&mut self, jump: bool) {
+        if self.search.is_none() {
+            return;
+        }
+        let offset = if jump && !self.needle.is_empty() {
+            let Some((index, _)) = self
+                .messages
+                .iter()
+                .rev()
+                .filter(|(c, ..)| self.filter == Channel::All || *c == self.filter)
+                .enumerate()
+                .filter(|(_, (_, line, _))| self.matches(line))
+                .nth(self.offset)
+            else {
+                return;
+            };
+            index
+        } else {
+            0
+        };
+        self.search = None;
+        self.needle.clear();
+        self.offset = offset;
+        if offset == 0 {
+            self.mark_read(self.filter);
+        }
     }
 
     fn mark_read(&mut self, channel: Channel) {
@@ -71,6 +131,7 @@ impl History {
                 .messages
                 .iter()
                 .rev()
+                .filter(|(_, line, _)| self.matches(line))
                 .take(self.offset)
                 .filter(|(c, ..)| *c == channel)
                 .count();
@@ -98,7 +159,7 @@ impl History {
     }
 
     pub fn append(&mut self, channel: Channel, line: String, peer: Option<Peer>, outgoing: bool) {
-        if channel == self.filter || self.filter == Channel::All {
+        if (channel == self.filter || self.filter == Channel::All) && self.matches(&line) {
             if self.offset > 0 {
                 self.offset += 1;
             }
@@ -150,15 +211,74 @@ impl History {
     }
 
     pub fn visible(&self) -> impl DoubleEndedIterator<Item = &(Channel, String, Option<Peer>)> {
-        self.messages
-            .iter()
-            .filter(|(c, ..)| self.filter == Channel::All || self.filter == *c)
+        self.messages.iter().filter(|(c, line, _)| {
+            (self.filter == Channel::All || self.filter == *c) && self.matches(line)
+        })
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn search_anchors_across_channels_and_preserves_reply_identity() {
+        let mut h = History::default();
+        h.push(Channel::Game, "Collected a lotus".into());
+        h.push(Channel::Nearby, "Next stop".into());
+        let peer = Peer {
+            id: 42,
+            name: "Mali".into(),
+        };
+        h.append(
+            Channel::Private,
+            "From Mali  >  LOTUS".into(),
+            Some(peer.clone()),
+            false,
+        );
+        h.push(Channel::Game, "Finished".into());
+        h.start_search(Channel::All);
+        h.edit_search(Some("Lotus"));
+        assert_eq!(h.visible().count(), 2);
+        assert_eq!(h.visible().next_back().unwrap().2.as_ref(), Some(&peer));
+        h.show(Channel::Nearby);
+        assert_eq!(h.visible().count(), 0);
+        h.end_search(true);
+        assert_eq!(h.search(), Some("Lotus"));
+        h.show(Channel::All);
+        h.end_search(true);
+        assert_eq!(h.offset, 1);
+        assert_eq!(
+            h.visible().rev().nth(h.offset).unwrap().2.as_ref(),
+            Some(&peer)
+        );
+        assert_eq!(h.visible().count(), 4);
+    }
+
+    #[test]
+    fn search_scroll_counts_matching_lines_only_and_clears_locally() {
+        let mut h = History::default();
+        h.push(Channel::Game, "First XP".into());
+        h.push(Channel::Private, "Second XP".into());
+        h.start_search(Channel::All);
+        h.edit_search(Some("xp"));
+        h.offset = 1;
+        h.push(Channel::Nearby, "Mali".into());
+        assert_eq!((h.unread, h.offset), (1, 1));
+        h.push(Channel::Group, "XP!".into());
+        assert_eq!(h.offset, 2);
+        h.clear(Channel::Private);
+        assert_eq!(h.offset, 1);
+        h.end_search(true);
+        assert_eq!(h.offset, 2);
+        assert_eq!(h.visible().rev().nth(h.offset).unwrap().1, "First XP");
+        h.start_search(Channel::All);
+        h.edit_search(Some("กข"));
+        h.edit_search(None);
+        assert_eq!(h.search(), Some("ก"));
+        h.end_search(false);
+        assert_eq!((h.offset, h.visible().count(), h.unread), (0, 3, 0));
+    }
+
     #[test]
     fn clearing_a_channel_keeps_other_badges_and_the_rolling_save_cursor() {
         let mut h = History::default();

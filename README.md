@@ -389,6 +389,8 @@ Press **Enter** or click the chat bar to start typing. **Enter** sends and **Esc
 
 Right-click **Nearby** and select **Show overhead only** to keep new speech out of the log for this session. You can still speak and other players can still hear you. Right-click the same tab and select **Show speech in chat** to resume logging new speech.
 
+Right-click a channel and choose **Search history**. Type part of a name or message to filter the last 32 entries per channel. The search stays local. Switch channels to reuse the query. Press **Enter** to see the newest match in context, or scroll first to choose the bottom result. **Escape** restores the latest messages. Both actions return you to any draft you started before searching.
+
 Right-click any channel to clear its history from your screen, including its entries in **All**. Clearing **All** clears every channel. This keeps your draft, last private reply target, group membership and saved game journal intact. Saved game events may return on your next login.
 
 In crowds, a message stays with the speaker’s name. Speakers get space first, then the player you follow, group members, friends and visitors. When there is no room near a character, their overhead label hides until space opens up. With normal logging enabled, **Nearby** still shows the conversation. Within 24 units, hover a name, speech bubble or character to highlight the matching name. Left-click a name or bubble to walk to that player’s current position. Right-click it to open only their options. Right-click the characters themselves to browse a crowd, including players whose names are hidden.

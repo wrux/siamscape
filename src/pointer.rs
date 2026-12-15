@@ -46,6 +46,7 @@ pub enum Choice {
     Compare(u64),
     Message(u64, String),
     PrivateChat(bool),
+    SearchLog(Channel),
     ClearLog(Channel),
     OverheadOnly(bool),
     Group(GroupAction),
@@ -867,6 +868,7 @@ pub fn point(
                         atlas.display = Display::Flex;
                     }
                 }
+                Choice::SearchLog(channel) => chat.search_log(*channel),
                 Choice::ClearLog(channel) => chat.clear_log(*channel),
                 Choice::OverheadOnly(enabled) => chat.set_overhead_only(*enabled),
                 Choice::PrivateChat(enabled) => network.private_chat(*enabled),
@@ -1081,7 +1083,7 @@ pub fn point(
             if channel == Channel::Nearby {
                 "Right-click for nearby speech and history"
             } else {
-                "Right-click to clear local history"
+                "Right-click to search or clear history"
             }
             .into(),
         );
@@ -1104,6 +1106,9 @@ pub fn point(
                 Channel::Game => ("Game messages", "Clear game history"),
                 _ => ("All channels", "Clear all chat history"),
             };
+            if network.connected {
+                options.push(("Search history".into(), Choice::SearchLog(channel)));
+            }
             options.push((clear.into(), Choice::ClearLog(channel)));
             options.push(("Cancel".into(), Choice::Cancel));
             menu.open(
@@ -1177,6 +1182,7 @@ pub fn point(
             } else {
                 "Invite a nearby player".into()
             };
+            options.push(("Search history".into(), Choice::SearchLog(Channel::Group)));
             options.push((
                 "Clear group history".into(),
                 Choice::ClearLog(Channel::Group),
@@ -1222,6 +1228,7 @@ pub fn point(
                     Choice::Unignore(entry.slot),
                 ));
             }
+            options.push(("Search history".into(), Choice::SearchLog(Channel::Private)));
             options.push((
                 "Clear private history".into(),
                 Choice::ClearLog(Channel::Private),

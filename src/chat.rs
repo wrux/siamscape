@@ -49,6 +49,9 @@ struct Speech {
 }
 
 impl Chat {
+    pub(crate) fn search_log(&mut self, channel: Channel) {
+        self.history.start_search(channel);
+    }
     pub(crate) fn clear_log(&mut self, channel: Channel) {
         self.history.clear(channel);
     }
@@ -122,6 +125,7 @@ impl Chat {
             .push(Channel::Game, "Welcome to Siamscape.".into());
     }
     pub fn message(&mut self, id: u64, name: String) {
+        self.history.end_search(false);
         self.history.show(Channel::Private);
         let peer = Peer { id, name };
         self.reply = Some(peer.clone());
@@ -175,7 +179,7 @@ impl Chat {
         );
     }
     fn begin(&mut self, private: bool) {
-        if self.draft.is_some() {
+        if self.draft.is_some() || self.history.search().is_some() {
             return;
         }
         if private || self.history.filter == Channel::Private {
@@ -258,12 +262,33 @@ fn compose(
         || (menu.root.is_some() && !menu.chat_controls_open())
     {
         chat.draft = None;
+        chat.history.end_search(false);
         events.clear();
         return;
     }
     // Leave Escape to the menu, and never submit a draft behind it.
     if menu.root.is_some() {
         events.clear();
+        return;
+    }
+    // Search owns the entire input frame, including the key that closes it.
+    // Never send text or submit a suspended draft on the same frame.
+    if chat.history.search().is_some() {
+        for event in events.read().filter(|ev| ev.state.is_pressed()) {
+            match event.key_code {
+                KeyCode::Enter | KeyCode::NumpadEnter if !event.repeat => {
+                    chat.history.end_search(true)
+                }
+                KeyCode::Escape => chat.history.end_search(false),
+                KeyCode::Backspace => chat.history.edit_search(None),
+                _ => {
+                    if let Some(text) = &event.text {
+                        chat.history.edit_search(Some(text));
+                    }
+                }
+            }
+        }
+        keys.reset_all();
         return;
     }
     let mut consumed = chat.draft.is_some();
@@ -679,6 +704,10 @@ fn update_panel(
         }
         let (channel, body) = match shown[ROWS - 1 - idx.0] {
             Some((c, s, _)) => (*c, s.as_str()),
+            None if idx.0 == ROWS - 1 && h.search().is_some() => (
+                Channel::Game,
+                "No matching messages. Try another channel or press Esc.",
+            ),
             None if idx.0 == ROWS - 1 && h.filter == Channel::Group && grouped => {
                 (Channel::Group, "Press Enter to chat with your group.")
             }
@@ -712,18 +741,25 @@ fn update_panel(
         }
         color.set_if_neq(TextColor(ink(channel, body)));
     }
-    bg.set_if_neq(BackgroundColor(
-        if chat.draft.is_some() || cursor.cursor_over() {
-            Color::srgba(1., 0.96, 0.73, 0.43)
-        } else {
-            Color::NONE
-        },
-    ));
+    bg.set_if_neq(BackgroundColor(if chat.history.search().is_some() {
+        Color::srgba(0.93, 0.76, 0.32, 0.45)
+    } else if chat.draft.is_some() || cursor.cursor_over() {
+        Color::srgba(1., 0.96, 0.73, 0.43)
+    } else {
+        Color::NONE
+    }));
     let name = network.character_name.as_str();
     let value = if network.reconnecting {
         "Reconnecting to the world…".into()
     } else if !network.connected {
         "Nearby chat is available when connected.".into()
+    } else if let Some(query) = chat.history.search() {
+        let count = chat.history.visible().count();
+        let tail = query
+            .chars()
+            .skip(query.chars().count().saturating_sub(20))
+            .collect::<String>();
+        format!("Find ({count})   {tail}|     Enter to jump   /   Esc to close")
     } else if let Some(draft) = &chat.draft {
         let prefix = if draft.group.is_some() {
             "Group".into()
