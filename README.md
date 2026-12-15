@@ -139,7 +139,9 @@ Press **2**, right-click an item and choose **Wear** or **Remove**. A teal slot 
 | Back | Woven Basket | Weave bamboo at the canal. The basket is cosmetic. |
 | Waist | River Sash | Weave blue and raw silk at Silk Landing. The sash is cosmetic. |
 
-Press **7** for the spellbook. Hover over a spell to check its level, ingredients, result and XP. Click to cast once or right-click to cast up to ten times. Walk away or press Escape to stop. Only finished casts consume materials. Try **Lotus Dew** with two Holy Basil from the Bangkok market to make one Basil Balm and earn 9 Magic XP.
+Press **7** for the spellbook. The gold names in the first row are combat spells. Select one before challenging a trainer and open **4** to check your spell power. Winning awards Magic and Hitpoints XP. Click the selected spell again or choose a melee style between bouts to return to melee. The heavy bag always trains the saved melee style.
+
+Hover over a utility spell to check its level, ingredients, result and XP. Click to cast once or right-click to cast up to ten times. Walk away or press Escape to stop. Only finished casts consume materials. Try **Lotus Dew** with two Holy Basil from the Bangkok market to make one Basil Balm and earn 9 Magic XP.
 
 Press **5** for worn equipment. Click the character to turn the preview a quarter turn or right-click to turn back. Click an occupied slot to remove its item. Click an empty slot to wear a matching item from inventory. If several match, choose one from the menu. Right-click an occupied slot to examine the item or switch directly to another. Power, Guard and maximum HP show the next bout's starting stats. The training line follows your selected style.
 
@@ -326,7 +328,7 @@ Set `requirement: Some(("fishing", 2))` on an interaction in gameplay.ron to gat
 
 Press **4** to choose which skill to train. Punch, Kick and Block train Attack, Strength and Defence respectively. Equip Muay Thai Wraps from the pack to switch to Jab, Hook and Guard. Press **5** to take the wraps off. Each category remembers its last selection.
 
-Auto retaliate starts on. With it off, click Strike for each turn after the opener. The green special bar on the wraps arms an extra four points of damage for one turn per bout. Click it again before your turn to cancel. Winning grants melee XP to the style selected at the finish and separate Hitpoints XP.
+Auto retaliate starts on. With it off, click Strike or Cast for each turn after the opener. The green special bar on the wraps arms an extra four points of damage for one turn per bout. Click it again before your turn to cancel. A melee win grants XP to the style selected at the finish and separate Hitpoints XP. The wraps special is unavailable while autocasting.
 
 Try a practice bout with Somchai at `?start=gym` or Kru Dao at `?start=yard`. Press **E** near the coach and **P** to toggle your selected prayer. Press **6** or right-click the lotus orb to choose a prayer. Lotus Ward is the default. Higher Prayer levels unlock stronger wards, bonus damage and healing. Click a prayer during combat to activate it or switch, and click it again to turn it off. Health and charges reset each bout. Walking away cancels it. Only wins award XP.
 

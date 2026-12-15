@@ -129,8 +129,14 @@ pub fn apply_interaction(
 ) -> bool {
     state.journal.push(definition.prompt.clone());
     let mut next = state.clone();
-    let result = check_requirements(state, game, definition)
-        .and_then(|_| execute(&mut next, game, &definition.actions));
+    let result = check_requirements(state, game, definition).and_then(|_| {
+        execute(
+            &mut next,
+            game,
+            &definition.actions,
+            definition.bout.is_some(),
+        )
+    });
     let success = result.is_ok();
     match result {
         Ok(()) => {
@@ -149,6 +155,7 @@ fn execute(
     state: &mut PlayerGameState,
     game: &GameDefinitions,
     actions: &[GameAction],
+    sparring: bool,
 ) -> Result<(), String> {
     for action in actions {
         match action {
@@ -177,14 +184,24 @@ fn execute(
                 }
             }
             GameAction::GrantStyleExperience { amount } => {
-                let (_, style) = state.combat(game).ok_or("No fighting style available")?;
+                let skill_id = if sparring && state.autocast(game).is_some() {
+                    "sak_yant".to_owned()
+                } else {
+                    state
+                        .combat(game)
+                        .ok_or("No fighting style available")?
+                        .1
+                        .skill
+                        .clone()
+                };
                 execute(
                     state,
                     game,
                     &[GameAction::GrantExperience {
-                        skill_id: style.skill.clone(),
+                        skill_id,
                         amount: *amount,
                     }],
+                    sparring,
                 )?;
             }
             GameAction::GrantExperience { skill_id, amount } => {
@@ -273,7 +290,7 @@ fn execute(
                         *count = count.saturating_add(1);
                     }
                 }
-                execute(state, game, on_advance)?;
+                execute(state, game, on_advance, sparring)?;
                 if let Some(step) = quest.steps.get(next) {
                     state.journal.push(format!("Next: {}", step.description));
                 } else {
@@ -315,6 +332,20 @@ fn execute(
 use crate::protocol::{Bout, Work};
 
 impl PlayerGameState {
+    pub fn magic_level(&self) -> u8 {
+        level_progress(self.skill_xp.get("sak_yant").copied().unwrap_or_default()).0
+    }
+
+    pub fn autocast<'a>(
+        &self,
+        game: &'a GameDefinitions,
+    ) -> Option<&'a crate::content::CombatSpell> {
+        let id = self.autocast.as_ref()?;
+        game.combat_spells
+            .iter()
+            .find(|s| s.id == *id && self.magic_level() >= s.level)
+    }
+
     pub fn prayer_level(&self) -> u8 {
         level_progress(self.skill_xp.get("prayer").copied().unwrap_or_default()).0
     }
@@ -382,6 +413,22 @@ pub fn combat_input(
         .find(|w| w.owner == Some(actor))
         .and_then(|w| w.bout.as_mut());
     match input {
+        Autocast { spell } => {
+            // Freeze the combat discipline during a bout so damage and XP agree.
+            if bout.is_some()
+                || state.autocast == spell
+                || spell.as_ref().is_some_and(|id| {
+                    !game
+                        .combat_spells
+                        .iter()
+                        .any(|s| s.id == *id && state.magic_level() >= s.level)
+                })
+            {
+                return false;
+            }
+            state.autocast = spell;
+            true
+        }
         Prayer { id } => {
             let Some(p) = game
                 .prayers
@@ -408,11 +455,13 @@ pub fn combat_input(
                 return false;
             };
             if kit.id != category
-                || current.id == style
+                || (state.autocast(game).is_some() && bout.is_some())
+                || (current.id == style && state.autocast.is_none())
                 || !kit.styles.iter().any(|s| s.id == style)
             {
                 return false;
             }
+            state.autocast = None;
             state.combat_styles.insert(category, style);
             true
         }
@@ -464,17 +513,34 @@ pub fn bout_stats(state: &PlayerGameState, game: &GameDefinitions) -> (u16, u16)
             .filter_map(|id| game.equipment(id))
             .map(|e| u16::from(e.guard))
             .sum::<u16>();
-    (power, guard)
+    if let Some(spell) = state.autocast(game) {
+        (
+            spell.power_at(state.magic_level()),
+            guard.saturating_add(spell.guard),
+        )
+    } else {
+        (power, guard)
+    }
 }
 
 impl Bout {
+    pub fn will_strike(&self) -> bool {
+        self.turn % 2 == 0 && (self.turn == 0 || !self.manual || self.queued || self.charged)
+    }
+
     fn new(state: &PlayerGameState, game: &GameDefinitions, health: u16) -> Self {
         let (power, guard) = bout_stats(state, game);
         let (maximum, prayer) = bout_capacity(state);
+        let spell = state.autocast(game);
         Self {
+            spell: spell.map(|s| s.id.clone()),
             manual: state.manual_combat,
             queued: false,
-            special: state.combat(game).map_or(0, |(kit, _)| kit.special),
+            special: if spell.is_some() {
+                0
+            } else {
+                state.combat(game).map_or(0, |(kit, _)| kit.special)
+            },
             charged: false,
             health: maximum,
             maximum,
@@ -526,7 +592,7 @@ impl Bout {
         let prayer = self.active_prayer(game);
         if self.turn % 2 == 0 {
             // Starting a bout is itself a request for the first strike.
-            let strike = self.turn == 0 || !self.manual || self.queued || self.charged;
+            let strike = self.will_strike();
             let bonus = if self.charged {
                 std::mem::take(&mut self.special)
             } else {
@@ -1050,6 +1116,66 @@ mod tests {
         assert_eq!(state.inventory["ingot"], 1);
         assert!(!state.inventory.contains_key("baht"));
         assert_eq!(state.skill_xp["sak_yant"], LEVEL_XP[16]);
+    }
+
+    #[test]
+    fn combat_magic_locks_discipline_and_leaves_melee_training_intact() {
+        use crate::protocol::CombatInput::*;
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let find = |id: &str| game.interactions.iter().find(|d| d.id == id).unwrap();
+        let mut state = PlayerGameState::default();
+        state.inventory.insert("boxing_wraps".into(), 1);
+        assert!(state.set_worn(&game, "boxing_wraps", true));
+        let mut work = vec![];
+        let spell = |id: &str| Autocast {
+            spell: Some(id.into()),
+        };
+        let hook = || Style {
+            category: "wraps".into(),
+            style: "hook".into(),
+        };
+        assert!(combat_input(&game, &mut state, &mut work, 1, hook()));
+        for invalid in ["tide", "flare", "spell_dew", "unknown"] {
+            assert!(!combat_input(
+                &game,
+                &mut state,
+                &mut work,
+                1,
+                spell(invalid)
+            ));
+        }
+        assert!(combat_input(
+            &game,
+            &mut state,
+            &mut work,
+            1,
+            spell("spark")
+        ));
+        assert_eq!(bout_stats(&state, &game), (3, 1));
+        state.skill_xp.insert("sak_yant".into(), LEVEL_XP[9]);
+        assert!(combat_input(&game, &mut state, &mut work, 1, spell("tide")));
+        assert_eq!(bout_stats(&state, &game), (6, 3));
+        assert!(apply_interaction(&mut state, &game, find("practice_bag")));
+        assert_eq!(state.skill_xp["strength"], 12);
+        begin(&game, &mut work, 1, "kru_dao", find("spar_red"), &state);
+        let b = work[0].bout.as_ref().unwrap();
+        assert_eq!(b.spell.as_deref(), Some("tide"));
+        assert_eq!(b.special, 0);
+        for invalid in [hook(), spell("spark"), Autocast { spell: None }] {
+            assert!(!combat_input(&game, &mut state, &mut work, 1, invalid));
+        }
+        for _ in 0..5 {
+            advance(&mut work, 1., &game, |_, _, d, won| {
+                finish(&mut state, &game, d, won)
+            });
+        }
+        assert_eq!(state.skill_xp["sak_yant"], LEVEL_XP[9] + 60);
+        assert_eq!(state.skill_xp["strength"], 12);
+        assert_eq!(state.skill_xp["vitality"], 25);
+        assert!(combat_input(&game, &mut state, &mut work, 1, hook()));
+        assert!(state.autocast.is_none());
+        assert_eq!(state.combat(&game).unwrap().1.id, "hook");
     }
 
     #[test]

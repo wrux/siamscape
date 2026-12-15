@@ -14,6 +14,7 @@ struct Gait {
     work: f32,
     guard: f32,
     strike: f32,
+    casting: f32,
     recoil: f32,
     phase: f32,
     weight: f32,
@@ -355,11 +356,16 @@ fn track_motion(
         let guard = if bout.is_some() { 1. } else { 0. };
         gait.guard += (guard - gait.guard) * (1. - (-16. * dt).exp());
         gait.strike = 0.;
+        gait.casting = 0.;
         gait.recoil = 0.;
         if let (Some(bout), Some(job)) = (bout, job) {
             let attacking = (bout.turn % 2 == 0) == actor.is_some();
             let pulse = (1. - (job.remaining - 0.065).abs() / 0.22).clamp(0., 1.);
-            if attacking {
+            if bout.turn % 2 == 0 && !bout.will_strike() {
+                // No movement on a skipped manual turn.
+            } else if attacking && actor.is_some() && bout.spell.is_some() {
+                gait.casting = (1. - (job.remaining - 0.38).abs() / 0.37).clamp(0., 1.);
+            } else if attacking {
                 gait.strike = if (bout.turn / 2) % 2 == 0 {
                     pulse
                 } else {
@@ -582,7 +588,7 @@ impl Stance {
                     0.15 + 0.12 * g.run
                 };
             let leg = Leg::solve(side * forward - pelvis.z, down - lift);
-            let reach = (side * attack).max(0.);
+            let reach = (side * attack).max(0.) + g.casting * 0.8;
             let (arm, bend, inward) = match g.motion {
                 Motion::Weave => (
                     -0.71 + side * wave * 0.21,

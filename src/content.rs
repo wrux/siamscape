@@ -16,6 +16,8 @@ pub struct GameDefinitions {
     #[serde(default)]
     pub prayers: Vec<Prayer>,
     #[serde(default)]
+    pub combat_spells: Vec<CombatSpell>,
+    #[serde(default)]
     pub combat: Vec<CombatCategory>,
     #[serde(default)]
     pub skills: Vec<SkillDefinition>,
@@ -56,6 +58,23 @@ pub enum PrayerEffect {
     Ward(u16),
     Focus(u16),
     Mend(u16),
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct CombatSpell {
+    pub id: String,
+    pub name: String,
+    pub icon: String,
+    pub level: u8,
+    pub power: u16,
+    pub guard: u16,
+}
+
+impl CombatSpell {
+    pub fn power_at(&self, level: u8) -> u16 {
+        self.power
+            .saturating_add(u16::from(level.saturating_sub(1)) / 3)
+    }
 }
 
 #[derive(Clone, Debug, Deserialize)]

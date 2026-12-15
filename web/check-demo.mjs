@@ -189,6 +189,34 @@ try {
   const savedCast=await enter(caster.browser);
   assert.deepEqual(savedCast.state,cast);
   assert.equal(second.state.inventory.holy_basil,30);
+  const mage=await enter('','yard');
+  const autocast=spell=>({kind:'autocast',spell});
+  mage.socket.send(JSON.stringify({type:'combat',input:autocast('spell_dew')}));
+  assert.equal((await combat(mage,autocast('flare'))).autocast,'flare');
+  const resultPromise=mage.request({type:'interact',object_id:'kru_dao',interaction_id:'spar_red'},'player_state');
+  const nextBout=async()=>{
+    for(let i=0;i<30;i++){
+      const [raw]=await once(second.socket,'message');
+      const packet=JSON.parse(raw);
+      const bout=packet.work?.find(w=>w.owner===mage.player_id)?.bout;
+      if(bout)return bout;
+    }
+    assert.fail('Nearby player did not see autocast');
+  };
+  const opening=await nextBout();
+  assert.equal(opening.spell,'flare');
+  assert.equal(opening.power,14);
+  assert.equal(opening.special,0);
+  mage.socket.send(JSON.stringify({type:'combat',input:autocast(null)}));
+  const victory=(await resultPromise).state;
+  assert.equal(victory.skill_xp.sak_yant,mage.state.skill_xp.sak_yant+60);
+  assert.equal(victory.skill_xp.vitality,mage.state.skill_xp.vitality+20);
+  assert.equal(victory.skill_xp.muay_thai,mage.state.skill_xp.muay_thai);
+  await closeActor(mage);
+  const returned=await enter(mage.browser);
+  assert.equal(returned.state.autocast,'flare');
+  assert.equal((await combat(returned,autocast(null))).autocast,undefined);
+  console.log('Visible spell turns, Magic victory XP, saved autocast and return to melee passed.');
   console.log('Visible casts, cancellation, reagent costs, Magic XP and reconnect passed.');
   console.log('Equipment-specific style validation, saved choices and auto retaliate passed.');
   console.log('City storage, distance, private stacks, bulk deposit, equipment and saved totals passed.');

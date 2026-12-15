@@ -30,27 +30,52 @@ fn animate(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut art: Local<Option<Art>>,
     actors: Query<
-        (Entity, Option<&RemotePlayer>, Has<Casting>, &Children),
+        (
+            Entity,
+            Option<&RemotePlayer>,
+            Has<Casting>,
+            &Children,
+            &Transform,
+        ),
         Or<(With<Player>, With<RemotePlayer>)>,
     >,
-    mut petals: Query<(&Petal, &mut Transform)>,
+    mut petals: Query<(&Petal, &mut Transform), (Without<Player>, Without<RemotePlayer>)>,
 ) {
-    if petals.is_empty() && !session.work.iter().any(|job| job.object_id.is_empty()) {
+    if petals.is_empty()
+        && !session.work.iter().any(|job| {
+            job.object_id.is_empty() || job.bout.as_ref().is_some_and(|b| b.spell.is_some())
+        })
+    {
         return;
     }
-    for (entity, remote, casting, children) in &actors {
+    for (entity, remote, casting, children, root) in &actors {
         let id = remote.map_or(session.actor, |r| r.id);
+        let mut destination = None;
         let progress = session
             .work
             .iter()
-            .find(|w| w.casting_for(id))
+            .find(|w| {
+                w.casting_for(id)
+                    || w.owner == Some(id)
+                        && w.bout
+                            .as_ref()
+                            .is_some_and(|b| b.spell.is_some() && b.will_strike())
+            })
             .and_then(|w| {
                 let d = content
                     .game
                     .interactions
                     .iter()
                     .find(|d| d.id == w.interaction_id)?;
-                Some((1. - w.remaining * 1000. / d.duration_ms.max(1) as f32).clamp(0., 1.))
+                let duration = if let Some(rules) = &d.bout {
+                    let object = content.world.objects.iter().find(|o| o.id == w.object_id)?;
+                    let target = Vec3::from_array(object.position) + 1.35 * Vec3::Y;
+                    destination = Some(root.compute_affine().inverse().transform_point3(target));
+                    rules.turn_ms
+                } else {
+                    d.duration_ms
+                };
+                Some((1. - w.remaining * 1000. / duration.max(1) as f32).clamp(0., 1.))
             });
         if progress.is_some() && !casting {
             let art = art.get_or_insert_with(|| {
@@ -100,6 +125,22 @@ fn animate(
             let a = f32::from(*n) * std::f32::consts::TAU / 12. + t * 5.5;
             let (x, z) = a.sin_cos();
             let bloom = (t * std::f32::consts::PI).sin().max(0.);
+            if let Some(end) = destination {
+                // Gather around the hands, travel in a spiral and bloom on contact.
+                let flight = ((t - 0.48) / 0.46).clamp(0., 1.);
+                let radius = 0.1 + 0.26 * (1. - flight) + 0.32 * flight.powi(6);
+                let start = Vec3::new(0., 1.46, 0.56);
+                transform.translation = start.lerp(end, flight)
+                    + Vec3::new(
+                        x * radius,
+                        z * radius + 0.24 * (std::f32::consts::PI * flight).sin(),
+                        0.11 * (2. * a).sin(),
+                    );
+                transform.rotation =
+                    Quat::from_rotation_z(-a) * Quat::from_rotation_x(flight * 1.3);
+                transform.scale = Vec3::new(0.05, 0.14, 0.05) * (t * 6.).min(1.);
+                continue;
+            }
             let radius = 0.18 + 0.64 * bloom;
             transform.translation = Vec3::new(
                 x * radius,

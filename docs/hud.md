@@ -33,6 +33,20 @@ The prayers list in gameplay.ron controls IDs, names, icons, unlock levels, cost
 
 ## Spellbook
 
+### Combat magic
+
+Press **7** and select a gold-labelled spell before challenging a trainer. Press **4** to check the active spell or queue a manual Cast. The character keeps its selection after reconnecting. Click the selected spell again to restore the previous melee style or click a different melee style directly. In a bout the server locks the choice between Magic and melee. Prayers and manual turns work with either choice.
+
+| Level | Spell | Base power | Extra Guard |
+| --- | --- | --- | --- |
+| 1 | Temple Spark | 3 | 0 |
+| 10 | Naga Tide | 3 | 2 |
+| 25 | Lotus Flare | 6 | 0 |
+
+Combat spells use the combat_spells list in gameplay.ron. The server adds one power every three Magic levels starting at level 4. Guard includes Defence and equipment. Trainer bouts cost no ingredients. On victory the style reward goes to Magic and the Hitpoints reward remains separate. The heavy bag still trains the saved melee style.
+
+### Utility magic
+
 These utility spells work anywhere while standing still outside a bout. The cost line shows the quantity in your pack followed by the amount needed for one cast. Right-click to choose a quantity. The maximum batch is the smaller of the available materials and the authored limit.
 
 | Level | Spell | Ingredients | Result | Magic XP |
@@ -44,7 +58,7 @@ These utility spells work anywhere while standing still outside a bout. The cost
 | 24 | River Dye | Raw Silk and Holy Basil | Blue Silk | 31 |
 | 32 | Moon Chime | Copper Bell and Mulberry Paper | Lotus Bell | 40 |
 
-Add a timed interaction in gameplay.ron with a spell_icon, a sak_yant requirement, rounds between 2 and 10, ingredient costs, one output and a Magic XP award. Keep it separate from station actions. The spellbook paginates after six entries. Click the heading to turn pages. Each completed cast uses the same inventory transaction as crafting. Nearby players see the caster's animation. Movement or Escape stops unfinished work.
+Add a timed interaction in gameplay.ron with a spell_icon, a sak_yant requirement, rounds between 2 and 10, ingredient costs, one output and a Magic XP award. Keep it separate from station actions. The spellbook paginates after nine entries. Click the heading to turn pages. Each completed cast uses the same inventory transaction as crafting. Nearby players see the caster's animation. Movement or Escape stops unfinished work.
 
 ## Adding combat equipment
 

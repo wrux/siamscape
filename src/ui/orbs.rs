@@ -106,12 +106,14 @@ pub(super) fn update(
         .or_else(|| session.state.quick_prayer(&db.game));
     let prayer_name = quick.map_or("Prayer", |p| p.name.as_str());
     let cost = quick.map_or(1, |p| p.cost);
+    let magic = session.state.autocast(&db.game).is_some();
     let special = bout.map_or_else(
         || {
-            session
-                .state
-                .combat(&db.game)
-                .is_some_and(|(kit, _)| kit.special > 0)
+            !magic
+                && session
+                    .state
+                    .combat(&db.game)
+                    .is_some_and(|(kit, _)| kit.special > 0)
         },
         |b| b.special > 0,
     );
@@ -165,6 +167,7 @@ pub(super) fn update(
                 "Rest to recover run energy".into()
             }
             Run => format!("{verb} running [R]  {current}%"),
+            Special if magic => "Special unavailable while autocasting".into(),
             Special if !special && bout.is_none() => "Equip hand wraps for a special".into(),
             Special if !special => "No special available this bout".into(),
             Special if bout.is_none() => "Special ready for your next bout".into(),

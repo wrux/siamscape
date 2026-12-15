@@ -161,6 +161,11 @@ fn activities(
                     | GameAction::GrantStyleExperience { amount } => {
                         let style = match action {
                             GameAction::GrantExperience { skill_id, .. } if skill_id == id => None,
+                            GameAction::GrantStyleExperience { .. }
+                                if def.bout.is_some() && id == "sak_yant" =>
+                            {
+                                None
+                            }
                             GameAction::GrantStyleExperience { .. } => {
                                 let Some((kit, _)) = session.state.combat(&db.game) else {
                                     continue;
@@ -178,7 +183,11 @@ fn activities(
                             info = format!("Right-click {} / {}", obj.name, area);
                         }
                         if def.bout.is_some() {
-                            info.push_str("  /  Win bout");
+                            info.push_str(if id == "sak_yant" {
+                                "  /  Win with autocast [7]"
+                            } else {
+                                "  /  Win bout"
+                            });
                         }
                         if let Some(style) = style {
                             info.push_str(&format!("  /  {}", style.name));

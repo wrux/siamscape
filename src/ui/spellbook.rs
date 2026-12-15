@@ -6,11 +6,17 @@ use crate::{
     pointer::{Choice, Menu},
 };
 
-const PER_PAGE: usize = 6;
+const PER_PAGE: usize = 9;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Method {
+    Battle(usize),
+    Utility(usize),
+}
 
 #[derive(Component)]
 pub(super) struct Spell {
-    method: usize,
+    method: Method,
     page: usize,
 }
 #[derive(Component)]
@@ -34,7 +40,7 @@ pub(super) fn setup(
             Heading,
             RelativeCursorPosition::default(),
             Node {
-                height: px(29),
+                height: px(25),
                 align_items: AlignItems::Center,
                 justify_content: JustifyContent::Center,
                 ..default()
@@ -45,20 +51,32 @@ pub(super) fn setup(
         p.spawn(Node {
             display: Display::Grid,
             grid_template_columns: RepeatedGridTrack::px(3, 90.),
-            grid_auto_rows: vec![GridTrack::px(78.)],
+            grid_auto_rows: vec![GridTrack::px(58.)],
             row_gap: px(4),
             column_gap: px(4),
             ..default()
         })
         .with_children(|grid| {
-            let spells = db
+            let combat = db
+                .game
+                .combat_spells
+                .iter()
+                .enumerate()
+                .map(|(i, s)| (Method::Battle(i), &s.name, &s.icon, s.level));
+            let utility = db
                 .game
                 .interactions
                 .iter()
                 .enumerate()
-                .filter_map(|(i, d)| Some((i, d, d.spell_icon.as_ref()?)));
-            for (n, (method, d, path)) in spells.enumerate() {
-                let level = d.requirement.as_ref().map_or(1, |(_, n)| *n);
+                .filter_map(|(i, d)| {
+                    Some((
+                        Method::Utility(i),
+                        &d.prompt,
+                        d.spell_icon.as_ref()?,
+                        d.requirement.as_ref()?.1,
+                    ))
+                });
+            for (n, (method, name, path, level)) in combat.chain(utility).enumerate() {
                 grid.spawn((
                     Spell {
                         method,
@@ -77,18 +95,33 @@ pub(super) fn setup(
                         (
                             ImageNode::new(assets.load(path.clone())),
                             Node {
-                                width: px(34),
-                                height: px(34),
+                                width: px(30),
+                                height: px(30),
                                 ..default()
                             }
                         ),
                         (
-                            lettering(assets, &d.prompt, 15., CREAM, true),
+                            lettering(
+                                assets,
+                                name,
+                                14.,
+                                if matches!(method, Method::Battle(_)) {
+                                    GOLD
+                                } else {
+                                    CREAM
+                                },
+                                true
+                            ),
                             bevy::text::LineHeight::Px(16.)
                         ),
                         (
-                            lettering(assets, &format!("Lvl {level}"), 14., GOLD, true),
-                            bevy::text::LineHeight::Px(15.)
+                            lettering(assets, &level.to_string(), 14., GOLD, true),
+                            Node {
+                                position_type: PositionType::Absolute,
+                                top: px(3),
+                                left: px(6),
+                                ..default()
+                            }
                         )
                     ],
                 ));
@@ -96,7 +129,7 @@ pub(super) fn setup(
         });
         p.spawn((
             Node {
-                height: px(29),
+                height: px(25),
                 align_items: AlignItems::Center,
                 justify_content: JustifyContent::Center,
                 ..default()
@@ -155,7 +188,7 @@ pub(super) fn update(
     mut feedback: ResMut<crate::cursor::Feedback>,
     (mut commands, window, scale): (Commands, Single<&Window>, Res<UiScale>),
     (mut target, mut pending): (ResMut<MoveTarget>, ResMut<PendingInteraction>),
-    (mut book, mut last): (Local<usize>, Local<Option<usize>>),
+    (mut book, mut last): (Local<usize>, Local<Option<Method>>),
     heading: Single<(&mut Text, &RelativeCursorPosition), With<Heading>>,
     mut tiles: Query<(&Spell, &RelativeCursorPosition, &mut Node, &mut ImageNode)>,
     mut lines: Query<(&Line, &mut Text), Without<Heading>>,
@@ -164,7 +197,9 @@ pub(super) fn update(
         return;
     }
     let state = &session.state;
-    let level = level_progress(state.skill_xp.get("sak_yant").copied().unwrap_or_default()).0;
+    let level = state.magic_level();
+    let selected = state.autocast(&db.game);
+    let mut autocast = None;
     let busy = session
         .work
         .iter()
@@ -200,11 +235,21 @@ pub(super) fn update(
         if display == Display::None {
             continue;
         }
-        let d = &db.game.interactions[tile.method];
-        let count = d.repeat_count(&state.inventory);
-        let ready = count > 0 && d.requirement.as_ref().is_none_or(|(_, n)| level >= *n);
         let over = interactive && cursor.cursor_over();
-        let active = busy.is_some_and(|w| w.interaction_id == d.id);
+        let (ready, active) = match tile.method {
+            Method::Battle(i) => {
+                let s = &db.game.combat_spells[i];
+                (level >= s.level, selected.is_some_and(|a| a.id == s.id))
+            }
+            Method::Utility(i) => {
+                let d = &db.game.interactions[i];
+                (
+                    d.repeat_count(&state.inventory) > 0
+                        && d.requirement.as_ref().is_none_or(|(_, n)| level >= *n),
+                    busy.is_some_and(|w| w.interaction_id == d.id),
+                )
+            }
+        };
         trim.paint(&mut image, active, over);
         let tint = if ready || active || over {
             Color::WHITE
@@ -218,6 +263,18 @@ pub(super) fn update(
             hover = Some(tile.method);
             feedback.interactive = ready && busy.is_none();
             if feedback.interactive {
+                let Method::Utility(i) = tile.method else {
+                    if mouse.just_pressed(MouseButton::Left)
+                        && let Method::Battle(i) = tile.method
+                    {
+                        autocast = Some(crate::protocol::CombatInput::Autocast {
+                            spell: (!active).then(|| db.game.combat_spells[i].id.clone()),
+                        });
+                    }
+                    continue;
+                };
+                let d = &db.game.interactions[i];
+                let count = d.repeat_count(&state.inventory);
                 if mouse.just_pressed(MouseButton::Right)
                     && let Some(point) = window.cursor_position()
                 {
@@ -243,14 +300,20 @@ pub(super) fn update(
     if hover.is_some() {
         *last = hover;
     }
-    let Some(index) = hover
+    let Some(method) = hover
         .or_else(|| {
             busy.and_then(|w| {
                 db.game
                     .interactions
                     .iter()
                     .position(|d| d.id == w.interaction_id && d.spell_icon.is_some())
+                    .map(Method::Utility)
             })
+        })
+        .or_else(|| {
+            selected
+                .and_then(|a| db.game.combat_spells.iter().position(|s| s.id == a.id))
+                .map(Method::Battle)
         })
         .or(*last)
         .or_else(|| {
@@ -262,6 +325,52 @@ pub(super) fn update(
         })
     else {
         return;
+    };
+    let index = match method {
+        Method::Battle(i) => {
+            let spell = &db.game.combat_spells[i];
+            let active = selected.is_some_and(|a| a.id == spell.id);
+            let status = if level < spell.level {
+                format!("Requires level {} Magic", spell.level)
+            } else if busy.is_some() {
+                "Finish your current action first".into()
+            } else if active {
+                "Click to return to melee".into()
+            } else {
+                "Click to autocast in trainer bouts".into()
+            };
+            for (line, mut text) in &mut lines {
+                let value = match line {
+                    Line::Title => format!(
+                        "{}    /    {}",
+                        spell.name,
+                        if active { "Autocast" } else { "Combat" }
+                    ),
+                    Line::Result => format!(
+                        "Power {}    ·    +{} Guard",
+                        spell.power_at(level),
+                        spell.guard
+                    ),
+                    Line::Cost => "Win to train Magic and Hitpoints".into(),
+                    Line::Status => status.clone(),
+                };
+                if text.0 != value {
+                    text.0 = value;
+                }
+            }
+            if let Some(input) = autocast {
+                if client.connected {
+                    client.combat(input);
+                } else {
+                    let GameSession {
+                        state, work, actor, ..
+                    } = &mut *session;
+                    crate::actions::combat_input(&db.game, state, work, *actor, input);
+                }
+            }
+            return;
+        }
+        Method::Utility(i) => i,
     };
     let d = &db.game.interactions[index];
     let name = |id: &str| {

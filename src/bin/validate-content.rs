@@ -56,6 +56,17 @@ fn main() -> ExitCode {
             return fail(format!("Invalid prayer {}", p.id));
         }
     }
+    if !skill_ids.contains("sak_yant")
+        || has_duplicate(game.combat_spells.iter().map(|s| s.id.as_str()))
+        || game.combat_spells.iter().any(|s| {
+            s.id.trim().is_empty()
+                || s.name.trim().is_empty()
+                || !(1..=99).contains(&s.level)
+                || s.power == 0
+        })
+    {
+        return fail("Invalid combat spell ID, name, level or power.".into());
+    }
     if !game.combat.iter().any(|c| c.id == "unarmed")
         || has_duplicate(game.combat.iter().map(|c| c.id.as_str()))
     {
@@ -136,6 +147,7 @@ fn main() -> ExitCode {
         .filter_map(|s| s.icon.as_ref())
         .chain(game.items.iter().filter_map(|i| i.icon.as_ref()))
         .chain(game.prayers.iter().map(|p| &p.icon))
+        .chain(game.combat_spells.iter().map(|s| &s.icon))
         .chain(
             game.interactions
                 .iter()
