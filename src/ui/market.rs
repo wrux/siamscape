@@ -21,6 +21,11 @@ pub(crate) enum Action {
     Transfer(StorageOrder),
     Quantity(Option<u32>),
     ChestPage(usize, usize),
+    SearchItems,
+    ClearSearch,
+    SetAmount,
+    ApplyAmount,
+    CancelAmount,
 }
 
 #[derive(Resource, Default)]
@@ -51,10 +56,7 @@ impl Market {
     pub fn open_chest(&mut self, id: String, online: bool) {
         self.start(id);
         self.pending = online;
-        self.chest = Some(storage::Chest {
-            quantity: Some(1),
-            ..default()
-        });
+        self.chest = Some(storage::Chest::new());
     }
     pub fn storage_response(&mut self, id: String, notice: String) {
         if self.chest.is_some() && self.counter.as_ref() == Some(&id) {
@@ -353,6 +355,17 @@ pub(crate) fn update(
             if m.pending && matches!(action, Action::Transfer(_)) {
                 continue;
             }
+            if let Some(chest) = &mut m.chest {
+                if chest.amount.is_some()
+                    && !matches!(
+                        action,
+                        Action::ApplyAmount | Action::CancelAmount | Action::Close
+                    )
+                {
+                    continue;
+                }
+                chest.searching = false;
+            }
             m.dirty = true;
             m.notice.clear();
             match action.clone() {
@@ -364,9 +377,14 @@ pub(crate) fn update(
                 }
                 Action::ChestPage(side, page) => {
                     if let Some(chest) = &mut m.chest {
-                        chest.pages[side] = page;
+                        chest.pages_mut()[side] = page;
                     }
                 }
+                Action::SearchItems => m.chest.as_mut().unwrap().searching = true,
+                Action::ClearSearch => m.chest.as_mut().unwrap().query.clear(),
+                Action::SetAmount => m.chest.as_mut().unwrap().amount = Some(String::new()),
+                Action::ApplyAmount => m.chest.as_mut().unwrap().apply_amount(),
+                Action::CancelAmount => m.chest.as_mut().unwrap().amount = None,
                 Action::Transfer(order) => {
                     if client.connected {
                         client.storage(m.counter.clone().unwrap(), order);

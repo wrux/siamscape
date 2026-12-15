@@ -35,7 +35,8 @@ impl Plugin for UiPlugin {
             )
             .add_systems(
                 PreUpdate,
-                wayfinding::search::keyboard.after(bevy::input::InputSystems),
+                (wayfinding::search::keyboard, market::storage::keyboard)
+                    .after(bevy::input::InputSystems),
             )
             .add_systems(
                 Update,

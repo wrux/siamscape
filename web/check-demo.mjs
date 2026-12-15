@@ -110,6 +110,9 @@ try {
   const deposit={kind:'deposit',item:'basket',quantity:2};
   assert.match((await chest(distant,'bangkok',deposit)).notice,/closer/);
   assert.match((await chest(distant,'hatyai',{...deposit,quantity:999})).notice,/Not enough/);
+  const custom={kind:'deposit',item:'baht',quantity:17};
+  assert.match((await chest(distant,'hatyai',custom)).notice,/Stored 17/);
+  assert.match((await chest(distant,'hatyai',{...custom,kind:'withdraw'})).notice,/Withdrew 17/);
   assert.match((await chest(distant,'hatyai',deposit)).notice,/Stored 2/);
   const closeActor=async actor=>{
     const closed=once(actor.socket,'close');
