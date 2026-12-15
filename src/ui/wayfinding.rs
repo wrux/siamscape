@@ -25,6 +25,7 @@ pub(crate) enum MapControl {
     Compass,
     Checkpoint,
     Rally(Vec2),
+    Teammate(u64),
     Toggle,
     City(String),
     Chart,

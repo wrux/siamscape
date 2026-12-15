@@ -40,6 +40,14 @@ struct Speech {
 }
 
 impl Chat {
+    /// None for a stranger, otherwise whether this teammate leads the roster.
+    pub(crate) fn group_role(&self, id: u64) -> Option<bool> {
+        self.members
+            .iter()
+            .position(|m| m.0 == id)
+            .map(|index| index == 0)
+    }
+
     pub fn group_state(
         &mut self,
         revision: u64,

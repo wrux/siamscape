@@ -86,6 +86,8 @@ The [minimap](https://oldschool.runescape.wiki/w/Minimap) communicates **positio
 
 In Siamscape, click the rotating compass to reset north or right-click to select a cardinal direction. A red destination flag and a turquoise objective diamond can point in different directions. The flag follows the current walk. The diamond follows the tracked task. Both stay in view on long journeys. The globe opens the region chart.
 
+Ordinary players have cyan markers. Group members use green dots and the group leader uses a gold diamond. These markers rotate with the map and stay on its rim out to the existing 90-unit character rendering limit. Hover for distance and right-click for travel or messaging. **Walk to** uses the teammate’s position when the menu opened. **Follow** tracks movement and is available within 24 units. The game never requests extra location updates for group members.
+
 The [world map](https://oldschool.runescape.wiki/w/World_map) supports wheel zoom, a key and place suggestions while typing. Siamscape has a separate region chart with city travel for testing. Instant city travel is a prototype convenience.
 
 | Control | Reference interaction | In Siamscape |

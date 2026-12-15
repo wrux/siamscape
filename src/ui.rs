@@ -1006,46 +1006,101 @@ fn refresh_hud(
 }
 
 #[derive(Component)]
-struct PlayerDot(Entity);
+struct PlayerDot(Entity, Option<bool>);
 
 fn mark_players(
     mut commands: Commands,
     map: Single<Entity, With<WardMap>>,
     here: Single<&Transform, With<Player>>,
     orbit: Res<crate::game::OrbitCamera>,
+    chat: Res<crate::chat::Chat>,
     players: Query<(Entity, Ref<crate::network::RemotePlayer>, &Transform)>,
     mut markers: Query<(Entity, &PlayerDot, &mut Node)>,
 ) {
-    let place = |node: &mut Node, position: Vec3| {
-        wayfinding::place(node, position.xz(), here.translation.xz(), orbit.yaw);
+    let centre = here.translation.xz();
+    let place = |node: &mut Node, position: Vec3, grouped: bool| {
+        let point = if grouped {
+            crate::chart::local::on_rim(position.xz(), centre, 9.)
+        } else {
+            position.xz()
+        };
+        wayfinding::place(node, point, centre, orbit.yaw);
     };
-    for (entity, player, transform) in &players {
-        if !player.is_added() {
-            continue;
-        }
+    let mut spawn = |entity, id, position, leader: Option<bool>| {
+        let size = if leader.is_some() { 14 } else { 8 };
         let mut node = Node {
             position_type: PositionType::Absolute,
-            width: px(8),
-            height: px(8),
+            width: px(size),
+            height: px(size),
             border: UiRect::all(px(1)),
-            border_radius: BorderRadius::all(px(4)),
+            border_radius: BorderRadius::all(percent(50)),
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::Center,
             ..default()
         };
-        place(&mut node, transform.translation);
-        commands.entity(*map).with_child((
-            PlayerDot(entity),
+        place(&mut node, position, leader.is_some());
+        let mut marker = commands.spawn((
+            ChildOf(*map),
+            PlayerDot(entity, leader),
             node,
             UiTransform::from_translation(Val2::percent(-50., -50.)),
             BorderColor::all(INK),
-            BackgroundColor(Color::srgb(0.26, 0.9, 1.)),
+            BackgroundColor(if leader.is_some() {
+                Color::srgb(0.025, 0.18, 0.12)
+            } else {
+                Color::srgb(0.26, 0.9, 1.)
+            }),
             ZIndex(1),
         ));
-    }
-    for (marker, dot, mut node) in &mut markers {
-        if let Ok((_, _, transform)) = players.get(dot.0) {
-            place(&mut node, transform.translation);
-        } else {
-            commands.entity(marker).despawn();
+        if let Some(leader) = leader {
+            marker.insert((
+                wayfinding::MapControl::Teammate(id),
+                RelativeCursorPosition::default(),
+                BorderColor::all(if leader {
+                    GOLD
+                } else {
+                    Color::srgb(0.48, 1., 0.74)
+                }),
+                children![(
+                    Node {
+                        width: px(7),
+                        height: px(7),
+                        border_radius: BorderRadius::all(if leader { px(1) } else { percent(50) }),
+                        ..default()
+                    },
+                    UiTransform::from_rotation(Rot2::degrees(45.)),
+                    BackgroundColor(if leader {
+                        GOLD
+                    } else {
+                        Color::srgb(0.27, 1., 0.59)
+                    })
+                )],
+            ));
         }
+    };
+    for (entity, player, transform) in &players {
+        if player.is_added() {
+            spawn(
+                entity,
+                player.id,
+                transform.translation,
+                chat.group_role(player.id),
+            );
+        }
+    }
+    let mut remove = Vec::new();
+    for (marker, dot, mut node) in &mut markers {
+        if let Ok((_, player, transform)) = players.get(dot.0) {
+            let role = chat.group_role(player.id);
+            if dot.1 == role {
+                place(&mut node, transform.translation, role.is_some());
+                continue;
+            }
+            spawn(dot.0, player.id, transform.translation, role);
+        }
+        remove.push(marker);
+    }
+    for marker in remove {
+        commands.entity(marker).despawn();
     }
 }

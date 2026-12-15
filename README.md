@@ -297,6 +297,8 @@ Right-click a player within 24 units and choose **Invite to group**. The recipie
 
 Select **Group** and press **Enter** to write. Switching tabs keeps the draft addressed to the same group. A roster change cancels an unfinished group draft. The server also rejects messages addressed to an old roster. Group messages reach members across cities and never appear in overhead speech.
 
+On the minimap, a gold diamond marks the group leader and green dots mark other teammates. Hover to see a name and distance. Right-click to walk to their current spot, message them or follow within 24 units. Teammates outside the circle stay on its edge while their characters are still loaded nearby. Group chat continues across cities even when markers disappear.
+
 Right-click **Group** to view members, select a teammate for a private message or **Leave group**. Disconnecting, turning private chat off or ignoring a teammate takes you out of the group. Leadership passes to the longest-serving remaining member. The group closes when fewer than two members remain. Group membership and history are temporary.
 
 ## Headless server

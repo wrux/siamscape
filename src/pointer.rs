@@ -230,7 +230,7 @@ pub fn point(
             .filter(|(_, c)| c.cursor_over())
             .min_by_key(|(kind, _)| match kind {
                 MapControl::Objective | MapControl::ClearPin => 0,
-                MapControl::Chart => 2,
+                MapControl::Chart | MapControl::Teammate(_) => 2,
                 _ => 1,
             });
     if hover.is_some() {
@@ -631,6 +631,41 @@ pub fn point(
     if matches!(hover, Some((MapControl::Toggle, _))) {
         feedback.hint = Some("Open region map [M]".into());
         return;
+    }
+    if let Some((MapControl::Teammate(id), _)) = hover
+        && let Some(leader) = chat.group_role(*id)
+        && let Some((_, transform, name)) = others.iter().find(|(other, ..)| other.id == *id)
+    {
+        let position = transform.translation();
+        let distance = position.xz().distance(here.translation.xz());
+        let role = if leader { "Leader" } else { "Group" };
+        let name = name.as_str();
+        feedback.hint = Some(format!(
+            "{role}  /  {name}  /  {distance:.0} units  /  Right-click for options"
+        ));
+        if right {
+            let mut options = vec![(format!("Walk to {name}"), Choice::Walk(position))];
+            if network
+                .following
+                .as_ref()
+                .is_some_and(|(other, _)| other == id)
+            {
+                options.push(("Stop following".into(), Choice::Follow(None)));
+            } else if distance <= crate::protocol::FOLLOW_RANGE {
+                options.push((format!("Follow {name}"), Choice::Follow(Some(*id))));
+            }
+            options.push((format!("Message {name}"), Choice::Message(*id, name.into())));
+            options.push(("Cancel".into(), Choice::Cancel));
+            menu.open(
+                &mut commands,
+                window.size() / scale.0,
+                pointer / scale.0,
+                name,
+                options,
+            );
+            menu.consumed = true;
+            return;
+        }
     }
     let mut over_panel = false;
     for (cursor, map) in &panels {

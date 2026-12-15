@@ -953,6 +953,7 @@ fn sync_players(
 struct Nameplate(Entity);
 
 fn place_names(
+    chat: Res<crate::chat::Chat>,
     network: Res<NetworkClient>,
     scale: Res<UiScale>,
     mut commands: Commands,
@@ -974,6 +975,12 @@ fn place_names(
             .is_some_and(|(id, _)| *id == remote.id);
         color.set_if_neq(TextColor(if leader {
             Color::srgb(0.5, 1., 0.62)
+        } else if let Some(head) = chat.group_role(remote.id) {
+            if head {
+                Color::srgb(1., 0.75, 0.18)
+            } else {
+                Color::srgb(0.27, 1., 0.79)
+            }
         } else {
             Color::srgb(1., 0.89, 0.52)
         }));
