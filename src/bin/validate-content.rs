@@ -327,6 +327,33 @@ fn main() -> ExitCode {
         return fail("Empty object IDs are reserved for player spells.".into());
     }
     for interaction in &game.interactions {
+        if let Some(gate) = &interaction.requires_active {
+            let source = game.interactions.iter().find(|i| i.id == gate.interaction);
+            if interaction.duration_ms == 0
+                || interaction.rounds != 0
+                || interaction.spell_icon.is_some()
+                || interaction.requirement.is_some()
+                || gate.objects.is_empty()
+                || gate.message.trim().is_empty()
+                || gate.label.trim().is_empty()
+                || has_duplicate(gate.objects.iter().map(String::as_str))
+                || !source.is_some_and(|s| {
+                    s.recovery_ms > 0 && s.rounds == 0 && s.requires_active.is_none()
+                })
+                || gate.objects.iter().any(|id| {
+                    !world.objects.iter().any(|o| {
+                        o.id == *id
+                            && o.patrol.is_none()
+                            && game.offers(o, &gate.interaction, |_| true)
+                    })
+                })
+            {
+                return fail(format!(
+                    "Invalid shared activity requirement for {}",
+                    interaction.id
+                ));
+            }
+        }
         if interaction.spell_icon.is_some() && (
             !interaction.batch_recipe() || !interaction.repeatable()
             || !matches!(&interaction.requirement, Some((id,1..=99)) if id == "sak_yant")

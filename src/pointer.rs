@@ -219,6 +219,8 @@ enum ActionStatus {
     Busy,
     Recovery(u32),
     Requirement(bool),
+    Partial(usize),
+    Open(u32),
     Plain,
 }
 
@@ -268,6 +270,12 @@ pub(crate) fn refresh_actions(
             } else {
                 ActionStatus::Recovery(work.remaining.ceil().max(1.) as u32)
             }
+        } else if let Some(gate) = &def.requires_active {
+            let (count, left) = gate.progress(&session.work);
+            match left {
+                Some(t) => ActionStatus::Open(t.ceil() as u32),
+                None => ActionStatus::Partial(count),
+            }
         } else if let Some((id, required)) = &def.requirement {
             let xp = session.state.skill_xp.get(id).copied().unwrap_or_default();
             ActionStatus::Requirement(crate::actions::level_progress(xp).0 >= *required)
@@ -281,6 +289,18 @@ pub(crate) fn refresh_actions(
         let (value, tint) = match status {
             ActionStatus::Busy => ("In use".to_string(), GOLD),
             ActionStatus::Recovery(seconds) => (format!("Ready in {seconds}s"), GOLD),
+            ActionStatus::Partial(count) => {
+                let Some(gate) = &def.requires_active else {
+                    continue;
+                };
+                (
+                    format!("{count}/{} {}", gate.objects.len(), gate.label),
+                    Color::srgb(1., 0.56, 0.45),
+                )
+            }
+            ActionStatus::Open(seconds) => {
+                (format!("Open {seconds}s"), Color::srgb(0.60, 0.91, 0.69))
+            }
             ActionStatus::Requirement(met) => {
                 let Some((id, level)) = &def.requirement else {
                     continue;

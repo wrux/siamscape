@@ -835,6 +835,31 @@ pub fn begin_spell(
     )
 }
 
+// The interval after successful work is shared by all players. While someone
+// is still working, or a batch is handing off, the site is not active yet.
+impl crate::content::ActiveRequirement {
+    pub fn progress(&self, work: &[Work]) -> (usize, Option<f32>) {
+        let mut active = 0;
+        let mut remaining = f32::INFINITY;
+        for object in &self.objects {
+            if let Some(job) = work.iter().find(|w| {
+                w.object_id == *object
+                    && w.interaction_id == self.interaction
+                    && w.owner.is_none()
+                    && w.gathering.is_none()
+                    && w.remaining > 0.
+            }) {
+                active += 1;
+                remaining = remaining.min(job.remaining);
+            }
+        }
+        (
+            active,
+            (active > 0 && active == self.objects.len()).then_some(remaining),
+        )
+    }
+}
+
 pub fn begin_action(
     game: &GameDefinitions,
     work: &mut Vec<Work>,
@@ -849,6 +874,12 @@ pub fn begin_action(
     }
     if let Err(reason) = check_requirements(state, game, def) {
         return Start::Unavailable(reason);
+    }
+    // Check at the start. A window closing mid-animation honours the accepted action.
+    if let Some(condition) = &def.requires_active
+        && condition.progress(work).1.is_none()
+    {
+        return Start::Unavailable(condition.message.clone());
     }
     let total = if repeat {
         def.repeat_count(&state.inventory)
@@ -1471,6 +1502,38 @@ mod tests {
             }
         }
         assert!(jobs.is_empty());
+    }
+
+    #[test]
+    fn shared_window_needs_both_completed_sites_and_checks_only_at_start() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let method = |id: &str| game.interactions.iter().find(|d| d.id == id).unwrap();
+        let light = method("light_guardian");
+        let blessing = method("twin_blessing");
+        let state = PlayerGameState::default();
+        let mut jobs = Vec::new();
+        let offer = |work: &mut Vec<Work>| begin(&game, work, 3, "lotus-altar", blessing, &state);
+        let window = blessing.requires_active.as_ref().unwrap();
+        assert!(matches!(offer(&mut jobs), Start::Unavailable(_)));
+        begin(&game, &mut jobs, 1, "jade_yak", light, &state);
+        advance(&mut jobs, 2., &game, |_, _, _, _| true);
+        begin(&game, &mut jobs, 2, "indigo_yak", light, &state);
+        assert_eq!(window.progress(&jobs), (1, None));
+        assert!(matches!(offer(&mut jobs), Start::Unavailable(_)));
+        advance(&mut jobs, 2., &game, |_, _, _, _| true);
+        assert_eq!(window.progress(&jobs), (2, Some(38.)));
+        advance(&mut jobs, 37., &game, |_, _, _, _| true);
+        assert!(matches!(offer(&mut jobs), Start::Waiting));
+        let mut player = PlayerGameState::default();
+        advance(&mut jobs, 3., &game, |id, _, def, _| {
+            assert_eq!(id, 3);
+            apply_interaction(&mut player, &game, def)
+        });
+        assert_eq!(player.skill_xp["prayer"], 46);
+        assert_eq!(window.progress(&jobs), (0, None));
+        jobs.clear();
+        assert!(matches!(offer(&mut jobs), Start::Unavailable(_)));
     }
 
     #[test]

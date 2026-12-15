@@ -261,7 +261,7 @@ def strip(data):
     return re.sub(r' *// BEGIN REGION .*?// END REGION\n','',data,flags=re.S)
 world=strip((defs/'world.ron').read_text())
 world=re.sub('        \\(id: "grove_.*?\n','',world)
-for x,z,r,b,c in [(-9,-28,9,28,'b09773'),(-34,-28,-18,28,'baaa85'),(12,-29,31,29,'be9e71'),(34,-45,52,45,'337982'),(33,-1,53,1,'b87b4e'),(-11,39,7,51,'be906b')]:
+for x,z,r,b,c in [(-9,-28,9,28,'b09773'),(-34,-28,-18,28,'baaa85'),(-39,-8,-34,2,'baaa85'),(12,-29,31,29,'be9e71'),(34,-45,52,45,'337982'),(33,-1,53,1,'b87b4e'),(-11,39,7,51,'be906b')]:
     rect(x,z,r,b,c)
 for l in world.splitlines():
     m=re.search(r'prefab: "(.*?)", position: \((.*?),.*?,(.*?)\)',l)

@@ -89,6 +89,12 @@ Open the Thieving guide in Skills for directions. Right-click the stalls for the
 
 For a timed quest using an existing shop, add the checkpoint interaction to the object's alternatives and set the step's `action` to its ID in `gameplay.ron`. The validator checks that the action advances that exact step and includes a message for visits out of order. Timed checkpoints without an override use the object's usual action.
 
+### Guardian Court
+
+[Start at Wat Saphan](http://127.0.0.1:4173/?start=guardians). Click the Jade and Indigo Guardians to light their lotus lamps, alone or with another player. Each grants 14 Firemaking XP and burns for 40 seconds for everyone. Right-click the Lotus Shrine east of the steps to see how many lamps are lit. When both are burning, choose **Twin blessing** for 46 Prayer XP. The countdown shows how long you have to start the bow. The blessing recovers in nine seconds. Left-clicking still offers ordinary prayer for 18 XP.
+
+The optional `requires_active` field in `gameplay.ron` names an interaction and the objects that must all be in recovery when the action starts. Rebuild the court and both guardian variants with `python3 tools/guardians.py`.
+
 ### The Last Ray
 
 [Start in Bagan](http://127.0.0.1:4173/?start=bagan) and speak to Mya in gold beside the southern entrance. Choose **Show me how**. Track **The Last Ray** in the journal to follow each ingredient in turn.
@@ -297,6 +303,7 @@ SIAMSCAPE_ACCOUNTS_DB="$PWD/target/accounts-test.sqlite" SIAMSCAPE_WEB_PORT=4174
 ```sh
 SIAMSCAPE_ACCOUNTS_DB="$PWD/target/accounts-test.sqlite" SIAMSCAPE_WEB_PORT=4174 node web/check-auth.mjs
 SIAMSCAPE_ACCOUNTS_DB="$PWD/target/accounts-test.sqlite" SIAMSCAPE_WEB_PORT=4174 node web/check-unlocks.mjs
+SIAMSCAPE_ACCOUNTS_DB="$PWD/target/accounts-test.sqlite" SIAMSCAPE_WEB_PORT=4174 node web/check-guardians.mjs
 SIAMSCAPE_ACCOUNTS_DB="$PWD/target/accounts-test.sqlite" SIAMSCAPE_WEB_PORT=4174 node web/check-accounts.mjs
 SIAMSCAPE_WEB_PORT=4174 node web/check-market.mjs
 SIAMSCAPE_WEB_PORT=4174 node web/check-demo.mjs

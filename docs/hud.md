@@ -225,6 +225,8 @@ To check this in a local multiplayer session, have two players stand together at
 
 Right-click a station and leave its menu open. The right column updates as other players use it. Gold shows **In use** or the remaining seconds. When the resource returns, a green skill level means you meet the level requirement. **Need** in red identifies a higher requirement. Recipes may still require materials. The row keeps its position while its status changes.
 
+At Wat Saphan, the Lotus Shrine menu shows **0/2 lamps** or **1/2 lamps** beside **Twin blessing**. Once both guardians are lit, **Open** counts down to the first lamp going out. Start the blessing before that timer expires. **Ready in** shows the separate cooldown after a blessing. Ordinary prayer stays available throughout.
+
 Other details from the same wiki guide help distinguish actions in a crowded market.
 
 - **Use** selects an item for a second click on a target. If there is no valid combination, the game gives feedback.

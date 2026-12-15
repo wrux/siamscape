@@ -262,7 +262,17 @@ pub enum Motion {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+pub struct ActiveRequirement {
+    pub interaction: String,
+    pub objects: Vec<String>,
+    pub label: String,
+    pub message: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
 pub struct InteractionDefinition {
+    #[serde(default)]
+    pub requires_active: Option<ActiveRequirement>,
     // A spell is a timed interaction attached to its caster instead of a station.
     #[serde(default)]
     pub spell_icon: Option<String>,

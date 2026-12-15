@@ -791,6 +791,16 @@
         (id: "brew", rounds: 10, motion: Stir, prompt: "Prepare basil balm", duration_ms: 1800, recovery_ms: 0, working: Some("Grinding basil"), actions: [
             ConsumeItem(item_id: "holy_basil", amount: 1), GrantExperience(skill_id: "herblore", amount: 28), GiveItem(item_id: "balm", amount: 1),
         ]),
+        (id: "light_guardian", motion: Lift, prompt: "Light the lotus lamp", duration_ms: 1850, recovery_ms: 40000, working: Some("Lighting the lamp"), actions: [
+            GrantExperience(skill_id: "firemaking", amount: 14),
+            ShowMessage(text: "The lamp burns for 40 seconds. Light both guardians, then right-click the Lotus Shrine for Twin blessing."),
+        ]),
+        (id: "twin_blessing", motion: Bow, prompt: "Twin blessing", duration_ms: 2800, recovery_ms: 9000, working: Some("Offering a blessing"),
+            requires_active: Some((interaction: "light_guardian", objects: ["jade_yak", "indigo_yak"], label: "lamps", message: "Light both guardian lamps at the steps of Wat Saphan first.")),
+            actions: [
+                GrantExperience(skill_id: "prayer", amount: 46),
+                ShowMessage(text: "Two flames appear in the water beneath the lotus."),
+            ]),
         (id: "pray", motion: Bow, prompt: "Pray at the shrine", duration_ms: 2400, recovery_ms: 0, working: Some("Offering a prayer"), actions: [
             GrantExperience(skill_id: "prayer", amount: 18),
         ]),
