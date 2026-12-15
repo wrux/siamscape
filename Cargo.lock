@@ -5226,6 +5226,7 @@ name = "thai-runescape"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "bevy_math",
  "getrandom",
  "ron",
  "rusqlite",

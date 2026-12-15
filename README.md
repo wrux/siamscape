@@ -78,12 +78,18 @@ Press **Enter** or click the chat bar to start typing. **Enter** sends and **Esc
 
 The server accepts up to 80 characters per message, with 900 ms between messages. Chat stays out of character saves. Each client keeps up to 32 nearby messages until disconnect. Display names can be shared by separate guest profiles.
 
+## Headless server
+
+Use `cargo build --locked --no-default-features --bins` to build the server and validator with Bevy math for navigation. This skips the rendering, windowing and audio dependencies. Run `cargo test --locked --no-default-features --bins` for the headless suite. The browser launcher uses the same headless build before compiling the Bevy client for WebAssembly. Plain `cargo run` still launches the native client.
+
+The simulation advances in 50 ms steps. After a stall of a full step or more it drops the missed time so new activities cannot get credit for time before they began. Long stalls can therefore stretch an activity in real time. Each tick shares one encoded world snapshot across connections. Each connection has a separate writer with space for ten queued updates. If a connection falls further behind, the server disconnects it and the browser retries with a new ticket. Reconnecting restores saved progress and cancels unfinished work.
+
 ## Native client
 
 Start the world server in one terminal:
 
 ```sh
-cargo run --bin game-server
+cargo run --no-default-features --bin game-server
 ```
 
 Start one or more clients in another terminal:
@@ -153,6 +159,7 @@ Run `python3 tools/skills.py` and `python3 tools/pointers.py` to regenerate the 
 - `src/ui.rs`: classic MMO-style HUD driven by current game state
 - `tools/hud.py` draws the HUD frames and inventory symbols in `assets/ui`. Regeneration requires Pillow. The game loads the supplied PNGs directly. An item's optional `icon` field selects its texture.
 - `src/protocol.rs` and `src/network.rs`: newline-delimited JSON client protocol and Bevy networking
+- `src/delivery.rs` handles ordered snapshot and private message delivery on each connection.
 - `src/bin/game-server.rs`: authoritative movement, collision, player snapshots, interaction range checks, and content-defined player state changes
 - `assets/definitions/gameplay.ron`: skills, items, quests, and interaction action lists
 - `assets/definitions/prefabs.ron`: reusable low-poly models assembled from primitive parts
@@ -179,7 +186,7 @@ In `world.ron`, set `interaction: Some("greet_mae")` for the default action, `al
 Run the content checker without opening a graphics window:
 
 ```sh
-cargo run --bin validate-content
+cargo run --no-default-features --bin validate-content
 ```
 
 Run `python3 tools/market_lane.py` to rebuild the lantern garlands and inlaid stone paving. Run `python3 tools/market.py` to rebuild the four 3D market stalls and exchange counter. The exported GLB files are loaded directly by Bevy. Set `model` on a prefab to select a GLB scene and `pick_size` to define its local clickable width, height and depth. The herb stalls offer basil and Streetwise XP. To test the starter quest, speak to Mae Som, collect basil, cook at the street wok and return to Mae Som. Silk and fruit stalls offer browsing.

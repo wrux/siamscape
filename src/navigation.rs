@@ -1,12 +1,13 @@
 use crate::content::WorldDefinition;
-use bevy::prelude::*;
+use bevy_math::{IVec2, Rect, Vec2, Vec3, Vec3Swizzles};
 use std::{cmp::Reverse, collections::BinaryHeap};
 
 const LIMIT: i32 = 58;
 const SIDE: usize = (2 * LIMIT + 1) as usize;
 const SPEED: f32 = 4.2;
 
-#[derive(Resource, Default)]
+#[cfg_attr(feature = "client", derive(bevy::prelude::Resource))]
+#[derive(Default)]
 pub struct Route {
     goal: Option<Vec2>,
     // Reversed so reaching the next waypoint costs one pop.
@@ -192,7 +193,7 @@ impl Route {
 
 /// Patrols follow authored segments, including a final leg back home.
 /// Reject blocked routes rather than letting a resident walk across water.
-#[derive(Component)]
+#[cfg_attr(feature = "client", derive(bevy::prelude::Component))]
 pub struct Patrol {
     pub position: Vec2,
     points: Vec<Vec2>,

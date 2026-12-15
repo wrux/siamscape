@@ -13,7 +13,7 @@ fi
 if [ ! -d web/node_modules/ws ]; then
   npm ci --prefix web --ignore-scripts --no-audit --no-fund
 fi
-cargo build --locked --bin game-server --bin validate-content
+cargo build --locked --no-default-features --bin game-server --bin validate-content
 target/debug/validate-content
 cargo build --locked --profile web --target wasm32-unknown-unknown --bin thai-runescape
 module=target/wasm32-unknown-unknown/web/thai-runescape.wasm

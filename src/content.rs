@@ -1,7 +1,9 @@
+#[cfg(feature = "client")]
 use bevy::prelude::*;
 use serde::{Deserialize, de::DeserializeOwned};
 use std::{collections::HashMap, path::PathBuf};
 
+#[cfg(feature = "client")]
 #[derive(Resource, Default)]
 pub struct ContentDatabase {
     pub game: GameDefinitions,
@@ -371,6 +373,7 @@ pub enum ShapeDefinition {
     Capsule { radius: f32, length: f32 },
 }
 
+#[cfg(feature = "client")]
 pub fn load_definitions(mut database: ResMut<ContentDatabase>) {
     let base = definitions_dir();
     database.game = read_ron(base.join("gameplay.ron"));
@@ -418,6 +421,7 @@ fn read_ron<T: DeserializeOwned>(path: PathBuf) -> T {
         .unwrap_or_else(|error| panic!("Could not parse {}: {error}", path.display()))
 }
 
+#[cfg(feature = "client")]
 pub fn parse_color(hex: &str) -> Color {
     let trimmed = hex.trim_start_matches('#');
     if trimmed.len() == 6 {

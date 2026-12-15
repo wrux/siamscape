@@ -18,6 +18,17 @@ async function join(name,start) {
   send(socket, {type:'join',name,account_id:name,start,ticket});
   const welcome = await greeted;
   socket.player = welcome.player_id;
+  let previousTick;
+  socket.on('message', data => {
+    const packet = JSON.parse(data);
+    if (packet.type === 'player_state') {
+      assert.equal(packet.player_id,socket.player,'Another character received a private update');
+    }
+    if (packet.type === 'snapshot') {
+      if (previousTick !== undefined) assert.equal(packet.tick,previousTick+1,'Snapshot out of order');
+      previousTick = packet.tick;
+    }
+  });
   return socket;
 }
 function wait(socket, predicate) {

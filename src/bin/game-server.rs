@@ -3,7 +3,7 @@
 use std::{
     collections::{HashMap, VecDeque},
     env, fs,
-    io::{BufRead, BufReader, Write},
+    io::{BufRead, BufReader},
     net::{TcpListener, TcpStream},
     path::PathBuf,
     sync::{
@@ -20,6 +20,8 @@ mod accounts;
 mod actions;
 #[path = "../content.rs"]
 mod content;
+#[path = "../delivery.rs"]
+mod delivery;
 #[path = "../exchange.rs"]
 mod exchange;
 #[path = "../protocol.rs"]
@@ -30,14 +32,13 @@ use protocol::{ClientMessage, PlayerGameState, PlayerSnapshot, ServerMessage};
 const TICK_RATE: Duration = Duration::from_millis(50);
 #[path = "../navigation.rs"]
 mod navigation;
-use bevy::prelude::{Vec2, Vec3, Vec3Swizzles};
+use bevy_math::{Vec2, Vec3, Vec3Swizzles};
 
 #[derive(Default)]
 struct SharedState {
     patrols: HashMap<String, navigation::Patrol>,
     work: Vec<protocol::Work>,
     players: HashMap<u64, ServerPlayer>,
-    player_states: Vec<(u64, PlayerGameState)>,
 }
 
 struct ServerPlayer {
@@ -48,7 +49,8 @@ struct ServerPlayer {
     destination: Option<[f32; 3]>,
     input: [f32; 2],
     state: PlayerGameState,
-    stream: TcpStream,
+    outbox: delivery::Outbox,
+    updates: Vec<ServerMessage>,
     last_speech: Option<Instant>,
     speech: VecDeque<ServerMessage>,
     market: Option<ServerMessage>,
@@ -117,6 +119,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let writer = stream;
                 writer.set_read_timeout(Some(Duration::from_secs(12)))?;
                 let reader = BufReader::new(writer.try_clone()?);
+                let outbox = delivery::Outbox::spawn(player_id, writer)?;
                 state.lock().unwrap().players.insert(
                     player_id,
                     ServerPlayer {
@@ -127,7 +130,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         destination: None,
                         input: [0.0, 0.0],
                         state: PlayerGameState::default(),
-                        stream: writer,
+                        outbox,
+                        updates: Vec::new(),
                         last_speech: None,
                         speech: VecDeque::new(),
                         market: None,
@@ -158,13 +162,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if Instant::now() >= next_tick {
             tick = tick.wrapping_add(1);
             let mut shared = state.lock().unwrap();
+            next_tick = next_deadline(next_tick, Instant::now());
             step_world(&mut shared, &world);
-            let SharedState {
-                players,
-                work,
-                player_states,
-                ..
-            } = &mut *shared;
+            let SharedState { players, work, .. } = &mut *shared;
             actions::advance(
                 work,
                 TICK_RATE.as_secs_f32(),
@@ -183,7 +183,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             eprintln!("Could not save player {id}: {error}");
                         }
                     }
-                    player_states.push((id, player.state.clone()));
+                    player.queue_state(id);
                     success
                 },
             );
@@ -206,29 +206,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     })
                     .collect(),
             };
-            let mut outgoing = vec![snapshot];
-            outgoing.extend(
-                shared
-                    .player_states
-                    .drain(..)
-                    .map(|(player_id, state)| ServerMessage::PlayerState { player_id, state }),
-            );
+            let packet = delivery::snapshot(&snapshot)?;
             let mut disconnected = Vec::new();
             for (id, player) in &mut shared.players {
                 if player.account_id.is_empty() {
                     continue;
                 }
-                let speech = std::mem::take(&mut player.speech);
-                let market = player.market.take();
-                for message in outgoing.iter().chain(speech.iter()).chain(market.iter()) {
-                    if matches!(message, ServerMessage::PlayerState { player_id, .. } if player_id != id)
-                    {
-                        continue;
-                    }
-                    if write_message(&mut player.stream, message).is_err() {
-                        disconnected.push(*id);
-                        break;
-                    }
+                let mut private = std::mem::take(&mut player.updates);
+                private.extend(player.speech.drain(..));
+                private.extend(player.market.take());
+                if !player.outbox.publish(&packet, private) {
+                    disconnected.push(*id);
                 }
             }
             for id in disconnected {
@@ -237,7 +225,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     println!("Player {id} disconnected");
                 }
             }
-            next_tick += TICK_RATE;
         } else {
             thread::sleep(Duration::from_millis(2));
         }
@@ -270,7 +257,6 @@ fn read_client(
                     work,
                     players,
                     patrols,
-                    player_states,
                     ..
                 } = &mut *shared;
                 if let ClientMessage::Join {
@@ -315,12 +301,9 @@ fn read_client(
                     let character = match result {
                         Ok(c) => c,
                         Err(reason) => {
-                            let _ = write_message(
-                                &mut player.stream,
-                                &ServerMessage::JoinRejected {
-                                    reason: reason.into(),
-                                },
-                            );
+                            player.outbox.handshake(ServerMessage::JoinRejected {
+                                reason: reason.into(),
+                            });
                             break;
                         }
                     };
@@ -334,15 +317,11 @@ fn read_client(
                     player.account_id = character.id;
                     player.name = character.name;
                     player.state = character.state;
-                    if player.stream.set_read_timeout(None).is_err()
-                        || write_message(
-                            &mut player.stream,
-                            &ServerMessage::Welcome {
-                                player_id,
-                                state: player.state.clone(),
-                            },
-                        )
-                        .is_err()
+                    if reader.get_ref().set_read_timeout(None).is_err()
+                        || !player.outbox.handshake(ServerMessage::Welcome {
+                            player_id,
+                            state: player.state.clone(),
+                        })
                     {
                         break;
                     }
@@ -355,7 +334,7 @@ fn read_client(
                 if player.account_id.is_empty() {
                     continue;
                 }
-                let mut player_state_update = None;
+                let mut changed_state = false;
 
                 match message {
                     ClientMessage::Market { object_id, order } => {
@@ -387,7 +366,7 @@ fn read_client(
                                 order,
                             );
                             if changed && result.is_ok() {
-                                player_states.push((player_id, player.state.clone()));
+                                player.queue_state(player_id);
                             }
                             result.unwrap_or_else(|err| {
                                 eprintln!("Exchange: {err}");
@@ -422,11 +401,11 @@ fn read_client(
                                 listener.speech.push_back(speech.clone());
                             }
                         }
+                        continue;
                     }
                     ClientMessage::Eat { item_id } => {
                         if actions::eat(work, player_id, &mut player.state, &game, &item_id) {
-                            player_state_update =
-                                Some((player_id, player.account_id.clone(), player.state.clone()));
+                            changed_state = true;
                         }
                     }
                     ClientMessage::TogglePrayer => actions::toggle_prayer(work, player_id),
@@ -498,8 +477,7 @@ fn read_client(
                                             let excess =
                                                 player.state.journal.len().saturating_sub(32);
                                             player.state.journal.drain(..excess);
-                                            let update = player.state.clone();
-                                            shared.player_states.push((player_id, update));
+                                            player.queue_state(player_id);
                                             continue;
                                         }
                                         actions::Start::Immediate => {}
@@ -509,21 +487,21 @@ fn read_client(
                                         &game,
                                         definition,
                                     );
-                                    player_state_update = Some((
-                                        player_id,
-                                        player.account_id.clone(),
-                                        player.state.clone(),
-                                    ));
+                                    changed_state = true;
                                 }
                             }
                         }
                     }
                 }
-                if let Some((id, account_id, game_state)) = player_state_update {
-                    if let Err(error) = store.lock().unwrap().save(&account_id, &game_state) {
-                        eprintln!("Could not save player {id}: {error}");
+                if changed_state {
+                    if let Err(error) = store
+                        .lock()
+                        .unwrap()
+                        .save(&player.account_id, &player.state)
+                    {
+                        eprintln!("Could not save player {player_id}: {error}");
                     }
-                    shared.player_states.push((id, game_state));
+                    player.queue_state(player_id);
                 }
             }
             Err(error) => {
@@ -603,10 +581,80 @@ fn step_world(state: &mut SharedState, world: &WorldDefinition) {
     }
 }
 
-fn write_message(stream: &mut TcpStream, message: &ServerMessage) -> std::io::Result<()> {
-    serde_json::to_writer(&mut *stream, message).map_err(std::io::Error::other)?;
-    stream.write_all(b"\n")?;
-    stream.flush()
+impl ServerPlayer {
+    fn queue_state(&mut self, player_id: u64) {
+        self.updates.push(ServerMessage::PlayerState {
+            player_id,
+            state: self.state.clone(),
+        });
+    }
+}
+
+// Preserve the 20 Hz phase through normal scheduler jitter. After missing a
+// whole step, discard the backlog: newly started work must not inherit it.
+fn next_deadline(deadline: Instant, started: Instant) -> Instant {
+    if started.saturating_duration_since(deadline) >= TICK_RATE {
+        started + TICK_RATE
+    } else {
+        deadline + TICK_RATE
+    }
+}
+
+#[cfg(test)]
+mod tick_tests {
+    use super::*;
+
+    #[test]
+    fn ordinary_jitter_does_not_accumulate() {
+        let start = Instant::now();
+        let mut next = start;
+        for _ in 0..20 {
+            next = next_deadline(next, next + Duration::from_millis(2));
+        }
+        assert_eq!(next, start + Duration::from_secs(1));
+    }
+
+    #[test]
+    fn pause_cannot_pay_for_new_work() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../../assets/definitions/gameplay.ron")).unwrap();
+        let trap = game
+            .interactions
+            .iter()
+            .find(|item| item.id == "fish_prawns")
+            .unwrap();
+        let start = Instant::now();
+        for delay in [TICK_RATE, Duration::from_secs(10)] {
+            let resumed = start + delay;
+            let mut jobs = Vec::new();
+            let mut player = PlayerGameState::default();
+            assert!(matches!(
+                actions::begin(&game, &mut jobs, 1, "trap_0", trap, &player),
+                actions::Start::Waiting
+            ));
+            let mut deadline = start;
+            let mut now = resumed;
+            let duration = Duration::from_millis(trap.duration_ms.into());
+            while now < resumed + duration {
+                assert!(
+                    player.inventory.is_empty(),
+                    "trap paid before its final tick"
+                );
+                deadline = next_deadline(deadline, now);
+                assert!(deadline > now, "simulation is replaying a missed step");
+                actions::advance(
+                    &mut jobs,
+                    TICK_RATE.as_secs_f32(),
+                    &game,
+                    |_, _, def, won| actions::finish(&mut player, &game, def, won),
+                );
+                now = deadline;
+            }
+            assert_eq!(player.inventory["river_prawn"], 1);
+            assert_eq!(player.skill_xp["fishing"], 15);
+            assert_eq!(jobs[0].owner, None);
+        }
+    }
 }
 
 #[cfg(test)]
