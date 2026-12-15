@@ -92,6 +92,8 @@
         (id: "grove-embers", model: Some("models/grove-embers.glb"), depleted_model: Some("models/grove-fire.glb"), recovery_lamps: [(kind: Flame, position: (0.,0.76,0.), size: 0.8, lumens: 36000.)], pick_size: Some((2.0,1.0,2.0)), parts: []),
         (id: "carving-table", model: Some("models/carving-table.glb"), lamps: [(kind: Flame, position: (-1.12,2.36,-0.48), size: 0.45, lumens: 12000.),(kind: Flame, position: (1.12,2.36,-0.48), size: 0.45, lumens: 12000.)], pick_size: Some((2.8,2.8,1.4)), parts: []),
         (id: "paper-vat", model: Some("models/paper-vat.glb"), pick_size: Some((2.1,1.8,2.1)), parts: []),
+        (id: "moon-beacon", model: Some("models/moon-beacon.glb"), depleted_model: Some("models/moon-beacon-lit.glb"), pick_size: Some((1.56,2.65,1.56)), recovery_lamps: [(kind: Flame, position: (0.,2.56,0.), size: 1.21, lumens: 125000.)], parts: []),
+        (id: "moon-moth", model: Some("models/moon-moth.glb"), depleted_model: Some("models/moon-lotus.glb"), pick_size: Some((4.1,3.94,1.68)), idle_parts: [(model: "models/moon-wing-west.glb", pivot: (-0.08,2.74,0.), radians: (0.,0.57,0.), period: 1.65), (model: "models/moon-wing-east.glb", pivot: (0.08,2.74,0.), radians: (0.,-0.57,0.), period: 1.65)], parts: []),
     // END REGION
     (id: "ploy", character: Some((
         long_skirt: true,

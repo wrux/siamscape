@@ -30,6 +30,38 @@ impl MoveTarget {
     }
 }
 
+impl GameDefinitions {
+    // Keep the final training action pinned. Recompute only its immediate stop
+    // as nearby players start or finish lighting the shared sites.
+    pub(crate) fn training_step(
+        &self,
+        world: &WorldDefinition,
+        work: &[Work],
+        object: usize,
+        action: usize,
+    ) -> Option<(usize, usize)> {
+        let goal = (object, action);
+        let Some(gate) = &self.interactions.get(action)?.requires_active else {
+            return Some(goal);
+        };
+        let missing = gate
+            .objects
+            .iter()
+            .filter(|id| gate.active(work, id).is_none())
+            .min_by_key(|id| {
+                work.iter()
+                    .any(|w| w.object_id == **id && w.owner.is_some())
+            });
+        let Some(id) = missing else { return Some(goal) };
+        Some((
+            world.objects.iter().position(|o| &o.id == id)?,
+            self.interactions
+                .iter()
+                .position(|a| a.id == gate.interaction)?,
+        ))
+    }
+}
+
 impl Stop {
     pub fn resolve(
         mut self,
@@ -169,6 +201,47 @@ mod tests {
                 .iter()
                 .position(|a| a.id == action)
                 .unwrap(),
+        }
+    }
+
+    #[test]
+    fn cooperative_pins_follow_unlit_sites_and_reset_on_expiry() {
+        let (world, game) = definitions();
+        for (object, action, first, second, light) in [
+            (
+                "moon_moth",
+                "calm_moth",
+                "moon_west",
+                "moon_east",
+                "kindle_beacon",
+            ),
+            (
+                "lotus-altar",
+                "twin_blessing",
+                "jade_yak",
+                "indigo_yak",
+                "light_guardian",
+            ),
+        ] {
+            let goal = stop(&world, &game, object, action);
+            let target = |work: &[Work]| {
+                let (o, a) = game
+                    .training_step(&world, work, goal.primary, goal.action)
+                    .unwrap();
+                (
+                    world.objects[o].id.as_str(),
+                    game.interactions[a].id.as_str(),
+                )
+            };
+            assert_eq!(target(&[]), (first, light));
+            let mut work = vec![job(first, light, Some(7))];
+            assert_eq!(target(&work), (second, light));
+            work.push(job(second, light, None));
+            assert_eq!(target(&work), (first, light));
+            work[0].owner = None;
+            assert_eq!(target(&work), (object, action));
+            work[1].remaining = 0.;
+            assert_eq!(target(&work), (second, light));
         }
     }
 

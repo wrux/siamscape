@@ -64,7 +64,9 @@ impl Source {
         previous: Option<Stop>,
     ) -> Option<Stop> {
         let (primary, action) = match self {
-            Self::Training(i, action) => (i, action),
+            Self::Training(i, action) => {
+                db.game.training_step(&db.world, &session.work, i, action)?
+            }
             Self::Recipe(i, action) => Self::ingredient(db, &session.state, i, action)?,
             Self::Quest(_) => {
                 let primary = self.object(db, &session.state)?;

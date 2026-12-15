@@ -288,6 +288,15 @@ fn stream(
                                 &art,
                             );
                             art.spawn(&mut commands, child, &prefab.recovery_lamps);
+                        } else {
+                            // Idle attachments inherit the full model's visibility during recovery.
+                            spawn_parts(
+                                &mut commands,
+                                &asset_server,
+                                child,
+                                &prefab.idle_parts,
+                                &art,
+                            );
                         }
                     }
                 }

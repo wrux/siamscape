@@ -129,6 +129,14 @@ Open the Thieving guide in Skills for directions. Right-click the stalls for the
 
 For a timed quest using an existing shop, add the checkpoint interaction to the object's alternatives and set the step's `action` to its ID in `gameplay.ron`. The validator checks that the action advances that exact step and includes a message for visits out of order. Timed checkpoints without an override use the object's usual action.
 
+### Moon Garden
+
+[Enter Moon Garden](http://localhost:4174/?start=moon_garden) on the west bank of Bagan’s plaza. Light the two beacons south of the lotus. Each grants 16 Firemaking XP and shines for 30 seconds for everyone. While both burn, click the Moon Moth for 36 Slayer XP. The moth rests inside the lotus for 8.5 seconds before it returns. Another player can light either beacon or take the next turn. Both steps are also playable solo.
+
+Open **Skills → Slayer** and map **Calm the Moon Moth** to follow the lights as they change. The pin skips a beacon another player is lighting and returns to the moth once both are lit. The same rules guide **Twin blessing** at Wat Saphan. Players already performing a blessing or calming the moth can finish when a light goes out.
+
+Run `python3 tools/region.py` to rebuild the garden from `tools/moon_garden.py`. A prefab with a depleted model can use `idle_parts` for moving pieces on the full model and `recovery_parts` on its replacement. Test the shared encounter with `node web/check-moon-garden.mjs` using an isolated preview and the same test database and port environment.
+
 ### Guardian Court
 
 [Start at Wat Saphan](http://127.0.0.1:4173/?start=guardians). Click the Jade and Indigo Guardians to light their lotus lamps, alone or with another player. Each grants 14 Firemaking XP and burns for 40 seconds for everyone. Right-click the Lotus Shrine east of the steps to see how many lamps are lit. When both are burning, choose **Twin blessing** for 46 Prayer XP. The countdown shows how long you have to start the bow. The blessing recovers in nine seconds. Left-clicking still offers ordinary prayer for 18 XP.

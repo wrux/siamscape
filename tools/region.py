@@ -481,6 +481,9 @@ lotus_landing(prefabs, objects, districts, place, dot, tup)
 from carvers import build as carvers
 carvers(prefabs, objects, districts, place, dot, tup)
 
+from moon_garden import build as moon_garden
+moon_garden(prefabs, objects, districts, place, dot, tup)
+
 # A north-up route chart. City names are live UI controls in the game.
 from atlas import draw_atlas
 atlas=draw_atlas(towns,roads)

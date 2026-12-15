@@ -36,6 +36,7 @@
         (id: "temple", name: "Wat Saphan", bounds: (-58., -58., -18., 58.), entry: (-24.,0.)),
         (id: "market", name: "Chatuchak Market", bounds: (-18., -58., 28., 58.), entry: (0.,12.)),
     // BEGIN REGION districts
+        (id: "moon_garden", name: "Moon Garden", bounds: (-548.,-652.,-531.,-630.), entry: (-540.,-633.)),
         (id: "carvers", name: "Carvers' Grove", bounds: (-291.,-395.,-268.,-375.), entry: (-278.,-384.)),
         (id: "lotus_landing", name: "Lotus Landing", bounds: (-115.,-253.,-102.,-232.), entry: (-111.,-247.)),
         (id: "kite_meadow", name: "Kite Meadow", bounds: (-21.,117.,21.,140.), entry: (0.,128.)),
@@ -2559,6 +2560,17 @@
         (id: "region_2192", name: "Kite Flowers", prefab: "kite-flowers", position: (-270.0,0.0,-388.0), yaw: -35.1, collision_radius: 0.0),
         (id: "region_2193", name: "Kite Flowers", prefab: "kite-flowers", position: (-288.0,0.0,-383.0), yaw: -37.44, collision_radius: 0.0),
         (id: "region_2194", name: "Kite Flowers", prefab: "kite-flowers", position: (-274.0,0.0,-391.0), yaw: -35.62, collision_radius: 0.0),
+        (id: "moon_moth", name: "Moon Moth", prefab: "moon-moth", position: (-540.,0.,-643.), collision_radius: 1.39, interaction: Some("calm_moth"), examine: Some("Two circles of gold on each wing mirror the beacons to the south.")),
+        (id: "moon_west", name: "West Beacon", prefab: "moon-beacon", position: (-544.85,0.0,-637.0), collision_radius: 0.84, interaction: Some("kindle_beacon"), examine: Some("The moth rests while both lights shine.")),
+        (id: "region_2197", name: "Flower Pot", prefab: "flower-pot", position: (-544.85,0.0,-640.0), yaw: 0.0, collision_radius: 0.35),
+        (id: "region_2198", name: "Flower Pot", prefab: "flower-pot", position: (-544.85,0.0,-643.0), yaw: 0.0, collision_radius: 0.35),
+        (id: "region_2199", name: "Flower Pot", prefab: "flower-pot", position: (-544.85,0.0,-646.0), yaw: 0.0, collision_radius: 0.35),
+        (id: "region_2200", name: "Tamarind", prefab: "tamarind", position: (-544.85,0.0,-649.0), yaw: 0.0, collision_radius: 0.71),
+        (id: "moon_east", name: "East Beacon", prefab: "moon-beacon", position: (-535.15,0.0,-637.0), collision_radius: 0.84, interaction: Some("kindle_beacon"), examine: Some("The moth rests while both lights shine.")),
+        (id: "region_2202", name: "Flower Pot", prefab: "flower-pot", position: (-535.15,0.0,-640.0), yaw: 0.0, collision_radius: 0.35),
+        (id: "region_2203", name: "Flower Pot", prefab: "flower-pot", position: (-535.15,0.0,-643.0), yaw: 0.0, collision_radius: 0.35),
+        (id: "region_2204", name: "Flower Pot", prefab: "flower-pot", position: (-535.15,0.0,-646.0), yaw: 0.0, collision_radius: 0.35),
+        (id: "region_2205", name: "Tamarind", prefab: "tamarind", position: (-535.15,0.0,-649.0), yaw: 0.0, collision_radius: 0.71),
     // END REGION
     ],
 )

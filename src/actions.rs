@@ -1010,17 +1010,21 @@ pub fn begin_spell(
 // The interval after successful work is shared by all players. While someone
 // is still working, or a batch is handing off, the site is not active yet.
 impl crate::content::ActiveRequirement {
+    pub(crate) fn active<'a>(&self, work: &'a [Work], object: &str) -> Option<&'a Work> {
+        work.iter().find(|w| {
+            w.object_id == object
+                && w.interaction_id == self.interaction
+                && w.owner.is_none()
+                && w.gathering.is_none()
+                && w.remaining > 0.
+        })
+    }
+
     pub fn progress(&self, work: &[Work]) -> (usize, Option<f32>) {
         let mut active = 0;
         let mut remaining = f32::INFINITY;
         for object in &self.objects {
-            if let Some(job) = work.iter().find(|w| {
-                w.object_id == *object
-                    && w.interaction_id == self.interaction
-                    && w.owner.is_none()
-                    && w.gathering.is_none()
-                    && w.remaining > 0.
-            }) {
+            if let Some(job) = self.active(work, object) {
                 active += 1;
                 remaining = remaining.min(job.remaining);
             }

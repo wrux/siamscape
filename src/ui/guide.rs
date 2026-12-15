@@ -363,7 +363,11 @@ fn activities(
                         ) else {
                             continue;
                         };
-                        let mut info = format!("{}  /  {}", obj.name, area);
+                        let mut info = if stop.action != method {
+                            format!("First  /  {}  /  {}", obj.name, area)
+                        } else {
+                            format!("{}  /  {}", obj.name, area)
+                        };
                         if obj.alternatives.contains(&def.id) {
                             info = format!("Right-click {} / {}", obj.name, area);
                         }

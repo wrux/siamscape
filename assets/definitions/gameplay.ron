@@ -19,7 +19,7 @@
         (id: "fletching", name: "Fletching", icon: Some("ui/feather.png"), hint: "Bind a star kite at Kite Meadow or a feather fan in Hatyai.", color: "#7c8c5a"),
         (id: "woodcraft", name: "Woodcutting", icon: Some("ui/hud-tree.png"), hint: "Cut bamboo by the canal or mulberry in Lamphun. Golden teak unlocks at level 5.", color: "#ac864a"),
         (id: "runecraft", name: "Runecraft", icon: Some("ui/inscription.png"), hint: "Inscribe sun tiles at Bagan's turquoise desk or engrave copper bells in Bangkok.", color: "#b66c3b"),
-        (id: "warden", name: "Slayer", icon: Some("ui/warden.png"), hint: "Take a Bangkok temple assignment or join Lin on pond watch in Sukhothai.", color: "#7c8c5a"),
+        (id: "warden", name: "Slayer", icon: Some("ui/warden.png"), hint: "Take a temple assignment, join Lin in Sukhothai or light both beacons west of Bagan.", color: "#7c8c5a"),
         (id: "hunter", name: "Hunter", icon: Some("ui/hunter.png"), hint: "Watch the elephant herd east of Bagan, read bird tracks in Hatyai or look for otter tracks at a Bangkok canal trap.", color: "#ac864a"),
     ],
     prayers: [
@@ -1012,6 +1012,16 @@
         (id: "brew", rounds: 10, motion: Stir, prompt: "Prepare basil balm", duration_ms: 1800, recovery_ms: 0, working: Some("Grinding basil"), actions: [
             ConsumeItem(item_id: "holy_basil", amount: 1), GrantExperience(skill_id: "herblore", amount: 28), GiveItem(item_id: "balm", amount: 1),
         ]),
+        (id: "kindle_beacon", motion: Lift, prompt: "Light beacon", duration_ms: 1650, recovery_ms: 30000, working: Some("Lighting the beacon"), actions: [
+            GrantExperience(skill_id: "firemaking", amount: 16),
+            ShowMessage(text: "The beacon burns for 30 seconds. Calm the Moon Moth while both are lit."),
+        ]),
+        (id: "calm_moth", motion: Bow, prompt: "Calm the Moon Moth", duration_ms: 2400, recovery_ms: 8500, working: Some("Calming the Moon Moth"),
+            requires_active: Some((interaction: "kindle_beacon", objects: ["moon_west", "moon_east"], label: "beacons", message: "Light both beacons south of the Moon Moth first.")),
+            actions: [
+                GrantExperience(skill_id: "warden", amount: 36),
+                ShowMessage(text: "The moth folds its wings and sleeps inside the lotus."),
+            ]),
         (id: "light_guardian", motion: Lift, prompt: "Light the lotus lamp", duration_ms: 1850, recovery_ms: 40000, working: Some("Lighting the lamp"), actions: [
             GrantExperience(skill_id: "firemaking", amount: 14),
             ShowMessage(text: "The lamp burns for 40 seconds. Light both guardians, then right-click the Lotus Shrine for Twin blessing."),
