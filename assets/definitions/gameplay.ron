@@ -45,6 +45,7 @@
             (id: "jab", name: "Jab", skill: "muay_thai"),
             (id: "hook", name: "Hook", skill: "strength"),
             (id: "guard", name: "Guard", skill: "defence"),
+            (id: "balanced", name: "Balanced", skill: "muay_thai", share_with: ["strength", "defence"]),
         ]),
     ],
     items: [

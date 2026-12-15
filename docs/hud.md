@@ -6,7 +6,7 @@ The reference screenshots show a compact side panel and a fixed set of controls 
 | --- | --- | --- |
 | [Interface](https://oldschool.runescape.wiki/w/Interface) | Inventory, skills, quests, equipment and combat share the side area. Other panels include prayer, magic, social controls and settings. | Seven icon tabs share one cabinet. Hover for names and shortcuts. The bout panel and the Prayer orb both control the saved prayer. |
 | [Skills](https://oldschool.runescape.wiki/w/Skill) and [total level](https://oldschool.runescape.wiki/w/Stats) | The upper number shows the current value, the lower the underlying level. XP details are available on hover. | Three columns of seven. Hitpoints and Prayer show remaining and maximum resources in a bout. Elsewhere both numbers show skill level. Hover for the exact threshold, click for activities, travel and goals. The footer includes total XP. |
-| [Combat options](https://oldschool.runescape.wiki/w/Attack_style) | Gear category determines available styles and which skill gains XP. The last choice is remembered per category. | Unarmed and hand wraps each have three styles. The server validates the active category and uses the selected style when awarding the melee portion of training XP. Existing skill IDs remain stable. |
+| [Combat options](https://oldschool.runescape.wiki/w/Attack_style) | Gear category determines available styles and which skill gains XP. The last choice is remembered per category. | Unarmed has three styles. Hand wraps add a fourth that shares XP. The server validates the active category and uses the selected style when awarding the melee portion of training XP. Existing skill IDs remain stable. |
 | [Combat level](https://oldschool.runescape.wiki/w/Combat_level) | Combine the defensive base with the strongest contribution from melee, Ranged or Magic. Round down at the end. | Calculated from saved skill XP. New characters start at level 1 in Hitpoints. The gym grants additional health for a bout. |
 | [Auto retaliate](https://oldschool.runescape.wiki/w/Auto_Retaliate) | Controls automatic responses to an attack. | Bouts begin by mutual interaction. With automatic responses off, the opening turn still happens. Click Strike to queue each following turn. The wraps grant one special per bout. |
 | [Chat](https://oldschool.runescape.wiki/w/Chat_interface) | Filters separate game messages, nearby speech, private conversations, channels and trade. The send channel may differ from the displayed filter. | All merges Game, Nearby, Private and Group. A draft keeps its original recipient when filters change. Shift+Enter opens the latest private conversation. Group is invite-only and supports five players. Chatuchak uses exchange listings. There are no direct trade requests. |
@@ -105,6 +105,8 @@ Add a timed interaction in gameplay.ron with a spell_icon, a sak_yant requiremen
 
 Add a category in the combat list in gameplay.ron. Give it a stable ID, a display name, styles with unique IDs and valid skill IDs, and an optional special damage value. Attach the category ID to a Hands equipment definition through its combat field. Categories share a saved selection across items. The unarmed category is the fallback. Use GrantStyleExperience for the variable part of a reward and GrantExperience for fixed rewards such as Hitpoints. Both are applied through the same transaction.
 
+For shared training, set the style’s primary `skill` and list the additional skill IDs in `share_with`. The content validator checks that every ID exists and occurs once per style. Rewards split evenly. Any leftover points go one at a time to the primary skill, then to the others in list order. The skill guide uses the same calculation. With four styles the panel moves Spellbook, Strike or Cast beside Auto retaliate.
+
 ## Other interface behaviour
 
 The [interface overview](https://oldschool.runescape.wiki/w/Interface) and [settings reference](https://oldschool.runescape.wiki/w/Settings) describe several other panels and layout choices.
@@ -158,6 +160,7 @@ Siamscape currently awards the following training XP on a successful bout. Fixed
 | Attack | Punch | Jab |
 | Strength | Kick | Hook |
 | Defence | Block | Guard |
+| Attack, Strength and Defence | — | Balanced |
 
 To check the whole interaction, choose Hook, remove the wraps, select Block and put the wraps back on. Hook should be selected again. After winning a bout, check the Strength gain against the skill tooltip and the total XP change against all the gains combined.
 

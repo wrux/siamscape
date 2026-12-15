@@ -90,6 +90,28 @@ pub struct Style {
     pub id: String,
     pub name: String,
     pub skill: String,
+    #[serde(default)]
+    pub share_with: Vec<String>,
+}
+
+impl Style {
+    pub fn skills(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(self.skill.as_str()).chain(self.share_with.iter().map(String::as_str))
+    }
+
+    // Keep integer rewards exact. Earlier skills receive the remainder, one XP each.
+    pub fn rewards(&self, amount: u64) -> impl Iterator<Item = (&str, u64)> {
+        let count = 1 + self.share_with.len() as u64;
+        self.skills()
+            .enumerate()
+            .map(move |(index, id)| {
+                (
+                    id,
+                    amount / count + u64::from((index as u64) < amount % count),
+                )
+            })
+            .filter(|(_, xp)| *xp > 0)
+    }
 }
 
 #[derive(Clone, Debug, Deserialize)]

@@ -159,6 +159,7 @@ fn activities(
                     } => sources.push((on_advance, Some(quest_id))),
                     GameAction::GrantExperience { amount, .. }
                     | GameAction::GrantStyleExperience { amount } => {
+                        let mut reward = *amount;
                         let style = match action {
                             GameAction::GrantExperience { skill_id, .. } if skill_id == id => None,
                             GameAction::GrantStyleExperience { .. }
@@ -167,13 +168,21 @@ fn activities(
                                 None
                             }
                             GameAction::GrantStyleExperience { .. } => {
-                                let Some((kit, _)) = session.state.combat(&db.game) else {
+                                let Some((kit, active)) = session.state.combat(&db.game) else {
                                     continue;
                                 };
-                                let Some(style) = kit.styles.iter().find(|style| style.skill == id)
+                                // Quote the equipped style first, including its exact share.
+                                let Some((style, xp)) = std::iter::once(active)
+                                    .chain(kit.styles.iter())
+                                    .find_map(|s| {
+                                        s.rewards(*amount)
+                                            .find(|(skill, _)| *skill == id)
+                                            .map(|(_, xp)| (s, xp))
+                                    })
                                 else {
                                     continue;
                                 };
+                                reward = xp;
                                 Some(style)
                             }
                             _ => continue,
@@ -233,7 +242,7 @@ fn activities(
                         entries.push(Activity {
                             title,
                             info,
-                            xp: *amount,
+                            xp: reward,
                             level: unlock,
                             source,
                         });

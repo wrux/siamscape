@@ -195,25 +195,18 @@ fn execute(
                 }
             }
             GameAction::GrantStyleExperience { amount } => {
-                let skill_id = if sparring && state.autocast(game).is_some() {
-                    "sak_yant".to_owned()
-                } else {
-                    state
-                        .combat(game)
-                        .ok_or("No fighting style available")?
-                        .1
-                        .skill
-                        .clone()
+                let grant = |(id, amount): (&str, u64)| GameAction::GrantExperience {
+                    skill_id: id.to_owned(),
+                    amount,
                 };
-                execute(
-                    state,
-                    game,
-                    &[GameAction::GrantExperience {
-                        skill_id,
-                        amount: *amount,
-                    }],
-                    sparring,
-                )?;
+                if sparring && state.autocast(game).is_some() {
+                    execute(state, game, &[grant(("sak_yant", *amount))], sparring)?;
+                } else {
+                    let (_, style) = state.combat(game).ok_or("No fighting style available")?;
+                    for reward in style.rewards(*amount) {
+                        execute(state, game, &[grant(reward)], sparring)?;
+                    }
+                }
             }
             GameAction::GrantExperience { skill_id, amount } => {
                 let skill = game
@@ -1891,6 +1884,57 @@ mod skill_tests {
 mod combat_tests {
     use super::*;
     use crate::protocol::CombatInput::*;
+
+    #[test]
+    fn shared_training_conserves_xp_and_respects_autocast() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let mut state = PlayerGameState::default();
+        let select = || Style {
+            category: "wraps".into(),
+            style: "balanced".into(),
+        };
+        assert!(!combat_input(&game, &mut state, &mut [], 1, select()));
+        state.inventory.insert("boxing_wraps".into(), 1);
+        assert!(state.set_worn(&game, "boxing_wraps", true));
+        assert!(combat_input(&game, &mut state, &mut [], 1, select()));
+        let (_, style) = state.combat(&game).unwrap();
+        for amount in [0, 1, 2, 3, 12, 34, 60, 95, u64::MAX] {
+            assert_eq!(style.rewards(amount).map(|(_, xp)| xp).sum::<u64>(), amount);
+        }
+        let find = |id: &str| game.interactions.iter().find(|d| d.id == id).unwrap();
+        assert!(apply_interaction(&mut state, &game, find("spar_green")));
+        assert_eq!(
+            (
+                state.skill_xp["muay_thai"],
+                state.skill_xp["strength"],
+                state.skill_xp["defence"],
+                state.skill_xp["vitality"]
+            ),
+            (12, 11, 11, 12)
+        );
+        assert!(combat_input(
+            &game,
+            &mut state,
+            &mut [],
+            1,
+            Autocast {
+                spell: Some("spark".into())
+            }
+        ));
+        assert!(apply_interaction(&mut state, &game, find("spar_red")));
+        assert_eq!(state.skill_xp["sak_yant"], 60);
+        assert!(apply_interaction(&mut state, &game, find("practice_bag")));
+        assert_eq!(
+            (
+                state.skill_xp["muay_thai"],
+                state.skill_xp["strength"],
+                state.skill_xp["defence"],
+                state.skill_xp["vitality"]
+            ),
+            (16, 15, 15, 37)
+        );
+    }
 
     #[test]
     fn styles_are_per_category_and_pay_the_correct_skill() {

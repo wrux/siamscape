@@ -400,7 +400,9 @@ Set `requirement: Some(("fishing", 2))` on an interaction in gameplay.ron to gat
 | Temple workshops | Prospect for copper, smelt it for Smithing or tend the kiln for Firemaking. |
 | Slayer | Right-click the temple notice to take an assignment. Pacify the blue river spirit north of the board. Each assignment pays once and can be repeated. |
 
-Press **4** to choose which skill to train. Punch, Kick and Block train Attack, Strength and Defence respectively. Equip Muay Thai Wraps from the pack to switch to Jab, Hook and Guard. Press **5** to take the wraps off. Each category remembers its last selection.
+Press **4** to choose which skill to train. Punch, Kick and Block train Attack, Strength and Defence respectively. Equip Muay Thai Wraps from the pack to switch to Jab, Hook, Guard and Balanced. Press **5** to take the wraps off. Each category remembers its last selection.
+
+**Balanced** divides melee XP across Attack, Strength and Defence. The heavy bag gives 4 XP to each, plus 5 Hitpoints XP. A win against Somchai gives 12 Attack, 11 Strength, 11 Defence and 12 Hitpoints XP. Check the Skills guide for each share. With four styles visible, Spellbook and the manual turn button share the row beside Auto retaliate.
 
 Auto retaliate starts on. With it off, click Strike or Cast for each turn after the opener. The green special bar on the wraps arms an extra four points of damage for one turn per bout. Click it again before your turn to cancel. A melee win grants XP to the style selected at the finish and separate Hitpoints XP. The wraps special is unavailable while autocasting.
 
@@ -408,7 +410,7 @@ Try a practice bout with Somchai at `?start=gym` or Kru Dao at `?start=yard`. Pr
 
 Cook Pad Kra Pao at the market wok before heading to the gym. During a bout, press **2** to open the Pack and click the meal to recover up to 6 HP. You can eat again after four turns. The server checks your health and inventory, and a meal stays spent if you walk away. Outside a bout you can still select the dish for quest deliveries.
 
-At Attack level 2, right-click Kru Dao and choose **Take the endurance test**. Both challenges share the same trainer and recovery time slot. Winning the endurance test earns 10 baht and 95 XP in your chosen melee skill plus 30 Hitpoints XP.
+At Attack level 2, right-click Kru Dao and choose **Take the endurance test**. Both challenges share the same trainer and recovery time slot. Winning the endurance test earns 10 baht and 95 style XP plus 30 Hitpoints XP. Balanced divides the 95 into 32 Attack, 32 Strength and 31 Defence.
 
 To try a delivery, talk to Niran on the bridge, weave a basket and find Mali in red in the market.
 

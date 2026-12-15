@@ -159,6 +159,22 @@ try {
   assert.equal(fighter.state.quick_prayer,'tiger');
   console.log('Locked and unknown prayers rejected, saved quick prayer restored.');
   assert.deepEqual(fighter.state.worn,['boxing_wraps']);
+  const balanced=await enter('','gym');
+  await wear(balanced,'boxing_wraps');
+  const chosen=await choose(balanced,'wraps','balanced');
+  assert.equal(chosen.combat_styles.wraps,'balanced');
+  const shared=(await balanced.request({type:'interact',object_id:'somchai',interaction_id:'spar_green'},'player_state')).state;
+  const expected={...balanced.state.skill_xp};
+  for(const [id,xp] of Object.entries({muay_thai:12,strength:11,defence:11,vitality:12})){
+    expected[id]+=xp;
+  }
+  assert.deepEqual(shared.skill_xp,expected);
+  await closeActor(balanced);
+  const restored=await enter(balanced.browser);
+  assert.deepEqual(restored.state.skill_xp,expected);
+  assert.equal(restored.state.combat_styles.wraps,'balanced');
+  await closeActor(restored);
+  console.log('Shared style, exact XP allocation and restored combat selection passed.');
   const caster=await enter();
   const visibleCast=async active=>{
     for(let i=0;i<35;i++){

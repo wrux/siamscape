@@ -5,8 +5,8 @@ use crate::{content::EquipmentSlot, protocol::CombatInput};
 pub(super) enum Control {
     Style(usize),
     Auto,
-    Strike,
-    Spell,
+    Strike { compact: bool },
+    Spell { compact: bool },
     Special,
     Gear(EquipmentSlot),
 }
@@ -35,12 +35,9 @@ fn button(
     let equipment = matches!(control, Control::Gear(_));
     let square = matches!(
         control,
-        Control::Style(_) | Control::Spell | Control::Strike
+        Control::Style(_) | Control::Spell { compact: false } | Control::Strike { compact: false }
     );
-    let icon = matches!(
-        control,
-        Control::Style(_) | Control::Spell | Control::Gear(_) | Control::Strike
-    );
+    let icon = square || equipment;
     parent
         .spawn((
             control,
@@ -138,10 +135,19 @@ pub(super) fn setup(
                 for n in 0..4 {
                     button(g, assets, Control::Style(n), 124., 72.);
                 }
-                button(g, assets, Control::Spell, 124., 72.);
-                button(g, assets, Control::Strike, 124., 72.);
+                button(g, assets, Control::Spell { compact: false }, 124., 72.);
+                button(g, assets, Control::Strike { compact: false }, 124., 72.);
             });
-            button(p, assets, Control::Auto, 253., 36.);
+            // Full grids move the spell or manual turn action beside Auto.
+            p.spawn(Node {
+                column_gap: px(5),
+                ..default()
+            })
+            .with_children(|row| {
+                button(row, assets, Control::Auto, 253., 36.);
+                button(row, assets, Control::Spell { compact: true }, 98., 36.);
+                button(row, assets, Control::Strike { compact: true }, 98., 36.);
+            });
             button(p, assets, Control::Special, 253., 30.);
             p.spawn((Caption::Category, lettering(assets, "", 16., GOLD, true)));
         });
@@ -230,6 +236,17 @@ pub(super) fn update(
     let special = bout.map_or(kit.special, |b| b.special);
     let charged = bout.is_some_and(|b| b.charged);
     let queued = bout.is_some_and(|b| b.queued);
+    let full = kit.styles.len() == 4;
+    let show_spell = !db.game.combat_spells.is_empty() && (spell.is_some() || bout.is_none());
+    let show_strike = spell.is_none() && state.manual_combat && bout.is_some();
+    let compact_action = full && (show_spell || show_strike);
+    let training = |s: &crate::content::Style| {
+        s.skills()
+            .filter_map(|id| db.game.skills.iter().find(|skill| skill.id == id))
+            .map(|skill| skill.name.as_str())
+            .collect::<Vec<_>>()
+            .join(" / ")
+    };
     let mut input = None;
     let mut change = None;
     let mut guide = None;
@@ -239,13 +256,14 @@ pub(super) fn update(
         }
         let show = match control {
             Control::Style(n) => *n < kit.styles.len(),
-            Control::Spell => {
-                kit.styles.len() < 4
-                    && !db.game.combat_spells.is_empty()
-                    && (spell.is_some() || bout.is_none())
-            }
-            Control::Strike => {
-                spell.is_none() && kit.styles.len() < 4 && state.manual_combat && bout.is_some()
+            Control::Spell { compact } => *compact == full && show_spell,
+            Control::Strike { compact } => *compact == full && show_strike,
+            Control::Auto => {
+                let width = px(if compact_action { 150. } else { 253. });
+                if node.width != width {
+                    node.width = width;
+                }
+                true
             }
             Control::Special => spell.is_none() && kit.special > 0,
             _ => true,
@@ -259,15 +277,17 @@ pub(super) fn update(
         }
         let active = match control {
             Control::Style(n) => spell.is_none() && kit.styles[*n].id == style.id,
-            Control::Spell => spell.is_some(),
+            Control::Spell { .. } => spell.is_some(),
             Control::Auto => !state.manual_combat,
-            Control::Strike => queued,
+            Control::Strike { .. } => queued,
             Control::Special => charged,
             Control::Gear(_) => false,
         };
         let over = cursor.cursor_over() && menu.root.is_none() && !menu.consumed;
         let surface = match control {
-            Control::Style(_) | Control::Spell | Control::Strike if !over && !active => {
+            Control::Style(_) | Control::Spell { .. } | Control::Strike { .. }
+                if !over && !active =>
+            {
                 Some("ui/hud-stone.png")
             }
             Control::Special if !over && !charged && special > 0 => Some("ui/hud-energy.png"),
@@ -290,7 +310,7 @@ pub(super) fn update(
         let click = mouse.just_pressed(MouseButton::Left);
         feedback.interactive = true;
         feedback.hint = Some(match *control {
-            Control::Spell => {
+            Control::Spell { .. } => {
                 if bout.is_some() && state.manual_combat {
                     if click {
                         input = Some(CombatInput::Strike);
@@ -324,11 +344,7 @@ pub(super) fn update(
                             style: s.id.clone(),
                         });
                     }
-                    format!(
-                        "{}  /  Trains {}",
-                        s.name,
-                        skill(n).map_or("", |t| t.name.as_str())
-                    )
+                    format!("{}  /  Trains {}", s.name, training(s))
                 }
             }
             Control::Auto => {
@@ -339,7 +355,7 @@ pub(super) fn update(
                 }
                 "Automatically return each turn during a practice bout".into()
             }
-            Control::Strike => {
+            Control::Strike { .. } => {
                 if click {
                     input = Some(CombatInput::Strike);
                 }
@@ -430,9 +446,20 @@ pub(super) fn update(
     }
     for (icon, mut art, mut vis) in &mut icons {
         let path = match icon.0 {
+            Control::Style(n) if kit.styles.get(n).is_some_and(|s| !s.share_with.is_empty()) => {
+                if art
+                    .image
+                    .path()
+                    .is_none_or(|p| p.path() != std::path::Path::new("ui/skills.png"))
+                {
+                    art.image = assets.load("ui/skills.png");
+                }
+                vis.set_if_neq(Visibility::Inherited);
+                continue;
+            }
             Control::Style(n) => skill(n).and_then(|s| s.icon.as_ref()),
             Control::Gear(slot) => worn(slot).and_then(|s| s.icon.as_ref()),
-            Control::Spell => spell.map(|s| &s.icon).or_else(|| {
+            Control::Spell { .. } => spell.map(|s| &s.icon).or_else(|| {
                 db.game
                     .skills
                     .iter()
@@ -440,7 +467,7 @@ pub(super) fn update(
                     .icon
                     .as_ref()
             }),
-            Control::Strike => skill(
+            Control::Strike { .. } => skill(
                 kit.styles
                     .iter()
                     .position(|s| s.id == style.id)
@@ -477,15 +504,8 @@ pub(super) fn update(
                 "{}   /   Trains Magic",
                 spell.map_or("", |s| s.name.as_str())
             ),
-            Caption::Training => {
-                let name = db
-                    .game
-                    .skills
-                    .iter()
-                    .find(|s| s.id == style.skill)
-                    .map_or("", |s| s.name.as_str());
-                format!("{}   /   Trains {name}", style.name)
-            }
+            Caption::Training if !style.share_with.is_empty() => training(style),
+            Caption::Training => format!("{}   /   Trains {}", style.name, training(style)),
             Caption::Guide => guide.clone().unwrap_or_else(|| {
                 if let Some(b) = bout {
                     format!(
@@ -496,27 +516,44 @@ pub(super) fn update(
                     "Click character to rotate\nClick a slot to wear or remove".into()
                 }
             }),
-            Caption::Category if spell.is_some() => format!(
-                "Spell power   {}",
+            Caption::Category if let Some(spell) = spell => format!(
+                "{}   /   Power {}",
+                spell.name,
                 crate::actions::bout_stats(state, &db.game).0
             ),
             Caption::Category => format!("Category   /   {}", kit.name),
             Caption::Button(control) => match control {
                 Control::Style(n) => {
                     if let Some(s) = skill(n) {
-                        format!("{}\n{}", kit.styles[n].name, s.name)
+                        let label = if kit.styles[n].share_with.is_empty() {
+                            s.name.as_str()
+                        } else {
+                            "Shared XP"
+                        };
+                        format!("{}\n{label}", kit.styles[n].name)
                     } else {
                         continue;
                     }
                 }
-                Control::Spell => match spell {
+                Control::Spell { compact: true } => match spell {
+                    Some(_) if state.manual_combat && bout.is_some() => {
+                        if queued { "Queued" } else { "Cast" }.into()
+                    }
+                    Some(_) => "Autocast".into(),
+                    None => "Spellbook".into(),
+                },
+                Control::Spell { compact: false } => match spell {
                     Some(_) if state.manual_combat && bout.is_some() => {
                         if queued { "Queued" } else { "Cast" }.into()
                     }
                     Some(s) => format!("{}\nMagic", s.name),
                     None => "Spellbook\nMagic".into(),
                 },
-                Control::Strike => if queued { "Queued" } else { "Strike" }.into(),
+                Control::Strike { .. } => if queued { "Queued" } else { "Strike" }.into(),
+                Control::Auto if compact_action => format!(
+                    "Auto retaliate ({})",
+                    if state.manual_combat { "Off" } else { "On" }
+                ),
                 Control::Auto => format!(
                     "Auto retaliate   ({})",
                     if state.manual_combat { "Off" } else { "On" }

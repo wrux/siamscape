@@ -77,7 +77,7 @@ fn main() -> ExitCode {
             || has_duplicate(c.styles.iter().map(|s| s.id.as_str()))
             || c.styles
                 .iter()
-                .any(|s| !skill_ids.contains(s.skill.as_str()))
+                .any(|s| has_duplicate(s.skills()) || s.skills().any(|id| !skill_ids.contains(id)))
         {
             return fail(format!("Invalid fighting styles for {}", c.id));
         }
