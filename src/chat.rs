@@ -363,10 +363,15 @@ pub(crate) enum Part {
 #[derive(Component)]
 pub struct LogPanel;
 #[derive(Component)]
-pub(crate) struct Line(usize, Option<Peer>, bool);
+pub(crate) struct Line {
+    index: usize,
+    speaker: Option<Peer>,
+    private: bool,
+    pub(crate) trade_token: Option<u64>,
+}
 impl Line {
     pub(crate) fn peer(&self) -> Option<(u64, &str)> {
-        self.1.as_ref().map(|p| (p.id, p.name.as_str()))
+        self.speaker.as_ref().map(|p| (p.id, p.name.as_str()))
     }
 }
 #[derive(Component)]
@@ -430,7 +435,12 @@ fn channel_tab(assets: &AssetServer, channel: Channel) -> impl Bundle {
 }
 fn line(assets: &AssetServer, index: usize) -> impl Bundle {
     (
-        Line(index, None, false),
+        Line {
+            index,
+            speaker: None,
+            private: false,
+            trade_token: None,
+        },
         RelativeCursorPosition::default(),
         Node {
             width: percent(100),
@@ -640,8 +650,8 @@ fn update_panel(
     } else if click && chat.draft.is_none() && network.connected {
         for (line, cursor, _, _) in &lines {
             if cursor.cursor_over()
-                && line.2
-                && let Some(peer) = &line.1
+                && line.private
+                && let Some(peer) = &line.speaker
             {
                 chat.message(peer.id, peer.name.clone());
                 break;
@@ -652,6 +662,11 @@ fn update_panel(
     let invited = chat.invitation.is_some();
     let grouped = !chat.members.is_empty();
     let h = &mut chat.history;
+    let request = network.swap.as_ref().filter(|v| v.incoming);
+    // A live action has its own row. Never infer an invitation from chat text
+    // or insert clickable links into saved history and search results.
+    let pin = request
+        .filter(|_| h.search().is_none() && matches!(h.filter, Channel::All | Channel::Game));
     let max_offset = h.visible().count().saturating_sub(1);
     h.offset = h.offset.min(max_offset);
     for event in wheel.read() {
@@ -676,7 +691,16 @@ fn update_panel(
     }
     for (channel, mut caption) in &mut captions {
         let (name, unread) = if channel.0 == Channel::Game {
-            (if h.compact { "Brief" } else { "Game" }, 0)
+            (
+                if request.is_some() {
+                    "Trade!"
+                } else if h.compact {
+                    "Brief"
+                } else {
+                    "Game"
+                },
+                0,
+            )
         } else if channel.0 == Channel::Private {
             (
                 if session.state.private_chat_off {
@@ -721,34 +745,54 @@ fn update_panel(
             caption.0 = value;
         }
     }
+    let pinned = pin.filter(|_| h.offset == 0);
     let shown: [Option<_>; ROWS] = {
         let mut messages = h.visible().rev().skip(h.offset);
-        std::array::from_fn(|_| messages.next())
+        std::array::from_fn(|i| {
+            if i == 0 && pinned.is_some() {
+                None
+            } else {
+                messages.next()
+            }
+        })
     };
-    for (mut idx, _, mut text, mut color) in &mut lines {
-        let private =
-            shown[ROWS - 1 - idx.0].is_some_and(|(channel, ..)| *channel == Channel::Private);
-        if idx.2 != private {
-            idx.2 = private;
+    for (mut line, _, mut text, mut color) in &mut lines {
+        let current = shown[ROWS - 1 - line.index];
+        let request = pinned.filter(|_| line.index == ROWS - 1);
+        let token = request.map(|v| v.token);
+        if line.trade_token != token {
+            line.trade_token = token;
         }
-        let peer = shown[ROWS - 1 - idx.0].and_then(|(_, _, p)| p.as_ref());
-        if idx.1.as_ref() != peer {
-            idx.1 = peer.cloned();
+        let private = current.is_some_and(|(channel, ..)| *channel == Channel::Private);
+        if line.private != private {
+            line.private = private;
         }
-        let (channel, body) = match shown[ROWS - 1 - idx.0] {
+        let peer = current.and_then(|(_, _, p)| p.as_ref());
+        if line.speaker.as_ref() != peer {
+            line.speaker = peer.cloned();
+        }
+        if let Some(v) = request {
+            let prompt = format!("{} wants to trade.   [ Click to review ]", v.name);
+            if text.0 != prompt {
+                text.0 = prompt;
+            }
+            color.set_if_neq(TextColor(TEAL));
+            continue;
+        }
+        let (channel, body) = match current {
             Some((c, s, _)) => (*c, s.as_str()),
-            None if idx.0 == ROWS - 1 && h.search().is_some() => (
+            None if line.index == ROWS - 1 && h.search().is_some() => (
                 Channel::Game,
                 "No matching messages. Try another channel or press Esc.",
             ),
-            None if idx.0 == ROWS - 1 && h.filter == Channel::Group && grouped => {
+            None if line.index == ROWS - 1 && h.filter == Channel::Group && grouped => {
                 (Channel::Group, "Press Enter to chat with your group.")
             }
-            None if idx.0 == ROWS - 1 && h.filter == Channel::Group => (
+            None if line.index == ROWS - 1 && h.filter == Channel::Group => (
                 Channel::Group,
                 "Right-click a nearby player to invite them.",
             ),
-            None if idx.0 == ROWS - 1 && h.filter == Channel::Private => (
+            None if line.index == ROWS - 1 && h.filter == Channel::Private => (
                 Channel::Private,
                 if session.state.private_chat_off {
                     "Private messages are off."
@@ -760,7 +804,7 @@ fn update_panel(
                     "Right-click a nearby player and choose Message."
                 },
             ),
-            None if idx.0 == ROWS - 1 && h.filter == Channel::Nearby => (
+            None if line.index == ROWS - 1 && h.filter == Channel::Nearby => (
                 Channel::Nearby,
                 if h.overhead_only {
                     "Nearby speech appears above players only."

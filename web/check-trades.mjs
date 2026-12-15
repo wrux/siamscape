@@ -26,7 +26,10 @@ async function connect(name, cookie='', start='exchange') {
     const msg=JSON.parse(data);
     if (msg.type==='snapshot') return;
     if (msg.type==='welcome') p.id=msg.player_id;
-    if (msg.state) p.pack=msg.state.inventory;
+    if (msg.state) {
+      p.pack=msg.state.inventory;
+      p.journal=msg.state.journal;
+    }
     if (msg.type==='swap') p.view=msg.view;
     p.packets.push({type:msg.type, notice:msg.notice||msg.text,view:msg.view});
   });
@@ -82,6 +85,8 @@ try {
     assert.equal(a.pack.holy_basil,undefined);
     assert.equal(b.pack.holy_basil,2);
     assert.equal(b.pack.baht,undefined);
+    assert.deepEqual(a.journal.slice(-2), ['Gave Holy Basil x1 to Jasmine.', 'Received Baht x2 from Jasmine.']);
+    assert.deepEqual(b.journal.slice(-2), ['Gave Baht x2 to Orchid.', 'Received Holy Basil x1 from Orchid.']);
   };
   verify();
   await open(b,a);
@@ -119,7 +124,7 @@ try {
   b.send({type:'teleport',city:'bagan'});
   await a.wait(p=>p.view===null);
   assert.match(a.packets.at(-1).notice,/range/);
-  console.log('Direct trades passed changed ownership, teleport, range, quantity, reapproval, review lock, duplicate confirmation, decline, saved balances and disconnect.');
+  console.log('Direct trades passed changed ownership, teleport, range, quantity, reapproval, review lock, duplicate confirmation, decline, saved receipts and balances and disconnect.');
 } finally {
   for (const ws of sockets) ws.close();
 }

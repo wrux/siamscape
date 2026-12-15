@@ -88,7 +88,7 @@ impl Deal {
                 peer_ready: self.ready[1 - i],
             };
             let text = if view.incoming {
-                format!("{name} wants to trade. Right-click them to respond.")
+                format!("{name} wants to trade.")
             } else {
                 notice.into()
             };
@@ -149,9 +149,22 @@ impl Deal {
             }
             let state = &mut next[i];
             state.sync_pack(game);
-            state
-                .journal
-                .push(format!("Traded with {}.", pair[1 - i].name));
+            let peer = &pair[1 - i].name;
+            for (basket, verb, preposition) in [
+                (&self.offers[i], "Gave", "to"),
+                (&self.offers[1 - i], "Received", "from"),
+            ] {
+                for (id, n) in basket {
+                    let name = game
+                        .items
+                        .iter()
+                        .find(|item| item.id == *id)
+                        .map_or(id.as_str(), |item| item.name.as_str());
+                    state
+                        .journal
+                        .push(format!("{verb} {name} x{n} {preposition} {peer}."));
+                }
+            }
             state
                 .journal
                 .drain(..state.journal.len().saturating_sub(32));

@@ -279,9 +279,9 @@ To author a shop, give a stationary object's primary interaction a `shop` list i
 
 ### Trading at Chatuchak
 
-For a direct trade, use two regular accounts in separate browser profiles. Meet within six world units and right-click the other player to choose **Trade with**. The recipient sees a Game message and can right-click the sender to accept or decline. Private chat settings and ignores apply. Test accounts cannot trade.
+For a direct trade, use two regular accounts in separate browser profiles. Meet within six world units and right-click the other player to choose **Trade with**. Click the request at the bottom of All or Game chat to review it. Right-click the request, the **Trade!** tab or the sender to accept or decline. Private chat settings and ignores apply. Test accounts cannot trade.
 
-Each side can offer up to five stacks of baht or goods with a market price. Worn copies stay equipped. Use **+1**, **+10**, **All**, **-1** and **Remove** to adjust your side. Both players choose **Accept offer**, review the locked quantities and choose **Confirm trade**. Check for **Nothing** on either side before confirming a gift. Esc or Decline cancels before completion. Leaving range or disconnecting closes the trade. Run `node web/check-trades.mjs` against an isolated preview on port 4174 to exercise the two-character flow.
+Each side can offer up to five stacks of baht or goods with a market price. Worn copies stay equipped. Use **+1**, **+10**, **All**, **-1** and **Remove** to adjust your side. Both players choose **Accept offer**, review the locked quantities and choose **Confirm trade**. Check for **Nothing** on either side before confirming a gift. Esc or Decline cancels before completion. Leaving range or disconnecting closes the trade. Completed trades record the items, quantities and partner in each character’s rolling journal. Run `node web/check-trades.mjs` against an isolated preview on port 4174 to exercise the two-character flow.
 
 Open the [exchange counter](http://127.0.0.1:4173/?start=exchange) and a [second character](http://127.0.0.1:4173/?start=exchange&name=Dao) in separate tabs. Right-click the counter and choose **Sort herbs** to earn basil and 2 baht. Wait for the work to finish. Click the counter or press **E** to open the market.
 

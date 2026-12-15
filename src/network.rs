@@ -666,7 +666,7 @@ fn apply_server_messages(
                 }
             }
             NetworkEvent::Message(ServerMessage::Swap { view, notice }) => {
-                if !notice.is_empty() {
+                if !notice.is_empty() && !view.as_ref().is_some_and(|v| v.incoming) {
                     chat.sale_notice(notice);
                 }
                 let active = client.trading();

@@ -7,7 +7,7 @@ use crate::{
     content::ContentDatabase,
     cursor::{Feedback, Intent},
     game::{FollowCamera, GameSession, MoveTarget, PendingInteraction},
-    protocol::{GroupAction, PrivateMode},
+    protocol::{GroupAction, PrivateMode, SwapAction, SwapView},
     ui::{WardMap, label, pack},
     world::WorldInteractable,
 };
@@ -82,9 +82,12 @@ const HOVER: Color = Color::srgb(0.47, 0.19, 0.09);
 impl Menu {
     pub(crate) fn chat_controls_open(&self) -> bool {
         self.pages.iter().any(|page| {
-            page.choices
-                .iter()
-                .any(|(_, choice)| matches!(choice, Choice::ClearLog(_)))
+            page.choices.iter().any(|(_, choice)| {
+                matches!(
+                    choice,
+                    Choice::ClearLog(_) | Choice::Swap(SwapAction::Decline { .. })
+                )
+            })
         })
     }
 
@@ -445,6 +448,19 @@ fn left_click(
     ))
 }
 
+fn trade_choices(options: &mut Vec<(String, Choice)>, v: &SwapView) {
+    options.push((
+        format!("Accept trade - {}", v.name),
+        Choice::Swap(SwapAction::Accept {
+            revision: v.revision,
+        }),
+    ));
+    options.push((
+        "Decline trade".into(),
+        Choice::Swap(SwapAction::Decline { token: v.token }),
+    ));
+}
+
 // Use the same session-bound choices for a character and its overhead labels.
 // A name can be shared by multiple players and is never an address.
 fn player_actions(
@@ -456,19 +472,9 @@ fn player_actions(
     session: &GameSession,
 ) {
     if !session.state.private_chat_off {
-        use crate::protocol::SwapAction;
         if let Some(v) = &network.swap {
             if v.incoming && v.peer == id {
-                choices.push((
-                    format!("Accept trade - {name}"),
-                    Choice::Swap(SwapAction::Accept {
-                        revision: v.revision,
-                    }),
-                ));
-                choices.push((
-                    "Decline trade".into(),
-                    Choice::Swap(SwapAction::Decline { token: v.token }),
-                ));
+                trade_choices(choices, v);
             }
         } else {
             choices.push((
@@ -1196,6 +1202,41 @@ pub fn point(
         }
         return;
     }
+    if let Some(token) = chat_lines
+        .iter()
+        .find_map(|(line, pos)| pos.cursor_over().then_some(line.trade_token).flatten())
+    {
+        // A packet can replace the invitation between layout and this click.
+        menu.consumed = left || right;
+        if let Some(v) = network
+            .swap
+            .as_ref()
+            .filter(|v| v.incoming && v.token == token)
+        {
+            feedback.interactive = true;
+            feedback.hint = Some(format!(
+                "Review trade with {}  /  Right-click to decline",
+                v.name
+            ));
+            if left {
+                network.swap_action(SwapAction::Accept {
+                    revision: v.revision,
+                });
+            } else if right {
+                let mut options = vec![];
+                trade_choices(&mut options, v);
+                options.push(("Cancel".into(), Choice::Cancel));
+                menu.open(
+                    &mut commands,
+                    window.size() / scale.0,
+                    pointer / scale.0,
+                    "Trade request",
+                    options,
+                );
+            }
+        }
+        return;
+    }
     if network.connected
         && let Some((id, name)) = chat_lines
             .iter()
@@ -1259,7 +1300,9 @@ pub fn point(
             if channel == Channel::Nearby {
                 "Right-click for nearby speech and history"
             } else if channel == Channel::Game {
-                if session.state.compact_game {
+                if network.swap.as_ref().is_some_and(|v| v.incoming) {
+                    "Show trade request  /  Right-click to respond"
+                } else if session.state.compact_game {
                     "Work summaries on. Right-click for full messages"
                 } else {
                     "Right-click to summarise work or search history"
@@ -1286,6 +1329,9 @@ pub fn point(
                     ("Nearby speech", "Clear nearby history")
                 }
                 Channel::Game => {
+                    if let Some(v) = network.swap.as_ref().filter(|v| v.incoming) {
+                        trade_choices(&mut options, v);
+                    }
                     let compact = session.state.compact_game;
                     options.push((
                         (if compact {
