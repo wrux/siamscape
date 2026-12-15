@@ -1,0 +1,24 @@
+{
+    "outfit": "outfit-jade",
+    "inventory": {
+        "baht": 2500, "holy_basil": 30, "river_prawn": 20, "pad_kra_pao": 6,
+        "balm": 5, "bamboo": 35, "basket": 5, "sticky_rice": 12,
+        "coconut": 10, "coconut_milk": 4, "copper": 20, "ingot": 8,
+        "saa_paper": 14, "shed_plumes": 9, "boxing_wraps": 1, "boat_lantern": 3
+    },
+    "pack_slots": [
+        "baht", "boxing_wraps", "pad_kra_pao", "balm",
+        "bamboo", "basket", "river_prawn", "holy_basil",
+        "sticky_rice", "coconut", "coconut_milk", "boat_lantern",
+        "saa_paper", "shed_plumes", "copper", "ingot"
+    ],
+    "skill_xp": {
+        "muay_thai": 55000, "strength": 38750, "defence": 25600, "vitality": 49000,
+        "agility": 31200, "archery": 2600, "prayer": 5800, "sak_yant": 9200,
+        "mining": 8500, "smithing": 5400, "fishing": 101285, "woodcraft": 18300,
+        "crafting": 41100, "street_wok": 20600, "streetwise": 2480, "herblore": 8750,
+        "firemaking": 4500, "runecraft": 6100, "fletching": 3550, "warden": 2160, "hunter": 6000
+    },
+    "quests": {}, "quest_steps": {}, "flags": {},
+    "journal": ["Welcome to the test world. Press 2 for your pack or 1 for your skills."]
+}

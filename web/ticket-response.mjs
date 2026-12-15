@@ -5,8 +5,8 @@ export async function forwardTicket(res, upstream) {
     const response = await upstream;
     const body = await response.text();
     const headers = {'Content-Type': 'application/json', 'Cache-Control': 'no-store'};
-    const cookie = response.headers.get('set-cookie');
-    if (cookie) headers['Set-Cookie'] = cookie;
+    const cookies = response.headers.getSetCookie();
+    if (cookies.length) headers['Set-Cookie'] = cookies;
     if (!res.destroyed) res.writeHead(response.status, headers).end(body);
   } catch {
     if (res.destroyed || res.writableEnded) return;

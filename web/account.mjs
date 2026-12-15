@@ -20,6 +20,12 @@ export async function chooseCharacter() {
   cover.classList.add('gate');
   panel.hidden = false;
   return new Promise((resolve,reject) => {
+    function play({name,username}) {
+      panel.replaceChildren();
+      panel.hidden=true;
+      cover.classList.remove('gate');
+      resolve({name,username});
+    }
     function show(title, content) {
       // Only static templates go into the panel. All account data uses textContent.
       panel.innerHTML = '<h2></h2>'+content+'<p role="alert"></p>';
@@ -54,6 +60,14 @@ export async function chooseCharacter() {
         ${guest?'<label><input type="checkbox" name="import">Bring my guest characters into this account</label><small id="legacy"></small>':''}
         <button class="primary">${title}</button>
       </form><div class="links">${login?link('create','Create account')+link('recover','Forgot password?'):link('back',change?'Back to characters':'Back to sign in')}</div>`);
+      if(login && session.test_available) {
+        panel.querySelector('form').insertAdjacentHTML('afterend',`
+          <button type="button" id="demo">
+            <img src="/assets/ui/pack.png" alt="" width="34" height="34">
+            <span>Play test account<small>16 items · 21 trained skills · 2,500 baht</small></span>
+          </button>`);
+        bind('#demo',async()=>play(await request('demo')));
+      }
       if(guest) panel.querySelector('#legacy').textContent=session.characters.map(c=>c.name).join(', ');
       bind('#create',()=>credentials('register'));
       bind('#recover',()=>credentials('recover'));
@@ -75,18 +89,18 @@ export async function chooseCharacter() {
     async function roster(profile) {
       profile ??= await request('session');
       if (!profile.username) return credentials('login');
-      const play=name=>{
-        panel.replaceChildren();
-        panel.hidden=true;
-        cover.classList.remove('gate');
-        resolve({name,username:profile.username});
-      };
+      const enter=name=>play({name,username:profile.username});
       show('Choose a character',`<small id="identity"></small>
         <div class="roster"></div>
         <form><label>New character name<input name="hero" required maxlength="24" autocomplete="off" spellcheck="false"></label>
           <button class="primary">Create and play</button></form>
         <div class="links">${link('change','Change password')}${link('signout','Sign out')}</div>`);
       panel.querySelector('#identity').textContent='Signed in as '+profile.username;
+      if (profile.demo) {
+        panel.querySelector('#identity').textContent='Test account · Saved in this browser';
+        panel.querySelector('form').remove();
+        panel.querySelector('#change').remove();
+      }
       const list=panel.querySelector('.roster');
       for(const hero of profile.characters) {
         const button=document.createElement('button');
@@ -94,7 +108,7 @@ export async function chooseCharacter() {
         button.innerHTML='<div><span></span><small></small></div>Play ›';
         button.querySelector('span').textContent=hero.name;
         button.querySelector('small').textContent=hero.last_x==null?'New journey':'Saved '+hero.updated_at+' UTC';
-        button.onclick=()=>play(hero.name);
+        button.onclick=()=>enter(hero.name);
         list.append(button);
       }
       const input=panel.querySelector('[name=hero]');
@@ -103,7 +117,7 @@ export async function chooseCharacter() {
         const name=form.elements.hero.value.trim();
         if (!/^[\p{L}\p{M}0-9 _-]{1,24}$/u.test(name)) throw Error('Use letters, numbers, spaces, underscores or hyphens.');
         if (profile.characters.some(c=>c.name.toLowerCase()===name.toLowerCase())) throw Error('Choose Play above to resume that character.');
-        play(name);
+        enter(name);
       });
       bind('#change',()=>credentials('password'));
       bind('#signout',async()=>{await request('logout');location.replace('/');});

@@ -145,6 +145,18 @@ pub fn trade(
     if matches!(order, MarketOrder::Browse) {
         return Ok((offers(db, owner)?, String::new()));
     }
+    // Preview supplies must never enter the player economy.
+    let demo: bool = db.query_row(
+        "SELECT owner_hash LIKE 'demo:%' FROM characters WHERE id=?",
+        [owner],
+        |r| r.get(0),
+    )?;
+    if demo {
+        return Ok((
+            offers(db, owner)?,
+            "Test characters can browse but cannot trade with players.".into(),
+        ));
+    }
     let mut next = state.clone();
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let notice = match perform(&tx, game, owner, &mut next, order) {

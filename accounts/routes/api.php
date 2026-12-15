@@ -1,6 +1,7 @@
 <?php
 
 use App\Access;
+use App\TestCharacter;
 use App\WorldTickets;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -10,12 +11,20 @@ use Illuminate\Support\Facades\Route;
 Route::post('/{action}', function (Request $request, string $action) {
     abort_unless($request->isJson() && $request->header('X-Siam-Gateway') === '1' && !$request->headers->has('origin'), 403);
     $account = Access::account($request);
+    $demo = $account && str_starts_with($account->owner_hash, 'demo:');
+    if ($action === 'demo') {
+        abort_if($account, 409, 'Sign out before entering the test account.');
+        return TestCharacter::login($request);
+    }
     $guest = Access::digest($request, 'guest');
     if ($action === 'session') {
         $owner = $account?->owner_hash ?? $guest;
         $characters = $owner ? DB::table('characters')->where('owner_hash', $owner)
             ->orderByDesc('updated_at')->get(['name','updated_at','last_x','last_z']) : [];
-        return response()->json(['username' => $account?->username, 'characters' => $characters])
+        return response()->json([
+            'username' => $account?->username, 'characters' => $characters,
+            'test_available' => TestCharacter::enabled(), 'demo' => $demo,
+        ])
             ->header('Cache-Control', 'no-store');
     }
     if ($action === 'logout') {
@@ -29,6 +38,9 @@ Route::post('/{action}', function (Request $request, string $action) {
             'username' => ['required','string'],
         ]);
         abort_unless($input['username'] === $account->username, 401, 'Account changed. Sign in again.');
+        if ($demo) {
+            abort_unless(TestCharacter::enabled() && $input['name'] === TestCharacter::NAME, 403);
+        }
         return response()->json(WorldTickets::issue($account->owner_hash, $input['name'], $account->digest))
             ->header('Cache-Control', 'no-store');
     }
@@ -89,4 +101,4 @@ Route::post('/{action}', function (Request $request, string $action) {
         }
         return Access::enter($request, $id, $fields ? $code : null);
     });
-})->whereIn('action', ['session','ticket','login','register','logout','password','recover']);
+})->whereIn('action', ['session','ticket','demo','login','register','logout','password','recover']);

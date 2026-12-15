@@ -16,7 +16,8 @@ const apiPort = Number(process.env.SIAMSCAPE_API_PORT || port + 1000);
 const external = Boolean(process.env.SIAMSCAPE_EXTERNAL_SERVER);
 const accounts = !external || Boolean(process.env.SIAMSCAPE_ACCOUNTS_DB);
 const db = resolve(process.env.SIAMSCAPE_ACCOUNTS_DB || 'data/world.sqlite');
-const env = { ...process.env, SIAMSCAPE_ACCOUNTS_DB:db };
+const env = { ...process.env, SIAMSCAPE_ACCOUNTS_DB:db,
+  SIAMSCAPE_TEST_ACCOUNT:process.env.SIAMSCAPE_TEST_ACCOUNT ?? (external?'false':'true') };
 if (accounts) {
   await mkdir(resolve(db,'..'), {recursive:true});
   await (await open(db,'a',0o600)).close();
@@ -54,7 +55,7 @@ const server = createServer(async (req, res) => {
   if (!hosts.has(req.headers.host)) return res.writeHead(403).end();
   try {
     const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
-    if (/^\/api\/(session|login|register|logout|password|recover|ticket)$/.test(path)) return await accountRequest(req,res,path);
+    if (/^\/api\/(session|demo|login|register|logout|password|recover|ticket)$/.test(path)) return await accountRequest(req,res,path);
     let file = pages.get(path);
     if (!file && path.startsWith('/assets/')) {
       file = resolve('.' + path);

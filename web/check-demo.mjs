@@ -1,0 +1,65 @@
+import { api } from './test-login.mjs';
+import { WebSocket } from 'ws';
+import { once } from 'node:events';
+import assert from 'node:assert/strict';
+
+const host='127.0.0.1:'+(process.env.SIAMSCAPE_WEB_PORT || 4174);
+const origin='http://'+host;
+const sockets=[];
+const timer=setTimeout(()=>{throw Error('Test character timeout');},20000);
+async function enter(device='') {
+  const response=await fetch(origin+'/api/demo',{method:'POST',headers:{
+    origin,cookie:device,'content-type':'application/json'
+  },body:'{}'});
+  assert.equal(response.status,200);
+  const cookies=response.headers.getSetCookie().map(c=>c.split(';')[0]);
+  const cookie=cookies.find(c=>c.startsWith('siam_session_'));
+  const browser=cookies.find(c=>c.startsWith('siam_demo_'));
+  assert.ok(cookie && browser);
+  const account=await response.json();
+  const ticket=await api(origin,'ticket',account,cookie);
+  const socket=new WebSocket('ws://'+host+'/world',{origin});
+  sockets.push(socket);
+  await once(socket,'open');
+  const request=(message,kind)=>new Promise(resolve=>{
+    function receive(raw){
+      const packet=JSON.parse(raw);
+      assert.notEqual(packet.type,'join_rejected');
+      if(packet.type===kind){socket.off('message',receive);resolve(packet);}
+    }
+    socket.on('message',receive);
+    socket.send(JSON.stringify(message));
+  });
+  const {state}=await request({type:'join',ticket:ticket.ticket,start:'exchange'},'welcome');
+  return {state,id:ticket.character_id,cookie,browser,account,socket,request};
+}
+
+try {
+  const first=await enter();
+  assert.equal(first.state.inventory.baht,2500);
+  assert.equal(Object.keys(first.state.inventory).length,16);
+  assert.equal(Object.keys(first.state.skill_xp).length,21);
+  assert.ok(Object.values(first.state.skill_xp).every(xp=>xp>83));
+  assert.deepEqual(new Set(first.state.pack_slots),new Set(Object.keys(first.state.inventory)));
+  await api(origin,'ticket',{...first.account,name:'Someone Else'},first.cookie,403);
+  await api(origin,'demo',{},first.cookie,409);
+  const trade=await first.request({type:'market',object_id:'exchange_counter',
+    order:{kind:'list',item:'holy_basil',quantity:1,price:2}},'market');
+  assert.match(trade.notice,/cannot trade/);
+  const {state}=await first.request({type:'interact',object_id:'exchange_counter',interaction_id:'sort_goods'},'player_state');
+  assert.equal(state.inventory.holy_basil,31);
+  const closed=once(first.socket,'close');
+  first.socket.close();
+  await closed;
+  await api(origin,'logout',{},first.cookie);
+  const second=await enter();
+  assert.notEqual(first.id,second.id);
+  assert.equal(second.state.inventory.holy_basil,30);
+  const resumed=await enter(first.browser);
+  assert.equal(first.id,resumed.id);
+  assert.deepEqual(resumed.state,state);
+  console.log('Test login, inventory, XP, exchange isolation, independent players and saved progress passed.');
+} finally {
+  for (const socket of sockets) socket.close();
+  clearTimeout(timer);
+}
