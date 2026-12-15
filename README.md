@@ -43,7 +43,7 @@ These links put your character at a city entrance on login. Use a separate chara
 | [Sukhothai](http://127.0.0.1:4173/?start=sukhothai&name=Explorer) | Join Lin on a repeatable Spirit Warden patrol between the ponds |
 | [Lamphun](http://127.0.0.1:4173/?start=lamphun&name=Explorer) | Temple, flowering trees and riverside houses |
 | [Chiang Mai](http://127.0.0.1:4173/?start=chiang-mai&name=Explorer) | Walk north through the south gate to the parasol workshop and temple square |
-| [Chiang Rai](http://127.0.0.1:4173/?start=chiang-rai&name=Explorer) | Temple avenue leading to a northern river |
+| [Chiang Rai](http://127.0.0.1:4173/?start=chiang-rai&name=Explorer) | Festival plaza and the timed Drum Run |
 | [Bagan](http://127.0.0.1:4173/?start=bagan&name=Explorer) | Dry plain with brick sanctuaries west of the northern crossroads |
 | [Luang Prabang](http://127.0.0.1:4173/?start=luang-prabang&name=Explorer) | Meet Kham, follow the lanterns to the paper screens and light the summit lamp |
 | [Sipsongbana](http://127.0.0.1:4173/?start=sipsongbana&name=Explorer) | Northern hub inspired by Jinghong, with a broad river and stilt houses |
@@ -64,6 +64,14 @@ Edit `tools/region.py` for city layout, roads and landmarks. `tools/terrain.py` 
 1. Playtest distances and gateways with multiple characters. Refine the terrain between cities, especially the long southern route and river connections.
 2. Detail Chiang Mai and Luang Prabang first, with distinct architecture, local residents and useful destinations.
 3. Expand the other cities in groups, connecting their resources, stories and trading routes to Bangkok.
+
+### The Drum Run
+
+In [Chiang Rai](http://127.0.0.1:4173/?start=chiang-rai), strike the festival drum near the arrival point. You have 60 seconds to touch Ruby (west), Sun (north), Jade (east) and Indigo (south) in order. Click each standard directly or click the timer once per checkpoint to travel there on foot. Press **R** to toggle running.
+
+Each lap awards 72 Footwork XP and 9 baht. The journal records your best time and lap count. Teleporting, disconnecting or running out of time cancels the current lap and preserves past results.
+
+To add a course in `assets/definitions/gameplay.ron`, set `repeatable: true`, `time_limit_ms: Some(60000)` and `start_at` on a quest. Give each step an `at` target and an ordered `AdvanceQuest` interaction with a `required_message`. Put rewards in the final step's `on_advance`. The server measures time in 50 ms ticks. Run `python3 tools/region.py` to regenerate the course models and placements from `tools/drum_run.py`.
 
 ### The Owl Watch
 

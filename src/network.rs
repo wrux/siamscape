@@ -590,6 +590,15 @@ fn apply_server_messages(
                 npcs,
                 tick,
             }) => {
+                if let Some(last) = client.tick
+                    && let Some(trial) = &mut session.state.trial
+                {
+                    let elapsed = tick
+                        .saturating_sub(last)
+                        .saturating_mul(u64::from(crate::protocol::TICK_MS))
+                        .min(u32::MAX as u64) as u32;
+                    trial.elapsed_ms = trial.elapsed_ms.saturating_add(elapsed);
+                }
                 client.tick = Some(tick);
                 client.npcs = npcs;
                 session.work = work;

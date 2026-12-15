@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
+pub const TICK_MS: u32 = 50;
 pub const FOLLOW_RANGE: f32 = 24.;
 pub const CHAT_LIMIT: usize = 80;
 pub const CHAT_DELAY_MS: u64 = 900;
@@ -209,7 +210,18 @@ pub enum MapPin {
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct TimeTrial {
+    pub quest: String,
+    pub elapsed_ms: u32,
+    pub limit_ms: u32,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct PlayerGameState {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trial: Option<TimeTrial>,
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub best_ms: HashMap<String, u32>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub worn: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

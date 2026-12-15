@@ -409,6 +409,51 @@ async function checkGathering(actor) {
   console.log('Batch weaving, partial cancellation, ingredient limits and saved XP passed.');
 }
 
+async function checkDrumRun(){
+  const runner=await join('chiang-rai');
+  async function act(who,object_id,interaction_id){
+    who.socket.send(JSON.stringify({type:'interact',object_id,interaction_id}));
+    return (await read(who.socket,'player_state')).state;
+  }
+  const start=who=>act(who,'run_drum','start_circuit');
+  assert.equal((await start(runner)).trial.limit_ms,60000);
+  await walk(runner,-127.6,-624);
+  const skipped=await act(runner,'post_indigo','tag_indigo');
+  assert.equal(skipped.quest_steps.drum_run,0);
+  assert.deepEqual(skipped.skill_xp,{});
+  const cancelled=read(runner.socket,'player_state');
+  await teleport(runner,'chiang-rai');
+  assert.equal((await cancelled).state.trial,undefined);
+  await start(runner);
+  runner.socket.send(JSON.stringify({type:'toggle_run'}));
+  let state;
+  for(const [key,x,z,step] of [
+    ['ruby',-137.5,-635,1],['sun',-128,-641.5,2],['jade',-118.5,-635,3],['indigo',-127.6,-624,4]
+  ]){
+    await walk(runner,x,z);
+    state=await act(runner,'post_'+key,'tag_'+key);
+    assert.equal(state.quest_steps.drum_run,step);
+    if(step<4)assert.ok(state.trial.elapsed_ms>=step*300);
+  }
+  assert.equal(state.trial,undefined);
+  assert.equal(state.skill_xp.agility,72);
+  assert.equal(state.inventory.baht,9);
+  assert.equal(state.completions.drum_run,1);
+  const best=state.best_ms.drum_run;
+  assert.ok(best>4000 && best<60000 && best%50===0);
+  await teleport(runner,'chiang-rai');
+  await start(runner);
+  runner.socket.close();
+  await once(runner.socket,'close');
+  const saved=await join(null,runner.cookie,runner.name);
+  assert.equal(saved.state.best_ms.drum_run,best);
+  assert.equal(saved.state.quests.drum_run,'completed');
+  assert.equal(saved.state.trial,undefined);
+  assert.equal(saved.state.skill_xp.agility,72);
+  saved.socket.close();
+  console.log('Drum Run order, teleport cancellation, timed lap, reward and saved record passed.',best);
+}
+
 async function checkOwlWatch(){
   const actor=await join('sukhothai'),other=await join('sukhothai');
   async function act(who,object_id,interaction_id){
@@ -697,7 +742,7 @@ try {
   assert.ok(!capital.players.some(p=>p.id===actors.hatyai.id));
   console.log('Ten simultaneous starts and distant city filtering passed.');
   await checkTravel(actors);
-  await Promise.all([checkOwlWatch(),checkSilkLanding(),checkParasolLane(),checkGestures(),checkResidentTravel(),checkHatyai(),checkRun(actors['chiang-rai']),checkGathering(actors.bagan),checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
+  await Promise.all([checkDrumRun(),checkOwlWatch(),checkSilkLanding(),checkParasolLane(),checkGestures(),checkResidentTravel(),checkHatyai(),checkRun(actors['chiang-rai']),checkGathering(actors.bagan),checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
 } finally {
   clearTimeout(timer);
   for(const socket of sockets)socket.close();

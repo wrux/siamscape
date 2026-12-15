@@ -276,6 +276,7 @@ pub fn point(
                 } else {
                     crate::actions::cancel(&mut session.work, 0);
                     network.gestures.clear();
+                    session.state.cancel_trial("Teleporting stops the clock.");
                     here.translation = arrival;
                 }
             } else if let Some((id, goal)) = visit {
@@ -407,6 +408,20 @@ pub fn point(
     let Some(pointer) = window.cursor_position() else {
         return;
     };
+    if matches!(hover, Some((MapControl::Checkpoint, _))) {
+        if left
+            && let Some((_, _, id)) = session.checkpoint(&content)
+            && let Some((_, pose, action, _, _)) =
+                targets.iter().find(|(_, _, a, _, _)| a.object_id == id)
+        {
+            feedback.mark(pointer, Intent::Use);
+            selection.0 = None;
+            target.set(Some(pose.translation()));
+            pending.0 = Some(action.clone());
+            menu.consumed = true;
+        }
+        return;
+    }
     let mut over_panel = false;
     for (cursor, map, north) in &panels {
         if !cursor.cursor_over() {

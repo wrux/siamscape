@@ -54,6 +54,11 @@
         (id: "dusk", model: Some("models/dusk.glb"), depleted_model: Some("models/dusk-roost.glb"), pick_size: Some((1.85,3.2,1.65)), parts: []),
         (id: "dawn", model: Some("models/dawn.glb"), depleted_model: Some("models/dawn-roost.glb"), pick_size: Some((1.85,3.2,1.65)), parts: []),
         (id: "lotus-chest", model: Some("models/lotus-chest.glb"), pick_size: Some((2.02,2.27,1.14)), parts: []),
+        (id: "festival-drum", model: Some("models/festival-drum.glb"), pick_size: Some((2.12,2.68,1.54)), lamps: [(kind: Paper, position: (-0.905,2.32,-0.31), size: 0.7, lumens: 37000.), (kind: Paper, position: (0.905,2.32,-0.31), size: 0.7, lumens: 37000.)], parts: []),
+        (id: "race-ruby", model: Some("models/race-ruby.glb"), pick_size: Some((1.4,3.65,0.84)), cutaway_model: Some("models/race-ruby-low.glb"), sight_boxes: [(0.,0.88,0.,1.35,2.68,0.46)], cutaway_pick_box: Some((0.,0.,0.,1.26,1.,1.26)), parts: []),
+        (id: "race-sun", model: Some("models/race-sun.glb"), pick_size: Some((1.4,3.65,0.84)), cutaway_model: Some("models/race-sun-low.glb"), sight_boxes: [(0.,0.88,0.,1.35,2.68,0.46)], cutaway_pick_box: Some((0.,0.,0.,1.26,1.,1.26)), parts: []),
+        (id: "race-jade", model: Some("models/race-jade.glb"), pick_size: Some((1.4,3.65,0.84)), cutaway_model: Some("models/race-jade-low.glb"), sight_boxes: [(0.,0.88,0.,1.35,2.68,0.46)], cutaway_pick_box: Some((0.,0.,0.,1.26,1.,1.26)), parts: []),
+        (id: "race-indigo", model: Some("models/race-indigo.glb"), pick_size: Some((1.4,3.65,0.84)), cutaway_model: Some("models/race-indigo-low.glb"), sight_boxes: [(0.,0.88,0.,1.35,2.68,0.46)], cutaway_pick_box: Some((0.,0.,0.,1.26,1.,1.26)), parts: []),
     // END REGION
     (id: "ploy", character: Some((
         long_skirt: true,

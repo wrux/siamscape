@@ -4,7 +4,7 @@
         (id: "vitality", name: "Vitality", short: Some("Life"), icon: Some("ui/vitality.png"), hint: "Each level adds one health point at the start of a bout.", color: "#7c8c5a"),
         (id: "mining", name: "Prospecting", short: Some("Mine"), icon: Some("ui/ore.png"), hint: "Find the copper outcrop south of the temple kiln.", color: "#ac864a"),
         (id: "strength", name: "Power", short: Some("Power"), icon: Some("ui/strength.png"), hint: "Power and Muay Thai count together towards your sparring damage.", color: "#b66c3b"),
-        (id: "agility", name: "Footwork", short: Some("Agile"), icon: Some("ui/agility.png"), hint: "Right-click the training bag and choose footwork.", color: "#7c8c5a"),
+        (id: "agility", name: "Footwork", short: Some("Agile"), icon: Some("ui/agility.png"), hint: "Try the festival drum circuit in Chiang Rai or practise at Bangkok's training bag.", color: "#7c8c5a"),
         (id: "smithing", name: "Metalwork", short: Some("Smith"), icon: Some("ui/smithing.png"), hint: "Smelt copper at the kiln. Right-click it to cast a bell.", color: "#ac864a"),
         (id: "defence", name: "Guard", short: Some("Guard"), icon: Some("ui/defence.png"), hint: "Guard reduces incoming damage by one at level 4 and every three levels after that.", color: "#b66c3b"),
         (id: "herblore", name: "Herbal Lore", short: Some("Herbs"), icon: Some("ui/herblore.png"), hint: "Bring holy basil from a green market stall to the herbal mortar.", color: "#7c8c5a"),
@@ -179,8 +179,37 @@
                 (id: "return", at: Some("lin_warden"), name: "Finish the watch", description: "Return to Lin for your reward."),
             ],
         ),
+        (id: "drum_run", name: "The Drum Run", repeatable: true, time_limit_ms: Some(60000),
+            summary: "Strike the festival drum in Chiang Rai. Finish on foot in 60 seconds.",
+            start_at: Some("run_drum"),
+            steps: [
+                (id: "ruby", at: Some("post_ruby"), name: "Ruby", description: "Touch the red standard west of the plaza."),
+                (id: "sun", at: Some("post_sun"), name: "Sun", description: "Head north to the yellow standard by the temple."),
+                (id: "jade", at: Some("post_jade"), name: "Jade", description: "Find the green standard in the east."),
+                (id: "indigo", at: Some("post_indigo"), name: "Indigo", description: "Finish at the blue standard south of the drum."),
+            ],
+        ),
     ],
     interactions: [
+        (id: "start_circuit", prompt: "Start the Drum Run", actions: [
+            StartQuest(quest_id: "drum_run"),
+            ShowMessage(text: "One minute! Click the next standard or the timer. Teleporting ends the lap."),
+        ]),
+        (id: "tag_ruby", prompt: "Touch Ruby", duration_ms: 300, actions: [
+            AdvanceQuest(quest_id: "drum_run", step_id: "ruby", required_message: Some("Strike the festival drum first.")),
+        ]),
+        (id: "tag_sun", prompt: "Touch Sun", duration_ms: 300, actions: [
+            AdvanceQuest(quest_id: "drum_run", step_id: "sun", required_message: Some("Touch the red standard before Sun.")),
+        ]),
+        (id: "tag_jade", prompt: "Touch Jade", duration_ms: 300, actions: [
+            AdvanceQuest(quest_id: "drum_run", step_id: "jade", required_message: Some("Touch the yellow standard before Jade.")),
+        ]),
+        (id: "tag_indigo", prompt: "Finish at Indigo", duration_ms: 300, actions: [
+            AdvanceQuest(quest_id: "drum_run", step_id: "indigo", required_message: Some("Visit Ruby, Sun and Jade in order first."), on_advance: [
+                GrantExperience(skill_id: "agility", amount: 72),
+                GiveItem(item_id: "baht", amount: 9),
+            ]),
+        ]),
         (id: "store_goods", prompt: "Open Lotus Chest", storage: true),
         (id: "talk_lin", prompt: "Talk to Lin", dialogue: Some((speaker: "Lin", text: "The owls take turns watching the water. Dusk keeps the night and Dawn brings the sun. Will you wake them?", choices: [
             (label: "I will take the watch.", reply: Act("take_watch"), when: Some(("pond_watch","new"))),

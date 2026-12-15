@@ -37,6 +37,7 @@ impl Plugin for UiPlugin {
                     pack::render_drag,
                     refresh_hud,
                     reconnect_notice,
+                    trial_clock,
                     update_run,
                     gains::update,
                     guide::update,
@@ -169,6 +170,59 @@ fn reconnect_notice(
     });
 }
 
+#[derive(Component)]
+struct ClockText;
+#[derive(Component)]
+struct ClockPanel;
+fn trial_clock(
+    session: Res<GameSession>,
+    db: Res<ContentDatabase>,
+    mut panel: Single<(&mut Node, &RelativeCursorPosition, &mut BackgroundColor), With<ClockPanel>>,
+    mut caption: Single<(&mut Text, &mut TextColor), With<ClockText>>,
+) {
+    let (node, cursor, bg) = &mut *panel;
+    let Some((q, index, _)) = session.checkpoint(&db) else {
+        if node.display != Display::None {
+            node.display = Display::None
+        }
+        return;
+    };
+    let Some(t) = session.state.trial.as_ref() else {
+        return;
+    };
+    if node.display != Display::Flex {
+        node.display = Display::Flex;
+    }
+    bg.set_if_neq(BackgroundColor(if cursor.cursor_over() {
+        Color::srgb(0.38, 0.22, 0.1)
+    } else {
+        INK
+    }));
+    let remaining = t.limit_ms.saturating_sub(t.elapsed_ms);
+    let (text, tint) = &mut *caption;
+    let best = session
+        .state
+        .best_ms
+        .get(&q.id)
+        .map(|ms| format!("Best {:.2}s", *ms as f32 / 1000.))
+        .unwrap_or_else(|| q.name.clone());
+    let line = format!(
+        "{best}  /  {:.1}s left\n{} of {}  >  Go to {}",
+        remaining as f32 / 1000.,
+        index + 1,
+        q.steps.len(),
+        q.steps[index].name
+    );
+    if text.0 != line {
+        text.0 = line;
+    }
+    tint.set_if_neq(TextColor(if remaining <= 10000 {
+        Color::srgb(1., 0.57, 0.36)
+    } else {
+        GOLD
+    }));
+}
+
 fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<AssetServer>) {
     commands.spawn((
         ReconnectNotice,
@@ -203,6 +257,24 @@ fn setup_ui(mut commands: Commands, content: Res<ContentDatabase>, assets: Res<A
                 )
             ]
         )],
+    ));
+    commands.spawn((
+        ClockPanel,
+        wayfinding::MapControl::Checkpoint,
+        RelativeCursorPosition::default(),
+        Node {
+            display: Display::None,
+            position_type: PositionType::Absolute,
+            top: px(148),
+            left: px(14),
+            padding: UiRect::axes(px(13), px(9)),
+            border: UiRect::all(px(1)),
+            ..default()
+        },
+        BorderColor::all(GOLD),
+        BackgroundColor(INK),
+        GlobalZIndex(7),
+        children![(ClockText, label("", 16., GOLD))],
     ));
     let art = |path: &str| ImageNode::new(assets.load(format!("ui/{path}.png")));
     let frame = |name: &str| {

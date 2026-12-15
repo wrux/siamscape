@@ -38,7 +38,7 @@ mod protocol;
 use content::{GameDefinitions, WorldDefinition};
 use protocol::{ClientMessage, PlayerGameState, ServerMessage};
 
-const TICK_RATE: Duration = Duration::from_millis(50);
+const TICK_RATE: Duration = Duration::from_millis(protocol::TICK_MS as u64);
 #[path = "../navigation.rs"]
 mod navigation;
 use bevy_math::{Vec2, Vec3, Vec3Swizzles};
@@ -206,6 +206,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             next_tick = next_deadline(next_tick, Instant::now());
             step_world(&mut shared, &world);
             let SharedState { players, work, .. } = &mut *shared;
+            for (&id, player) in players.iter_mut() {
+                if player.state.advance_trial(TICK_RATE.as_millis() as u32) {
+                    player.persist(&mut store.lock().unwrap());
+                    player.queue_state(id);
+                }
+            }
             actions::advance(
                 work,
                 TICK_RATE.as_secs_f32(),
@@ -336,9 +342,12 @@ fn read_client(
                     player.session = character.session;
                     player.account_id = character.id;
                     player.name = character.name;
-                    player.state = character.state;
-                    player.state.sync_pack(&game);
                     player.run = character.run;
+                    player.state = character.state;
+                    if player.state.cancel_trial("You signed out.") {
+                        player.persist(&mut store.lock().unwrap());
+                    }
+                    player.state.sync_pack(&game);
                     if reader.get_ref().set_read_timeout(None).is_err()
                         || !player.outbox.handshake(ServerMessage::Welcome {
                             player_id,
@@ -588,6 +597,8 @@ fn read_client(
                             actions::cancel(work, player_id);
                             player.gesture = None;
                             player.stop_following();
+                            changed_state =
+                                player.state.cancel_trial("Teleporting stops the clock.");
                             player.arrival = player.arrival.wrapping_add(1);
                             player.route = navigation::Route::default();
                             player.input = [0.; 2];

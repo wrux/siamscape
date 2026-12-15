@@ -413,6 +413,18 @@ fn main() -> ExitCode {
         .map(|o| o.id.as_str())
         .collect();
     for quest in &game.quests {
+        if let Some(limit) = quest.time_limit_ms
+            && (!quest.repeatable
+                || limit < 1000
+                || quest.start_at.is_none()
+                || quest.steps.is_empty()
+                || quest
+                    .steps
+                    .iter()
+                    .any(|s| s.at.is_none() || !s.needs.is_empty()))
+        {
+            return fail(format!("Invalid timed course {}", quest.id));
+        }
         let mut known = HashSet::new();
         if quest
             .start_at

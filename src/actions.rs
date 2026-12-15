@@ -54,6 +54,32 @@ impl crate::protocol::Run {
     }
 }
 
+impl PlayerGameState {
+    pub fn cancel_trial(&mut self, reason: &str) -> bool {
+        let Some(trial) = self.trial.take() else {
+            return false;
+        };
+        let id = trial.quest;
+        if self.completions.contains_key(&id) {
+            self.quests.insert(id.clone(), "completed".into());
+        } else {
+            self.quests.remove(&id);
+        }
+        self.quest_steps.remove(&id);
+        self.journal.push(format!("Time trial ended. {reason}"));
+        self.journal.drain(..self.journal.len().saturating_sub(32));
+        true
+    }
+
+    pub fn advance_trial(&mut self, ms: u32) -> bool {
+        let Some(trial) = &mut self.trial else {
+            return false;
+        };
+        trial.elapsed_ms = trial.elapsed_ms.saturating_add(ms);
+        trial.elapsed_ms >= trial.limit_ms && self.cancel_trial("Time ran out.")
+    }
+}
+
 fn check_requirements(
     state: &PlayerGameState,
     game: &GameDefinitions,
@@ -182,6 +208,16 @@ fn execute(
                     .iter()
                     .find(|q| q.id == *quest_id)
                     .ok_or_else(|| format!("Unknown quest {quest_id}"))?;
+                if let Some(limit_ms) = quest.time_limit_ms {
+                    if state.trial.is_some() {
+                        return Err("A time trial is already underway.".into());
+                    }
+                    state.trial = Some(crate::protocol::TimeTrial {
+                        quest: quest_id.clone(),
+                        elapsed_ms: 0,
+                        limit_ms,
+                    });
+                }
                 if let Some(status) = state.quests.get(quest_id)
                     && !(quest.repeatable && status == "completed")
                 {
@@ -208,6 +244,11 @@ fn execute(
                     .iter()
                     .find(|q| q.id == *quest_id)
                     .ok_or_else(|| format!("Unknown quest {quest_id}"))?;
+                if quest.time_limit_ms.is_some()
+                    && !state.trial.as_ref().is_some_and(|t| &t.quest == quest_id)
+                {
+                    return Err("Start a new time trial first.".into());
+                }
                 let index = state.quest_steps.get(quest_id).copied().unwrap_or_default();
                 if !quest.steps.get(index).is_some_and(|s| s.id == *step_id) {
                     continue;
@@ -228,6 +269,19 @@ fn execute(
                     state
                         .journal
                         .push(format!("Quest complete: {}", quest.name));
+                    if quest.time_limit_ms.is_some()
+                        && let Some(trial) = state.trial.take()
+                    {
+                        let ms = trial.elapsed_ms;
+                        let best = state.best_ms.entry(quest_id.clone()).or_insert(u32::MAX);
+                        let record = if ms < *best { "   New best!" } else { "" };
+                        *best = (*best).min(ms);
+                        state.journal.push(format!(
+                            "Lap {:.2}s   Best {:.2}s{record}",
+                            ms as f32 / 1000.,
+                            *best as f32 / 1000.
+                        ));
+                    }
                 }
             }
             GameAction::RequireFlag {
@@ -1029,6 +1083,42 @@ mod skill_tests {
             }
         }
         assert_eq!(state.skill_xp["muay_thai"], 36);
+    }
+
+    #[test]
+    fn timed_laps_expire_and_keep_only_the_fastest_finish() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let mut state = PlayerGameState::default();
+        let act = |s: &mut PlayerGameState, id: &str| {
+            apply_interaction(
+                s,
+                &game,
+                game.interactions.iter().find(|d| d.id == id).unwrap(),
+            )
+        };
+        assert!(act(&mut state, "start_circuit"));
+        assert!(!state.advance_trial(59999));
+        assert!(!act(&mut state, "start_circuit"));
+        assert!(state.advance_trial(1));
+        assert!(!state.quests.contains_key("drum_run"));
+        assert!(!act(&mut state, "tag_indigo"));
+        assert!(state.best_ms.is_empty() && state.skill_xp.is_empty());
+        for (time, best) in [(14000, 14000), (18000, 14000), (9100, 9100)] {
+            assert!(act(&mut state, "start_circuit"));
+            assert!(!state.advance_trial(time));
+            for id in ["tag_ruby", "tag_sun", "tag_jade", "tag_indigo"] {
+                assert!(act(&mut state, id));
+            }
+            assert!(!act(&mut state, "tag_indigo"));
+            assert_eq!(state.best_ms["drum_run"], best);
+        }
+        assert!(act(&mut state, "start_circuit"));
+        assert!(state.advance_trial(60000));
+        assert_eq!(state.quests["drum_run"], "completed");
+        assert_eq!(state.completions["drum_run"], 3);
+        assert_eq!(state.skill_xp["agility"], 216);
+        assert_eq!(state.best_ms["drum_run"], 9100);
     }
 
     #[test]

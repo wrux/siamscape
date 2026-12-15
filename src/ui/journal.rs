@@ -302,6 +302,12 @@ pub(super) fn update(
             q.name.clone()
         } else {
             match status {
+                Some("completed") if let Some(best) = session.state.best_ms.get(&q.id) => format!(
+                    "Best {:.2}s   /   Laps {}\n{}",
+                    *best as f32 / 1000.,
+                    session.state.completions.get(&q.id).copied().unwrap_or(1),
+                    q.summary
+                ),
                 Some("completed") if q.repeatable => format!(
                     "Completions  {}   /   Repeatable\n{}",
                     session.state.completions.get(&q.id).copied().unwrap_or(1),

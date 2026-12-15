@@ -84,6 +84,16 @@ pub struct GameSession {
 }
 
 impl GameSession {
+    pub fn checkpoint<'a>(
+        &self,
+        db: &'a ContentDatabase,
+    ) -> Option<(&'a crate::content::QuestDefinition, usize, &'a str)> {
+        let trial = self.state.trial.as_ref()?;
+        let q = db.game.quests.iter().find(|q| q.id == trial.quest)?;
+        let index = *self.state.quest_steps.get(&q.id)?;
+        Some((q, index, q.steps.get(index)?.at.as_deref()?))
+    }
+
     pub fn busy(
         &self,
         db: &ContentDatabase,
@@ -374,6 +384,7 @@ fn advance_solo(
         return;
     }
     let GameSession { state, work, .. } = &mut *session;
+    state.advance_trial((time.delta_secs() * 1000.).round() as u32);
     if destination.point().is_some()
         || keys.any_pressed([KeyCode::KeyW, KeyCode::KeyS, KeyCode::KeyA, KeyCode::KeyD])
     {

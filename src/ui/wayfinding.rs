@@ -23,6 +23,7 @@ const DOTS: usize = 64;
 
 #[derive(Component)]
 pub(crate) enum MapControl {
+    Checkpoint,
     Run,
     Toggle,
     City(String),

@@ -84,6 +84,8 @@ pub struct QuestDefinition {
     #[serde(default)]
     pub repeatable: bool,
     #[serde(default)]
+    pub time_limit_ms: Option<u32>,
+    #[serde(default)]
     pub start_at: Option<String>,
     #[serde(default)]
     pub supplies: Vec<QuestSupply>,
