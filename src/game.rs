@@ -444,7 +444,7 @@ fn advance_solo(
         hits,
         time.delta_secs(),
         &content.game,
-        |_, _, def, won| crate::actions::finish(state, &content.game, def, won),
+        |_, _, def, outcome| crate::actions::finish(state, &content.game, def, outcome),
     );
 }
 

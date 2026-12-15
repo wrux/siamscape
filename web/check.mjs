@@ -260,7 +260,7 @@ async function checkMeals(player,observer) {
   await bout(b=>b.prayer===1 && b.last_hit===0);
   await bout(b=>b.prayer===0 && !b.protected);
   console.log('Nearby observer saw Lotus Ward activate, block a hit and run out.');
-  const win = await wait(player,p=>p.type==='player_state' && p.player_id===player.player);
+  const win = await wait(player,p=>p.type==='player_state' && p.player_id===player.player && p.state.inventory.boxing_wraps===1);
   assert.equal(win.state.skill_xp.muay_thai,60);
   assert.deepEqual(win.state.inventory,{baht:15,boxing_wraps:1});
   console.log('Cooking, eating during a bout, shared health and victory rewards passed.');

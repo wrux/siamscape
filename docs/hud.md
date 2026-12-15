@@ -84,7 +84,7 @@ Press **7** and select a gold-labelled spell before challenging a trainer. Press
 | 10 | Naga Tide | 3 | 2 |
 | 25 | Lotus Flare | 6 | 0 |
 
-Combat spells use the combat_spells list in gameplay.ron. The server adds one power every three Magic levels starting at level 4. Guard includes Defence and equipment. Trainer bouts cost no ingredients. On victory the style reward goes to Magic and the Hitpoints reward remains separate. The heavy bag still trains the saved melee style.
+Combat spells use the combat_spells list in gameplay.ron. The server adds one power every three Magic levels starting at level 4. Guard includes Defence and equipment. Trainer bouts cost no ingredients. Each damaging cast earns its share of the style reward in Magic and its share of the separate Hitpoints reward. The heavy bag still trains the saved melee style.
 
 ### Utility magic
 
@@ -167,7 +167,7 @@ Right-click a skill tile for shortcuts. **View XP table** jumps to the current l
 
 The [Combat Options panel](https://oldschool.runescape.wiki/w/Attack_style) can have three or four styles. The category determines which choices exist. A fourth option can share training across skills or provide another style for the same skill. The panel remembers a selection per category. The [Skills panel](https://oldschool.runescape.wiki/w/Stats) connects those choices to progression through XP tooltips, unlock lists and requirement checks. Hovering total level gives an aggregate XP figure.
 
-Siamscape currently awards the following training XP on a successful bout. Fixed rewards such as Hitpoints remain independent of the style.
+Each melee hit trains the skills below. Fixed rewards such as Hitpoints remain independent of the style.
 
 | Skill trained | Unarmed | Hand wraps |
 | --- | --- | --- |
@@ -267,9 +267,9 @@ The [OSRS interface overview](https://oldschool.runescape.wiki/w/Interface) is a
 
 [Combat Options](https://oldschool.runescape.wiki/w/Attack_style) remembers a style per equipment category. In ordinary OSRS melee training, each point of damage gives 4 XP in the chosen skill and about 1.33 Hitpoints XP. Controlled training gives about 1.33 XP in each of Attack, Strength, Defence and Hitpoints. Changing the selection during a fight affects subsequent hits.
 
-In Siamscape, the server reads the active style when the reward is issued. A mid-bout switch can therefore redirect the entire style reward. Damage badges show health lost. They do not confirm an XP gain. The following examples use the rewards for winning against Somchai in [gameplay.ron](../assets/definitions/gameplay.ron).
+In Siamscape, the server checks the active style on each damaging hit. Changing style affects future hits. Walking away, losing or disconnecting preserves earned XP. The following full-bout totals assume a single style against Somchai in [gameplay.ron](../assets/definitions/gameplay.ron).
 
-| Selection at payout | Attack | Strength | Defence | Magic | Hitpoints | Total |
+| Selection throughout | Attack | Strength | Defence | Magic | Hitpoints | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Hook | 0 | 34 | 0 | 0 | 12 | 46 |
 | Balanced | 12 | 11 | 11 | 0 | 12 | 46 |
@@ -277,7 +277,11 @@ In Siamscape, the server reads the active style when the reward is issued. A mid
 
 The [XP drop controls](https://oldschool.runescape.wiki/w/Update%3AXP_Drops%2C_Jad_Pet_%26_Slayer) can combine simultaneous gains into one number with several icons. The [gain display](../src/ui/gains.rs) groups by default. Right-click the XP orb and choose **Detailed drops** for separate skill progress bars. Choose **Group drops** to switch back. **Hide XP drops** silences both views. The saved choice survives signing out.
 
-With Balanced selected, win against Somchai. Expect four icons and +46 XP. Each level-up and unlock keeps its own text. Check the individual skill totals against the table above. The server sends one private state update per completed action. The client processes those updates in order, so two actions delivered in one frame keep distinct totals. The welcome message sets the starting values without replaying rewards.
+With Balanced selected, win against Somchai. Expect +46 XP across the bout. A one-hit win shows all four icons together. Each level-up and unlock keeps its own text. Check the individual skill totals against the table above. The server sends one private state update per damaging hit or completed noncombat action. The client processes those updates in order, so two actions delivered in one frame keep distinct totals. The welcome message sets the starting values without replaying rewards.
+
+For a multi-hit check, start at level 1 against Somchai. A three-point opener earns 8 Attack and 3 Hitpoints XP. Change to Kick. The next three points earn 9 Strength and 3 Hitpoints XP. The extra point comes from rounding down cumulative XP after each hit. Skipping a turn earns nothing.
+
+For content authors, top-level GrantStyleExperience and GrantExperience in a bout specify the full amounts for depleting the trainer's health. Each award is the difference between the cumulative amounts before and after the hit. Balanced divides cumulative style XP before taking the difference so the first skill does not get every rounding remainder. Other actions, including quest advancement and its nested rewards, run once on victory.
 
 ### Finding an available action
 

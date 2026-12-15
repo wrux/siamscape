@@ -262,11 +262,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 hits,
                 TICK_RATE.as_secs_f32(),
                 &game,
-                |id, _, definition, won| {
+                |id, _, definition, outcome| {
                     let Some(player) = players.get_mut(&id) else {
                         return false;
                     };
-                    let success = actions::finish(&mut player.state, &game, definition, won);
+                    let success = actions::finish(&mut player.state, &game, definition, outcome);
                     player.persist(&mut store.lock().unwrap());
                     player.queue_state(id);
                     success
@@ -1480,7 +1480,7 @@ mod tick_tests {
                     &mut jobs,
                     TICK_RATE.as_secs_f32(),
                     &game,
-                    |_, _, def, won| actions::finish(&mut player, &game, def, won),
+                    |_, _, def, outcome| actions::finish(&mut player, &game, def, outcome),
                 );
                 now = deadline;
             }

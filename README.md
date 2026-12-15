@@ -217,7 +217,7 @@ Press **2**, right-click an item and choose **Wear** or **Remove**. A teal slot 
 
 During sparring, watch the green health bars above both characters. Red numbers show damage taken and a blue zero means you blocked the hit. Nearby players can watch the exchange too.
 
-Press **7** for the spellbook. The gold names in the first row are combat spells. Select one before challenging a trainer and open **4** to check your spell power. Winning awards Magic and Hitpoints XP. Click the selected spell again or choose a melee style between bouts to return to melee. The heavy bag always trains the saved melee style.
+Press **7** for the spellbook. The gold names in the first row are combat spells. Select one before challenging a trainer and open **4** to check your spell power. Each damaging cast earns Magic and Hitpoints XP. Click the selected spell again or choose a melee style between bouts to return to melee. The heavy bag always trains the saved melee style.
 
 Hover over a utility spell to check its level, ingredients, result and XP. Click to cast once or right-click to cast up to ten times. Walk away or press Escape to stop. Only finished casts consume materials. Try **Lotus Dew** with two Holy Basil from the Bangkok market to make one Basil Balm and earn 9 Magic XP.
 
@@ -476,9 +476,9 @@ The strip below the combat category shows the selected skill, its level and XP t
 
 **Balanced** divides melee XP across Attack, Strength and Defence. The heavy bag gives 4 XP to each, plus 5 Hitpoints XP. A win against Somchai gives 12 Attack, 11 Strength, 11 Defence and 12 Hitpoints XP. Check the Skills guide for each share. With four styles visible, Spellbook and the manual turn button share the row beside Auto retaliate.
 
-Auto retaliate starts on. With it off, click Strike or Cast for each turn after the opener. The green special bar on the wraps arms an extra four points of damage for one turn per bout. Click it again before your turn to cancel. A melee win grants XP to the style selected at the finish and separate Hitpoints XP. The wraps special is unavailable while autocasting.
+Auto retaliate starts on. With it off, click Strike or Cast for each turn after the opener. The green special bar on the wraps arms an extra four points of damage for one turn per bout. Click it again before your turn to cancel. Each hit grants XP to the style selected when it lands, plus separate Hitpoints XP. A style change only affects later hits. The wraps special is unavailable while autocasting.
 
-Try a practice bout with Somchai at `?start=gym` or Kru Dao at `?start=yard`. Press **E** near the coach and **P** to toggle your selected prayer. Press **6** or right-click the lotus orb to choose a prayer. Lotus Ward is the default. Higher Prayer levels unlock stronger wards, bonus damage and healing. Click a prayer during combat to activate it or switch, and click it again to turn it off. Health and charges reset each bout. Walking away cancels it. Only wins award XP.
+Try a practice bout with Somchai at `?start=gym` or Kru Dao at `?start=yard`. Press **E** near the coach and **P** to toggle your selected prayer. Press **6** or right-click the lotus orb to choose a prayer. Lotus Ward is the default. Higher Prayer levels unlock stronger wards, bonus damage and healing. Click a prayer during combat to activate it or switch, and click it again to turn it off. Health and charges reset each bout. Walking away cancels the bout. You keep XP earned before a retreat, defeat or disconnect. Only wins grant items and baht.
 
 Cook Pad Kra Pao at the market wok before heading to the gym. During a bout, press **2** to open the Pack and click the meal to recover up to 6 HP. You can eat again after four turns. The server checks your health and inventory, and a meal stays spent if you walk away. Outside a bout you can still select the dish for quest deliveries.
 

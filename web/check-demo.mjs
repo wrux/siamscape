@@ -223,6 +223,12 @@ try {
     }
   }
   second.socket.on('message',watchHits);
+  const payouts=[];
+  function recordPayout(raw){
+    const packet=JSON.parse(raw);
+    if(packet.type==='player_state')payouts.push(packet.state);
+  }
+  mage.socket.on('message',recordPayout);
   const resultPromise=mage.request({type:'interact',object_id:'kru_dao',interaction_id:'spar_red'},'player_state');
   const nextBout=async()=>{
     for(let i=0;i<30;i++){
@@ -238,7 +244,14 @@ try {
   assert.equal(opening.power,14);
   assert.equal(opening.special,0);
   mage.socket.send(JSON.stringify({type:'combat',input:autocast(null)}));
-  const victory=(await resultPromise).state;
+  const firstHit=(await resultPromise).state;
+  assert.equal(firstHit.skill_xp.sak_yant,mage.state.skill_xp.sak_yant+52);
+  assert.equal(firstHit.skill_xp.vitality,mage.state.skill_xp.vitality+17);
+  assert.deepEqual(firstHit.inventory,mage.state.inventory);
+  while(payouts.length<2) await once(mage.socket,'message');
+  mage.socket.off('message',recordPayout);
+  const victory=payouts[1];
+  assert.equal(victory.inventory.boxing_wraps,mage.state.inventory.boxing_wraps+1);
   for(let i=0;i<12&&!impacts.has('trainer 2');i++)await once(second.socket,'message');
   second.socket.off('message',watchHits);
   assert.deepEqual(impacts,new Set(['trainer 14','player 1','trainer 2']));
@@ -250,7 +263,23 @@ try {
   const returned=await enter(mage.browser);
   assert.equal(returned.state.autocast,'flare');
   assert.equal((await combat(returned,autocast(null))).autocast,undefined);
-  console.log('Visible spell turns, Magic victory XP, saved autocast and return to melee passed.');
+  assert.deepEqual(returned.state.skill_xp,victory.skill_xp);
+  console.log('Visible spell turns, per-hit Magic XP, saved autocast and return to melee passed.');
+  const interrupted=await enter('','yard');
+  await combat(interrupted,autocast('flare'));
+  await combat(interrupted,{kind:'auto',enabled:false});
+  for (;;) {
+    const [raw]=await once(interrupted.socket,'message');
+    const packet=JSON.parse(raw);
+    if(packet.type==='snapshot' && !packet.work.some(w=>w.object_id==='kru_dao'))break;
+  }
+  const partial=(await interrupted.request({type:'interact',object_id:'kru_dao',interaction_id:'spar_red'},'player_state')).state;
+  assert.deepEqual(partial.skill_xp,firstHit.skill_xp);
+  await closeActor(interrupted);
+  const resumedHit=await enter(interrupted.browser);
+  assert.deepEqual(resumedHit.state.skill_xp,partial.skill_xp);
+  assert.deepEqual(resumedHit.state.inventory,interrupted.state.inventory);
+  console.log('Disconnect after one hit preserves earned XP without victory loot.');
   console.log('Visible casts, cancellation, reagent costs, Magic XP and reconnect passed.');
   console.log('Equipment-specific style validation, saved choices and auto retaliate passed.');
   console.log('City storage, distance, private stacks, bulk deposit, equipment and saved totals passed.');

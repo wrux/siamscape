@@ -103,14 +103,17 @@ impl Style {
 
     // Keep integer rewards exact. Earlier skills receive the remainder, one XP each.
     pub fn rewards(&self, amount: u64) -> impl Iterator<Item = (&str, u64)> {
+        self.reward_range(0, amount)
+    }
+
+    // Subtract cumulative shares so dividing a bout into hits never biases the first skill.
+    pub fn reward_range(&self, start: u64, end: u64) -> impl Iterator<Item = (&str, u64)> {
         let count = 1 + self.share_with.len() as u64;
         self.skills()
             .enumerate()
             .map(move |(index, id)| {
-                (
-                    id,
-                    amount / count + u64::from((index as u64) < amount % count),
-                )
+                let share = |amount| amount / count + u64::from((index as u64) < amount % count);
+                (id, share(end) - share(start))
             })
             .filter(|(_, xp)| *xp > 0)
     }

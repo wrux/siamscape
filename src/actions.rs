@@ -138,7 +138,37 @@ pub fn apply_interaction(
     game: &GameDefinitions,
     definition: &InteractionDefinition,
 ) -> bool {
-    state.journal.push(definition.prompt.clone());
+    apply_reward(state, game, definition, None)
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct HitProgress {
+    health: u16,
+    remaining: u16,
+    damage: u16,
+}
+
+impl HitProgress {
+    // Round cumulative XP down, including only actual health lost. The last
+    // hit collects the remainder even when the authored XP is indivisible.
+    fn range(self, amount: u64) -> (u64, u64) {
+        let dealt = self.health - self.remaining;
+        let total = |damage: u16| {
+            (u128::from(amount) * u128::from(damage) / u128::from(self.health)) as u64
+        };
+        (total(dealt - self.damage), total(dealt))
+    }
+}
+
+fn apply_reward(
+    state: &mut PlayerGameState,
+    game: &GameDefinitions,
+    definition: &InteractionDefinition,
+    strike: Option<HitProgress>,
+) -> bool {
+    if strike.is_none_or(|hit| hit.remaining == 0) {
+        state.journal.push(definition.prompt.clone());
+    }
     let mut next = state.clone();
     let result = check_requirements(state, game, definition).and_then(|_| {
         execute(
@@ -146,6 +176,7 @@ pub fn apply_interaction(
             game,
             &definition.actions,
             definition.bout.is_some(),
+            strike,
         )
     });
     let success = result.is_ok();
@@ -167,8 +198,19 @@ fn execute(
     game: &GameDefinitions,
     actions: &[GameAction],
     sparring: bool,
+    strike: Option<HitProgress>,
 ) -> Result<(), String> {
     for action in actions {
+        // Only top-level XP is earned as damage lands. Other actions, including
+        // quest advances and their nested rewards, run once on victory.
+        if strike.is_some_and(|hit| hit.remaining != 0)
+            && !matches!(
+                action,
+                GameAction::GrantExperience { .. } | GameAction::GrantStyleExperience { .. }
+            )
+        {
+            continue;
+        }
         match action {
             GameAction::WearOutfit { prefab } => state.outfit.clone_from(prefab),
             GameAction::ShowMessage { text } => state.journal.push(text.clone()),
@@ -199,16 +241,30 @@ fn execute(
                     skill_id: id.to_owned(),
                     amount,
                 };
+                let (start, end) = strike.map_or((0, *amount), |hit| hit.range(*amount));
                 if sparring && state.autocast(game).is_some() {
-                    execute(state, game, &[grant(("sak_yant", *amount))], sparring)?;
+                    execute(
+                        state,
+                        game,
+                        &[grant(("sak_yant", end - start))],
+                        sparring,
+                        None,
+                    )?;
                 } else {
                     let (_, style) = state.combat(game).ok_or("No fighting style available")?;
-                    for reward in style.rewards(*amount) {
-                        execute(state, game, &[grant(reward)], sparring)?;
+                    for reward in style.reward_range(start, end) {
+                        execute(state, game, &[grant(reward)], sparring, None)?;
                     }
                 }
             }
             GameAction::GrantExperience { skill_id, amount } => {
+                let amount = strike.map_or(*amount, |hit| {
+                    let (start, end) = hit.range(*amount);
+                    end - start
+                });
+                if amount == 0 {
+                    continue;
+                }
                 let skill = game
                     .skills
                     .iter()
@@ -216,7 +272,7 @@ fn execute(
                     .ok_or_else(|| format!("Unknown skill {skill_id}"))?;
                 let xp = state.skill_xp.entry(skill_id.clone()).or_default();
                 let old = level_progress(*xp).0;
-                *xp = xp.saturating_add(*amount);
+                *xp = xp.saturating_add(amount);
                 state.journal.push(format!("+{} {} XP", amount, skill.name));
                 let new = level_progress(*xp).0;
                 if new > old {
@@ -288,7 +344,7 @@ fn execute(
                         *count = count.saturating_add(1);
                     }
                 }
-                execute(state, game, on_advance, sparring)?;
+                execute(state, game, on_advance, sparring, None)?;
                 if let Some(step) = quest.steps.get(next) {
                     state.journal.push(format!("Next: {}", step.description));
                 } else {
@@ -724,13 +780,23 @@ pub fn toggle_prayer(work: &mut [Work], actor: u64, game: &GameDefinitions) {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+pub enum Outcome {
+    Completed,
+    Hit(HitProgress),
+    Defeat,
+}
+
 pub fn finish(
     state: &mut PlayerGameState,
     game: &GameDefinitions,
     def: &InteractionDefinition,
-    won: bool,
+    outcome: Outcome,
 ) -> bool {
-    if !won {
+    if let Outcome::Hit(hit) = outcome {
+        return apply_reward(state, game, def, Some(hit));
+    }
+    if matches!(outcome, Outcome::Defeat) {
         state
             .journal
             .push("The trainer wins this bout. Rest and try again.".into());
@@ -952,7 +1018,7 @@ pub fn advance(
     work: &mut Vec<Work>,
     dt: f32,
     game: &GameDefinitions,
-    complete: impl FnMut(u64, &str, &InteractionDefinition, bool) -> bool,
+    complete: impl FnMut(u64, &str, &InteractionDefinition, Outcome) -> bool,
 ) {
     advance_with_hits(work, &mut Vec::new(), dt, game, complete);
 }
@@ -963,7 +1029,7 @@ pub fn advance_with_hits(
     hits: &mut Vec<crate::protocol::Hit>,
     dt: f32,
     game: &GameDefinitions,
-    mut complete: impl FnMut(u64, &str, &InteractionDefinition, bool) -> bool,
+    mut complete: impl FnMut(u64, &str, &InteractionDefinition, Outcome) -> bool,
 ) {
     use crate::protocol::{Fighter, HIT_SECONDS, Hit};
     hits.retain_mut(|hit| {
@@ -996,7 +1062,7 @@ pub fn advance_with_hits(
             }
             return true;
         };
-        let mut won = true;
+        let mut outcome = Outcome::Completed;
         if let (Some(bout), Some(rules)) = (&mut job.bout, &def.bout) {
             let target = if bout.turn % 2 == 1 {
                 Some(Fighter::Player(owner))
@@ -1005,7 +1071,17 @@ pub fn advance_with_hits(
             } else {
                 None
             };
+            let before = bout.opponent;
             bout.exchange(rules, game);
+            if before > bout.opponent {
+                outcome = Outcome::Hit(HitProgress {
+                    health: rules.health,
+                    remaining: bout.opponent,
+                    damage: before - bout.opponent,
+                });
+            } else if bout.health == 0 {
+                outcome = Outcome::Defeat;
+            }
             if let Some(target) = target {
                 hits.retain(|hit| hit.target != target);
                 hits.push(Hit {
@@ -1016,12 +1092,12 @@ pub fn advance_with_hits(
             }
             if bout.health > 0 && bout.opponent > 0 {
                 job.remaining += rules.turn_ms as f32 / 1000.;
-                return true;
+                return !matches!(outcome, Outcome::Hit(_))
+                    || complete(owner, &job.object_id, def, outcome);
             }
-            won = bout.opponent == 0;
             job.bout = None;
         }
-        if !complete(owner, &job.object_id, def, won) {
+        if !complete(owner, &job.object_id, def, outcome) {
             return false;
         }
         if let Some(series) = &mut job.gathering {
@@ -1061,6 +1137,7 @@ mod tests {
                     amount: LEVEL_XP[level - 1] - xp,
                 }],
                 false,
+                None,
             )
             .unwrap();
         };
@@ -1219,9 +1296,9 @@ mod tests {
         assert_eq!(work[0].gathering.as_ref().unwrap().total, 3);
         advance(&mut work, 1., &game, |_, _, _, _| panic!("early reward"));
         cancel(&mut work, 2);
-        advance(&mut work, 1.3, &game, |owner, _, def, won| {
+        advance(&mut work, 1.3, &game, |owner, _, def, outcome| {
             assert_eq!(owner, 1);
-            finish(&mut state, &game, def, won)
+            finish(&mut state, &game, def, outcome)
         });
         assert_eq!(state.inventory["copper"], 4);
         assert_eq!(state.inventory["ingot"], 1);
@@ -1240,8 +1317,8 @@ mod tests {
             false
         ));
         state.inventory.remove("saa_paper");
-        advance(&mut work, 3., &game, |_, _, d, won| {
-            finish(&mut state, &game, d, won)
+        advance(&mut work, 3., &game, |_, _, d, outcome| {
+            finish(&mut state, &game, d, outcome)
         });
         assert!(work.is_empty());
         assert_eq!(state.inventory["ingot"], 1);
@@ -1297,8 +1374,8 @@ mod tests {
             assert!(!combat_input(&game, &mut state, &mut work, 1, invalid));
         }
         for _ in 0..5 {
-            advance(&mut work, 1., &game, |_, _, d, won| {
-                finish(&mut state, &game, d, won)
+            advance(&mut work, 1., &game, |_, _, d, outcome| {
+                finish(&mut state, &game, d, outcome)
             });
         }
         assert_eq!(state.skill_xp["sak_yant"], LEVEL_XP[9] + 60);
@@ -1326,7 +1403,9 @@ mod tests {
         begin(&game, &mut work, 1, "kru_dao", def, &state);
         toggle_prayer(&mut work, 1, &game);
         let step = |work: &mut Vec<Work>, hits: &mut Vec<crate::protocol::Hit>, dt| {
-            advance_with_hits(work, hits, dt, &game, |_, _, _, won| won);
+            advance_with_hits(work, hits, dt, &game, |_, _, _, result| {
+                !matches!(result, Outcome::Defeat)
+            });
         };
         step(&mut work, &mut hits, 1.);
         assert_eq!(hits.len(), 1);
@@ -1482,9 +1561,9 @@ mod tests {
         advance(&mut jobs, 1., &game, |_, _, _, _| panic!("paid early"));
         cancel(&mut jobs, 2);
         assert_eq!(jobs.len(), 1);
-        advance(&mut jobs, 1.5, &game, |id, _, def, won| {
+        advance(&mut jobs, 1.5, &game, |id, _, def, outcome| {
             assert_eq!(id, 1);
-            finish(&mut state, &game, def, won)
+            finish(&mut state, &game, def, outcome)
         });
         assert_eq!(state.inventory["saa_paper"], 2);
         assert_eq!(state.inventory["bamboo"], 4);
@@ -1494,8 +1573,8 @@ mod tests {
         assert_eq!((left, total), (2. * duration, 3. * duration));
         // A change to the pack during work must not leave a partial charge.
         state.inventory.remove("bamboo");
-        advance(&mut jobs, 2.5, &game, |_, _, def, won| {
-            finish(&mut state, &game, def, won)
+        advance(&mut jobs, 2.5, &game, |_, _, def, outcome| {
+            finish(&mut state, &game, def, outcome)
         });
         assert!(jobs.is_empty());
         assert_eq!(state.inventory["saa_paper"], 2);
@@ -1523,8 +1602,8 @@ mod tests {
         timing(&jobs[0], 23.6);
         for round in 1u32..=3 {
             assert_eq!(jobs[0].owner, Some(1));
-            advance(&mut jobs, 2.4, &game, |_, _, def, won| {
-                finish(&mut state, &game, def, won)
+            advance(&mut jobs, 2.4, &game, |_, _, def, outcome| {
+                finish(&mut state, &game, def, outcome)
             });
             assert_eq!(state.inventory["river_prawn"], round);
             assert_eq!(state.skill_xp["fishing"], u64::from(round) * 15);
@@ -1759,8 +1838,8 @@ mod skill_tests {
             )
         };
         assert!(busy(&mut jobs));
-        advance(&mut jobs, 4., &game, |_, _, def, won| {
-            finish(&mut state, &game, def, won)
+        advance(&mut jobs, 4., &game, |_, _, def, outcome| {
+            finish(&mut state, &game, def, outcome)
         });
         assert!(busy(&mut jobs));
         assert_eq!(state.inventory["basket"], 1);
@@ -1796,8 +1875,8 @@ mod skill_tests {
         ));
         assert!(!eat(&mut jobs, 1, &mut state, &game, meal));
         for turn in 1..=13 {
-            advance(&mut jobs, 0.95, &game, |_, _, d, won| {
-                finish(&mut state, &game, d, won)
+            advance(&mut jobs, 0.95, &game, |_, _, d, outcome| {
+                finish(&mut state, &game, d, outcome)
             });
             if turn == 2 || turn == 6 {
                 assert!(!eat(&mut jobs, 2, &mut state, &game, meal));
@@ -1825,7 +1904,7 @@ mod skill_tests {
     }
 
     #[test]
-    fn sparring_only_rewards_a_win_once() {
+    fn sparring_keeps_partial_xp_on_defeat_and_only_grants_items_on_victory() {
         let game: GameDefinitions =
             ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
         let def = game
@@ -1838,21 +1917,25 @@ mod skill_tests {
         begin(&game, &mut jobs, 1, "trainer", def, &state);
         cancel(&mut jobs, 1);
         advance(&mut jobs, 20., &game, |_, _, _, _| panic!("cancelled"));
+        let mut partial = 0;
         for protected in [false, true] {
             begin(&game, &mut jobs, 1, "trainer", def, &state);
             if protected {
                 toggle_prayer(&mut jobs, 1, &game);
             }
             for _ in 0..300 {
-                advance(&mut jobs, 0.05, &game, |_, _, d, won| {
-                    finish(&mut state, &game, d, won)
+                advance(&mut jobs, 0.05, &game, |_, _, d, outcome| {
+                    finish(&mut state, &game, d, outcome)
                 });
             }
             if !protected {
-                assert!(state.skill_xp.is_empty());
+                partial = state.skill_xp["muay_thai"];
+                assert!((1..60).contains(&partial));
+                assert!(!state.inventory.contains_key("boxing_wraps"));
             }
         }
-        assert_eq!(state.skill_xp["muay_thai"], 60);
+        assert_eq!(state.skill_xp["muay_thai"], partial + 60);
+        assert_eq!(state.inventory["boxing_wraps"], 1);
     }
 
     #[test]
@@ -2138,6 +2221,85 @@ mod combat_tests {
     }
 
     #[test]
+    fn switching_styles_pays_only_future_hits_and_cancelling_keeps_earned_xp() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let def = game
+            .interactions
+            .iter()
+            .find(|a| a.id == "spar_green")
+            .unwrap();
+        let mut state = PlayerGameState::default();
+        let mut jobs = vec![];
+        begin(&game, &mut jobs, 1, "somchai", def, &state);
+        let step = |jobs: &mut Vec<Work>, state: &mut PlayerGameState| {
+            advance(jobs, 0.95, &game, |_, _, d, outcome| {
+                finish(state, &game, d, outcome)
+            });
+        };
+        step(&mut jobs, &mut state);
+        assert_eq!(state.skill_xp["muay_thai"], 8);
+        assert_eq!(state.skill_xp["vitality"], 3);
+        assert!(combat_input(
+            &game,
+            &mut state,
+            &mut jobs,
+            1,
+            Style {
+                category: "unarmed".into(),
+                style: "kick".into()
+            }
+        ));
+        step(&mut jobs, &mut state);
+        assert!(!state.skill_xp.contains_key("strength"));
+        step(&mut jobs, &mut state);
+        assert_eq!(state.skill_xp["muay_thai"], 8);
+        assert_eq!(state.skill_xp["strength"], 9);
+        assert_eq!(state.skill_xp["vitality"], 6);
+        cancel(&mut jobs, 1);
+        assert!(jobs.is_empty());
+        assert_eq!(state.skill_xp.values().sum::<u64>(), 23);
+        assert!(!state.journal.iter().any(|s| s.contains("You win")));
+    }
+
+    #[test]
+    fn balanced_hit_shares_are_exact_even_with_overkill_and_rounding() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let def = game
+            .interactions
+            .iter()
+            .find(|a| a.id == "spar_green")
+            .unwrap();
+        for power in 1..=15 {
+            let mut state = PlayerGameState::default();
+            state.inventory.insert("boxing_wraps".into(), 1);
+            assert!(state.set_worn(&game, "boxing_wraps", true));
+            state
+                .combat_styles
+                .insert("wraps".into(), "balanced".into());
+            let mut jobs = vec![];
+            begin(&game, &mut jobs, 1, "somchai", def, &state);
+            let bout = jobs[0].bout.as_mut().unwrap();
+            bout.power = power;
+            bout.guard = 20;
+            for _ in 0..24 {
+                advance(&mut jobs, 0.95, &game, |_, _, d, outcome| {
+                    finish(&mut state, &game, d, outcome)
+                });
+            }
+            for (id, total) in [
+                ("muay_thai", 12),
+                ("strength", 11),
+                ("defence", 11),
+                ("vitality", 12),
+            ] {
+                assert_eq!(state.skill_xp[id], total, "power {power} skill {id}");
+            }
+        }
+    }
+
+    #[test]
     fn manual_turns_and_once_per_bout_special_are_owner_only() {
         let game: GameDefinitions =
             ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
@@ -2154,7 +2316,13 @@ mod combat_tests {
         combat_input(&game, &mut state, &mut jobs, 1, Auto { enabled: false });
         begin(&game, &mut jobs, 1, "kru_dao", def, &state);
         let turn = |jobs: &mut Vec<Work>| {
-            advance(jobs, 0.95, &game, |_, _, _, _| panic!("early result"));
+            advance(jobs, 0.95, &game, |_, _, _, outcome| {
+                assert!(matches!(
+                    outcome,
+                    Outcome::Hit(HitProgress { remaining: 1.., .. })
+                ));
+                true
+            });
             jobs[0].bout.as_ref().unwrap().opponent
         };
         assert_eq!(turn(&mut jobs), 18);
