@@ -40,19 +40,24 @@ def surface(wood):
 
 def apply_surface(name,doc,blob,points):
     stone=name in ('orchard-court','market-stonework','wat-plaza','meadow','quay-paving','water-glints')
-    if not stone and name.removesuffix('-low') not in ('teak','river','orchard-kitchen','milk-press','plank-bridge','quay','weaving-table','training-mat'):
+    regional=name.startswith(('plaza-','country-','track-','lanna-')) or name in ('phousi','brick-prang')
+    if not regional and not stone and name.removesuffix('-low') not in ('teak','river','orchard-kitchen','milk-press','plank-bridge','quay','weaving-table','training-mat'):
         return blob
     def uv(p):
         x,y,z,nx,ny,nz=p[:6]
         if name=='water-glints':
             return x/6,z/1.8
+        if regional:
+            if abs(ny)>.55:
+                return x/4.7,z/4.7
+            return (x if abs(nz)>.6 else z)/3,y/2.7
         if stone:
             return x/3.83,z/3.83
         if abs(ny)>.6:
             return (z/3,x/1.3) if name=='plank-bridge' else (x/3,z/1.3)
         return y/3,(x if abs(nz)>.6 else z)/1.3
     coords=b''.join(struct.pack('<ff',*uv(p)) for p in points)
-    img=surface(not stone)
+    img=surface(not (stone or regional))
     blob+=bytes(-len(blob)%4)
     doc['bufferViews'].append(dict(buffer=0,byteOffset=len(blob),byteLength=len(coords),target=34962))
     doc['accessors'].append(dict(bufferView=2,componentType=5126,count=len(points),type='VEC2'))

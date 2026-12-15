@@ -4,7 +4,8 @@ from random import Random
 from pathlib import Path
 import re
 from PIL import Image, ImageDraw
-from geometry import box, lathe, face, save, gold, wood, dark
+import terrain
+from geometry import lamp, save_with_cutaway, box, lathe, face, save, gold, wood, dark
 
 assets=Path(__file__).resolve().parents[1]/'assets'
 defs=assets/'definitions'
@@ -31,6 +32,7 @@ roads=[
 ]
 cities={(x,z):key for key,(_,x,z,_,_) in towns.items()}
 prefabs=[]; objects=[]; blocked=[]; districts=[]
+landscape=[]
 def num(x):
     return str(round(float(x),3))
 def tup(*v):
@@ -53,9 +55,7 @@ def blocked_rect(x,z,r,b):
 # Each of the four countryside palettes is a shared asset. Keep open road corridors.
 palettes=[('567541','749248'),('648449','86a34a'),('758149','a4a550'),('8f774b','b69252')]
 for i,(grass,light) in enumerate(palettes):
-    for u in range(-64,64,8):
-        for v in range(-64,64,8):
-            panel(grass,u,v,u+8,v+8,-.068)
+    terrain.pasture(grass)
     for k in range(340):
         x,z=rng.uniform(-63,63),rng.uniform(-63,63)
         if min(abs(x),abs(z))<4: continue
@@ -68,11 +68,7 @@ for i,(grass,light) in enumerate(palettes):
     register('country-'+str(i))
 # Half-road assets meet at chunk centres. Roads sit below bridge decks.
 for length in (64,35):
-    panel('9b744b',-2.58,0,2.58,length,-.036)
-    for j in range(length):
-        panel('bc9867',-2.26-rng.random()*.33,j,2.26+rng.random()*.33,j+1,-.031)
-        for k in (-1,1):
-            panel('ad8454',k*1.39-.095,j,k*1.39+.095,j+1,-.028)
+    terrain.trail(length,rng)
     register('track-'+str(length))
 # Reusable low bridges with carved edge posts.
 for width in (8,12,16):
@@ -86,33 +82,80 @@ for width in (8,12,16):
         box(wood,s*2.9,.79,0,.16,.14,width+.4)
     register('crossing-'+str(width))
 # Chiang Mai brick wall sections and octagonal corner bastions.
-box('7b402a',0,1.56,0,27,3.25,1.32)
+box('81422a',0,.46,0,27,1.06,1.32)
+box('77351e',0,2.08,0,27,2.18,1.32)
+box('77351e',0,.12,0,27,.35,1.57)
+box('ae6842',0,.32,0,27,.09,1.51)
 for k in range(7):
     for j in range(18):
         x=-12.75+j*1.5
-        box(rng.choice(['ac5434','99432a','ba6242','aa5d39']),x,.25+.434*k,0,1.484,.421,1.375)
+        c=rng.choice(['ac5434','99432a','ba6242','aa5d39'])
+        if k%2 and not j:
+            box(c,-13.125,.25+.434*k,0,.722,.407,1.375)
+            box(c,13.125,.25+.434*k,0,.722,.407,1.375)
+        else:
+            box(c,x-.75*(k%2),.25+.434*k,0,1.465,.407,1.375)
 for i in range(17):
     box('9d5034',-12.8+i*1.6,3.5,0,.91,.82,1.38)
 box('d18c54',0,3.112,0,27,.132,1.52)
-register('lanna-wall','sight_boxes: [(0.,0.,0.,27.,4.,1.5)], ')
+register('lanna-wall','sight_boxes: [(0.,0.,0.,27.,4.,1.5)], cutaway_model: Some("models/lanna-wall-low.glb"), ')
+box('873f28',0,.38,0,27,.93,1.43)
+box('b35435',0,.83,0,27,.1,1.54)
+for j in range(18):
+    box('ce8153',-12.75+j*1.5,.91,0,1.46,.12,1.56)
+save('lanna-wall-low')
 lathe('a95533',0,-.14,0,[(0,3.5),(4.1,2.87),(4.33,3.05)],12)
 for k in range(12):
     y=k*.35
     lathe('743b2e',0,y,0,[(0,3.51-y*.15),(.052,3.52-y*.15)],12)
     a=k*pi/6
     lathe('b55c39',2.6*cos(a),4.18,2.6*sin(a),[(0,.54),(.83,.51)],6)
-register('lanna-corner','sight_boxes: [(0.,0.,0.,6.,5.,6.)], ')
+register('lanna-corner','sight_boxes: [(0.,0.,0.,6.,5.,6.)], cutaway_model: Some("models/lanna-corner-low.glb"), ')
+lathe('a95533',0,-.14,0,[(0,3.5),(.93,3.35),(1.03,3.44)],12)
+lathe('cd8151',0,.9,0,[(0,3.42),(.08,3.37)],12)
+save('lanna-corner-low')
 # Gatehouse
 for side in [-1,1]:
     box('97462e',side*3.16,2.2,0,1.28,4.55,2.47)
     box(gold,side*3.16,4,0,1.47,.16,2.66)
+    for y,w,h,c in [(.17,1.55,.45,dark),(.47,1.51,.15,'bd6b43'),(.59,1.42,.085,gold),(3.72,1.46,.23,dark)]:
+        box(c,side*3.16,y,0,w,h,2.73)
+    for front in [-1,1]:
+        box('722622',side*3.16,2.12,front*1.26,.94,2.87,.1)
+        for dx in [-.39,.39]:
+            box('cf8f3a',side*3.16+dx,2.12,front*1.32,.047,2.87,.04)
+        for h in [1.1,2.98]:
+            box(gold,side*3.16,h,front*1.34,.32,.32,.06,roll=pi/4)
+        box(dark,side*3.16,3.65,front*1.55,.18,.16,1.25)
+        box(wood,side*3.16,3.36,front*1.63,.13,.87,.15,pitch=front*.8)
+        lamp(side*3.16,2.98,front*2.01,.94)
 box(dark,0,4.5,0,8.9,.68,2.67)
+for front in [-1,1]:
+    box('a33821',0,4.43,front*1.35,8.85,.49,.08)
+    for j in range(-10,11):
+        box(gold,j*.393,4.44,front*1.42,.206,.206,.072,roll=pi/4)
+    for y in [4.14,4.74]:
+        box('eca643',0,y,front*1.41,8.98,.092,.12)
+    box('104838',0,4.43,front*1.54,2.54,.92,.17)
+    for y in [3.98,4.88]:
+        box(gold,0,y,front*1.64,2.68,.078,.1)
+    for j in range(-2,3):
+        size=.48-.107*abs(j)
+        box(gold,j*.47,4.43,front*1.65,size,size,.09,roll=pi/4)
+        box('ac3926',j*.47,4.43,front*1.71,size*.49,size*.49,.06,roll=pi/4)
 for k in range(3):
     for side in [-1,1]:
+        for i in range(-12,13):
+            box('b54b2c',i*(10.1-1.55*k)/24,5.19+k*.66,side*(1.15-.18*k),.061,.065,2.53-.36*k,pitch=.43*side)
         box('9d3426',0,5.09+k*.66,side*(1.15-.18*k),10.4-1.55*k,.183,2.55-.36*k,pitch=.43*side)
         box('ebaa49',0,4.61+k*.75,side*(2.26-.34*k),10.48-1.55*k,.156,.15)
         lathe(gold,side*(4.85-.72*k),5.51+k*.61,0,[(0,.17),(.94,.02)],7)
-register('lanna-gate','sight_boxes: [(0.,4.,0.,10.,4.,5.)], ')
+lanterns=', '.join(f'(kind: Paper, position: {tup(i*3.16,2.98,j*2.01)}, size: 0.94, lumens: 105000.)' for i in [-1,1] for j in [-1,1])
+register('lanna-gate',f'sight_boxes: [(0.,3.8,0.,10.,4.,5.),(-3.16,0.,0.,1.3,4.,2.5),(3.16,0.,0.,1.3,4.,2.5)], cutaway_model: Some("models/lanna-gate-low.glb"), lamps: [{lanterns}], ')
+for side in [-1,1]:
+    box('97462e',side*3.16,.46,0,1.4,1.08,2.47)
+    box('d98a4e',side*3.16,1.,0,1.55,.17,2.65)
+save('lanna-gate-low')
 # Brick sanctuary spires for the plains of Bagan and the old river capital.
 for n in range(4):
     box('a95932',0,.31+n*.65,0,8-n*.81,.63,8-n*.81)
@@ -175,14 +218,26 @@ for x in range(-4,3):
             rect(X+10,Z-15,X+16,Z-9,'945a32')
 edges=set()
 for route in roads:
-    for a,b in zip(route,route[1:]):
-        for p,q in [(a,b),(b,a)]:
+    for start,end in zip(route,route[1:]):
+        for p,q in [(start,end),(end,start)]:
             if (p,q) in edges: continue
             edges.add((p,q))
             x,z=p[0]*128,p[1]*128
             u,v=q[0]-p[0],q[1]-p[1]
             inset=29 if (x,z)==(0,0) else 0
-            place('track-'+str(64-inset),x+u*inset,z+v*inset,0,{(1,0):pi/2,(-1,0):-pi/2,(0,1):0,(0,-1):pi}[(u,v)])
+            yaw={(1,0):pi/2,(-1,0):-pi/2,(0,1):0,(0,-1):pi}[(u,v)]
+            place('track-'+str(64-inset),x+u*inset,z+v*inset,0,yaw,.006 if u else 0)
+            if p not in cities:
+                scatter=Random(str((p,q)))
+                for s in [-1,1]:
+                    for d in range(12,64,15):
+                        t=d+scatter.uniform(-2,1)
+                        side=s*scatter.uniform(4.,5.4)
+                        landscape.append(('wild-verge',x+u*t+v*side,z+v*t-u*side,0,yaw))
+                        if scatter.random()<.42:
+                            a,b=x+u*(t+2)+v*s*7,z+v*(t+2)-u*s*7
+                            landscape.append(('banana-clump',a,b,.57,scatter.random()*6))
+                            dot(a,b,2,'466637')
             md.line([xy(x,z),xy(x+64*u,z+64*v)],fill='#c0a370',width=5)
 # Preserve hand-authored Bangkok.
 def strip(data):
@@ -210,13 +265,12 @@ for key,(name,cx,cz,ex,ez) in towns.items():
         elif kind in ('temple','brick-prang','chedi','bell_pavilion'): dot(X+x,Z+z,4,'ffd36a')
         elif r>2: rect(X+x-r,Z+z-r,X+x+r,Z+z+r,'864531')
     # Tiled centre, radial lanes and narrow verges.
-    panel(town_grass[key],-64,-64,64,64,-.068)
-    panel('bc9463',-27,-26,27,26,-.018)
+    terrain.pasture(town_grass[key])
+    landscape.append(('plaza-paving',X,Z))
     rect(X-27,Z-26,X+27,Z+26,'b19360')
-    for j in range(-8,8):
-        for s in [-1,1]:
-            panel('dcc293',j*3,s*3,j*3+2.91,s*3+.23,-.01)
-            panel('dcc293',s*3,j*3,s*3+.23,j*3+2.91,-.009)
+    for j in [-1,1]:
+        rect(X-26,Z+3*j,X+26,Z+3*j,'985d39')
+        rect(X+3*j,Z-26,X+3*j,Z+26,'985d39')
     def barrier(l,t,r,b,c='337e87'):
         blocked_rect(X+l,Z+t,X+r,Z+b)
         rect(X+l,Z+t,X+r,Z+b,c)
@@ -225,15 +279,20 @@ for key,(name,cx,cz,ex,ez) in towns.items():
             return (x+u,z+v) if vertical else (x+v,z+u)
         a=length/2; w=width/2
         l,t=pos(-w,-a);r,b=pos(w,a)
-        panel('358681',l,t,r,b,.006)
-        for j in range(int(length*1.4)):
-            u,v=rng.uniform(-w+.3,w-.3),rng.uniform(-a+.5,a-.5)
-            panel('6db3a1',*pos(u-.034,v-.43),*pos(u+.034,v+.43),.014)
+        terrain.riverbed(x,z,length,width,vertical,bridge,rng)
+        # Use each reach's own seed so changes on one river leave the others alone.
+        scatter=Random(str((key,x,z)))
         for s in [-1,1]:
-            for i in range(int(length/2)):
-                u=s*w
-                l1,t1=pos(u,-a+i*2); r1,b1=pos(u+.27,-a+i*2+1.98)
-                panel('c79c6a',l1,t1,r1,b1,.021)
+            yaw=(0 if vertical else -pi/2)+(pi if s>0 else 0)
+            for direction in [-1,1]:
+                for j in range(7 if bridge else 4,int(a)-2,13):
+                    offset=direction*(j+scatter.uniform(-.36,.36))
+                    dx,dz=pos(s*w,offset)
+                    if bridge or s==1:
+                        landscape.append(('reed-bank',X+dx,Z+dz,0,yaw))
+                    if j<10 or scatter.random()<.55:
+                        dx,dz=pos(s*(w-1.58),offset)
+                        landscape.append(('lotus',X+dx,Z+dz,0,yaw,.018))
         if bridge:
             barrier(l,t,*pos(w,-2.51))
             barrier(*pos(-w,2.51),r,b)
@@ -330,6 +389,25 @@ for key,(name,cx,cz,ex,ez) in towns.items():
 from rice_lane import build as rice_lane
 rice_lane(prefabs, objects, districts, place, blocked_rect, rect, dot, tup)
 
+terrain.courtyard()
+register('plaza-paving')
+terrain.reed_bank()
+register('reed-bank')
+terrain.roadside()
+register('wild-verge')
+terrain.banana()
+save_with_cutaway('banana-clump',1.2)
+prefabs.append('(id: "banana-clump", model: Some("models/banana-clump.glb"), sight_boxes: [(0.,1.2,0.,2.8,2.4,2.8)], cutaway_model: Some("models/banana-clump-low.glb"), parts: []),')
+for extra in landscape:
+    place(*extra)
+for side in [-1,1]:
+    for s in [-1,1]:
+        for dx,dz in [(7,44),(18,43),(44,9),(43,19),(23,24),(8,24)]:
+            px,pz=-256+side*dx,-512+s*dz
+            place('banana-clump',px,pz,.57,side*s*1.31)
+            dot(px,pz,2,'466637')
+        for u,v in [(4.5,19),(16,4)]:
+            place('wild-verge',-256+side*u,-512+s*v,0,pi/2 if u>v else 0)
 # A north-up route chart. City names are live UI controls in the game.
 from atlas import draw_atlas
 atlas=draw_atlas(towns,roads)

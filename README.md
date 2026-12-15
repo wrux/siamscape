@@ -14,7 +14,7 @@ The preview revalidates files on every request. Unchanged models and WebAssembly
 
 Press **M** or click **REGION MAP** to open the north-up travel chart. The red pin is your position. Click a city icon or label to teleport to its entrance. Right-click a city to walk there instead. Click anywhere else on the chart to walk to that point. Teleporting cancels movement and unfinished activities. The server accepts only named city destinations and checks the entrance is walkable. Walking follows accessible terrain and can take shortcuts off the illustrated roads. Press **M** or **Escape** to close. Click closer ground or use WASD to change course.
 
-The corner map stays centred on the player and rotates with the camera. Click it to travel in the direction shown. **N** resets the camera to north. The map shows nearby players, residents, interactions, bridges and the next stretch of your route.
+The corner map stays centred on the player and rotates with the camera. Click it to travel in the direction shown. Click **N** above the minimap to face north. The map shows nearby players, residents, interactions, bridges and the next stretch of your route.
 
 These links put your character at a city entrance on login. Use a separate character name to leave your regular save where it is. The routes and distances are compressed for play. Bangkok retains the detailed starting district. The other nine cities are rough layouts for testing travel, sight lines and scale.
 
@@ -37,7 +37,7 @@ The world covers 896 × 1,408 units in 77 chunks of 128 × 128. The first chunk 
 
 The client keeps lightweight definitions, map textures and the collision index available to plan walks beyond the loaded area. The server runs one continuous simulation with a 16-unit spatial index and sparse path searches. Saves use world coordinates. A chunk crossing does not require a reconnect. The server groups players into 16 × 16 viewing cells. Each group receives players, patrolling residents and resource activity within 96 units of its cell. This includes a margin beyond the 90-unit avatar draw distance. A full local snapshot replaces the previous one each tick, so leaving the area removes distant actors automatically.
 
-Edit `tools/region.py` for city layout, terrain, roads and landmarks. `tools/atlas.py` draws the travel chart. Run `python3 tools/region.py` with Pillow to rebuild the GLBs, two map images and the marked sections in `world.ron` and `prefabs.ron`. Keep hand-authored content outside the generated sections. Run `target/debug/validate-content` before restarting. The hill profile drives server elevation, local movement and picking. Its mesh uses the same dimensions.
+Edit `tools/region.py` for city layout, roads and landmarks. `tools/terrain.py` builds the rolling colour variations, paving, river edges and roadside vegetation. Towns share a paving model and reuse the same bank and verge meshes. Keep the road and water edge heights separate so ground layers do not flicker. Chiang Mai's walls, bastions and gatehouses use low versions when the camera would hide the player. `tools/atlas.py` draws the travel chart. Run `python3 tools/region.py` with Pillow to rebuild the GLBs, two map images and the marked sections in `world.ron` and `prefabs.ron`. Keep hand-authored content outside the generated sections. Run `target/debug/validate-content` before restarting. The hill profile drives server elevation, local movement and picking. Its mesh uses the same dimensions.
 
 ### Next phases
 

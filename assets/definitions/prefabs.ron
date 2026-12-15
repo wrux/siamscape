@@ -9,9 +9,9 @@
         (id: "crossing-8", model: Some("models/crossing-8.glb"), parts: []),
         (id: "crossing-12", model: Some("models/crossing-12.glb"), parts: []),
         (id: "crossing-16", model: Some("models/crossing-16.glb"), parts: []),
-        (id: "lanna-wall", model: Some("models/lanna-wall.glb"), sight_boxes: [(0.,0.,0.,27.,4.,1.5)], parts: []),
-        (id: "lanna-corner", model: Some("models/lanna-corner.glb"), sight_boxes: [(0.,0.,0.,6.,5.,6.)], parts: []),
-        (id: "lanna-gate", model: Some("models/lanna-gate.glb"), sight_boxes: [(0.,4.,0.,10.,4.,5.)], parts: []),
+        (id: "lanna-wall", model: Some("models/lanna-wall.glb"), sight_boxes: [(0.,0.,0.,27.,4.,1.5)], cutaway_model: Some("models/lanna-wall-low.glb"), parts: []),
+        (id: "lanna-corner", model: Some("models/lanna-corner.glb"), sight_boxes: [(0.,0.,0.,6.,5.,6.)], cutaway_model: Some("models/lanna-corner-low.glb"), parts: []),
+        (id: "lanna-gate", model: Some("models/lanna-gate.glb"), sight_boxes: [(0.,3.8,0.,10.,4.,5.),(-3.16,0.,0.,1.3,4.,2.5),(3.16,0.,0.,1.3,4.,2.5)], cutaway_model: Some("models/lanna-gate-low.glb"), lamps: [(kind: Paper, position: (-3.16,2.98,-2.01), size: 0.94, lumens: 105000.), (kind: Paper, position: (-3.16,2.98,2.01), size: 0.94, lumens: 105000.), (kind: Paper, position: (3.16,2.98,-2.01), size: 0.94, lumens: 105000.), (kind: Paper, position: (3.16,2.98,2.01), size: 0.94, lumens: 105000.)], parts: []),
         (id: "brick-prang", model: Some("models/brick-prang.glb"), sight_boxes: [(0.,0.,0.,8.,7.,8.),(0.,6.,0.,5.,8.,5.)], parts: []),
         (id: "phousi", model: Some("models/phousi.glb"), parts: []),
         (id: "plaza-ayutthaya", model: Some("models/plaza-ayutthaya.glb"), parts: []),
@@ -30,6 +30,10 @@
         (id: "rice-bins", model: Some("models/rice-bins.glb"), depleted_model: Some("models/rice-empty.glb"), pick_size: Some((1.82,1.6,1.74)), parts: []),
         (id: "rice-hearth", model: Some("models/rice-hearth.glb"), pick_size: Some((2.56,1.6,1.2)), lamps: [(kind: Flame, position: (0.,0.7,-0.25), size: 0.32, lumens: 32000.)], parts: []),
         (id: "rice-granary", model: Some("models/rice-granary.glb"), cutaway_model: Some("models/rice-granary-low.glb"), sight_boxes: [(0.,0.,0.,5.,3.6,4.6),(0.,3.5,0.,4.6,1.7,4.8)], lamps: [(kind: Paper, position: (2.04,3.,1.97), size: 0.68, lumens: 75000.),(kind: Paper, position: (-2.04,3.,1.97), size: 0.68, lumens: 75000.)], parts: []),
+        (id: "plaza-paving", model: Some("models/plaza-paving.glb"), parts: []),
+        (id: "reed-bank", model: Some("models/reed-bank.glb"), parts: []),
+        (id: "wild-verge", model: Some("models/wild-verge.glb"), parts: []),
+        (id: "banana-clump", model: Some("models/banana-clump.glb"), sight_boxes: [(0.,1.2,0.,2.8,2.4,2.8)], cutaway_model: Some("models/banana-clump-low.glb"), parts: []),
     // END REGION
     (id: "ploy", character: Some((
         long_skirt: true,
