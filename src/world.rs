@@ -575,6 +575,7 @@ fn spawn_parts(
             IdlePart {
                 tether,
                 pivot: Vec3::from_array(part.pivot),
+                travel: part.travel.map(Vec3::from_array),
                 spin_axis: part.spin_axis.map(Vec3::from_array),
                 amplitude: Vec3::from_array(part.radians),
                 speed: std::f32::consts::TAU / part.period,
@@ -590,6 +591,7 @@ fn spawn_parts(
 struct IdlePart {
     tether: Option<(Entity, crate::content::Tether)>,
     pivot: Vec3,
+    travel: Option<Vec3>,
     spin_axis: Option<Vec3>,
     amplitude: Vec3,
     speed: f32,
@@ -619,6 +621,14 @@ impl RecoveryClock {
 
     fn elapsed(&self) -> f32 {
         (self.duration - self.sample + self.since_sample).clamp(0., self.duration)
+    }
+
+    fn progress(&self) -> f32 {
+        if self.duration > 0. {
+            self.elapsed() / self.duration
+        } else {
+            0.
+        }
     }
 
     fn extension(&self, seconds: f32) -> f32 {
@@ -655,6 +665,9 @@ fn animate_parts(
         let phase = if let Some(clock) = clock {
             if clock.duration <= 0. {
                 continue;
+            }
+            if let Some(delta) = part.travel {
+                pose.translation = part.pivot + delta * clock.progress();
             }
             clock.elapsed() * part.speed
         } else {
@@ -758,6 +771,19 @@ fn show_resources(
 mod sight_tests {
     use super::*;
     use crate::game::{FollowCamera, OrbitCamera, Player};
+
+    #[test]
+    fn recovery_motion_resumes_midway_and_stops_at_the_far_edge() {
+        let mut clock = RecoveryClock::default();
+        assert_eq!(clock.progress(), 0.);
+        clock.update(24., 12., 0.);
+        assert_eq!(clock.progress(), 0.5);
+        clock.update(24., 0.01, 0.);
+        clock.update(24., 0.01, 0.1);
+        assert_eq!(clock.progress(), 1.);
+        clock.update(24., 24., 0.);
+        assert_eq!(clock.progress(), 0.);
+    }
 
     #[test]
     fn flight_tracks_the_server_clock_and_keeps_both_ends_attached() {

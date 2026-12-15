@@ -871,6 +871,9 @@ impl Tether {
 pub struct IdlePart {
     #[serde(default)]
     pub tether: Option<Tether>,
+    /// Local displacement over one recovery, independent of rocking or spin.
+    #[serde(default)]
+    pub travel: Option<[f32; 3]>,
     pub model: String,
     pub pivot: [f32; 3],
     #[serde(default)]

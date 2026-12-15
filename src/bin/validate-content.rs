@@ -219,6 +219,12 @@ fn main() -> ExitCode {
                 || prefab.cutaway_model.is_some()
                 || (!prefab.idle_parts.is_empty() && prefab.depleted_model.is_some())
                 || (!prefab.recovery_parts.is_empty() && prefab.depleted_model.is_none())
+                || prefab.idle_parts.iter().any(|p| p.travel.is_some())
+                || prefab.recovery_parts.iter().any(|p| {
+                    p.travel.is_some_and(|delta| {
+                        p.tether.is_some() || !bevy_math::Vec3::from_array(delta).is_finite()
+                    })
+                })
                 || prefab
                     .idle_parts
                     .iter()

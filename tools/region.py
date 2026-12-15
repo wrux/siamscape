@@ -475,6 +475,9 @@ salt_gardens(prefabs, objects, districts, place, blocked_rect, rect, dot, tup)
 from kite_meadow import build as kite_meadow
 kite_meadow(prefabs, objects, districts, place, rect, dot, tup)
 
+from lotus_landing import build as lotus_landing
+lotus_landing(prefabs, objects, districts, place, dot, tup)
+
 # A north-up route chart. City names are live UI controls in the game.
 from atlas import draw_atlas
 atlas=draw_atlas(towns,roads)

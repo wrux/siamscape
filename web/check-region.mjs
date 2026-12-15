@@ -728,6 +728,48 @@ async function checkSunGate(){
   console.log('Tamarind Walk, visible herd observation, shared recovery and saved Hunter XP passed.');
 }
 
+async function checkLotusLanding(){
+  const actor=await join('sukhothai'), helper=await join('sukhothai');
+  async function act(who,object_id,interaction_id) {
+    who.socket.send(JSON.stringify({type:'interact',object_id,interaction_id}));
+    return (await read(who.socket,'player_state')).state;
+  }
+  await Promise.all([actor,helper].map(who=>walk(who,-111,-247)));
+  assert.equal((await act(actor,'nok_landing','accept_float')).quest_steps.candle_crossing,0);
+  assert.match((await act(actor,'nok_landing','report_float')).journal.at(-1),/pier first/);
+  await Promise.all([actor,helper].map(who=>walk(who,-114,-248.4)));
+  const folded=await act(actor,'leaf_west','fold_float');
+  assert.equal(folded.skill_xp.crafting,16);
+  assert.equal(folded.inventory.krathong,1);
+  assert.match((await act(helper,'leaf_west','fold_float')).journal.at(-1),/Try again/);
+  await walk(helper,-106,-248.4);
+  assert.equal((await act(helper,'leaf_east','fold_float')).inventory.krathong,1);
+  await Promise.all([actor,helper].map(who=>walk(who,-111,-246.2)));
+  const launch=await act(actor,'lotus_pier','launch_float');
+  assert.equal(launch.inventory.krathong,undefined);
+  assert.equal(launch.skill_xp.prayer,22);
+  assert.equal(launch.quest_steps.candle_crossing,1);
+  const timer=async who=>(await read(who.socket,'snapshot')).work.find(w=>w.object_id==='lotus_pier' && w.owner===null).remaining;
+  const initial=await timer(helper);
+  assert.ok(initial>20 && initial<=24);
+  const blocked=await act(helper,'lotus_pier','launch_float');
+  assert.equal(blocked.inventory.krathong,1);
+  assert.match(blocked.journal.at(-1),/Try again/);
+  const done=await act(actor,'nok_landing','report_float');
+  assert.equal(done.completions.candle_crossing,1);
+  assert.equal(done.inventory.baht,10);
+  actor.socket.close();
+  await once(actor.socket,'close');
+  const back=await join(null,actor.cookie,actor.name);
+  assert.equal(back.state.skill_xp.prayer,47);
+  assert.equal(back.state.completions.candle_crossing,1);
+  assert.ok(await timer(back)<initial);
+  assert.equal((await act(back,'nok_landing','accept_float')).quest_steps.candle_crossing,0);
+  back.socket.close();
+  helper.socket.close();
+  console.log('Lotus Landing shared benches, floating candle, late arrival and saved rewards passed.');
+}
+
 async function checkFerryTea(){
   const actor=await join('sipsongbana'),other=await join('sipsongbana');
   async function act(who,object_id,interaction_id){
@@ -1024,7 +1066,7 @@ try {
   assert.ok(!capital.players.some(p=>p.id===actors.hatyai.id));
   console.log('Ten simultaneous starts and distant city filtering passed.');
   await checkTravel(actors);
-  await Promise.all([checkSunGate(),checkFerryTea(),checkMagpieRun(),checkDrumRun().then(checkLotusRings),checkOwlWatch(),checkSilkLanding(),checkParasolLane(),checkGestures(),checkResidentTravel(),checkHatyai(),checkRun(actors['chiang-rai']),checkGathering(actors.bagan),checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
+  await Promise.all([checkLotusLanding(),checkSunGate(),checkFerryTea(),checkMagpieRun(),checkDrumRun().then(checkLotusRings),checkOwlWatch(),checkSilkLanding(),checkParasolLane(),checkGestures(),checkResidentTravel(),checkHatyai(),checkRun(actors['chiang-rai']),checkGathering(actors.bagan),checkRiceRoad(actors.bangkok,actors.ayutthaya,actors.sukhothai),climb(actors['luang-prabang']),traverse(actors['chiang-mai'],actors.lamphun,actors.sipsongbana)]);
 } finally {
   clearTimeout(timer);
   for(const socket of sockets)socket.close();

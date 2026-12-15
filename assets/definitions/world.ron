@@ -3,6 +3,7 @@
     bounds: (-576,-832,320,576),
     // Interchangeable workstations for guided visits. Manual clicks stay exact.
     station_groups: [
+        ["leaf_west", "leaf_east"],
         ["salt_east", "salt_west"],
         ["kite_west", "kite_east"],
         ["mill_north", "mill_south"],
@@ -33,6 +34,7 @@
         (id: "temple", name: "Wat Saphan", bounds: (-58., -58., -18., 58.), entry: (-24.,0.)),
         (id: "market", name: "Chatuchak Market", bounds: (-18., -58., 28., 58.), entry: (0.,12.)),
     // BEGIN REGION districts
+        (id: "lotus_landing", name: "Lotus Landing", bounds: (-115.,-253.,-102.,-232.), entry: (-111.,-247.)),
         (id: "kite_meadow", name: "Kite Meadow", bounds: (-21.,117.,21.,140.), entry: (0.,128.)),
         (id: "salt_gardens", name: "Salt Gardens", bounds: (-162.,359.,-108.,410.), entry: (-135.,385.)),
         (id: "mill_bend", name: "Mill Bend", bounds: (-10.,239.,36.,273.), entry: (4.,266.)),
@@ -2521,6 +2523,15 @@
         (id: "kite_bamboo", name: "Meadow Bamboo", prefab: "bamboo", position: (-6.3,0.0,128.5), yaw: 0.0, collision_radius: 0.79, interaction: Some("cut_bamboo"), examine: Some("Thin stems for a light frame.")),
         (id: "kite_west", name: "West Kite Reel", prefab: "launch-scarlet", position: (-3.6,0.0,124.0), yaw: 0.23, collision_radius: 0.55, interaction: Some("fly_kite"), examine: Some("A full spool means the scarlet line is free.")),
         (id: "kite_east", name: "East Kite Reel", prefab: "launch-jade", position: (3.6,0.0,123.0), yaw: -0.23, collision_radius: 0.55, interaction: Some("fly_kite"), examine: Some("A full spool means the jade line is free.")),
+        (id: "nok_landing", name: "Nok", prefab: "outfit-marigold", position: (-112.8,0.0,-246.8), yaw: 1.5, collision_radius: 0.0, interaction: Some("talk_nok"), examine: Some("A loop of jasmine hangs from her wrist.")),
+        (id: "leaf_west", name: "West Leaf Bench", prefab: "leaf-bench", position: (-114.0,0.0,-250.0), yaw: 0.38, collision_radius: 1.13, interaction: Some("fold_float"), examine: Some("Folded banana leaves surround a bed of marigolds.")),
+        (id: "leaf_east", name: "East Leaf Bench", prefab: "leaf-bench", position: (-106.0,0.0,-250.0), yaw: -0.38, collision_radius: 1.13, interaction: Some("fold_float"), examine: Some("A fresh candle means the table is ready.")),
+        (id: "lotus_pier", name: "Candle Landing", prefab: "float-pier", position: (-111.0,0.0,-244.65), yaw: 0.0, collision_radius: 1.06, interaction: Some("launch_float"), examine: Some("A short teak pier points towards the far bank.")),
+        (id: "region_2166", name: "Banana Clump", prefab: "banana-clump", position: (-115.0,0.0,-253.0), yaw: -28.75, collision_radius: 0.62),
+        (id: "region_2167", name: "Banana Clump", prefab: "banana-clump", position: (-104.0,0.0,-253.0), yaw: -26.0, collision_radius: 0.62),
+        (id: "region_2168", name: "Banana Clump", prefab: "banana-clump", position: (-103.0,0.0,-245.0), yaw: -25.75, collision_radius: 0.62),
+        (id: "region_2169", name: "Flower Pot", prefab: "flower-pot", position: (-113.4,0.0,-244.8), yaw: 0.0, collision_radius: 0.36),
+        (id: "region_2170", name: "Flower Pot", prefab: "flower-pot", position: (-108.6,0.0,-244.8), yaw: 0.0, collision_radius: 0.36),
     // END REGION
     ],
 )

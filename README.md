@@ -54,7 +54,7 @@ These links put your character at a city entrance on login. Use a separate chara
 | --- | --- |
 | [Bangkok](http://127.0.0.1:4173/?start=bangkok&name=Explorer) | Chatuchak, Wat Saphan, canal and orchard |
 | [Ayutthaya](http://127.0.0.1:4173/?start=ayutthaya&name=Explorer) | Island brick towers, four crossings and the silk workshop |
-| [Sukhothai](http://127.0.0.1:4173/?start=sukhothai&name=Explorer) | Join Lin on a repeatable Slayer patrol between the ponds |
+| [Sukhothai](http://127.0.0.1:4173/?start=sukhothai&name=Explorer) | Join Lin on owl patrol or float a krathong with Nok at the southeast pond |
 | [Lamphun](http://127.0.0.1:4173/?start=lamphun&name=Explorer) | Train Ranged at the Three Lotus Rings festival court |
 | [Chiang Mai](http://127.0.0.1:4173/?start=chiang-mai&name=Explorer) | Walk north through the south gate to the parasol workshop and temple square |
 | [Chiang Rai](http://127.0.0.1:4173/?start=chiang-rai&name=Explorer) | Festival plaza and the timed Drum Run |
@@ -78,6 +78,14 @@ Edit `tools/region.py` for city layout, roads and landmarks. `tools/terrain.py` 
 1. Playtest distances and gateways with multiple characters. Refine the terrain between cities, especially the long southern route and river connections.
 2. Detail Chiang Mai and Luang Prabang first, with distinct architecture, local residents and useful destinations.
 3. Expand the other cities in groups, connecting their resources, stories and trading routes to Bangkok.
+
+### Across Still Water
+
+[Visit Lotus Landing](http://localhost:4174/?start=lotus_landing) in Sukhothai. Talk to Nok, then click either lantern-lit bench to fold a krathong from banana leaves and flowers. Each bench awards 16 Crafting XP and needs eight seconds to restock.
+
+At Candle Landing, release one krathong for 22 Prayer XP. The pier lights up while the float travels across the pond for 24 seconds. Everyone nearby shares the launch spot and sees the same crossing. Return to Nok for 10 baht and 25 Prayer XP. You can repeat the quest or make floats to sell at Chatuchak.
+
+Artists can add `travel: Some((1.4,0.,7.6))` to a prefab's `recovery_parts` to move a model by that local offset over the interaction's recovery period. Its rotation remains independent. The station and click target stay on shore.
 
 ### A Star at Noon
 

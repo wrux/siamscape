@@ -100,7 +100,7 @@ def finish(name):
         ids.append(unique.setdefault(vertex,len(unique)))
     return list(unique), ids
 
-def save(name):
+def save(name, *, glow_from=None):
     points,ids = finish(name)
     data=b''.join(struct.pack('<10f',*v) for v in points)
     small=len(points)<65535
@@ -118,6 +118,18 @@ def save(name):
              accessors=accessors,materials=[dict(pbrMetallicRoughness=dict(metallicFactor=0,roughnessFactor=.84))],
              meshes=[dict(primitives=[dict(attributes=dict(POSITION=0,NORMAL=1,COLOR_0=2),indices=3,material=0)])])
     blob=apply_surface(name,doc,blob,points)
+    # The trailing triangles can emit warm light without brightening the
+    # surrounding painted model. Both primitives share the same vertex data.
+    if glow_from is not None:
+        assert 0 < glow_from < len(ids) and glow_from % 3 == 0
+        accessors[3]['count'] = glow_from
+        accessors.append(dict(accessors[3],count=len(ids)-glow_from,
+                              byteOffset=glow_from*(2 if small else 4)))
+        doc['materials'].append(dict(emissiveFactor=[1.,.48,.06],
+                                     pbrMetallicRoughness=dict(metallicFactor=0)))
+        doc['meshes'][0]['primitives'].append(dict(
+            attributes=dict(POSITION=0,NORMAL=1,COLOR_0=2),
+            indices=len(accessors)-1,material=1))
     header=json.dumps(doc).encode()
     header+=b' '*(-len(header)%4)
     blob+=bytes(-len(blob)%4)
