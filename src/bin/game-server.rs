@@ -909,6 +909,10 @@ fn read_client(
                         }
                         changed_state = player.state.set_left_click(object, choice);
                     }
+                    ClientMessage::SetCompactGame { enabled } => {
+                        changed_state = player.state.compact_game != enabled;
+                        player.state.compact_game = enabled;
+                    }
                     ClientMessage::SetTabHud { settings } => {
                         if !settings.valid() {
                             continue;

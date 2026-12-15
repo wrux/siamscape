@@ -415,6 +415,8 @@ Press **Enter** or click the chat bar to start typing. **Enter** sends and **Esc
 
 Right-click **Nearby** and select **Show overhead only** to keep new speech out of the log for this session. You can still speak and other players can still hear you. Right-click the same tab and select **Show speech in chat** to resume logging new speech.
 
+Right-click **Game** and choose **Summarise work**. The tab changes to **Brief**. All and Brief show one item and XP summary per successful round of repeatable work. Level-ups, quest steps and errors stay visible. Right-click **Brief** and choose **Show full messages** to expand the original lines again. The server remembers the setting for each character.
+
 Right-click a channel and choose **Search history**. Type part of a name or message to filter the last 32 entries per channel. The search stays local. Switch channels to reuse the query. Press **Enter** to see the newest match in context, or scroll first to choose the bottom result. **Escape** restores the latest messages. Both actions return you to any draft you started before searching.
 
 Right-click any channel to clear its history from your screen, including its entries in **All**. Clearing **All** clears every channel. This keeps your draft, last private reply target, group membership and saved game journal intact. Saved game events may return on your next login.

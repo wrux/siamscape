@@ -36,10 +36,12 @@ Click a marked tile to open the [guide](../src/ui/guide.rs) at the first unread 
 
 | Situation | Wiki behaviour | Proposed Siamscape check |
 | --- | --- | --- |
-| Repeating a gathering action | The [Game filter](https://oldschool.runescape.wiki/w/Chat_Interface#Filters) can suppress routine reports while retaining important alerts and levels. All respects active filters. | Filter repeated catches in both Game and All. Keep the final batch result, missing supplies and level messages. Reopening full history should recover the routine lines. |
+| Repeating a gathering action | The [Game filter](https://oldschool.runescape.wiki/w/Chat_Interface#Filters) can suppress routine reports while retaining important alerts and levels. All respects active filters. | Right-click Game and select **Summarise work**. Check a trap and verify one line per catch in both Brief and All. Right-click Brief and select **Show full messages** to recover the original entries. |
 | Looking for a particular speaker or topic | The [public chat filter](https://oldschool.runescape.wiki/w/Chat_Interface) can restrict incoming lines to a phrase. | Keep live filtering distinct from Siamscape's existing **Search history**, which navigates past messages. Test with a new message arriving while reading an old one. |
 | Waiting for a sale away from the counter | The [Grand Exchange](https://oldschool.runescape.wiki/w/Grand_exchange) reports offer changes through chat. Offer history and collection remain available separately. | Sell a lot from a second character while the seller is fishing. A sale alert should survive the routine filter. **My offers** should still show the baht to collect after clearing chat or reconnecting. |
 | Reviewing valuable finds | [Settings](https://oldschool.runescape.wiki/w/Settings) separates a value threshold for chat alerts, collection log notices and optional loot tracking. | Keep reward history independent of chat preferences. A player who spends or sells a reward should still be able to see where it came from. |
+
+In Siamscape the [chat history](../src/chat/history.rs) builds summaries from repeatable activity definitions. Only complete matches are condensed. If a level notification splits a receipt or the saved journal starts mid-reward, the original lines stay visible. Search uses the current display mode. Switch to full messages to find a phrase from a hidden line. Each saved character has an independent display preference.
 
 ### When a visible panel lets input through
 

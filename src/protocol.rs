@@ -70,6 +70,9 @@ pub enum ClientMessage {
         object: String,
         choice: Option<LeftClick>,
     },
+    SetCompactGame {
+        enabled: bool,
+    },
     SetTabHud {
         settings: TabHud,
     },
@@ -549,6 +552,8 @@ pub struct PlayerGameState {
     pub left_clicks: HashMap<String, LeftClick>,
     #[serde(default, skip_serializing_if = "TabHud::is_default")]
     pub tab_hud: TabHud,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub compact_game: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub autocast: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

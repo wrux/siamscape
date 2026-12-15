@@ -51,6 +51,7 @@ pub enum Choice {
     SearchLog(Channel),
     ClearLog(Channel),
     OverheadOnly(bool),
+    CompactGame(bool),
     Group(GroupAction),
     ManageGroup(u64),
     ConfirmGroup(String, GroupAction),
@@ -957,6 +958,7 @@ pub fn point(
                 }
                 Choice::SearchLog(channel) => chat.search_log(*channel),
                 Choice::ClearLog(channel) => chat.clear_log(*channel),
+                Choice::CompactGame(enabled) => network.compact_game(&mut session.state, *enabled),
                 Choice::OverheadOnly(enabled) => chat.set_overhead_only(*enabled),
                 Choice::PrivateChat(mode) => network.private_chat(*mode),
                 Choice::Compare(id) => {
@@ -1226,6 +1228,12 @@ pub fn point(
         feedback.hint = Some(
             if channel == Channel::Nearby {
                 "Right-click for nearby speech and history"
+            } else if channel == Channel::Game {
+                if session.state.compact_game {
+                    "Work summaries on. Right-click for full messages"
+                } else {
+                    "Right-click to summarise work or search history"
+                }
             } else {
                 "Right-click to search or clear history"
             }
@@ -1247,7 +1255,19 @@ pub fn point(
                     ));
                     ("Nearby speech", "Clear nearby history")
                 }
-                Channel::Game => ("Game messages", "Clear game history"),
+                Channel::Game => {
+                    let compact = session.state.compact_game;
+                    options.push((
+                        (if compact {
+                            "Show full messages"
+                        } else {
+                            "Summarise work"
+                        })
+                        .into(),
+                        Choice::CompactGame(!compact),
+                    ));
+                    ("Game messages", "Clear game history")
+                }
                 _ => ("All channels", "Clear all chat history"),
             };
             if network.connected {

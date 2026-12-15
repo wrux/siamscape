@@ -143,6 +143,14 @@ impl NetworkClient {
         }
     }
 
+    pub fn compact_game(&self, state: &mut PlayerGameState, enabled: bool) {
+        if !self.connected {
+            state.compact_game = enabled;
+        } else if let Some(tx) = &self.outbound {
+            let _ = tx.send(ClientMessage::SetCompactGame { enabled });
+        }
+    }
+
     pub fn set_tab_hud(&self, state: &mut PlayerGameState, settings: crate::protocol::TabHud) {
         if !self.connected {
             state.tab_hud = settings;

@@ -77,6 +77,11 @@ try {
   assert.deepEqual((await read(initial.socket,'player_state')).state.tab_hud,tab_hud);
   setTabs({digits:[1,1,3,4,5,6,7]});
   setTabs({digits:[10,2,3,4,5,6,7]});
+  assert.equal(initial.state.compact_game,undefined);
+  initial.socket.send(JSON.stringify({type:'set_compact_game',enabled:true}));
+  const brief=(await read(initial.socket,'player_state')).state;
+  assert.equal(brief.compact_game,true);
+  assert.deepEqual(brief.journal,initial.state.journal);
   assert.equal(initial.state.xp_hud,undefined);
   const legacyHud={visible:true,source:{skill:'fishing'},mute_drops:true};
   initial.socket.send(JSON.stringify({type:'set_xp_hud',settings:legacyHud}));
@@ -117,6 +122,12 @@ try {
   assert.equal(resetTabs.tab_hud,undefined);
   assert.deepEqual(resetTabs.xp_hud,xp_hud);
   assert.deepEqual(resetTabs.left_clicks,{trap_1:batch});
+  assert.equal(resetTabs.compact_game,true);
+  resumed.socket.send(JSON.stringify({type:'set_compact_game',enabled:false}));
+  const full=(await read(resumed.socket,'player_state')).state;
+  assert.equal(full.compact_game,undefined);
+  assert.deepEqual(full.journal,initial.state.journal);
+  console.log('Saved work summaries, reconnect and full journal restoration passed.');
   prefer(resumed,'trap_1',null);
   assert.equal((await read(resumed.socket,'player_state')).state.left_clicks,undefined);
   console.log('Station defaults, invalid actions, reconnect and reset passed.');

@@ -21,12 +21,17 @@ use std::collections::HashMap;
 
 pub fn install(app: &mut App) {
     app.init_resource::<Chat>()
+        .add_systems(Startup, configure.after(crate::content::load_definitions))
         .add_systems(PreUpdate, compose.after(InputSystems))
         .add_systems(Update, update_panel.after(crate::game::work_feedback))
         .add_systems(
             PostUpdate,
             overhead::position.after(TransformSystems::Propagate),
         );
+}
+
+fn configure(mut chat: ResMut<Chat>, content: Res<crate::content::ContentDatabase>) {
+    chat.history.configure(&content.game);
 }
 
 #[derive(Default, Resource)]
@@ -401,6 +406,7 @@ fn channel_tab(assets: &AssetServer, channel: Channel) -> impl Bundle {
         RelativeCursorPosition::default(),
         Node {
             width: px(match channel {
+                Channel::Game => 46,
                 Channel::Group => 73,
                 Channel::Private => 96,
                 _ => 85,
@@ -512,7 +518,7 @@ pub fn panel(assets: &AssetServer) -> impl Bundle {
                 },
                 children![
                     tab(assets, Part::Filter(Channel::All), "All", 36.),
-                    tab(assets, Part::Filter(Channel::Game), "Game", 46.),
+                    channel_tab(assets, Channel::Game),
                     channel_tab(assets, Channel::Nearby),
                     channel_tab(assets, Channel::Private),
                     channel_tab(assets, Channel::Group),
@@ -536,7 +542,11 @@ fn ink(channel: Channel, text: &str) -> Color {
     if channel == Channel::Nearby {
         return Color::srgb(0.065, 0.19, 0.53);
     }
-    if text.starts_with('+') || text.starts_with("Unlocked") || text.contains("level is now") {
+    if (text.contains("   /   +") && text.ends_with(" XP"))
+        || text.starts_with('+')
+        || text.starts_with("Unlocked")
+        || text.contains("level is now")
+    {
         return Color::srgb(0.03, 0.31, 0.17);
     }
     if text.starts_with("Next:") || text.starts_with("Quest") || text.starts_with("Welcome") {
@@ -574,6 +584,7 @@ fn update_panel(
         Query<(&Caption, &mut Text), (Without<Line>, Without<Input>)>,
     ),
 ) {
+    chat.history.set_compact(session.state.compact_game);
     chat.history.sync(&session.state.journal);
     let (cursor, mut input, mut bg) = entry.into_inner();
     let click = buttons.just_pressed(MouseButton::Left) && !menu.consumed;
@@ -656,7 +667,9 @@ fn update_panel(
         thumb.top = top;
     }
     for (channel, mut caption) in &mut captions {
-        let (name, unread) = if channel.0 == Channel::Private {
+        let (name, unread) = if channel.0 == Channel::Game {
+            (if h.compact { "Brief" } else { "Game" }, 0)
+        } else if channel.0 == Channel::Private {
             (
                 if session.state.private_chat_off {
                     "Private off"

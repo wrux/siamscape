@@ -1,4 +1,67 @@
+use crate::content::{GameAction, GameDefinitions};
 use std::collections::VecDeque;
+
+type Message = (Channel, String, Option<Peer>);
+
+struct Entry {
+    lines: Vec<Message>,
+    summary: Option<Message>,
+}
+
+impl Entry {
+    fn channel(&self) -> Channel {
+        self.lines[0].0
+    }
+
+    fn display(&self, compact: bool) -> &[Message] {
+        if compact && let Some(line) = &self.summary {
+            return std::slice::from_ref(line);
+        }
+        &self.lines
+    }
+}
+
+// Match complete, successful work only. A failed requirement, extra reward,
+// or interleaved level message must never disappear behind a summary.
+struct Receipt {
+    lines: Vec<String>,
+    summary: String,
+}
+
+impl Receipt {
+    fn catalog(game: &GameDefinitions) -> Vec<Self> {
+        game.interactions
+            .iter()
+            .filter(|d| d.repeatable())
+            .filter_map(|d| {
+                let mut lines = vec![d.prompt.clone()];
+                let mut rewards = Vec::new();
+                for action in &d.actions {
+                    match action {
+                        GameAction::ConsumeItem { .. } => (),
+                        GameAction::ShowMessage { text } => lines.push(text.clone()),
+                        GameAction::GiveItem { item_id, amount } => {
+                            let item = game.items.iter().find(|i| i.id == *item_id)?;
+                            lines.push(format!("You receive {} x{}.", item.name, amount));
+                            rewards.push(format!("{} x{}", item.name, amount));
+                        }
+                        GameAction::GrantExperience { skill_id, amount } => {
+                            let skill = game.skills.iter().find(|s| s.id == *skill_id)?;
+                            let xp = format!("+{} {} XP", amount, skill.name);
+                            lines.push(xp.clone());
+                            rewards.push(xp);
+                        }
+                        GameAction::AdvanceQuest { .. } => break,
+                        _ => return None,
+                    }
+                }
+                let summary = rewards.join("   /   ");
+                (!summary.is_empty() && summary.chars().count() <= 56)
+                    .then_some(Self { lines, summary })
+            })
+            .collect()
+    }
+}
 
 #[derive(Clone, Copy, Default, PartialEq)]
 pub enum Channel {
@@ -25,7 +88,9 @@ pub(super) struct Draft {
 
 #[derive(Default)]
 pub(super) struct History {
-    messages: VecDeque<(Channel, String, Option<Peer>)>,
+    messages: VecDeque<Entry>,
+    receipts: Vec<Receipt>,
+    pub compact: bool,
     journal: Vec<String>,
     pub filter: Channel,
     search: Option<String>,
@@ -38,6 +103,25 @@ pub(super) struct History {
 }
 
 impl History {
+    pub fn configure(&mut self, game: &GameDefinitions) {
+        self.receipts = Receipt::catalog(game);
+    }
+
+    pub fn set_compact(&mut self, enabled: bool) {
+        if self.compact != enabled {
+            self.compact = enabled;
+            if matches!(self.filter, Channel::Game | Channel::All) {
+                self.offset = 0;
+            }
+        }
+    }
+
+    fn transcript(&self) -> impl DoubleEndedIterator<Item = &Message> {
+        self.messages
+            .iter()
+            .flat_map(|entry| entry.display(self.compact))
+    }
+
     pub fn show(&mut self, channel: Channel) {
         self.filter = channel;
         self.offset = 0;
@@ -80,8 +164,7 @@ impl History {
         }
         let offset = if jump && !self.needle.is_empty() {
             let Some((index, _)) = self
-                .messages
-                .iter()
+                .transcript()
                 .rev()
                 .filter(|(c, ..)| self.filter == Channel::All || *c == self.filter)
                 .enumerate()
@@ -128,15 +211,14 @@ impl History {
         } else if self.filter == Channel::All && self.offset > 0 {
             // Keep the same scroll anchor if messages below it disappear.
             self.offset -= self
-                .messages
-                .iter()
+                .transcript()
                 .rev()
                 .filter(|(_, line, _)| self.matches(line))
                 .take(self.offset)
                 .filter(|(c, ..)| *c == channel)
                 .count();
         }
-        self.messages.retain(|(c, ..)| *c != channel);
+        self.messages.retain(|entry| entry.channel() != channel);
         self.offset = self.offset.min(self.visible().count().saturating_sub(1));
     }
 
@@ -159,9 +241,25 @@ impl History {
     }
 
     pub fn append(&mut self, channel: Channel, line: String, peer: Option<Peer>, outgoing: bool) {
-        if (channel == self.filter || self.filter == Channel::All) && self.matches(&line) {
+        self.add(
+            Entry {
+                lines: vec![(channel, line, peer)],
+                summary: None,
+            },
+            outgoing,
+        );
+    }
+
+    fn add(&mut self, entry: Entry, outgoing: bool) {
+        let channel = entry.channel();
+        let count = entry
+            .display(self.compact)
+            .iter()
+            .filter(|(_, line, _)| self.matches(line))
+            .count();
+        if (channel == self.filter || self.filter == Channel::All) && count > 0 {
             if self.offset > 0 {
-                self.offset += 1;
+                self.offset += count;
             }
         } else if !outgoing && channel == Channel::Group {
             self.group_unread = self.group_unread.saturating_add(1);
@@ -170,9 +268,14 @@ impl History {
         } else if !outgoing && channel == Channel::Nearby {
             self.unread = self.unread.saturating_add(1);
         }
-        self.messages.push_back((channel, line, peer));
-        if self.messages.iter().filter(|(c, ..)| *c == channel).count() > 32
-            && let Some(first) = self.messages.iter().position(|(c, ..)| *c == channel)
+        self.messages.push_back(entry);
+        if self
+            .messages
+            .iter()
+            .filter(|e| e.channel() == channel)
+            .count()
+            > 32
+            && let Some(first) = self.messages.iter().position(|e| e.channel() == channel)
         {
             self.messages.remove(first);
         }
@@ -180,7 +283,7 @@ impl History {
 
     // Preserve the conversation log, but remove reply targets for an ignored player.
     pub fn unlink(&mut self, id: u64) {
-        for (_, _, peer) in &mut self.messages {
+        for (_, _, peer) in self.messages.iter_mut().flat_map(|e| &mut e.lines) {
             if peer.as_ref().is_some_and(|p| p.id == id) {
                 *peer = None;
             }
@@ -203,15 +306,32 @@ impl History {
             .rev()
             .find(|n| self.journal.ends_with(&journal[..*n]))
             .unwrap_or_default();
-        for line in &journal[common.max(overlap)..] {
-            self.push(Channel::Game, line.clone());
+        let mut pending = &journal[common.max(overlap)..];
+        while let Some((first, tail)) = pending.split_first() {
+            if let Some(receipt) = self.receipts.iter().find(|r| pending.starts_with(&r.lines)) {
+                let (lines, rest) = pending.split_at(receipt.lines.len());
+                self.add(
+                    Entry {
+                        lines: lines
+                            .iter()
+                            .map(|line| (Channel::Game, line.clone(), None))
+                            .collect(),
+                        summary: Some((Channel::Game, receipt.summary.clone(), None)),
+                    },
+                    false,
+                );
+                pending = rest;
+            } else {
+                self.push(Channel::Game, first.clone());
+                pending = tail;
+            }
         }
         self.journal.clear();
         self.journal.extend_from_slice(journal);
     }
 
     pub fn visible(&self) -> impl DoubleEndedIterator<Item = &(Channel, String, Option<Peer>)> {
-        self.messages.iter().filter(|(c, line, _)| {
+        self.transcript().filter(|(c, line, _)| {
             (self.filter == Channel::All || self.filter == *c) && self.matches(line)
         })
     }
@@ -220,6 +340,87 @@ impl History {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn compact_work_preserves_progress_failures_and_the_original_transcript() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../../assets/definitions/gameplay.ron")).unwrap();
+        let mut h = History::default();
+        h.configure(&game);
+        let mut state = crate::protocol::PlayerGameState::default();
+        state.skill_xp.insert("fishing".into(), 80);
+        let work = |id: &str| game.interactions.iter().find(|d| d.id == id).unwrap();
+        assert!(crate::actions::apply_interaction(
+            &mut state,
+            &game,
+            work("fish_prawns")
+        ));
+        assert!(!crate::actions::apply_interaction(
+            &mut state,
+            &game,
+            work("weave_basket")
+        ));
+        h.sync(&state.journal);
+        h.set_compact(true);
+        let displayed = |h: &History| h.visible().map(|line| line.1.clone()).collect::<Vec<_>>();
+        let lines = displayed(&h);
+        assert_eq!(lines[0], "River Prawn x1   /   +15 Fishing XP");
+        assert!(lines.contains(&"Your Fishing level is now 2!".into()));
+        assert!(lines.contains(&"Unlocked Haul with basket".into()));
+        assert!(lines.last().unwrap().starts_with("You need"));
+        h.speech(1, "Dao", "Check prawn trap", false);
+        assert_eq!(h.visible().count(), lines.len() + 1);
+        h.show(Channel::Game);
+        assert_eq!(displayed(&h), lines);
+        h.start_search(Channel::Game);
+        h.edit_search(Some("prawn"));
+        assert_eq!(h.visible().count(), 1);
+        h.end_search(true);
+        assert_eq!(h.visible().rev().nth(h.offset).unwrap().1, lines[0]);
+        h.set_compact(false);
+        assert_eq!(displayed(&h), state.journal);
+        h.clear(Channel::Game);
+        h.set_compact(true);
+        h.sync(&state.journal);
+        assert_eq!(h.visible().count(), 0);
+        h.show(Channel::All);
+        assert_eq!(h.visible().count(), 1);
+    }
+
+    #[test]
+    fn compact_recipe_keeps_quest_messages_and_scroll_anchor() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../../assets/definitions/gameplay.ron")).unwrap();
+        let mut h = History::default();
+        h.configure(&game);
+        h.set_compact(true);
+        h.push(Channel::Nearby, "anchor".into());
+        h.push(Channel::Private, "later".into());
+        h.offset = 1;
+        let mut state = crate::protocol::PlayerGameState::default();
+        let order = game
+            .interactions
+            .iter()
+            .find(|d| d.id == "accept_salt")
+            .unwrap();
+        let harvest = game
+            .interactions
+            .iter()
+            .find(|d| d.id == "collect_salt")
+            .unwrap();
+        assert!(crate::actions::apply_interaction(&mut state, &game, order));
+        h.sync(&state.journal);
+        let before = h.visible().count();
+        assert!(crate::actions::apply_interaction(
+            &mut state, &game, harvest
+        ));
+        h.sync(&state.journal);
+        assert_eq!(h.visible().count(), before + 2);
+        assert!(h.visible().next_back().unwrap().1.starts_with("Next:"));
+        assert_eq!(h.visible().rev().nth(h.offset).unwrap().1, "anchor");
+        h.set_compact(false);
+        assert_eq!(h.visible().count(), state.journal.len() + 2);
+    }
+
     #[test]
     fn search_anchors_across_channels_and_preserves_reply_identity() {
         let mut h = History::default();
@@ -420,7 +621,7 @@ mod tests {
         h.show(Channel::Nearby);
         h.append(Channel::Private, draft.text, draft.to, true);
         assert_eq!(h.private_unread, 0);
-        assert_eq!(h.messages[0].2.as_ref(), Some(&peer));
+        assert_eq!(h.messages[0].lines[0].2.as_ref(), Some(&peer));
         h.append(Channel::Private, "Reply".into(), Some(peer), false);
         assert_eq!(h.private_unread, 1);
     }
@@ -441,7 +642,7 @@ mod tests {
         }
         history.unlink(4);
         assert_eq!(history.visible().count(), 2);
-        assert!(history.messages[0].2.is_none());
-        assert_eq!(history.messages[1].2.as_ref().unwrap().id, 5);
+        assert!(history.messages[0].lines[0].2.is_none());
+        assert_eq!(history.messages[1].lines[0].2.as_ref().unwrap().id, 5);
     }
 }
