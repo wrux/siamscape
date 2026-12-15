@@ -1,0 +1,560 @@
+use bevy::platform::time::Instant;
+use bevy::prelude::*;
+use std::collections::{HashMap, HashSet};
+use std::sync::{
+    Mutex,
+    mpsc::{self, Receiver, Sender},
+};
+use std::time::Duration;
+#[cfg(not(target_arch = "wasm32"))]
+use std::{
+    env,
+    io::{BufRead, BufReader, Write},
+    net::TcpStream,
+    thread,
+};
+
+use crate::{
+    content::ContentDatabase,
+    game::{GameSession, InteractionCommand, MoveTarget, OrbitCamera, Player},
+    protocol::{ClientMessage, PlayerGameState, PlayerSnapshot, ServerMessage},
+    world::spawn_prefab_visual,
+};
+
+pub struct NetworkPlugin;
+
+impl Plugin for NetworkPlugin {
+    fn build(&self, app: &mut App) {
+        #[cfg(target_arch = "wasm32")]
+        app.add_systems(Update, pump_browser.before(apply_server_messages));
+        app.init_resource::<NetworkClient>()
+            .add_systems(PostUpdate, place_names.after(TransformSystems::Propagate))
+            .add_systems(Startup, start_network)
+            .add_systems(
+                Update,
+                (
+                    apply_server_messages.before(crate::game::handle_camera),
+                    (send_movement, send_interactions)
+                        .chain()
+                        .after(crate::game::interact),
+                ),
+            );
+    }
+}
+
+#[derive(Component)]
+pub(crate) struct RemotePlayer(pub u64);
+
+#[derive(Resource, Default)]
+pub struct NetworkClient {
+    outbound: Option<Sender<ClientMessage>>,
+    inbound: Option<Mutex<Receiver<NetworkEvent>>>,
+    local_player_id: Option<u64>,
+    remote_players: HashMap<u64, Entity>,
+    last_destination: Option<Vec3>,
+    last_input: [f32; 2],
+    last_input_sent: Option<Instant>,
+    pub connected: bool,
+    pub position: Option<Vec3>,
+    pub npcs: HashMap<String, [f32; 2]>,
+}
+
+impl NetworkClient {
+    pub fn market(&self, object_id: String, order: crate::protocol::MarketOrder) {
+        if let Some(tx) = &self.outbound {
+            let _ = tx.send(ClientMessage::Market { object_id, order });
+        }
+    }
+    pub fn say(&self, text: String) {
+        if let Some(outbound) = &self.outbound {
+            let _ = outbound.send(ClientMessage::Say { text });
+        }
+    }
+    pub fn eat(&self, item_id: String) {
+        if let Some(tx) = &self.outbound {
+            let _ = tx.send(ClientMessage::Eat { item_id });
+        }
+    }
+    pub fn toggle_prayer(&self) {
+        if let Some(tx) = &self.outbound {
+            let _ = tx.send(ClientMessage::TogglePrayer);
+        }
+    }
+}
+
+enum NetworkEvent {
+    Message(ServerMessage),
+    Disconnected,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn local_ticket(address: &str, name: &str) -> Option<String> {
+    let server = address.parse::<std::net::SocketAddr>().ok()?;
+    if !server.ip().is_loopback()
+        || (server.port() != 7788 && env::var_os("SIAMSCAPE_ACCOUNTS_DB").is_none())
+    {
+        return None;
+    }
+    let output = std::process::Command::new("php")
+        .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/accounts/artisan"))
+        .args(["game:ticket", "--", name])
+        .output()
+        .ok()?;
+    output
+        .status
+        .success()
+        .then(|| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn start_network(mut client: ResMut<NetworkClient>) {
+    let server_address =
+        env::var("SIAMSCAPE_SERVER_ADDR").unwrap_or_else(|_| "127.0.0.1:7777".into());
+    let name = env::var("SIAMSCAPE_PLAYER_NAME").unwrap_or_else(|_| "Wayfarer".into());
+    let account_id = env::var("SIAMSCAPE_ACCOUNT_ID").unwrap_or_else(|_| name.clone());
+    let (out_tx, out_rx) = mpsc::channel();
+    let (event_tx, event_rx) = mpsc::channel();
+    client.outbound = Some(out_tx);
+    client.inbound = Some(Mutex::new(event_rx));
+
+    thread::Builder::new()
+        .name("siamscape-network".into())
+        .spawn(move || loop {
+            let mut stream = match TcpStream::connect(&server_address) {
+                Ok(stream) => stream,
+                Err(error) => {
+                    let _ = event_tx.send(NetworkEvent::Disconnected);
+                    warn!("Could not connect to world server at {server_address}: {error}; retrying");
+                    thread::sleep(Duration::from_secs(2));
+                    continue;
+                }
+            };
+            let _ = stream.set_nodelay(true);
+            let _ = stream.set_write_timeout(Some(Duration::from_millis(250)));
+            let ticket = local_ticket(&server_address, &name);
+            if write_client_message(
+                &mut stream,
+                &ClientMessage::Join {
+                    ticket,
+                    name: name.clone(),
+                    account_id: account_id.clone(),
+                    start: env::var("SIAMSCAPE_START").ok(),
+                },
+            )
+            .is_err()
+            {
+                thread::sleep(Duration::from_secs(1));
+                continue;
+            }
+
+            let reader_stream = match stream.try_clone() {
+                Ok(reader_stream) => reader_stream,
+                Err(_) => { thread::sleep(Duration::from_secs(1)); continue; }
+            };
+            let reader_events = event_tx.clone();
+            let (disconnect_tx, disconnect_rx) = mpsc::channel();
+            let reader_thread = thread::Builder::new()
+                .name("siamscape-network-reader".into())
+                .spawn(move || read_server_messages(reader_stream, reader_events, disconnect_tx));
+
+            loop {
+                match out_rx.recv_timeout(Duration::from_millis(50)) {
+                    Ok(message) => {
+                        if write_client_message(&mut stream, &message).is_err() { break; }
+                    }
+                    Err(mpsc::RecvTimeoutError::Disconnected) => return,
+                    Err(mpsc::RecvTimeoutError::Timeout) => {}
+                }
+                if disconnect_rx.try_recv().is_ok() { break; }
+            }
+            let _ = event_tx.send(NetworkEvent::Disconnected);
+            drop(reader_thread);
+            thread::sleep(Duration::from_millis(500));
+        })
+        .expect("could not start network thread");
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn read_server_messages(stream: TcpStream, events: Sender<NetworkEvent>, disconnected: Sender<()>) {
+    let mut reader = BufReader::new(stream);
+    let mut line = String::new();
+    loop {
+        line.clear();
+        match reader.read_line(&mut line) {
+            Ok(0) => break,
+            Ok(_) => match serde_json::from_str::<ServerMessage>(&line) {
+                Ok(message) => {
+                    let _ = events.send(NetworkEvent::Message(message));
+                }
+                Err(error) => warn!("Invalid world server packet: {error}"),
+            },
+            Err(error) => {
+                warn!("World server connection ended: {error}");
+                break;
+            }
+        }
+    }
+    let _ = disconnected.send(());
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn write_client_message(stream: &mut TcpStream, message: &ClientMessage) -> std::io::Result<()> {
+    serde_json::to_writer(&mut *stream, message).map_err(std::io::Error::other)?;
+    stream.write_all(b"\n")?;
+    stream.flush()
+}
+
+fn send_movement(
+    keys: Res<ButtonInput<KeyCode>>,
+    orbit: Res<OrbitCamera>,
+    target: Res<MoveTarget>,
+    mut client: ResMut<NetworkClient>,
+) {
+    if !client.connected {
+        return;
+    }
+    let Some(outbound) = client.outbound.clone() else {
+        return;
+    };
+    if let Some(destination) = target.0 {
+        if client.last_destination != Some(destination) {
+            let _ = outbound.send(ClientMessage::MoveTo {
+                destination: [destination.x, 0.0, destination.z],
+            });
+            client.last_destination = Some(destination);
+        }
+    } else {
+        client.last_destination = None;
+    }
+
+    let forward = Vec2::new(-orbit.yaw.sin(), -orbit.yaw.cos());
+    let right = Vec2::new(-forward.y, forward.x);
+    let mut direction = Vec2::ZERO;
+    if keys.pressed(KeyCode::KeyW) {
+        direction += forward;
+    }
+    if keys.pressed(KeyCode::KeyS) {
+        direction -= forward;
+    }
+    if keys.pressed(KeyCode::KeyD) {
+        direction += right;
+    }
+    if keys.pressed(KeyCode::KeyA) {
+        direction -= right;
+    }
+    if direction.length_squared() > 0.0 {
+        direction = direction.normalize();
+    }
+    let next_input = [direction.x, direction.y];
+    let changed = (next_input[0] - client.last_input[0]).abs() > 0.01
+        || (next_input[1] - client.last_input[1]).abs() > 0.01;
+    let keepalive = next_input[0].abs() + next_input[1].abs() > 0.01
+        && client
+            .last_input_sent
+            .is_none_or(|last| last.elapsed() > Duration::from_millis(100));
+    if changed || keepalive {
+        let _ = outbound.send(ClientMessage::MoveInput {
+            direction: next_input,
+        });
+        client.last_input = next_input;
+        client.last_input_sent = Some(Instant::now());
+        if next_input[0].abs() + next_input[1].abs() > 0.01 {
+            client.last_destination = None;
+        }
+    }
+}
+
+fn send_interactions(
+    content: Res<ContentDatabase>,
+    mut market: ResMut<crate::ui::market::Market>,
+    mut command: ResMut<InteractionCommand>,
+    client: Res<NetworkClient>,
+) {
+    if !client.connected {
+        return;
+    }
+    let Some(outbound) = client.outbound.as_ref() else {
+        return;
+    };
+    if let Some(target) = command.0.take() {
+        if content
+            .game
+            .interactions
+            .iter()
+            .any(|d| d.id == target.interaction_id && d.market)
+        {
+            market.start(target.object_id.clone());
+            client.market(target.object_id, crate::protocol::MarketOrder::Browse);
+            return;
+        }
+        let _ = outbound.send(ClientMessage::Interact {
+            object_id: target.object_id.clone(),
+            interaction_id: target.interaction_id.clone(),
+        });
+    }
+}
+
+fn apply_server_messages(
+    mut talk: ResMut<crate::ui::dialogue::Conversation>,
+    mut market: ResMut<crate::ui::market::Market>,
+    mut chat: ResMut<crate::chat::Chat>,
+    mut commands: Commands,
+    mut client: ResMut<NetworkClient>,
+    mut session: ResMut<GameSession>,
+    content: Res<ContentDatabase>,
+    asset_server: Res<AssetServer>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut player: Query<&mut Transform, (With<Player>, Without<RemotePlayer>)>,
+    mut remote_query: Query<(&RemotePlayer, &mut Transform, &mut Name)>,
+) {
+    let messages = {
+        let Some(inbound) = &client.inbound else {
+            return;
+        };
+        let Ok(inbound) = inbound.lock() else { return };
+        inbound.try_iter().collect::<Vec<_>>()
+    };
+    for event in messages {
+        match event {
+            NetworkEvent::Message(ServerMessage::Market { offers, notice }) => {
+                market.receive(offers, notice)
+            }
+            NetworkEvent::Disconnected => {
+                market.close();
+                talk.close();
+                *chat = default();
+                if client.connected {
+                    session.work.clear();
+                    session.actor = 0;
+                }
+                client.connected = false;
+                client.position = None;
+                client.npcs.clear();
+                client.local_player_id = None;
+                client.last_destination = None;
+                client.last_input = [0.0, 0.0];
+                client.last_input_sent = None;
+                for (_, entity) in client.remote_players.drain() {
+                    commands.entity(entity).despawn();
+                }
+            }
+            NetworkEvent::Message(ServerMessage::JoinRejected { reason }) => {
+                warn!("Join rejected: {reason}");
+                if session.state.journal.last() != Some(&reason) {
+                    session.state.journal.push(reason);
+                }
+            }
+            NetworkEvent::Message(ServerMessage::Welcome { player_id, state }) => {
+                session.work.clear();
+                session.actor = player_id;
+                client.local_player_id = Some(player_id);
+                client.connected = true;
+                client.last_destination = None;
+                client.last_input = [0.0, 0.0];
+                client.last_input_sent = None;
+                apply_game_state(&mut session, state);
+                info!("Connected to world server as player {player_id}");
+                session
+                    .state
+                    .journal
+                    .push(format!("Connected to world server as player {player_id}."));
+            }
+            NetworkEvent::Message(ServerMessage::PlayerState { player_id, state }) => {
+                if Some(player_id) == client.local_player_id {
+                    apply_game_state(&mut session, state);
+                }
+            }
+            NetworkEvent::Message(ServerMessage::Snapshot {
+                players,
+                work,
+                npcs,
+                ..
+            }) => {
+                client.npcs = npcs;
+                session.work = work;
+                sync_players(
+                    &mut commands,
+                    &mut client,
+                    &content,
+                    &asset_server,
+                    &mut meshes,
+                    &mut materials,
+                    &mut player,
+                    &mut remote_query,
+                    players,
+                );
+            }
+            NetworkEvent::Message(ServerMessage::Speech {
+                player_id,
+                player_name,
+                text,
+            }) => {
+                chat.receive(&mut commands, player_id, &player_name, &text);
+            }
+        }
+    }
+}
+
+fn apply_game_state(session: &mut GameSession, state: PlayerGameState) {
+    session.state = state;
+}
+
+fn sync_players(
+    commands: &mut Commands,
+    client: &mut NetworkClient,
+    content: &ContentDatabase,
+    asset_server: &AssetServer,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<StandardMaterial>,
+    player: &mut Query<&mut Transform, (With<Player>, Without<RemotePlayer>)>,
+    remote_query: &mut Query<(&RemotePlayer, &mut Transform, &mut Name)>,
+    snapshots: Vec<PlayerSnapshot>,
+) {
+    let local_id = client.local_player_id;
+    let mut remote_positions = HashMap::new();
+    let mut present = HashSet::new();
+    for snapshot in snapshots {
+        if Some(snapshot.id) == local_id {
+            if let Ok(mut local) = player.single_mut() {
+                let authoritative = Vec3::from_array(snapshot.position);
+                if client.position.is_none() {
+                    local.translation = authoritative;
+                }
+                client.position = Some(authoritative);
+                local.translation.x = local.translation.x * 0.72 + authoritative.x * 0.28;
+                local.translation.z = local.translation.z * 0.72 + authoritative.z * 0.28;
+            }
+        } else {
+            present.insert(snapshot.id);
+            remote_positions.insert(snapshot.id, (snapshot.position, snapshot.name));
+        }
+    }
+
+    for (remote, mut transform, mut name) in remote_query.iter_mut() {
+        if let Some((position, username)) = remote_positions.get(&remote.0) {
+            if name.as_str() != username {
+                *name = Name::new(username.clone());
+            }
+            let destination = Vec3::from_array(*position);
+            transform.translation = transform.translation.lerp(destination, 0.45);
+        }
+    }
+    for (id, (position, name)) in &remote_positions {
+        if client.remote_players.contains_key(id) {
+            continue;
+        }
+        let entity = commands
+            .spawn((
+                Transform::from_translation(Vec3::from_array(*position)),
+                RemotePlayer(*id),
+                Name::new(name.clone()),
+            ))
+            .id();
+        if let Some(prefab) = content.prefabs.get("player") {
+            spawn_prefab_visual(commands, meshes, materials, asset_server, entity, prefab);
+        }
+        commands.spawn((
+            Nameplate(entity),
+            Text::new(name.clone()),
+            TextFont {
+                font_size: FontSize::Px(14.),
+                ..default()
+            },
+            TextColor(Color::srgb(1., 0.89, 0.52)),
+            BackgroundColor(Color::srgba(0.08, 0.05, 0.03, 0.74)),
+            Node {
+                position_type: PositionType::Absolute,
+                padding: UiRect::axes(px(6), px(2)),
+                ..default()
+            },
+        ));
+        client.remote_players.insert(*id, entity);
+    }
+    let departed = client
+        .remote_players
+        .keys()
+        .filter(|id| !present.contains(id))
+        .copied()
+        .collect::<Vec<_>>();
+    for id in departed {
+        if let Some(entity) = client.remote_players.remove(&id) {
+            commands.entity(entity).despawn();
+        }
+    }
+}
+
+#[derive(Component)]
+struct Nameplate(Entity);
+
+fn place_names(
+    scale: Res<UiScale>,
+    mut commands: Commands,
+    camera: Query<(&Camera, &GlobalTransform), With<crate::game::FollowCamera>>,
+    players: Query<(&GlobalTransform, &Name), With<RemotePlayer>>,
+    mut labels: Query<(Entity, &Nameplate, &mut Node, &mut Text)>,
+) {
+    let Ok((camera, view)) = camera.single() else {
+        return;
+    };
+    for (entity, label, mut node, mut text) in &mut labels {
+        let Ok((transform, name)) = players.get(label.0) else {
+            commands.entity(entity).despawn();
+            continue;
+        };
+        if text.0 != name.as_str() {
+            text.0 = name.to_string();
+        }
+        if let Ok(at) = camera.world_to_viewport(view, transform.translation() + Vec3::Y * 2.6) {
+            node.display = Display::Flex;
+            node.left = px(at.x / scale.0 - 6. - name.as_str().chars().count() as f32 * 4.);
+            node.top = px(at.y / scale.0 - 20.);
+        } else {
+            node.display = Display::None;
+        }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+#[derive(Resource)]
+struct BrowserTransport {
+    outgoing: Mutex<Receiver<ClientMessage>>,
+    incoming: Sender<NetworkEvent>,
+}
+
+#[cfg(target_arch = "wasm32")]
+fn start_network(mut client: ResMut<NetworkClient>, mut commands: Commands) {
+    let (tx, rx) = mpsc::channel();
+    let (events, inbox) = mpsc::channel();
+    client.outbound = Some(tx);
+    client.inbound = Some(Mutex::new(inbox));
+    commands.insert_resource(BrowserTransport {
+        outgoing: Mutex::new(rx),
+        incoming: events,
+    });
+}
+
+#[cfg(target_arch = "wasm32")]
+fn pump_browser(transport: Res<BrowserTransport>) {
+    use wasm_bindgen::prelude::*;
+    #[wasm_bindgen]
+    extern "C" {
+        fn siamRead() -> Option<String>;
+        fn siamSend(packet: &str);
+    }
+    for msg in transport.outgoing.lock().unwrap().try_iter() {
+        if let Ok(packet) = serde_json::to_string(&msg) {
+            siamSend(&packet);
+        }
+    }
+    while let Some(packet) = siamRead() {
+        let event = if packet.is_empty() {
+            NetworkEvent::Disconnected
+        } else if let Ok(message) = serde_json::from_str(&packet) {
+            NetworkEvent::Message(message)
+        } else {
+            continue;
+        };
+        let _ = transport.incoming.send(event);
+    }
+}

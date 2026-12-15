@@ -1,0 +1,588 @@
+use super::*;
+use crate::{
+    actions::{LEVEL_XP, MAX_LEVEL},
+    content::GameAction,
+};
+use bevy::ui::FocusPolicy;
+
+#[derive(Resource, Default)]
+pub(crate) struct Guide {
+    selected: Option<usize>,
+    levels: Option<usize>,
+    training_page: usize,
+    origin: Vec2,
+    overlay: Option<(Entity, View)>,
+}
+impl Guide {
+    pub fn open(&self) -> bool {
+        self.selected.is_some()
+    }
+}
+#[derive(Clone, Copy, PartialEq)]
+struct View {
+    skill: usize,
+    xp: u64,
+    dialog: bool,
+    levels: Option<usize>,
+    training_page: usize,
+    origin: Vec2,
+}
+
+#[derive(Component, Clone, Copy)]
+pub(crate) enum Control {
+    Close,
+    Training(usize),
+    Levels(usize),
+    Walk(usize),
+}
+
+const EDGE: Color = Color::srgb(0.74, 0.53, 0.25);
+const DARK: Color = Color::srgb(0.105, 0.062, 0.046);
+const GREEN: Color = Color::srgb(0.66, 0.86, 0.42);
+const ACTIVITIES_PER_PAGE: usize = 3;
+const PER_PAGE: usize = 18;
+
+pub(super) fn number(xp: u64) -> String {
+    let mut s = xp.to_string();
+    for i in (1..s.len()).rev().skip(2).step_by(3) {
+        s.insert(i, ',');
+    }
+    s
+}
+
+pub(super) fn progress(xp: u64) -> (String, f32) {
+    let (level, left) = level_progress(xp);
+    let Some(left) = left else {
+        return ("Maximum level reached".into(), 100.);
+    };
+    let start = LEVEL_XP[level as usize - 1];
+    let percent = (xp - start) * 1000 / (xp + left - start);
+    (
+        format!(
+            "{} XP to level {}   ({}.{}%)",
+            number(left),
+            level + 1,
+            percent / 10,
+            percent % 10
+        ),
+        percent as f32 / 10.,
+    )
+}
+fn row() -> Node {
+    Node {
+        align_items: AlignItems::Center,
+        justify_content: JustifyContent::SpaceBetween,
+        column_gap: px(10),
+        ..default()
+    }
+}
+fn button(p: &mut ChildSpawnerCommands, text: &str, control: Control, active: bool) {
+    p.spawn((
+        control,
+        RelativeCursorPosition::default(),
+        Node {
+            padding: UiRect::axes(px(15), px(7)),
+            border: UiRect::all(px(1)),
+            ..default()
+        },
+        BorderColor::all(if active { GOLD } else { EDGE }),
+        BackgroundColor(INK),
+        children![label(text, 17., if active { GOLD } else { CREAM })],
+    ));
+}
+
+struct Activity {
+    title: String,
+    info: String,
+    xp: u64,
+    level: u8,
+    object: usize,
+}
+
+fn activities(db: &ContentDatabase, id: &str, origin: Vec2) -> Vec<Activity> {
+    let mut entries = Vec::new();
+    for def in &db.game.interactions {
+        let Some((object, obj)) = db
+            .world
+            .objects
+            .iter()
+            .enumerate()
+            .filter(|(_, o)| db.game.offers(o, &def.id, |_| true))
+            .min_by(|(_, a), (_, b)| {
+                let distance = |p: [f32; 3]| Vec3::from_array(p).xz().distance_squared(origin);
+                distance(a.position).total_cmp(&distance(b.position))
+            })
+        else {
+            continue;
+        };
+        let [x, _, z] = obj.position;
+        let area = db
+            .world
+            .districts
+            .iter()
+            .find(|d| {
+                let [a, b, c, e] = d.bounds;
+                (a..=c).contains(&x) && (b..=e).contains(&z)
+            })
+            .map_or(db.world.name.as_str(), |d| &d.name);
+        let mut sources = vec![(&def.actions, None)];
+        while let Some((actions, quest)) = sources.pop() {
+            for action in actions {
+                match action {
+                    GameAction::AdvanceQuest {
+                        on_advance,
+                        quest_id,
+                        ..
+                    } => sources.push((on_advance, Some(quest_id))),
+                    GameAction::GrantExperience { skill_id, amount } if skill_id == id => {
+                        let mut info = format!("{}  /  {}", obj.name, area);
+                        if obj.alternatives.contains(&def.id) {
+                            info = format!("Right-click {} / {}", obj.name, area);
+                        }
+                        if def.bout.is_some() {
+                            info.push_str("  /  Win bout");
+                        }
+                        let mut costs = Vec::new();
+                        let mut products = Vec::new();
+                        for action in actions {
+                            let (target, item_id, count) = match action {
+                                GameAction::ConsumeItem { item_id, amount } => {
+                                    (&mut costs, item_id, amount)
+                                }
+                                GameAction::GiveItem { item_id, amount } => {
+                                    (&mut products, item_id, amount)
+                                }
+                                _ => continue,
+                            };
+                            if let Some(item) = db.game.items.iter().find(|v| v.id == *item_id) {
+                                target.push(format!("{count} x {}", item.name));
+                            }
+                        }
+                        if !costs.is_empty() {
+                            info.push_str(&format!("\nRequires {}", costs.join(", ")));
+                        }
+                        if !products.is_empty() {
+                            info.push_str(&format!("\nGives {}", products.join(", ")));
+                        }
+                        let title = db
+                            .game
+                            .quests
+                            .iter()
+                            .find(|q| quest == Some(&q.id))
+                            .map_or_else(
+                                || def.prompt.clone(),
+                                |q| format!("Quest  /  {}", q.name),
+                            );
+                        let unlock = def.requirement.as_ref().map_or(1, |(_, level)| *level);
+                        entries.push(Activity {
+                            title,
+                            info,
+                            xp: *amount,
+                            level: unlock,
+                            object,
+                        });
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    entries.sort_by_key(|v| (v.level, v.xp));
+    entries
+}
+fn draw(p: &mut ChildSpawnerCommands, view: View, db: &ContentDatabase, assets: &AssetServer) {
+    let skill = &db.game.skills[view.skill];
+    let (level, remaining) = level_progress(view.xp);
+    let (caption, percent) = progress(view.xp);
+    p.spawn(row()).with_children(|h| {
+        let size = if view.dialog { 42. } else { 30. };
+        h.spawn((
+            ImageNode::new(
+                assets.load(skill.icon.clone().unwrap_or_else(|| "ui/skills.png".into())),
+            ),
+            Node {
+                width: px(size),
+                height: px(size),
+                ..default()
+            },
+        ));
+        if view.dialog {
+            h.spawn(label(&format!("{} guide", skill.name), 25., GOLD));
+        } else {
+            h.spawn(label(&skill.name, 19., GOLD));
+        }
+        h.spawn(label(&format!("Level {level}"), 17., CREAM));
+        if view.dialog {
+            button(h, "X", Control::Close, false);
+        }
+    });
+    p.spawn((
+        row(),
+        children![
+            label(&format!("XP   {}", number(view.xp)), 16., CREAM),
+            label(
+                &remaining.map_or(String::new(), |n| format!("Next   {}", number(view.xp + n))),
+                16.,
+                CREAM
+            )
+        ],
+    ));
+    p.spawn((
+        Node {
+            height: px(10),
+            ..default()
+        },
+        BackgroundColor(Color::srgb(0.37, 0.13, 0.09)),
+        children![(
+            Node {
+                width: Val::Percent(percent),
+                ..default()
+            },
+            BackgroundColor(Color::srgb(0.43, 0.69, 0.24))
+        )],
+    ));
+    p.spawn(label(&caption, 16., GREEN));
+    if !view.dialog {
+        return;
+    }
+    let methods = activities(db, &skill.id, view.origin);
+    p.spawn(row()).with_children(|tabs| {
+        button(
+            tabs,
+            "Training",
+            Control::Training(view.training_page),
+            view.levels.is_none(),
+        );
+        button(
+            tabs,
+            "XP table",
+            Control::Levels((level as usize - 1) / PER_PAGE),
+            view.levels.is_some(),
+        );
+        if let Some(page) = view.levels {
+            if page > 0 {
+                button(tabs, "< Back", Control::Levels(page - 1), false);
+            }
+            if (page + 1) * PER_PAGE < LEVEL_XP.len() {
+                button(tabs, "Next >", Control::Levels(page + 1), false);
+            }
+        } else {
+            let page = view.training_page;
+            if page > 0 {
+                button(tabs, "< Back", Control::Training(page - 1), false);
+            }
+            if (page + 1) * ACTIVITIES_PER_PAGE < methods.len() {
+                button(tabs, "Next >", Control::Training(page + 1), false);
+            }
+        }
+    });
+    if let Some(page) = view.levels {
+        let start = page * PER_PAGE;
+        p.spawn(label(
+            &format!(
+                "Levels {} to {}    /    Total XP required",
+                start + 1,
+                (start + PER_PAGE).min(MAX_LEVEL as usize)
+            ),
+            16.,
+            GOLD,
+        ));
+        p.spawn(Node {
+            flex_wrap: FlexWrap::Wrap,
+            row_gap: px(6),
+            column_gap: px(6),
+            ..default()
+        })
+        .with_children(|grid| {
+            for (i, &xp) in LEVEL_XP.iter().enumerate().skip(start).take(PER_PAGE) {
+                let tint = if i + 1 == level as usize {
+                    GOLD
+                } else if xp <= view.xp {
+                    GREEN
+                } else {
+                    CREAM
+                };
+                grid.spawn((
+                    Node {
+                        width: px(176),
+                        padding: UiRect::axes(px(10), px(6)),
+                        ..row()
+                    },
+                    BackgroundColor(INK),
+                    children![
+                        label(&(i + 1).to_string(), 16., tint),
+                        label(&number(xp), 16., tint)
+                    ],
+                ));
+            }
+        });
+    } else {
+        p.spawn(label(&skill.hint, 17., GOLD));
+        for Activity {
+            title: action,
+            info: where_to,
+            xp,
+            level: required,
+            object,
+        } in methods
+            .into_iter()
+            .skip(view.training_page * ACTIVITIES_PER_PAGE)
+            .take(ACTIVITIES_PER_PAGE)
+        {
+            let locked = required > level;
+            let title = format!("Lv {required}    {action}");
+            p.spawn((
+                Node {
+                    padding: UiRect::all(px(10)),
+                    ..row()
+                },
+                BackgroundColor(INK),
+            ))
+            .with_children(|line| {
+                line.spawn((
+                    Node {
+                        flex_direction: FlexDirection::Column,
+                        row_gap: px(4),
+                        ..default()
+                    },
+                    children![
+                        label(
+                            &title,
+                            18.,
+                            if locked {
+                                Color::srgb(1., 0.55, 0.38)
+                            } else {
+                                CREAM
+                            }
+                        ),
+                        label(&where_to, 15., GOLD)
+                    ],
+                ));
+                line.spawn((Node {
+                    flex_shrink: 0.,
+                    flex_direction: FlexDirection::Column,
+                    align_items: AlignItems::Center,
+                    row_gap: px(5),
+                    ..default()
+                },))
+                    .with_children(|p| {
+                        p.spawn(label(
+                            &format!("+{} XP", number(xp)),
+                            16.,
+                            if locked { GOLD } else { GREEN },
+                        ));
+                        button(p, "Walk", Control::Walk(object), false);
+                    });
+            });
+        }
+    }
+}
+
+pub(crate) fn update(
+    mut commands: Commands,
+    mut guide: ResMut<Guide>,
+    menu: Res<crate::pointer::Menu>,
+    mut feedback: ResMut<crate::cursor::Feedback>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    keys: Res<ButtonInput<KeyCode>>,
+    page: Res<Page>,
+    db: Res<ContentDatabase>,
+    (session, player, mut target, mut pending, residents): (
+        Res<GameSession>,
+        Query<&Transform, With<Player>>,
+        ResMut<crate::game::MoveTarget>,
+        ResMut<crate::game::PendingInteraction>,
+        Query<(&crate::world::WorldInteractable, &Transform), With<crate::navigation::Patrol>>,
+    ),
+    assets: Res<AssetServer>,
+    window: Single<&Window>,
+    scale: Res<UiScale>,
+    tiles: Query<(&SkillTile, &RelativeCursorPosition)>,
+    mut controls: Query<(&Control, &RelativeCursorPosition, &mut BackgroundColor)>,
+    mut nodes: Query<&mut Node>,
+) {
+    let pos = window.cursor_position().map(|v| v / scale.0);
+    let over = (*page == Page::Skills && !menu.consumed && menu.root.is_none() && pos.is_some())
+        .then(|| {
+            tiles
+                .iter()
+                .find(|(_, c)| c.cursor_over())
+                .map(|(t, _)| t.0)
+        })
+        .flatten();
+    let click = mouse.just_pressed(MouseButton::Left);
+    if guide.open() {
+        if keys.just_pressed(KeyCode::Escape) {
+            guide.selected = None;
+        }
+        for (control, cursor, mut color) in &mut controls {
+            color.set_if_neq(BackgroundColor(if cursor.cursor_over() {
+                Color::srgb(0.54, 0.23, 0.1)
+            } else {
+                INK
+            }));
+            if cursor.cursor_over() {
+                feedback.interactive = true;
+                if click {
+                    match *control {
+                        Control::Walk(index) => {
+                            let obj = &db.world.objects[index];
+                            let position = residents
+                                .iter()
+                                .find(|(npc, _)| npc.object_id == obj.id)
+                                .map_or(Vec3::from_array(obj.position), |(_, t)| t.translation);
+                            target.0 = Some(position);
+                            pending.0 = None;
+                            guide.selected = None;
+                        }
+                        Control::Close => guide.selected = None,
+                        Control::Training(page) => {
+                            guide.levels = None;
+                            guide.training_page = page;
+                        }
+                        Control::Levels(i) => guide.levels = Some(i),
+                    }
+                }
+            }
+        }
+    } else if over.is_some() {
+        feedback.interactive = true;
+        if click {
+            guide.origin = player.single().map_or(Vec2::ZERO, |t| t.translation.xz());
+            guide.selected = over;
+            guide.training_page = 0;
+            guide.levels = None;
+        }
+    }
+    let view = guide.selected.or(over).map(|i| View {
+        skill: i,
+        xp: session
+            .state
+            .skill_xp
+            .get(&db.game.skills[i].id)
+            .copied()
+            .unwrap_or_default(),
+        dialog: guide.open(),
+        levels: guide.levels,
+        training_page: guide.training_page,
+        origin: guide.origin,
+    });
+    let locate = |node: &mut Node| {
+        if let Some(point) = pos {
+            node.left = px((point.x - 344.).max(0.));
+            node.top = px((point.y - 64.).clamp(0., (window.height() / scale.0 - 148.).max(0.)));
+        }
+    };
+    if let Some((root, old)) = guide.overlay {
+        if Some(old) == view {
+            if !old.dialog
+                && let Ok(mut node) = nodes.get_mut(root)
+            {
+                locate(&mut node);
+            }
+            return;
+        }
+        commands.entity(root).despawn();
+        guide.overlay = None;
+    }
+    let Some(view) = view else { return };
+    let mut panel = Node {
+        width: px(if view.dialog { 596. } else { 328. }),
+        flex_direction: FlexDirection::Column,
+        border: UiRect::all(px(2)),
+        padding: UiRect::all(px(if view.dialog { 20. } else { 12. })),
+        row_gap: px(if view.dialog { 12. } else { 7. }),
+        ..default()
+    };
+    let mut root = commands.spawn((GlobalZIndex(120), FocusPolicy::Pass));
+    if view.dialog {
+        root.insert((
+            Node {
+                position_type: PositionType::Absolute,
+                width: percent(100),
+                height: percent(100),
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::Center,
+                ..default()
+            },
+            BackgroundColor(Color::BLACK.with_alpha(0.4)),
+        ))
+        .with_children(|p| {
+            p.spawn((panel, BorderColor::all(EDGE), BackgroundColor(DARK)))
+                .with_children(|p| draw(p, view, &db, &assets));
+        });
+    } else {
+        panel.position_type = PositionType::Absolute;
+        locate(&mut panel);
+        root.insert((panel, BorderColor::all(EDGE), BackgroundColor(DARK)))
+            .with_children(|p| draw(p, view, &db, &assets));
+    }
+    guide.overlay = Some((root.id(), view));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_skill_has_a_training_method() {
+        let db = ContentDatabase {
+            game: ron::from_str(include_str!("../../assets/definitions/gameplay.ron")).unwrap(),
+            world: ron::from_str(include_str!("../../assets/definitions/world.ron")).unwrap(),
+            ..default()
+        };
+        for skill in &db.game.skills {
+            let entries = activities(&db, &skill.id, Vec2::ZERO);
+            assert!(!entries.is_empty(), "{}", skill.name);
+        }
+        let crafting = activities(&db, "crafting", Vec2::ZERO);
+        assert!(
+            crafting
+                .iter()
+                .any(|a| a.title.contains("Mali") && a.xp == 60)
+        );
+        assert!(
+            crafting
+                .iter()
+                .any(|a| a.info.contains("Bamboo Bundle") && a.xp == 24)
+        );
+    }
+
+    #[test]
+    fn training_routes_end_in_reach_from_each_district() {
+        let db = ContentDatabase {
+            game: ron::from_str(include_str!("../../assets/definitions/gameplay.ron")).unwrap(),
+            world: ron::from_str(include_str!("../../assets/definitions/world.ron")).unwrap(),
+            ..default()
+        };
+        for district in &db.world.districts {
+            let entry = district.entry;
+            let start = Vec2::from_array(entry);
+            for skill in &db.game.skills {
+                for entry in activities(&db, &skill.id, start) {
+                    let obj = &db.world.objects[entry.object];
+                    let goal = Vec3::from_array(obj.position).xz();
+                    let mut route = crate::navigation::Route::default();
+                    route.plan(&db.world, start, goal);
+                    let stop = route.points.first().copied().unwrap_or(start);
+                    assert!(
+                        stop.distance(goal) <= 4.5,
+                        "{} to {} stops at {:?}",
+                        district.name,
+                        obj.id,
+                        stop
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn tooltip_resets_progress_and_handles_max() {
+        assert_eq!(number(13_034_431), "13,034,431");
+        assert_eq!(progress(83).1, 0.);
+        assert_eq!(progress(83 + 46).1, 50.5);
+        assert_eq!(progress(13_034_431).1, 100.);
+        assert_eq!(progress(u64::MAX).1, 100.);
+    }
+}

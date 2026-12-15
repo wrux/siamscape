@@ -1,0 +1,366 @@
+use bevy::prelude::*;
+use serde::{Deserialize, de::DeserializeOwned};
+use std::{collections::HashMap, path::PathBuf};
+
+#[derive(Resource, Default)]
+pub struct ContentDatabase {
+    pub game: GameDefinitions,
+    pub world: WorldDefinition,
+    pub prefabs: HashMap<String, PrefabDefinition>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct GameDefinitions {
+    #[serde(default)]
+    pub skills: Vec<SkillDefinition>,
+    #[serde(default)]
+    pub items: Vec<ItemDefinition>,
+    #[serde(default)]
+    pub quests: Vec<QuestDefinition>,
+    #[serde(default)]
+    pub interactions: Vec<InteractionDefinition>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct SkillDefinition {
+    #[serde(default)]
+    pub short: Option<String>,
+    #[serde(default)]
+    pub hint: String,
+    #[serde(default)]
+    pub icon: Option<String>,
+    pub id: String,
+    pub name: String,
+    #[allow(dead_code)]
+    pub color: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct ItemDefinition {
+    #[serde(default)]
+    pub confirm_use: bool,
+    #[serde(default)]
+    pub healing: Option<u16>,
+    #[serde(default)]
+    pub market_price: Option<u32>,
+    #[serde(default)]
+    pub icon: Option<String>,
+    pub id: String,
+    pub name: String,
+    #[allow(dead_code)]
+    pub description: String,
+    #[allow(dead_code)]
+    pub color: String,
+    #[serde(default)]
+    pub stackable: bool,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct QuestDefinition {
+    pub id: String,
+    pub name: String,
+    pub summary: String,
+    #[serde(default)]
+    pub steps: Vec<QuestStepDefinition>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct QuestStepDefinition {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct InteractionDefinition {
+    #[serde(default)]
+    pub dialogue: Option<Dialogue>,
+    #[serde(default)]
+    pub requirement: Option<(String, u8)>,
+    #[serde(default)]
+    pub resource: Option<String>,
+    #[serde(default)]
+    pub market: bool,
+    #[serde(default)]
+    pub bout: Option<BoutDefinition>,
+    pub id: String,
+    pub prompt: String,
+    #[serde(default)]
+    pub duration_ms: u32,
+    #[serde(default)]
+    pub recovery_ms: u32,
+    #[serde(default)]
+    pub working: Option<String>,
+    #[serde(default)]
+    pub actions: Vec<GameAction>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Dialogue {
+    pub speaker: String,
+    pub text: String,
+    pub choices: Vec<Choice>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Choice {
+    pub label: String,
+    pub reply: Reply,
+    #[serde(default)]
+    pub when: Option<(String, String)>,
+}
+
+impl Choice {
+    pub fn visible(&self, quests: &HashMap<String, String>) -> bool {
+        self.when
+            .as_ref()
+            .is_none_or(|(quest, status)| quests.get(quest).map_or("new", String::as_str) == status)
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub enum Reply {
+    Ask(String),
+    Act(String),
+}
+
+impl GameDefinitions {
+    // An option can invoke only an action offered here in this character's quest state.
+    pub fn permits(
+        &self,
+        object: &WorldObjectDefinition,
+        id: &str,
+        quests: &HashMap<String, String>,
+    ) -> bool {
+        self.offers(object, id, |c| c.visible(quests))
+    }
+
+    pub fn offers(
+        &self,
+        object: &WorldObjectDefinition,
+        id: &str,
+        allowed: impl Fn(&Choice) -> bool,
+    ) -> bool {
+        object
+            .interaction
+            .iter()
+            .chain(&object.alternatives)
+            .any(|entry| {
+                entry == id
+                    || self
+                        .interactions
+                        .iter()
+                        .find(|d| d.id == *entry)
+                        .and_then(|d| d.dialogue.as_ref())
+                        .is_some_and(|talk| {
+                            talk.choices.iter().any(|c| {
+                                matches!(&c.reply,Reply::Act(action) if action==id) && allowed(c)
+                            })
+                        })
+            })
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct BoutDefinition {
+    pub health: u16,
+    pub pattern: Vec<u16>,
+    pub turn_ms: u32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub enum GameAction {
+    ShowMessage {
+        text: String,
+    },
+    ConsumeItem {
+        item_id: String,
+        amount: u32,
+    },
+    GiveItem {
+        item_id: String,
+        amount: u32,
+    },
+    GrantExperience {
+        skill_id: String,
+        amount: u64,
+    },
+    StartQuest {
+        quest_id: String,
+    },
+    AdvanceQuest {
+        quest_id: String,
+        step_id: String,
+        #[serde(default)]
+        on_advance: Vec<GameAction>,
+    },
+    RequireFlag {
+        name: String,
+        value: bool,
+        message: String,
+    },
+    SetFlag {
+        name: String,
+        value: bool,
+    },
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct WorldDefinition {
+    #[serde(default)]
+    pub districts: Vec<District>,
+    #[serde(default)]
+    pub blocked: Vec<[f32; 4]>,
+    pub name: String,
+    #[serde(default)]
+    pub objects: Vec<WorldObjectDefinition>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct District {
+    pub id: String,
+    pub name: String,
+    pub bounds: [f32; 4],
+    pub entry: [f32; 2],
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct WorldObjectDefinition {
+    pub id: String,
+    pub name: String,
+    pub prefab: String,
+    pub position: [f32; 3],
+    #[serde(default)]
+    pub yaw: f32,
+    pub interaction: Option<String>,
+    #[serde(default)]
+    pub alternatives: Vec<String>,
+    #[serde(default)]
+    pub examine: Option<String>,
+    #[serde(default)]
+    pub collision_radius: f32,
+    #[serde(default)]
+    pub patrol: Option<PatrolDefinition>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct PatrolDefinition {
+    pub speed: f32,
+    pub pause: f32,
+    pub points: Vec<[f32; 2]>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct CharacterRig {
+    pub body: String,
+    pub arm: String,
+    pub thigh: String,
+    pub shin: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct PrefabDefinition {
+    #[serde(default)]
+    pub floating: bool,
+    // Local bottom centre (x,y,z) and size (width,height,depth) of each box.
+    #[serde(default)]
+    pub sight_boxes: Vec<[f32; 6]>,
+    #[serde(default)]
+    pub cutaway_model: Option<String>,
+    #[serde(default)]
+    pub cutaway_pick_box: Option<[f32; 6]>,
+    #[serde(default)]
+    pub depleted_model: Option<String>,
+    #[serde(default)]
+    pub character: Option<CharacterRig>,
+    pub id: String,
+    #[serde(default)]
+    pub model: Option<String>,
+    #[serde(default)]
+    pub pick_size: Option<[f32; 3]>,
+    #[serde(default)]
+    pub sprite: Option<String>,
+    #[serde(default)]
+    pub sprite_size: Option<[f32; 2]>,
+    pub parts: Vec<ModelPartDefinition>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct ModelPartDefinition {
+    pub shape: ShapeDefinition,
+    pub color: String,
+    pub transform: PartTransform,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct PartTransform {
+    pub position: [f32; 3],
+    pub rotation: [f32; 3],
+    pub scale: [f32; 3],
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub enum ShapeDefinition {
+    Cuboid { size: [f32; 3] },
+    Sphere { radius: f32 },
+    Cylinder { radius: f32, height: f32 },
+    Cone { radius: f32, height: f32 },
+    Capsule { radius: f32, length: f32 },
+}
+
+pub fn load_definitions(mut database: ResMut<ContentDatabase>) {
+    let base = definitions_dir();
+    database.game = read_ron(base.join("gameplay.ron"));
+    database.world = read_ron(base.join("world.ron"));
+    for district in &database.world.districts {
+        debug!("District {} starts at {:?}", district.id, district.entry);
+    }
+    let prefabs: Vec<PrefabDefinition> = read_ron(base.join("prefabs.ron"));
+    database.prefabs = prefabs
+        .into_iter()
+        .map(|prefab| (prefab.id.clone(), prefab))
+        .collect();
+
+    info!(
+        "Loaded {} skills, {} items, {} quests, {} interactions, {} world objects, and {} prefabs",
+        database.game.skills.len(),
+        database.game.items.len(),
+        database.game.quests.len(),
+        database.game.interactions.len(),
+        database.world.objects.len(),
+        database.prefabs.len()
+    );
+}
+
+pub fn definitions_dir() -> PathBuf {
+    std::env::var_os("SIAMSCAPE_CONTENT_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets/definitions"))
+}
+
+fn read_ron<T: DeserializeOwned>(path: PathBuf) -> T {
+    #[cfg(target_arch = "wasm32")]
+    let source = {
+        use wasm_bindgen::prelude::*;
+        #[wasm_bindgen]
+        extern "C" {
+            fn siamDefinition(name: &str) -> String;
+        }
+        siamDefinition(path.file_name().unwrap().to_str().unwrap())
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    let source = std::fs::read_to_string(&path)
+        .unwrap_or_else(|error| panic!("Could not read {}: {error}", path.display()));
+    ron::from_str(&source)
+        .unwrap_or_else(|error| panic!("Could not parse {}: {error}", path.display()))
+}
+
+pub fn parse_color(hex: &str) -> Color {
+    let trimmed = hex.trim_start_matches('#');
+    if trimmed.len() == 6 {
+        if let Ok(rgb) = u32::from_str_radix(trimmed, 16) {
+            return Color::srgb_u8((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8);
+        }
+    }
+    Color::srgb(0.8, 0.2, 0.8)
+}

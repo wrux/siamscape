@@ -1,0 +1,428 @@
+use bevy::{prelude::*, ui::RelativeCursorPosition};
+
+use crate::{
+    content::ContentDatabase,
+    cursor::{Feedback, Intent},
+    game::{FollowCamera, GameSession, MoveTarget, PendingInteraction},
+    ui::{WardMap, label, pack},
+    world::WorldInteractable,
+};
+
+#[derive(Resource, Default)]
+pub struct Menu {
+    pub(crate) root: Option<Entity>,
+    origin: Vec2,
+    pub consumed: bool,
+}
+
+#[derive(Component)]
+pub enum Choice {
+    Use(Vec3, WorldInteractable),
+    Examine(String),
+    Walk(Vec3),
+    Cancel,
+}
+
+const WIDTH: f32 = 292.;
+const ROW: f32 = 27.;
+const GOLD: Color = Color::srgb(1., 0.81, 0.43);
+const HOVER: Color = Color::srgb(0.47, 0.19, 0.09);
+
+impl Menu {
+    fn close(&mut self, commands: &mut Commands) {
+        if let Some(root) = self.root.take() {
+            commands.entity(root).despawn();
+        }
+    }
+
+    fn open(
+        &mut self,
+        commands: &mut Commands,
+        bounds: Vec2,
+        cursor: Vec2,
+        title: &str,
+        choices: Vec<(String, Choice)>,
+    ) {
+        let height = ROW * (choices.len() + 1) as f32 + 10.;
+        let left = (cursor.x - WIDTH * 0.5).clamp(0., (bounds.x - WIDTH).max(0.));
+        let top = (cursor.y - 10.).clamp(0., (bounds.y - height).max(0.));
+        let root = commands
+            .spawn((
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: px(left),
+                    top: px(top),
+                    width: px(WIDTH),
+                    height: px(height),
+                    flex_direction: FlexDirection::Column,
+                    border: UiRect::all(px(2)),
+                    padding: UiRect::all(px(3)),
+                    ..default()
+                },
+                GlobalZIndex(100),
+                BackgroundColor(Color::srgb(0.16, 0.106, 0.075)),
+                BorderColor::all(Color::srgb(0.71, 0.49, 0.25)),
+            ))
+            .id();
+        let row = Node {
+            height: px(ROW),
+            align_items: AlignItems::Center,
+            padding: UiRect::horizontal(px(8)),
+            ..default()
+        };
+        commands.entity(root).with_children(|parent| {
+            parent.spawn((
+                row.clone(),
+                BackgroundColor(Color::srgb(0.09, 0.05, 0.04)),
+                children![label(title, 14., GOLD)],
+            ));
+            for (text, choice) in choices {
+                parent.spawn((
+                    choice,
+                    row.clone(),
+                    RelativeCursorPosition::default(),
+                    BackgroundColor(Color::NONE),
+                    children![label(&text, 14., Color::srgb(1., 0.95, 0.81))],
+                ));
+            }
+        });
+        self.root = Some(root);
+    }
+}
+
+pub(crate) fn hit_distance(ray: &Ray3d, transform: &GlobalTransform, size: Vec3) -> Option<f32> {
+    // Intersect a local box anchored at the feet, including rays parallel to a face.
+    let inverse = transform.affine().inverse();
+    let origin = inverse.transform_point3(ray.origin) - Vec3::Y * size.y * 0.5;
+    let dir = inverse.transform_vector3(*ray.direction);
+    let mut near = 0_f32;
+    let mut far = f32::INFINITY;
+    for i in 0..3 {
+        let half = size[i] * 0.5;
+        if dir[i].abs() < 1e-6 {
+            if origin[i].abs() > half {
+                return None;
+            }
+            continue;
+        }
+        let a = (-half - origin[i]) / dir[i];
+        let b = (half - origin[i]) / dir[i];
+        near = near.max(a.min(b));
+        far = far.min(a.max(b));
+    }
+    (near <= far).then_some(near)
+}
+
+pub fn point(
+    (guide, market, talk, mut selection): (
+        Res<crate::ui::guide::Guide>,
+        Res<crate::ui::market::Market>,
+        Res<crate::ui::dialogue::Conversation>,
+        ResMut<pack::Selection>,
+    ),
+    mut commands: Commands,
+    buttons: Res<ButtonInput<MouseButton>>,
+    keys: Res<ButtonInput<KeyCode>>,
+    windows: Query<&Window>,
+    scale: Res<UiScale>,
+    (panels, mut orbit): (
+        Query<
+            (
+                &RelativeCursorPosition,
+                Has<WardMap>,
+                Has<crate::ui::wayfinding::North>,
+            ),
+            Without<Choice>,
+        >,
+        ResMut<crate::game::OrbitCamera>,
+    ),
+    cameras: Query<(&Camera, &GlobalTransform), With<FollowCamera>>,
+    targets: Query<(
+        Entity,
+        &GlobalTransform,
+        &WorldInteractable,
+        Option<&crate::world::SightObstacle>,
+        Option<&Visibility>,
+    )>,
+    mut rows: Query<(&Choice, &RelativeCursorPosition, &mut BackgroundColor)>,
+    mut menu: ResMut<Menu>,
+    content: Res<ContentDatabase>,
+    mut target: ResMut<MoveTarget>,
+    mut pending: ResMut<PendingInteraction>,
+    mut session: ResMut<GameSession>,
+    mut feedback: ResMut<Feedback>,
+) {
+    let left = buttons.just_pressed(MouseButton::Left);
+    let right = buttons.just_pressed(MouseButton::Right);
+    feedback.interactive = false;
+    feedback.hovered = None;
+    feedback.item_hint = None;
+    if keys.any_just_pressed([
+        KeyCode::Escape,
+        KeyCode::KeyE,
+        KeyCode::KeyW,
+        KeyCode::KeyA,
+        KeyCode::KeyS,
+        KeyCode::KeyD,
+    ]) || selection
+        .0
+        .as_ref()
+        .is_some_and(|id| !session.state.inventory.contains_key(id))
+    {
+        selection.0 = None;
+    }
+    menu.consumed = guide.open() || market.open() || talk.open();
+    if menu.consumed {
+        return;
+    }
+    if menu.root.is_some() {
+        if keys.just_pressed(KeyCode::Escape) || buttons.pressed(MouseButton::Middle) {
+            menu.close(&mut commands);
+            return;
+        }
+        for (choice, cursor, mut color) in &mut rows {
+            color.set_if_neq(BackgroundColor(if cursor.cursor_over() {
+                HOVER
+            } else {
+                Color::NONE
+            }));
+            if cursor.cursor_over() {
+                feedback.interactive = true;
+            }
+            if !left || !cursor.cursor_over() {
+                continue;
+            }
+            match choice {
+                Choice::Walk(pos) => {
+                    feedback.mark(menu.origin, Intent::Walk);
+                    target.0 = Some(*pos);
+                    pending.0 = None;
+                }
+                Choice::Use(pos, action) => {
+                    feedback.mark(menu.origin, Intent::Use);
+                    target.0 = Some(*pos);
+                    pending.0 = Some(action.clone());
+                }
+                Choice::Examine(text) => {
+                    feedback.mark(menu.origin, Intent::Use);
+                    session.state.journal.push(text.clone());
+                }
+                Choice::Cancel => {}
+            }
+            break;
+        }
+        if left || right {
+            menu.close(&mut commands);
+        }
+        if left {
+            menu.consumed = true;
+            return;
+        }
+    }
+    if menu.root.is_some() {
+        return;
+    }
+    let Ok(window) = windows.single() else { return };
+    let Some(pointer) = window.cursor_position() else {
+        return;
+    };
+    let mut over_panel = false;
+    for (cursor, map, north) in &panels {
+        if !cursor.cursor_over() {
+            continue;
+        }
+        over_panel = true;
+        if north {
+            feedback.interactive = true;
+            if left {
+                orbit.yaw = 0.;
+            }
+            return;
+        }
+        if left
+            && map
+            && let Some(uv) = cursor.normalized
+        {
+            selection.0 = None;
+            feedback.mark(pointer, Intent::Walk);
+            pending.0 = None;
+            target.0 = Some(Vec3::new(uv.x * 116., 0., uv.y * 116.));
+            return;
+        }
+    }
+    if over_panel {
+        return;
+    }
+    let Ok((camera, view)) = cameras.single() else {
+        return;
+    };
+    let Ok(ray) = camera.viewport_to_world(view, pointer) else {
+        return;
+    };
+    let ground = ray
+        .intersect_plane(Vec3::ZERO, InfinitePlane3d::new(Vec3::Y))
+        .map(|t| {
+            let p = ray.get_point(t);
+            Vec3::new(p.x.clamp(-58., 58.), 0., p.z.clamp(-58., 58.))
+        });
+    let hit = targets
+        .iter()
+        .filter_map(|(entity, transform, action, sight, visibility)| {
+            if visibility == Some(&Visibility::Hidden) {
+                return None;
+            }
+            let hit = if let Some([x, y, z, w, h, d]) = sight.and_then(|s| s.active_pick_box()) {
+                let counter = transform.mul_transform(Transform::from_xyz(x, y, z));
+                hit_distance(&ray, &counter, Vec3::new(w, h, d))
+            } else {
+                hit_distance(&ray, transform, action.pick_size)
+            };
+            hit.map(|d| (d, transform.translation(), action, entity))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0));
+    feedback.interactive = hit.is_some();
+    feedback.hovered = hit.map(|h| h.3);
+    if let Some(id) = selection.0.as_deref() {
+        if right {
+            selection.0 = None;
+            return;
+        }
+        if let Some((_, pos, action, _)) = hit
+            && let Some(item) = content.game.items.iter().find(|i| i.id == id)
+        {
+            let matches = pack::uses(&content, &session.state, &action.object_id, id);
+            let mut usable = matches.iter().filter(|u| u.missing.is_none()).peekable();
+            let first = usable.next();
+            let reason = matches
+                .first()
+                .and_then(|u| u.missing.as_deref())
+                .unwrap_or("Cannot use that here");
+            feedback.interactive = first.is_some();
+            let hint = first.map_or(reason, |u| {
+                if usable.peek().is_some() {
+                    "Choose an action"
+                } else {
+                    &u.def.prompt
+                }
+            });
+            feedback.item_hint = Some(format!("Use {} on {}\n{}", item.name, action.name, hint));
+            if !left {
+                return;
+            }
+            let Some(first) = first else { return };
+            let chosen = |id: &str| WorldInteractable {
+                interaction_id: id.to_owned(),
+                ..action.clone()
+            };
+            if usable.peek().is_some() || item.confirm_use {
+                let mut options = matches
+                    .iter()
+                    .filter(|u| u.missing.is_none())
+                    .map(|u| {
+                        (
+                            format!("{}  ({} {})", u.def.prompt, u.quantity, item.name),
+                            Choice::Use(pos, chosen(&u.def.id)),
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                options.push(("Cancel".into(), Choice::Cancel));
+                menu.origin = pointer;
+                menu.open(
+                    &mut commands,
+                    window.size() / scale.0,
+                    pointer / scale.0,
+                    &format!("Use {}", item.name),
+                    options,
+                );
+            } else {
+                feedback.mark(pointer, Intent::Use);
+                target.0 = Some(pos);
+                pending.0 = Some(chosen(&first.def.id));
+            }
+            selection.0 = None;
+            return;
+        }
+        if left {
+            selection.0 = None;
+        }
+    }
+    if !left && !right {
+        return;
+    }
+    if left {
+        if let Some((_, pos, action, _)) = hit {
+            feedback.mark(pointer, Intent::Use);
+            target.0 = Some(pos);
+            pending.0 = Some(action.clone());
+        } else if let Some(pos) = ground {
+            feedback.mark(pointer, Intent::Walk);
+            target.0 = Some(pos);
+            pending.0 = None;
+        }
+        return;
+    }
+    let mut choices = Vec::new();
+    let mut title = "Choose an action";
+    if let Some((_, pos, action, _)) = hit
+        && let Some(object) = content
+            .world
+            .objects
+            .iter()
+            .find(|o| o.id == action.object_id)
+    {
+        title = &object.name;
+        for id in object.interaction.iter().chain(&object.alternatives) {
+            if let Some(def) = content.game.interactions.iter().find(|def| &def.id == id) {
+                let mut selected = action.clone();
+                selected.interaction_id = id.clone();
+                let mut title = def.prompt.clone();
+                if let Some((id, level)) = &def.requirement
+                    && let Some(skill) = content.game.skills.iter().find(|s| s.id == *id)
+                {
+                    title.push_str(&format!(
+                        "  [{} {}]",
+                        skill.short.as_ref().unwrap_or(&skill.name),
+                        level
+                    ));
+                }
+                choices.push((title, Choice::Use(pos, selected)));
+            }
+        }
+        if let Some(text) = &object.examine {
+            choices.push(("Examine".into(), Choice::Examine(text.clone())));
+        }
+    }
+    if let Some(pos) = ground {
+        choices.push(("Walk here".into(), Choice::Walk(pos)));
+    }
+    choices.push(("Cancel".into(), Choice::Cancel));
+    menu.origin = pointer;
+    menu.open(
+        &mut commands,
+        window.size() / scale.0,
+        pointer / scale.0,
+        title,
+        choices,
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn picking_respects_rotation_and_rejects_misses_and_objects_behind_camera() {
+        let size = Vec3::new(4., 2., 1.);
+        let ray = Ray3d::new(Vec3::new(1.5, 1., 5.), Dir3::NEG_Z);
+        assert_eq!(
+            hit_distance(&ray, &GlobalTransform::IDENTITY, size),
+            Some(4.5)
+        );
+        let rotated = GlobalTransform::from(Transform::from_rotation(Quat::from_rotation_y(
+            std::f32::consts::FRAC_PI_2,
+        )));
+        assert_eq!(hit_distance(&ray, &rotated, size), None);
+        let away = Ray3d::new(ray.origin, Dir3::Z);
+        assert_eq!(hit_distance(&away, &GlobalTransform::IDENTITY, size), None);
+    }
+}

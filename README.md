@@ -1,0 +1,173 @@
+# Krung Thep Sape
+
+A Bevy 0.20 starter for a Thai-themed, old-school MMORPG. This baseline focuses on the player loop and on keeping game content outside the engine code.
+
+## Browser preview
+
+Run `./web/preview.sh` from the project root and open [Chatuchak Market](http://127.0.0.1:4173/) inside Codex. The launcher builds the real Bevy client for WebGL 2 and starts a loopback web server, Laravel guest service, WebSocket bridge and Rust world server. Stop them together with Ctrl+C. Use [a second character](http://127.0.0.1:4173/?name=Dao) to test multiplayer. Browser saves live in `data/world.sqlite`.
+
+### Trading at Chatuchak
+
+Open the [exchange counter](http://127.0.0.1:4173/?start=exchange) and a [second character](http://127.0.0.1:4173/?start=exchange&name=Dao) in separate tabs. Right-click the counter and choose **Sort herbs** to earn basil and 2 baht. Wait for the work to finish. Click the counter or press **E** to open the market.
+
+- **Sell** lets you set the quantity and total price for one lot. The counter holds the goods until someone buys them or you cancel. Each character has six slots. A lot contains 1–99 items and costs 1–9,999 baht in total.
+- **Browse** shows other characters’ offers. Use **Refresh** to see changes. Choose **Buy** and confirm the whole lot.
+- **My offers** lets you cancel unsold lots or collect baht, including sales made while offline. Press **Esc** to leave.
+
+Trading requires the Laravel-backed world. The standalone JSON server supports gathering but has no exchange. Define a suggested unit price with `market_price: Some(2)` on an item in gameplay.ron to allow trading.
+
+### Other starting points
+
+Open [Khlong Market](http://127.0.0.1:4173/?start=canal) to start on the canal bridge or [Wat Saphan](http://127.0.0.1:4173/?start=temple) to start near the temple. Native players can set `SIAMSCAPE_START=canal` when connecting to the server. The server chooses coordinates from `districts` in world.ron. The default starting point is Chatuchak Market.
+
+At the canal, click a bamboo trap under a striped red flag to catch a prawn and earn 15 Fishing XP. Right-click a trader in purple to sell the prawn for 3 baht. The catch takes 2.4 seconds. A grey flag marks a depleted trap for 7.2 seconds. A second player can use it once the striped flag returns.
+
+Cut bamboo beside the west quay, click the weaving table by the bridge and right-click a fisher in orange to sell the basket for 6 baht. Gathering and weaving grant Woodcutting and Crafting XP respectively. Walking away cancels unfinished work.
+
+The first build needs Node.js 22 with npm, PHP 8.3 or newer with PDO SQLite and mbstring, Composer 2 and the following Rust tools. On macOS, `brew install php composer` supplies the PHP dependencies. The CLI version must match wasm-bindgen in Cargo.lock.
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.130 --locked
+```
+
+For art and interface textures, refresh the page. After changing client Rust, run `./web/preview.sh --build-only` in another terminal and refresh. Restart the launcher after editing server code or world definitions so the server and client use matching data. The browser loads the three RON files over HTTP. F12 capture is native only.
+
+To connect a native player to the same world use `SIAMSCAPE_SERVER_ADDR=127.0.0.1:7788 SIAMSCAPE_PLAYER_NAME=Mali cargo run`. To use an already running local server, launch with `SIAMSCAPE_EXTERNAL_SERVER=1 SIAMSCAPE_GAME_PORT=7777 ./web/preview.sh`. Override the preview port with `SIAMSCAPE_WEB_PORT`. The Laravel port defaults to the preview port plus 1000 and accepts `SIAMSCAPE_API_PORT`. Run `node web/check.mjs` against the preview to exercise nearby chat, all 21 skills, NPC movement, quest completion, shared gathering, cancellation, recovery and trading with six test clients.
+
+## Browser profiles and saves
+
+The default preview starts Laravel and applies migrations automatically. A one-year HTTP-only guest cookie identifies this browser on this host. A character name selects a separate save within that guest profile. Another browser can use the same display name with independent progress. Keep the cookie and use the same hostname to retain access. This local prototype has no password login or account recovery.
+
+Laravel issues a single-use world ticket lasting 30 seconds. Rust consumes it in SQLite before sending character state and rejects a second live session for the same character. The loopback native client can request a ticket with Artisan for a separate native profile. To override the database path set `SIAMSCAPE_ACCOUNTS_DB` to the same absolute path for every component. The standalone JSON server and an external server started without this setting use the original development login.
+
+To copy a pre-migration save, open the intended new character once, then disconnect it. Run `php accounts/artisan game:characters` to find the new ID. Run `php accounts/artisan game:import 1 Wayfarer` with that ID and the old name, then reconnect. This command reads `target/browser-players.json` or a file supplied with `--file=PATH`. It leaves the original untouched and refuses to replace progress.
+
+To run the multiplayer suites without filling the preview database with test characters, launch a separate world and run the tests from another terminal.
+
+```sh
+SIAMSCAPE_ACCOUNTS_DB="$PWD/target/accounts-test.sqlite" SIAMSCAPE_WEB_PORT=4174 SIAMSCAPE_GAME_PORT=7789 node web/serve.mjs
+```
+
+```sh
+SIAMSCAPE_ACCOUNTS_DB="$PWD/target/accounts-test.sqlite" SIAMSCAPE_WEB_PORT=4174 node web/check-accounts.mjs
+SIAMSCAPE_WEB_PORT=4174 node web/check-market.mjs
+SIAMSCAPE_WEB_PORT=4174 node web/check.mjs
+```
+
+## Nearby chat
+
+Open the [temple gym](http://127.0.0.1:4173/?start=yard&name=Anan) and [temple courtyard](http://127.0.0.1:4173/?start=temple&name=Dao) in separate tabs. Cyan dots on the ward map show other players.
+
+Press **Enter** or click the chat bar to start typing. **Enter** sends and **Escape** cancels. Other players within 18 world units see your message above your character for five seconds and in their **Nearby** tab. **Market log** keeps personal quest, XP and item updates separate. Scroll over either tab's panel to review earlier entries, or click the tab to return to the latest entry.
+
+The server accepts up to 80 characters per message, with 900 ms between messages. Chat stays out of character saves. Each client keeps up to 32 nearby messages until disconnect. Display names can be shared by separate guest profiles.
+
+## Native client
+
+Start the world server in one terminal:
+
+```sh
+cargo run --bin game-server
+```
+
+Start one or more clients in another terminal:
+
+```sh
+cargo run
+```
+
+The server listens on `127.0.0.1:7777` by default. Set `SIAMSCAPE_BIND` to expose another address, then point clients at it with `SIAMSCAPE_SERVER_ADDR=host:7777`. Set `SIAMSCAPE_PLAYER_NAME` per client to choose a name. For two clients on one machine, run `SIAMSCAPE_PLAYER_NAME=Second cargo run` in a second terminal. `SIAMSCAPE_ACCOUNT_ID` selects the saved progression key; by default, the player name is used. The server writes state to `data/players.json`, or to `SIAMSCAPE_SAVE_PATH` when set.
+
+## Skills and assignments
+
+Press **1** and hover a skill to see total XP, the next threshold, XP remaining and progress within the level. Click a skill for its training guide and XP table. Close with **Esc** or **X**. The shared level curve reaches 99 at 13,034,431 XP. A brief notification groups recent XP gains for each skill. Level-ups stay visible for six seconds and show newly unlocked actions. Right-click training stations for alternate actions. At level 2 (83 XP) Woodcutting yields two bundles from mature bamboo, Crafting lets you weave two baskets together, Fishing lets you trade a basket for four prawns at a trap, and Street Wok lets you fry one prawn with basil for two servings.
+
+Set `requirement: Some(("fishing", 2))` on an interaction in gameplay.ron to gate it by skill level. The guide reads its XP, ingredients and rewards from the action list. Set the same `resource: Some("catch")` on alternative methods that should share a reservation and cooldown on one object.
+
+| Location | Training |
+| --- | --- |
+| South market | The heavy bag trains Muay Thai and Vitality. Choose Power, Guard or Footwork from its menu. The straw target trains Archery. |
+| Market stalls | Swipe basil for Streetwise, then cook it at the Street Wok or take it to the temple mortar for Herbal Lore. |
+| Canal | Gather bamboo for Woodcutting, weave it for Crafting, check traps for Fishing or look for tracks for Tracking. |
+| Temple grounds | Use the lotus shrine for Prayer. The writing desk offers Sak Yant, Inscription and Featherwork. |
+| Temple workshops | Prospect for copper, smelt it for Metalwork or tend the kiln for Firekeeping. |
+| Spirit Warden | Right-click the temple notice to take an assignment. Pacify the blue river spirit north of the board. Each assignment pays once and can be repeated. |
+
+These activities award XP. Try a practice bout with Somchai at `?start=gym` or Kru Dao at `?start=yard`. Press **E** near the coach and **P** to toggle Lotus Ward. Health and charges reset each bout. Walking away cancels it. Only wins award XP.
+
+Cook Pad Kra Pao at the market wok before heading to the gym. During a bout, press **2** to open the Pack and click the meal to recover up to 6 HP. You can eat again after four turns. The server checks your health and inventory, and a meal stays spent if you walk away. Outside a bout you can still select the dish for quest deliveries.
+
+At Muay Thai level 2, right-click Kru Dao and choose **Take the endurance test**. Both challenges share the same trainer and recovery time slot. Winning the endurance test earns 10 baht and XP in Muay Thai, Guard and Vitality.
+
+To try a delivery, talk to Niran on the bridge, weave a basket and find Mali in red in the market.
+
+## Market conversations
+
+Open [Chatuchak Exchange](http://127.0.0.1:4173/?start=exchange) and click the orange Woven Shawls stall on the east side of the lane to speak to Bua. Choose a reply by clicking it or pressing its number. Space returns from a follow-up answer. Esc, Goodbye or moving with WASD closes the conversation. On green stalls, right-click and select **Talk** to buy basil instead of taking it.
+
+In **Silk and Basil**, accept Bua’s request, prepare one jar of balm at the herbal mortar west of the market, then return to Bua. The Herbal Lore skill guide has Walk buttons for both destinations. Bua pays 18 baht and 55 Herbal Lore XP once. Press **3** outside a conversation to select a quest and read its current step. Gold marks active quests and green marks completed ones.
+
+## Controls
+
+- Click **Skills**, **Pack** or **Quests**, or press **1**, **2** or **3**. Hover over an item to read its description. The pack displays up to 20 item types with quantities.
+- **Click an item**, then a person or station. Try holy basil on the wok, bamboo on a weaving table, or a finished dish on Mae Som during her delivery step. The hover label shows the action or missing requirement. Choose from a menu when several recipes are available. Click the item again or press **Esc** to cancel.
+- **F12** saves a screenshot to `target/market.png`.
+
+- The gold arrow changes to a gloved hand over an interaction. The label beneath the district shows the default action and how many additional interactions are available by right-click. A red X marks an action and a white X marks walking.
+- **Left click** on the ground or ward map to walk around obstacles. The white circle marks your position, the diamond shows where the camera faces and gold marks interactions. The dotted trail follows the current route toward the red destination flag. Click **N** to face north.
+- Open a skill guide and choose **Walk** beside a training method. This heads to the closest listed location by straight-line distance. Click the object on arrival to start training. Moving residents may have left the spot by the time you arrive.
+- **Left click** a person or object to approach and use its default action.
+- **Right click** to see available actions. Left click a choice to select it. **Examine** prints a description in the journal. **Walk here** uses the ground under the pointer. Press **Escape** or click outside to dismiss the menu.
+- **Left / Right** rotate the camera. **Up / Down** raise and lower the viewing angle.
+- **WASD**: optional direct movement
+- Drag with the middle mouse button to orbit and tilt. Scroll to zoom.
+- **E** near an interactable: use its configured action
+
+## Content architecture
+
+World objects with character rigs can specify `patrol: Some((speed: 1.5, pause: 2., points: [(32., 12.)]))`. Each resident follows the listed X/Z points in order and returns home, pausing in seconds at each stop. The checker tests every leg for collisions. The server streams live positions and pauses the resident for conversations.
+
+Run `python3 tools/skills.py` and `python3 tools/pointers.py` to regenerate the icons with Pillow. Run `python3 tools/workshop.py` to regenerate the temple and training props.
+
+
+- `src/content.rs`: shared schemas and definition loading
+- `src/world.rs`: generic prefab rendering and world setup
+- `src/game.rs`: generic movement, camera, interaction, and action dispatch
+- `src/ui.rs`: classic MMO-style HUD driven by current game state
+- `tools/hud.py` draws the HUD frames and inventory symbols in `assets/ui`. Regeneration requires Pillow. The game loads the supplied PNGs directly. An item's optional `icon` field selects its texture.
+- `src/protocol.rs` and `src/network.rs`: newline-delimited JSON client protocol and Bevy networking
+- `src/bin/game-server.rs`: authoritative movement, collision, player snapshots, interaction range checks, and content-defined player state changes
+- `assets/definitions/gameplay.ron`: skills, items, quests, and interaction action lists
+- `assets/definitions/prefabs.ron`: reusable low-poly models assembled from primitive parts
+- `assets/definitions/world.ron`: placed objects, prefab IDs, and interaction IDs
+
+To add a market stall, NPC, landmark, skill, item, quest, or interaction, edit the definition files and restart the game. World objects can select a prefab, interaction, and collision radius. Interactions compose generic actions such as `ShowMessage`, `GiveItem`, `GrantExperience`, `StartQuest`, `AdvanceQuest`, and `SetFlag`. Their IDs are checked against the catalogs.
+
+For a tall prefab, define `sight_boxes` in local coordinates. Each box uses `(bottom_center_x, bottom_y, bottom_center_z, width, height, depth)`. When a box blocks the view of the player, the client shows the optional `cutaway_model` or hides the scenery until the camera clears it. An optional `cutaway_pick_box` uses the same coordinates for clicking the exposed counter. Collision and server state stay unchanged. Rebuild the model pairs with `python3 tools/ward.py` and `python3 tools/market.py`.
+
+Set `duration_ms` on an interaction to reserve the object for that action until the player finishes. Set `working` to a progress label and `recovery_ms` to the delay before reuse. A prefab can supply a `depleted_model` GLB to display during recovery. Reservations and recovery are shared among connected players. They reset when the world server restarts.
+
+An interaction can open a conversation with `dialogue: Some((speaker: "Bua", text: "...", choices: [...]))`. Each choice has a label and either an `Ask("...")` reply for local dialogue or an `Act("interaction_id")` reply for a gameplay action. A choice can include `when: Some(("silk_balm", "started"))`. The states are `new`, `started` and `completed`. The server validates the chosen action against the object, quest state and distance. Keep rewards inside the relevant quest step. See `talk_08` in gameplay.ron.
+
+Pack actions use the existing `ConsumeItem` costs, including those inside an active quest step or a visible dialogue choice. Set `confirm_use: true` on an item to require a second click when using it from the pack. Baht has this enabled. Actions still run through the normal server checks.
+
+Solo and multiplayer share `src/actions.rs`. Use `ConsumeItem` to deduct ingredients. If a cost cannot be paid, all changes from the interaction roll back. `AdvanceQuest` requires a matching `quest_id` and `step_id`. Its optional `on_advance` list runs only when the step advances. See `greet_mae` for a one-time reward.
+
+Set `SIAMSCAPE_CONTENT_DIR` to load a different definitions directory in native builds. The web preview uses `assets/definitions` by default.
+
+In `world.ron`, set `interaction: Some("greet_mae")` for the default action, `alternatives: ["ask_mae"]` for additional menu entries and `examine: Some("A local cook.")` for an optional description. Menu labels come from the corresponding prompts in `gameplay.ron`. The server checks each requested action against the selected object's list and the player's distance.
+
+Run the content checker without opening a graphics window:
+
+```sh
+cargo run --bin validate-content
+```
+
+Run `python3 tools/market_lane.py` to rebuild the lantern garlands and inlaid stone paving. Run `python3 tools/market.py` to rebuild the four 3D market stalls and exchange counter. The exported GLB files are loaded directly by Bevy. Set `model` on a prefab to select a GLB scene and `pick_size` to define its local clickable width, height and depth. The herb stalls offer basil and Streetwise XP. To test the starter quest, speak to Mae Som, collect basil, cook at the street wok and return to Mae Som. Silk and fruit stalls offer browsing.
+
+Run `python3 tools/characters.py` for the player and vendor, and `python3 tools/ward.py` for houses and palms. All three generators use the standard library and share `tools/geometry.py`. Character prefabs supply body, arm, thigh and shin meshes. Local and remote characters animate based on movement in the world.
+
+Run `python3 tools/canal.py` to regenerate the boats, quays, bridge, traps, ripples, lotus plants and orchard groves. A prefab with `floating: true` rolls and bobs in place.
+
+Run `python3 tools/temple.py` to rebuild the hall, courtyard, chedis, handcart and flowering trees in `assets/models/`. Some small set dressing and ground layout remain generated blockout geometry. The server and client share a grid route planner. Each blocked rectangle in world.ron uses minimum X, minimum Z, maximum X and maximum Z. Production login and combat beyond practice bouts remain future work. When no server is available, the client keeps local interactions enabled for solo iteration.

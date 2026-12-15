@@ -1,0 +1,563 @@
+use bevy::prelude::*;
+
+use crate::content::{ContentDatabase, PrefabDefinition, ShapeDefinition, parse_color};
+
+pub struct WorldPlugin;
+
+impl Plugin for WorldPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(Startup, setup_world.after(crate::content::load_definitions))
+            .add_systems(Update, drift)
+            .add_systems(Update, show_resources.after(crate::game::work_feedback))
+            .add_systems(
+                Update,
+                (face_billboards, clear_view)
+                    .chain()
+                    .after(crate::game::move_player)
+                    .before(crate::game::interact),
+            );
+    }
+}
+
+#[derive(Component, Clone)]
+pub struct WorldInteractable {
+    pub pick_size: Vec3,
+    pub object_id: String,
+    pub interaction_id: String,
+    pub name: String,
+}
+
+#[derive(Component)]
+pub struct BillboardVisual;
+
+pub fn setup_world(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    asset_server: Res<AssetServer>,
+    content: Res<ContentDatabase>,
+) {
+    info!("Building world: {}", content.world.name);
+    let grass = make_material(&mut materials, Color::srgb(0.28, 0.40, 0.27));
+    let paving = make_material(&mut materials, Color::srgb(0.54, 0.50, 0.42));
+    let road = make_material(&mut materials, Color::srgb(0.29, 0.31, 0.29));
+    let water = make_material(&mut materials, Color::srgb(0.20, 0.35, 0.33));
+
+    // The market block is deliberately legible: a central tiled lane, two stall rows,
+    // a small river edge, and a temple landmark visible as the player turns the camera.
+    spawn_box(
+        &mut commands,
+        &mut meshes,
+        grass,
+        Vec3::new(150.0, 0.2, 150.0),
+        Vec3::new(0.0, -0.22, 0.0),
+    );
+    spawn_box(
+        &mut commands,
+        &mut meshes,
+        make_material(&mut materials, Color::srgb(0.33, 0.26, 0.21)),
+        Vec3::new(18.0, 0.16, 56.0),
+        Vec3::new(0.0, -0.06, 0.0),
+    );
+    spawn_box(
+        &mut commands,
+        &mut meshes,
+        road,
+        Vec3::new(14.0, 0.17, 56.0),
+        Vec3::new(-26.0, -0.055, 0.0),
+    );
+    spawn_box(
+        &mut commands,
+        &mut meshes,
+        paving.clone(),
+        Vec3::new(22.0, 0.25, 58.0),
+        Vec3::new(23.0, 0.0, 0.0),
+    );
+    spawn_box(
+        &mut commands,
+        &mut meshes,
+        water,
+        Vec3::new(18.0, 0.3, 90.0),
+        Vec3::new(43.0, -0.18, 0.0),
+    );
+
+    for object in &content.world.objects {
+        let Some(prefab) = content.prefabs.get(&object.prefab) else {
+            warn!(
+                "World object '{}' references missing prefab '{}'",
+                object.id, object.prefab
+            );
+            continue;
+        };
+        let transform = Transform::from_translation(Vec3::from_array(object.position))
+            .with_rotation(Quat::from_rotation_y(object.yaw));
+        let root = commands
+            .spawn((
+                transform,
+                Name::new(format!("{} [{}]", object.name, object.id)),
+            ))
+            .id();
+        if !prefab.sight_boxes.is_empty() {
+            let variants = prefab
+                .model
+                .as_ref()
+                .zip(prefab.cutaway_model.as_ref())
+                .map(|(full, low)| {
+                    [full, low].map(|path| {
+                        let scene =
+                            asset_server.load(GltfAssetLabel::Scene(0).from_asset(path.clone()));
+                        let child = commands
+                            .spawn((
+                                WorldAssetRoot(scene),
+                                Transform::default(),
+                                Visibility::Hidden,
+                            ))
+                            .id();
+                        commands.entity(root).add_child(child);
+                        child
+                    })
+                });
+            commands.entity(root).insert((
+                Visibility::Inherited,
+                SightObstacle {
+                    boxes: prefab.sight_boxes.clone(),
+                    pick_box: prefab.cutaway_pick_box,
+                    variants,
+                    lowered: false,
+                },
+            ));
+        }
+        if let (Some(model), Some(empty)) = (&prefab.model, &prefab.depleted_model) {
+            for (path, depleted) in [(model, false), (empty, true)] {
+                let scene = asset_server.load(GltfAssetLabel::Scene(0).from_asset(path.clone()));
+                let visible = if depleted {
+                    Visibility::Hidden
+                } else {
+                    Visibility::Inherited
+                };
+                let child = commands
+                    .spawn((
+                        WorldAssetRoot(scene),
+                        Transform::default(),
+                        visible,
+                        ResourceVisual { root, depleted },
+                    ))
+                    .id();
+                commands.entity(root).add_child(child);
+            }
+        } else if prefab.cutaway_model.is_none() {
+            spawn_prefab_visual(
+                &mut commands,
+                &mut meshes,
+                &mut materials,
+                &asset_server,
+                root,
+                prefab,
+            );
+        }
+        match crate::navigation::Patrol::new(&content.world, object) {
+            Ok(Some(path)) => {
+                commands.entity(root).insert(path);
+            }
+            Ok(None) => {}
+            Err(error) => warn!("{error}"),
+        }
+        if prefab.floating {
+            commands.entity(root).insert(Floating(transform));
+        }
+        if let Some(interaction_id) = &object.interaction {
+            commands.entity(root).insert(WorldInteractable {
+                pick_size: Vec3::from_array(prefab.pick_size.unwrap_or_else(|| {
+                    prefab
+                        .sprite_size
+                        .map(|[w, h]| [w * 0.78, h, 0.45])
+                        .unwrap_or([1.9, 2.5, 1.6])
+                })),
+                object_id: object.id.clone(),
+                interaction_id: interaction_id.clone(),
+                name: object.name.clone(),
+            });
+        }
+    }
+
+    // Broad daylight with soft fill keeps the palette close to the supplied concept art.
+    commands.spawn((
+        DirectionalLight {
+            illuminance: 14_000.0,
+            shadow_maps_enabled: true,
+            ..default()
+        },
+        Transform::from_rotation(Quat::from_euler(EulerRot::XYZ, -0.92, -0.62, 0.0)),
+    ));
+    commands.insert_resource(GlobalAmbientLight {
+        color: Color::srgb(1.0, 0.86, 0.68),
+        brightness: 320.0,
+        ..default()
+    });
+}
+
+#[derive(Component)]
+pub(crate) struct SightObstacle {
+    boxes: Vec<[f32; 6]>,
+    variants: Option<[Entity; 2]>,
+    lowered: bool,
+    pick_box: Option<[f32; 6]>,
+}
+impl SightObstacle {
+    pub fn active_pick_box(&self) -> Option<[f32; 6]> {
+        self.pick_box.filter(|_| self.lowered)
+    }
+}
+
+fn blocks_view(
+    transform: &Transform,
+    boxes: &[[f32; 6]],
+    eye: Vec3,
+    player: Vec3,
+    margin: f32,
+) -> bool {
+    // Sample head and torso. Only the segment in front of the character matters.
+    let rays = [0.8, 1.95].map(|height| {
+        let delta = player + Vec3::Y * height - eye;
+        Dir3::new(delta)
+            .ok()
+            .map(|direction| (Ray3d::new(eye, direction), delta.length()))
+    });
+    boxes.iter().any(|&[x, y, z, w, h, d]| {
+        let base = Vec3::new(x, y, z) - Vec3::Y * margin;
+        let frame = GlobalTransform::from(*transform * Transform::from_translation(base));
+        let size = Vec3::new(w, h, d) + Vec3::splat(margin * 2.);
+        rays.iter().flatten().any(|(ray, length)| {
+            crate::pointer::hit_distance(ray, &frame, size).is_some_and(|hit| hit < *length)
+        })
+    })
+}
+
+fn clear_view(
+    camera: Single<&Transform, With<crate::game::FollowCamera>>,
+    player: Single<&Transform, With<crate::game::Player>>,
+    mut objects: Query<(Entity, &Transform, &mut SightObstacle)>,
+    mut visibility: Query<&mut Visibility>,
+) {
+    for (entity, transform, mut object) in &mut objects {
+        // A slightly wider release boundary prevents flicker at the edge of a roof.
+        let margin = if object.lowered { 0.56 } else { 0.32 };
+        let lowered = blocks_view(
+            transform,
+            &object.boxes,
+            camera.translation,
+            player.translation,
+            margin,
+        );
+        if object.lowered == lowered && !object.is_added() {
+            continue;
+        }
+        object.lowered = lowered;
+        let mut show = |id, visible| {
+            if let Ok(mut state) = visibility.get_mut(id) {
+                state.set_if_neq(if visible {
+                    Visibility::Inherited
+                } else {
+                    Visibility::Hidden
+                });
+            }
+        };
+        if let Some([full, low]) = object.variants {
+            show(full, !lowered);
+            show(low, lowered);
+        } else {
+            show(entity, !lowered);
+        }
+    }
+}
+
+fn face_billboards(
+    orbit: Res<crate::game::OrbitCamera>,
+    mut billboards: Query<&mut Transform, With<BillboardVisual>>,
+) {
+    for mut transform in &mut billboards {
+        transform.rotation = Quat::from_rotation_y(orbit.yaw);
+        transform.scale.y = (0.9 / orbit.pitch.cos()).clamp(1.0, 1.85);
+    }
+}
+
+pub(crate) fn spawn_prefab_visual(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<StandardMaterial>,
+    asset_server: &AssetServer,
+    root: Entity,
+    prefab: &PrefabDefinition,
+) {
+    if let Some(rig) = &prefab.character {
+        crate::character::spawn(commands, asset_server, root, rig);
+    } else if let Some(model) = &prefab.model {
+        let scene = asset_server.load(GltfAssetLabel::Scene(0).from_asset(model.clone()));
+        commands.entity(root).insert(WorldAssetRoot(scene));
+    } else if let Some(sprite) = &prefab.sprite {
+        let [width, height] = prefab.sprite_size.unwrap_or([4.0, 4.0]);
+        let sprite_material = materials.add(StandardMaterial {
+            base_color: Color::WHITE,
+            base_color_texture: Some(asset_server.load(sprite.clone())),
+            alpha_mode: AlphaMode::Blend,
+            double_sided: true,
+            cull_mode: None,
+            unlit: true,
+            ..default()
+        });
+        if width < 2.0 {
+            let shadow = materials.add(StandardMaterial {
+                base_color: Color::srgba(0.12, 0.065, 0.03, 0.42),
+                alpha_mode: AlphaMode::Blend,
+                unlit: true,
+                ..default()
+            });
+            let foot = commands
+                .spawn((
+                    Mesh3d(meshes.add(Ellipse::new(0.52, 0.31))),
+                    MeshMaterial3d(shadow),
+                    bevy::light::NotShadowCaster,
+                    Transform::from_xyz(0., 0.085, 0.)
+                        .with_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
+                ))
+                .id();
+            commands.entity(root).add_child(foot);
+        }
+        let child = commands
+            .spawn((
+                bevy::light::NotShadowCaster,
+                Mesh3d(meshes.add(Rectangle::new(width, height))),
+                MeshMaterial3d(sprite_material),
+                Transform::from_xyz(0.0, height / 2.0, 0.0),
+            ))
+            .id();
+        commands
+            .entity(root)
+            .insert(BillboardVisual)
+            .add_child(child);
+    } else {
+        for part in &prefab.parts {
+            spawn_part(commands, meshes, materials, root, part.clone());
+        }
+    }
+}
+
+pub(crate) fn spawn_part(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<StandardMaterial>,
+    root: Entity,
+    part: crate::content::ModelPartDefinition,
+) {
+    let mesh: Mesh = match part.shape {
+        ShapeDefinition::Cuboid { size } => Cuboid::new(size[0], size[1], size[2]).into(),
+        ShapeDefinition::Sphere { radius } => Sphere::new(radius)
+            .mesh()
+            .ico(2)
+            .expect("valid sphere mesh")
+            .into(),
+        ShapeDefinition::Cylinder { radius, height } => Cylinder::new(radius, height).into(),
+        ShapeDefinition::Cone { radius, height } => Cone::new(radius, height).into(),
+        ShapeDefinition::Capsule { radius, length } => Capsule3d::new(radius, length).into(),
+    };
+    let tint = parse_color(&part.color);
+    let material = make_material(materials, tint);
+    let trs = part.transform;
+    let child = commands
+        .spawn((
+            Mesh3d(meshes.add(mesh)),
+            MeshMaterial3d(material),
+            Transform {
+                translation: Vec3::from_array(trs.position),
+                rotation: Quat::from_euler(
+                    EulerRot::XYZ,
+                    trs.rotation[0],
+                    trs.rotation[1],
+                    trs.rotation[2],
+                ),
+                scale: Vec3::from_array(trs.scale),
+            },
+        ))
+        .id();
+    commands.entity(root).add_child(child);
+}
+
+fn make_material(
+    materials: &mut Assets<StandardMaterial>,
+    color: Color,
+) -> Handle<StandardMaterial> {
+    materials.add(StandardMaterial {
+        base_color: color,
+        perceptual_roughness: 0.94,
+        ..default()
+    })
+}
+
+fn spawn_box(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    material: Handle<StandardMaterial>,
+    size: Vec3,
+    at: Vec3,
+) {
+    commands.spawn((
+        Mesh3d(meshes.add(Cuboid::new(size.x, size.y, size.z))),
+        MeshMaterial3d(material),
+        Transform::from_translation(at),
+    ));
+}
+
+#[derive(Component)]
+struct Floating(Transform);
+
+fn drift(time: Res<Time>, mut floats: Query<(&Floating, &mut Transform)>) {
+    for (Floating(base), mut transform) in &mut floats {
+        let phase = 1.38 * time.elapsed_secs() + base.translation.z;
+        transform.translation.y = base.translation.y + 0.04 * phase.sin();
+        transform.rotation = base.rotation * Quat::from_rotation_z(0.027 * (phase * 0.7).cos());
+    }
+}
+
+#[derive(Component)]
+struct ResourceVisual {
+    root: Entity,
+    depleted: bool,
+}
+
+fn show_resources(
+    session: Res<crate::game::GameSession>,
+    targets: Query<&WorldInteractable>,
+    mut visuals: Query<(&ResourceVisual, &mut Visibility)>,
+) {
+    for (visual, mut visibility) in &mut visuals {
+        let Ok(target) = targets.get(visual.root) else {
+            continue;
+        };
+        let depleted = session
+            .work
+            .iter()
+            .any(|w| w.owner.is_none() && w.object_id == target.object_id);
+        visibility.set_if_neq(if depleted == visual.depleted {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        });
+    }
+}
+
+#[cfg(test)]
+mod sight_tests {
+    use super::*;
+    use crate::game::{FollowCamera, OrbitCamera, Player};
+
+    #[test]
+    fn market_sight_lines_preserve_clear_views() {
+        let prefabs: Vec<PrefabDefinition> =
+            ron::from_str(include_str!("../assets/definitions/prefabs.ron")).unwrap();
+        for (id, back) in [("exchange_counter", 3.), ("festival_lights", 7.)] {
+            let prefab = prefabs.iter().find(|p| p.id == id).unwrap();
+            let player = Vec3::new(0., 0., -back);
+            let eye = player + Vec3::new(0., 9., 16.);
+            assert!(
+                blocks_view(&Transform::IDENTITY, &prefab.sight_boxes, eye, player, 0.32),
+                "{id}"
+            );
+            assert!(
+                !blocks_view(
+                    &Transform::IDENTITY,
+                    &prefab.sight_boxes,
+                    eye * Vec3::new(1., 1., -1.),
+                    player,
+                    0.56
+                ),
+                "{id}"
+            );
+        }
+    }
+
+    #[test]
+    fn temple_palm_cuts_away_and_returns_on_rotation() {
+        let world: crate::content::WorldDefinition =
+            ron::from_str(include_str!("../assets/definitions/world.ron")).unwrap();
+        let prefabs: Vec<PrefabDefinition> =
+            ron::from_str(include_str!("../assets/definitions/prefabs.ron")).unwrap();
+        let [x, z] = world
+            .districts
+            .iter()
+            .find(|d| d.id == "yard")
+            .unwrap()
+            .entry;
+        let player = Vec3::new(x, 0., z);
+        let palm = world.objects.iter().find(|o| o.id == "coconut_21").unwrap();
+        let model = prefabs.iter().find(|p| p.id == palm.prefab).unwrap();
+        let orbit = OrbitCamera::default();
+        let eye = |yaw: f32| {
+            Transform::from_translation(
+                player
+                    + Vec3::Y
+                    + orbit.distance
+                        * Vec3::new(
+                            yaw.sin() * orbit.pitch.cos(),
+                            orbit.pitch.sin(),
+                            yaw.cos() * orbit.pitch.cos(),
+                        ),
+            )
+        };
+        let mut app = App::new();
+        app.add_systems(Update, clear_view);
+        let w = app.world_mut();
+        w.spawn((Player, Transform::from_translation(player)));
+        let camera = w.spawn((FollowCamera, eye(orbit.yaw))).id();
+        let full = w.spawn(Visibility::Hidden).id();
+        let low = w.spawn(Visibility::Hidden).id();
+        w.spawn((
+            Transform::from_translation(palm.position.into())
+                .with_rotation(Quat::from_rotation_y(palm.yaw)),
+            SightObstacle {
+                boxes: model.sight_boxes.clone(),
+                variants: Some([full, low]),
+                lowered: false,
+                pick_box: None,
+            },
+        ));
+        app.update();
+        assert_eq!(
+            app.world().get::<Visibility>(low),
+            Some(&Visibility::Inherited)
+        );
+        assert_eq!(
+            app.world().get::<Visibility>(full),
+            Some(&Visibility::Hidden)
+        );
+        app.world_mut()
+            .entity_mut(camera)
+            .insert(eye(orbit.yaw + std::f32::consts::PI));
+        app.update();
+        assert_eq!(
+            app.world().get::<Visibility>(low),
+            Some(&Visibility::Hidden)
+        );
+        assert_eq!(
+            app.world().get::<Visibility>(full),
+            Some(&Visibility::Inherited)
+        );
+    }
+
+    #[test]
+    fn scenery_behind_the_avatar_stays_visible() {
+        let eye = Vec3::new(0., 2., 10.);
+        let bounds = [[0., 0., 0., 2., 4., 2.]];
+        for (z, expected) in [(-4., false), (5., true), (12., false)] {
+            assert_eq!(
+                blocks_view(
+                    &Transform::from_xyz(0., 0., z),
+                    &bounds,
+                    eye,
+                    Vec3::ZERO,
+                    0.32
+                ),
+                expected
+            );
+        }
+    }
+}

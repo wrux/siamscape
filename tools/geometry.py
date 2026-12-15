@@ -1,0 +1,70 @@
+"""Shared geometry and vertex-painted GLB export."""
+from math import sin, cos, pi, hypot, atan2
+from pathlib import Path
+import json, struct
+
+OUT = Path(__file__).resolve().parents[1] / 'assets/models'
+wood, dark, rim, gold = '884c2a','512e23','ad7040','e3a841'
+verts = []
+
+def face(color, *points):
+    rgb = tuple((v/255)**2.2 for v in bytes.fromhex(color))
+    for index in range(2,len(points)):
+        a,b,c = points[0],points[index-1],points[index]
+        x,y,z = [u-v for u,v in zip(b,a)]
+        i,j,k = [u-v for u,v in zip(c,a)]
+        n = (y*k-z*j,z*i-x*k,x*j-y*i)
+        length = hypot(*n)
+        if length < 1e-10:
+            continue
+        normal = tuple(v/length for v in n)
+        for p in (a,b,c):
+            verts.append((*p,*normal,*rgb,1.0))
+
+def box(color,x,y,z,w,h,d,roll=0,pitch=0):
+    points=[]
+    for i in range(8):
+        u,v,t = w*((i&1)-.5),h*(((i>>1)&1)-.5),d*(((i>>2)&1)-.5)
+        u,v = u*cos(roll)-v*sin(roll),u*sin(roll)+v*cos(roll)
+        points.append((x+u,y+v*cos(pitch)-t*sin(pitch),z+t*cos(pitch)+v*sin(pitch)))
+    for ids in [(0,2,3,1),(4,5,7,6),(0,4,6,2),(1,3,7,5),(2,6,7,3),(0,1,5,4)]:
+        face(color,*(points[i] for i in ids))
+
+def lathe(color,x,y,z,profile,sides=10):
+    last=None
+    for height,r in profile:
+        ring=[(x+r*cos(i*2*pi/sides),y+height,z+r*sin(i*2*pi/sides)) for i in range(sides)]
+        for i in range(sides):
+            if last:
+                face(color,last[i-1],ring[i-1],ring[i],last[i])
+            else:
+                face(color,(x,y+height,z),ring[i-1],ring[i])
+        last=ring
+    for i in range(sides):
+        face(color,(x,y+height,z),ring[i],ring[i-1])
+
+def save_with_cutaway(name, ceiling):
+    # Preserve whole triangles below the sight line, including counters and steps.
+    low = [v for i in range(0,len(verts),3)
+           if max(p[1] for p in verts[i:i+3]) <= ceiling
+           for v in verts[i:i+3]]
+    save(name)
+    verts.extend(low)
+    save(name+'-low')
+
+def save(name):
+    data=b''.join(struct.pack('<10f',*v) for v in verts)
+    accessors=[dict(bufferView=0,byteOffset=o,componentType=5126,count=len(verts),type=t)
+               for o,t in [(0,'VEC3'),(12,'VEC3'),(24,'VEC4')]]
+    accessors[0].update(min=[min(axis) for axis in list(zip(*verts))[:3]],
+                        max=[max(axis) for axis in list(zip(*verts))[:3]])
+    doc=dict(asset=dict(version='2.0'),scene=0,scenes=[dict(nodes=[0])],
+             nodes=[dict(mesh=0,name=name)],buffers=[dict(byteLength=len(data))],
+             bufferViews=[dict(buffer=0,byteLength=len(data),byteStride=40,target=34962)],
+             accessors=accessors,materials=[dict(pbrMetallicRoughness=dict(metallicFactor=0,roughnessFactor=.91))],
+             meshes=[dict(primitives=[dict(attributes=dict(POSITION=0,NORMAL=1,COLOR_0=2),material=0)])])
+    header=json.dumps(doc).encode()
+    header+=b' '*(-len(header)%4)
+    (OUT/(name+'.glb')).write_bytes(struct.pack('<4sIII4s',b'glTF',2,28+len(header)+len(data),len(header),b'JSON')+header+struct.pack('<I4s',len(data),b'BIN\0')+data)
+    verts.clear()
+

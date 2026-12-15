@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Siamscape · Chatuchak Market</title>
+<style>
+  html,body,canvas {width:100%;height:100%;margin:0;overflow:hidden;display:block}
+  body {background:#231814;color:#f5deaa}
+  canvas {outline:none;touch-action:none}
+  #loading {position:fixed;inset:0;display:grid;place-content:center;text-align:center;
+    background:radial-gradient(ellipse at center,#483225,#1a110e);pointer-events:none}
+  h1 {font:normal 2rem Georgia,serif;letter-spacing:.08em;margin:.6em}
+  p {font:14px monospace;max-width:80vw;overflow-wrap:anywhere}
+  small {color:#daac65;font:12px monospace;letter-spacing:.3em}
+</style>
+<canvas id="game" tabindex="0" aria-label="Siamscape game world"></canvas>
+<div id="loading"><small>SIAMSCAPE</small><h1>Chatuchak Market</h1><p>Loading the market…</p></div>
+<script type="module" src="/client.js"></script>
+</html>

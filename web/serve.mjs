@@ -1,0 +1,101 @@
+import { forwardTicket } from './ticket-response.mjs';
+import { createServer } from 'node:http';
+import { connect } from 'node:net';
+import { createReadStream } from 'node:fs';
+import { stat, mkdir, open } from 'node:fs/promises';
+import { createInterface } from 'node:readline';
+import { spawn, execFileSync } from 'node:child_process';
+import { extname, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer, WebSocket } from 'ws';
+
+process.chdir(fileURLToPath(new URL('..', import.meta.url)));
+const port = Number(process.env.SIAMSCAPE_WEB_PORT || 4173);
+const gamePort = Number(process.env.SIAMSCAPE_GAME_PORT || 7788);
+const apiPort = Number(process.env.SIAMSCAPE_API_PORT || port + 1000);
+const external = Boolean(process.env.SIAMSCAPE_EXTERNAL_SERVER);
+const accounts = !external || Boolean(process.env.SIAMSCAPE_ACCOUNTS_DB);
+const db = resolve(process.env.SIAMSCAPE_ACCOUNTS_DB || 'data/world.sqlite');
+const env = { ...process.env, SIAMSCAPE_ACCOUNTS_DB:db };
+if (accounts) {
+  await mkdir(resolve(db,'..'), {recursive:true});
+  await (await open(db,'a',0o600)).close();
+  execFileSync('php',['accounts/artisan','migrate','--force','--no-interaction'],{stdio:'inherit',env});
+}
+
+async function ticket(req,res) {
+  if (req.method !== 'POST' || req.headers.origin !== 'http://' + req.headers.host ||
+      req.headers['content-type'] !== 'application/json') return res.writeHead(403).end();
+  if (!accounts) return res.writeHead(200,{'Content-Type':'application/json'}).end('{"local":true}');
+  let body = '';
+  req.setEncoding('utf8');
+  for await (const chunk of req) {
+    body += chunk;
+    if (body.length > 512) return res.writeHead(413).end();
+  }
+  return forwardTicket(res, fetch(`http://127.0.0.1:${apiPort}/api/ticket`, {
+    method:'POST',headers:{'content-type':'application/json',accept:'application/json',
+      cookie:req.headers.cookie || ''},body,signal:AbortSignal.timeout(4000)
+  }));
+}
+const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
+const types = {
+  '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.wasm':'application/wasm',
+  '.ron':'text/plain', '.glb':'model/gltf-binary', '.png':'image/png', '.ttf':'font/ttf'
+};
+const assets = resolve('assets');
+const pages = new Map([
+  ['/', 'web/index.html'], ['/client.js', 'web/client.js'],
+  ['/game.js', 'target/browser/game.js'], ['/game_bg.wasm', 'target/browser/game_bg.wasm']
+]);
+const server = createServer(async (req, res) => {
+  if (!hosts.has(req.headers.host)) return res.writeHead(403).end();
+  try {
+    const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+    if (path==='/api/ticket') return await ticket(req,res);
+    let file = pages.get(path);
+    if (!file && path.startsWith('/assets/')) {
+      file = resolve('.' + path);
+      if (!file.startsWith(assets + sep)) throw Error();
+    }
+    if (!file || !(await stat(file)).isFile()) throw Error();
+    res.writeHead(200, {'Content-Type': types[extname(file)] || 'application/octet-stream', 'Cache-Control':'no-store'});
+    createReadStream(file).on('error', () => res.destroy()).pipe(res);
+  } catch {
+    if (res.destroyed || res.writableEnded) return;
+    if (res.headersSent) res.destroy();
+    else res.writeHead(404).end();
+  }
+});
+
+const bridge = new WebSocketServer({ server, path: '/world', maxPayload: 4096,
+  verifyClient: ({ origin, req }) => hosts.has(req.headers.host) && origin === 'http://' + req.headers.host
+});
+bridge.on('connection', socket => {
+  const tcp = connect(gamePort, '127.0.0.1');
+  tcp.setNoDelay(true);
+  createInterface({ input:tcp }).on('error', () => socket.close()).on('line', packet => {
+    if (socket.bufferedAmount > 1024 * 1024) socket.terminate();
+    else if (socket.readyState === WebSocket.OPEN) socket.send(packet);
+  });
+  socket.on('message', data => {
+    if (tcp.writableLength > 65536 || data.includes(10)) return socket.terminate();
+    tcp.write(data.toString() + '\n');
+  });
+  tcp.on('error', () => socket.close()).on('close', () => socket.close());
+  socket.on('error', () => tcp.destroy()).on('close', () => tcp.destroy());
+});
+
+const children = [];
+function launch(command,args,settings) {
+  const child=spawn(command,args,{stdio:'inherit',env:settings});
+  children.push(child);
+  child.on('exit',code => process.exit(code ?? 1));
+}
+process.on('exit', () => children.forEach(child=>child.kill()));
+for (const signal of ['SIGINT','SIGTERM']) process.on(signal, () => process.exit(0));
+server.listen(port, '127.0.0.1', () => {
+  if (accounts) launch('php',['-S',`127.0.0.1:${apiPort}`,'-t','accounts/public','accounts/public/index.php'],env);
+  if (!external) launch('target/debug/game-server',[],{...env, SIAMSCAPE_BIND:`127.0.0.1:${gamePort}`});
+  console.log(`Preview at http://127.0.0.1:${port}/`);
+});

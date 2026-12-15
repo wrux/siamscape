@@ -1,0 +1,332 @@
+(
+    skills: [
+        (id: "muay_thai", name: "Muay Thai", short: Some("Muay"), icon: Some("ui/boxing_wraps.png"), hint: "Every three levels across Muay Thai and Power add one point to your sparring hits.", color: "#b66c3b"),
+        (id: "vitality", name: "Vitality", short: Some("Life"), icon: Some("ui/vitality.png"), hint: "Each level adds one health point at the start of a bout.", color: "#7c8c5a"),
+        (id: "mining", name: "Prospecting", short: Some("Mine"), icon: Some("ui/ore.png"), hint: "Find the copper outcrop south of the temple kiln.", color: "#ac864a"),
+        (id: "strength", name: "Power", short: Some("Power"), icon: Some("ui/strength.png"), hint: "Power and Muay Thai count together towards your sparring damage.", color: "#b66c3b"),
+        (id: "agility", name: "Footwork", short: Some("Agile"), icon: Some("ui/agility.png"), hint: "Right-click the training bag and choose footwork.", color: "#7c8c5a"),
+        (id: "smithing", name: "Metalwork", short: Some("Smith"), icon: Some("ui/smithing.png"), hint: "Mine copper south of the kiln, then smelt it into ingots.", color: "#ac864a"),
+        (id: "defence", name: "Guard", short: Some("Guard"), icon: Some("ui/defence.png"), hint: "Guard reduces incoming damage by one at level 4 and every three levels after that.", color: "#b66c3b"),
+        (id: "herblore", name: "Herbal Lore", short: Some("Herbs"), icon: Some("ui/herblore.png"), hint: "Bring holy basil from a green market stall to the herbal mortar.", color: "#7c8c5a"),
+        (id: "fishing", name: "Fishing", short: Some("Fish"), icon: Some("ui/fish.png"), hint: "Check the striped traps along the canal. Sell your catch to a prawn trader.", color: "#ac864a"),
+        (id: "archery", name: "Archery", short: Some("Aim"), icon: Some("ui/archery.png"), hint: "Look for the straw target south of the market.", color: "#b66c3b"),
+        (id: "streetwise", name: "Streetwise", short: Some("Sneak"), icon: Some("ui/streetwise.png"), hint: "Look for the green stalls that sell holy basil.", color: "#7c8c5a"),
+        (id: "street_wok", name: "Street Wok", short: Some("Cook"), icon: Some("ui/pad_kra_pao.png"), hint: "Take holy basil to the market wok. Mae Som needs a meal for the evening bell.", color: "#ac864a"),
+        (id: "prayer", name: "Prayer", short: Some("Pray"), icon: Some("ui/prayer.png"), hint: "Press P during a bout to use Lotus Ward. Gain a charge at level 3 and every two levels after that.", color: "#b66c3b"),
+        (id: "crafting", name: "Crafting", short: Some("Craft"), icon: Some("ui/basket.png"), hint: "Cut bamboo along the canal, then weave baskets at either end of the bridge.", color: "#7c8c5a"),
+        (id: "firemaking", name: "Firekeeping", short: Some("Fire"), icon: Some("ui/fire.png"), hint: "Right-click the copper kiln and choose to tend the fire.", color: "#ac864a"),
+        (id: "sak_yant", name: "Sak Yant", short: Some("Magic"), icon: Some("ui/magic.png"), hint: "Study charms at the temple desk or help calm the river spirit.", color: "#b66c3b"),
+        (id: "fletching", name: "Featherwork", short: Some("Quill"), icon: Some("ui/feather.png"), hint: "Right-click the writing desk and choose to sort plumes.", color: "#7c8c5a"),
+        (id: "woodcraft", name: "Woodcutting", short: Some("Wood"), icon: Some("ui/bamboo.png"), hint: "Harvest bamboo along the canal to supply the weaving tables.", color: "#ac864a"),
+        (id: "runecraft", name: "Inscription", short: Some("Seal"), icon: Some("ui/inscription.png"), hint: "Right-click the temple writing desk to inscribe a seal.", color: "#b66c3b"),
+        (id: "warden", name: "Spirit Warden", short: Some("Ward"), icon: Some("ui/warden.png"), hint: "Take an assignment at the temple notice board before visiting the blue spirit to the north.", color: "#7c8c5a"),
+        (id: "hunter", name: "Tracking", short: Some("Track"), icon: Some("ui/hunter.png"), hint: "Right-click a canal trap to look for otter tracks.", color: "#ac864a"),
+    ],
+    items: [
+        (id: "copper", market_price: Some(3), icon: Some("ui/ore.png"), name: "Copper Ore", description: "Smelt this at the kiln.", color: "#ba7241", stackable: true),
+        (id: "ingot", market_price: Some(6), icon: Some("ui/smithing.png"), name: "Copper Ingot", description: "Warm from the kiln.", color: "#c37649", stackable: true),
+        (id: "balm", market_price: Some(6), icon: Some("ui/herblore.png"), name: "Basil Balm", description: "A jar of fragrant herbal balm.", color: "#72ab51", stackable: true),
+        (id: "bamboo", market_price: Some(3), icon: Some("ui/bamboo.png"), name: "Bamboo Bundle", description: "Weave this at the canal worktable.", color: "#92aa4e", stackable: true),
+        (id: "basket", market_price: Some(8), icon: Some("ui/basket.png"), name: "Woven Basket", description: "Canal fishers buy these for 6 baht.", color: "#c08a44", stackable: true),
+        (id: "river_prawn", market_price: Some(4), icon: Some("ui/river_prawn.png"), name: "River Prawn", description: "A fresh prawn from the canal.", color: "#e57138", stackable: true),
+        (id: "pad_kra_pao", healing: Some(6), market_price: Some(5), icon: Some("ui/pad_kra_pao.png"), name: "Pad Kra Pao", description: "Restores 6 HP in a bout.", color: "#d27e3e", stackable: false),
+        (id: "holy_basil", market_price: Some(2), icon: Some("ui/holy_basil.png"), name: "Holy Basil", description: "Fresh bai krapow from the market.", color: "#648b4d", stackable: true),
+        (id: "baht", confirm_use: true, icon: Some("ui/baht.png"), name: "Baht", description: "A small handful of old Siamese coins.", color: "#d6ac4a", stackable: true),
+        (id: "boxing_wraps", icon: Some("ui/boxing_wraps.png"), name: "Muay Thai Wraps", description: "Cotton hand wraps for training.", color: "#dfd4bd", stackable: false),
+    ],
+    quests: [
+        (id: "silk_balm", name: "Silk and Basil", summary: "Ask Bua at Woven Shawls.",
+            steps: [
+                (id: "bring_balm", name: "Bring Bua one balm", description: "Grind basil at the temple mortar."),
+            ],
+        ),
+        (id: "petals", name: "A Basket for Mali", summary: "Find Niran in teal on the canal bridge.",
+            steps: [
+                (id: "bring_basket", name: "Deliver a basket", description: "Weave a basket. Take it to Mali in red near the market stalls."),
+            ],
+        ),
+        (
+            id: "basil_for_mae",
+            name: "Basil for Mae Som",
+            summary: "Help the market cook prepare a meal before the evening bell.",
+            steps: [
+                (id: "speak_to_mae", name: "Find Mae Som", description: "Speak with Mae Som at her market stall."),
+                (id: "cook_the_dish", name: "Cook the dish", description: "Take basil from a green stall. Cook it at the wok by the north row."),
+                (id: "deliver_dish", name: "Serve the meal", description: "Bring one Pad Kra Pao back to Mae Som for 15 baht."),
+            ],
+        ),
+    ],
+    interactions: [
+        (id: "buy_basil", prompt: "Buy holy basil", actions: [
+            ConsumeItem(item_id: "baht", amount: 2),
+            GiveItem(item_id: "holy_basil", amount: 1),
+        ]),
+        (id: "take_order", prompt: "Accept Bua's request", actions: [
+            StartQuest(quest_id: "silk_balm"),
+        ]),
+        (id: "bring_balm", prompt: "Deliver the balm", actions: [
+            AdvanceQuest(quest_id: "silk_balm", step_id: "bring_balm", on_advance: [
+                ConsumeItem(item_id: "balm", amount: 1),
+                ShowMessage(text: "Bua: My hands thank you. Now I can finish the wedding shawl."),
+                GiveItem(item_id: "baht", amount: 18),
+                GrantExperience(skill_id: "herblore", amount: 55),
+            ]),
+        ]),
+        (id: "talk_01", prompt: "Talk to Ploy", dialogue: Some((speaker: "Ploy", text: "I leave the skins on until the last moment. Keeps the flies guessing.", choices: [
+            (label: "Which mangoes are sweet?", reply: Ask("The little golden ones. Smell the stem. If it smells like honey, it is ready.")),
+            (label: "Let me look at the fruit.", reply: Act("browse_fruit")),
+        ]))),
+        (id: "talk_02", prompt: "Talk to Nok", dialogue: Some((speaker: "Nok", text: "Every lantern in this row has a little silk tail. My sister ties them by hand.", choices: [
+            (label: "Who makes the silk?", reply: Ask("Try Bua at Woven Shawls, opposite the green herb stall near the exchange.")),
+            (label: "May I see the cloth?", reply: Act("browse_silk")),
+        ]))),
+        (id: "talk_03", prompt: "Talk to Lek", dialogue: Some((speaker: "Lek", text: "Basil for the wok or basil for the mortar? Either way, pick the small leaves.", choices: [
+            (label: "Buy a sprig of holy basil for 2 baht.", reply: Act("buy_basil")),
+            (label: "Where can I earn a few coins?", reply: Ask("Right-click the green exchange counter. The clerk pays two baht for sorting herbs.")),
+            (label: "What can I make with basil?", reply: Ask("Fry it at the street wok or take it west to the temple mortar to make balm.")),
+        ]))),
+        (id: "talk_04", prompt: "Talk to Kiet", dialogue: Some((speaker: "Kiet", text: "Mind your sleeves. The last batch of indigo is still wet.", choices: [
+            (label: "How does the dye work?", reply: Ask("The cloth looks green in the vat. Lift it into the air and watch the blue come through.")),
+            (label: "Show me the silk.", reply: Act("browse_silk")),
+        ]))),
+        (id: "talk_05", prompt: "Talk to Noi", dialogue: Some((speaker: "Noi", text: "Mae Som left me in charge of the fruit. She is looking for a cook.", choices: [
+            (label: "Where is she?", reply: Ask("Look for her green blouse by the herb stall opposite Woven Shawls.")),
+            (label: "Can I see the produce?", reply: Act("browse_fruit")),
+        ]))),
+        (id: "talk_06", prompt: "Talk to Chai", dialogue: Some((speaker: "Chai", text: "I hang the lanterns across the lane before the evening bell.", choices: [
+            (label: "Why leave the middle so high?", reply: Ask("A porter once caught his baskets on the tassels. Took us all afternoon to untangle him.")),
+            (label: "Show me the fabric.", reply: Act("browse_silk")),
+        ]))),
+        (id: "talk_07", prompt: "Talk to Dao", dialogue: Some((speaker: "Dao", text: "Fresh holy basil! I keep it under a damp cloth so it lasts until supper.", choices: [
+            (label: "Buy a sprig of holy basil for 2 baht.", reply: Act("buy_basil")),
+            (label: "Where can I earn a few coins?", reply: Ask("Right-click the green exchange counter. The clerk pays two baht for sorting herbs.")),
+            (label: "What can I make with basil?", reply: Ask("Fry it at the street wok or take it west to the temple mortar to make balm.")),
+        ]))),
+        (id: "talk_08", prompt: "Talk to Bua", dialogue: Some((speaker: "Bua", text: "My daughter drew the jasmine pattern on this shawl. A week at the loom and I can still feel every thread.", choices: [
+            (label: "I can bring you some balm.", reply: Act("take_order"), when: Some(("silk_balm", "new"))),
+            (label: "Give Bua one jar of basil balm.", reply: Act("bring_balm"), when: Some(("silk_balm", "started"))),
+            (label: "How is the wedding shawl?", reply: Ask("Finished just before the procession. The bride wore it all the way to the river."), when: Some(("silk_balm", "completed"))),
+            (label: "Where can I make balm?", reply: Ask("Buy basil at a green stall. Head west to the temple and use the herbal mortar. Open the Herbal Lore guide for directions.")),
+            (label: "What will you pay?", reply: Ask("Eighteen baht for one jar. I only need the one."), when: Some(("silk_balm", "new"))),
+        ]))),
+        (id: "talk_09", prompt: "Talk to Anan", dialogue: Some((speaker: "Anan", text: "The gym takes half my mangoes before the first practice bout.", choices: [
+            (label: "Where do they train?", reply: Ask("Follow the lane south to the training mat. Ask Somchai for a practice bout.")),
+            (label: "Show me the fruit.", reply: Act("browse_fruit")),
+        ]))),
+        (id: "talk_10", prompt: "Talk to Maliwan", dialogue: Some((speaker: "Maliwan", text: "Feel this cotton. Light enough for the hottest day on the canal.", choices: [
+            (label: "Where is the canal?", reply: Ask("East of here. Walk to the bridge and look for the striped prawn traps near the water.")),
+            (label: "Show me your cloth.", reply: Act("browse_silk")),
+        ]))),
+        (id: "exchange", prompt: "Trade at Chatuchak Exchange", market: true, actions: [
+            ShowMessage(text: "Player trading requires the online market server."),
+        ]),
+        (id: "sort_goods", prompt: "Sort herbs for 2 baht", duration_ms: 4000, recovery_ms: 2000, working: Some("Sorting herbs"), actions: [
+            GiveItem(item_id: "holy_basil", amount: 1),
+            GiveItem(item_id: "baht", amount: 2),
+            ShowMessage(text: "The clerk pays you and lets you keep a sprig of basil."),
+        ]),
+        (id: "gym_help", prompt: "Ask about sparring", actions: [
+            ShowMessage(text: "You take turns until one health bar runs out."),
+            ShowMessage(text: "Press P to ward off up to 3 points per charge."),
+            ShowMessage(text: "Open your pack during a bout and click a meal to heal."),
+            ShowMessage(text: "Walk away to stop. Health and charges reset each bout."),
+        ]),
+        (id: "spar_green", prompt: "Spar with Somchai", bout: Some((health: 12, pattern: [2,3,2], turn_ms: 950)), recovery_ms: 2000, actions: [
+            ShowMessage(text: "You win the practice bout."),
+            GrantExperience(skill_id: "muay_thai", amount: 24),
+            GrantExperience(skill_id: "vitality", amount: 12),
+            GrantExperience(skill_id: "strength", amount: 10),
+        ]),
+        (id: "spar_master", prompt: "Take the endurance test", requirement: Some(("muay_thai", 2)), resource: Some("gym"), bout: Some((health: 21, pattern: [3,5,3,4], turn_ms: 950)), recovery_ms: 3000, actions: [
+            ShowMessage(text: "Kru Dao rings the brass bell. You pass the endurance test."),
+            GrantExperience(skill_id: "muay_thai", amount: 60),
+            GrantExperience(skill_id: "defence", amount: 35),
+            GrantExperience(skill_id: "vitality", amount: 30),
+            GiveItem(item_id: "baht", amount: 10),
+        ]),
+        (id: "spar_red", resource: Some("gym"), prompt: "Challenge Kru Dao", bout: Some((health: 16, pattern: [2,4,2,5], turn_ms: 1000)), recovery_ms: 2800, actions: [
+            ShowMessage(text: "You win the temple challenge."),
+            GrantExperience(skill_id: "muay_thai", amount: 36),
+            GrantExperience(skill_id: "defence", amount: 24),
+            GrantExperience(skill_id: "vitality", amount: 20),
+            GiveItem(item_id: "boxing_wraps", amount: 1),
+        ]),
+        (id: "contract", prompt: "Take a spirit assignment", actions: [
+            RequireFlag(name: "spirit_task", value: false, message: "Your task is to pacify the blue spirit north of the notice."),
+            SetFlag(name: "spirit_task", value: true),
+            ShowMessage(text: "A river spirit is restless. Find the blue mask north of this board."),
+        ]),
+        (id: "pacify", prompt: "Pacify river spirit", duration_ms: 3000, working: Some("Calming the spirit"), recovery_ms: 4800, actions: [
+            RequireFlag(name: "spirit_task", value: true, message: "Take an assignment from the temple notice board first."),
+            SetFlag(name: "spirit_task", value: false),
+            GrantExperience(skill_id: "sak_yant", amount: 15),
+            GrantExperience(skill_id: "warden", amount: 35),
+            GiveItem(item_id: "baht", amount: 8),
+            ShowMessage(text: "The spirit settles. Return to the notice board for another task."),
+        ]),
+        (id: "quill", prompt: "Sort feather plumes", duration_ms: 1800, recovery_ms: 0, working: Some("Sorting plumes"), actions: [
+            GrantExperience(skill_id: "fletching", amount: 13),
+        ]),
+        (id: "inscribe", prompt: "Inscribe a seal", duration_ms: 1800, recovery_ms: 0, working: Some("Tracing a seal"), actions: [
+            GrantExperience(skill_id: "runecraft", amount: 16),
+        ]),
+        (id: "magic", prompt: "Study a charm", duration_ms: 1800, recovery_ms: 0, working: Some("Studying a charm"), actions: [
+            GrantExperience(skill_id: "sak_yant", amount: 14),
+        ]),
+        (id: "track", prompt: "Look for otter tracks", duration_ms: 2100, recovery_ms: 3600, working: Some("Reading tracks"), actions: [
+            GrantExperience(skill_id: "hunter", amount: 15), ShowMessage(text: "Wet paw prints lead down to the canal."),
+        ]),
+        (id: "tend", prompt: "Tend the kiln", duration_ms: 1800, recovery_ms: 0, working: Some("Tending the fire"), actions: [
+            GrantExperience(skill_id: "firemaking", amount: 14),
+        ]),
+        (id: "smelt", prompt: "Smelt copper", duration_ms: 1800, recovery_ms: 0, working: Some("Smelting"), actions: [
+            ConsumeItem(item_id: "copper", amount: 1), GrantExperience(skill_id: "smithing", amount: 23), GiveItem(item_id: "ingot", amount: 1),
+        ]),
+        (id: "mine", prompt: "Mine copper", duration_ms: 2400, recovery_ms: 5400, working: Some("Mining copper"), actions: [
+            GrantExperience(skill_id: "mining", amount: 18), GiveItem(item_id: "copper", amount: 1),
+        ]),
+        (id: "brew", prompt: "Prepare basil balm", duration_ms: 1800, recovery_ms: 0, working: Some("Grinding basil"), actions: [
+            ConsumeItem(item_id: "holy_basil", amount: 1), GrantExperience(skill_id: "herblore", amount: 28), GiveItem(item_id: "balm", amount: 1),
+        ]),
+        (id: "pray", prompt: "Pray at the shrine", duration_ms: 2400, recovery_ms: 0, working: Some("Offering a prayer"), actions: [
+            GrantExperience(skill_id: "prayer", amount: 18),
+        ]),
+        (id: "target", prompt: "Practise archery", duration_ms: 2400, recovery_ms: 0, working: Some("Target practice"), actions: [
+            GrantExperience(skill_id: "archery", amount: 22),
+        ]),
+        (id: "step", prompt: "Practise footwork", duration_ms: 1800, recovery_ms: 0, working: Some("Training footwork"), actions: [
+            GrantExperience(skill_id: "agility", amount: 16),
+        ]),
+        (id: "power", prompt: "Power drills", duration_ms: 1800, recovery_ms: 0, working: Some("Training power"), actions: [
+            GrantExperience(skill_id: "strength", amount: 16),
+        ]),
+        (id: "guard", prompt: "Practise guard", duration_ms: 1800, recovery_ms: 0, working: Some("Training guard"), actions: [
+            GrantExperience(skill_id: "defence", amount: 16),
+        ]),
+        (id: "talk_niran", prompt: "Talk to Niran", actions: [
+            ShowMessage(text: "Niran: Mali needs a basket for the lotus flowers."),
+            StartQuest(quest_id: "petals"),
+        ]),
+        (id: "niran_hint", prompt: "Ask about weaving", actions: [
+            ShowMessage(text: "Niran: Cut bamboo west of the bridge. Use it at the table nearby."),
+        ]),
+        (id: "talk_mali", prompt: "Talk to Mali", actions: [
+            ShowMessage(text: "Mali: I sell lotus buds for the temple. Niran helps me bring them over."),
+            AdvanceQuest(quest_id: "petals", step_id: "bring_basket", on_advance: [
+                ConsumeItem(item_id: "basket", amount: 1),
+                ShowMessage(text: "Mali: The petals will stay fresh in this. Thank you!"),
+                GiveItem(item_id: "baht", amount: 12),
+                GrantExperience(skill_id: "crafting", amount: 60),
+            ]),
+        ]),
+        (id: "market_hint", prompt: "Talk to shopper", actions: [
+            ShowMessage(text: "Shopper: The canal is east of here, through the gap between the houses."),
+        ]),
+        (id: "cut_stand", requirement: Some(("woodcraft", 2)), resource: Some("culms"), prompt: "Cut mature culms", duration_ms: 3400, recovery_ms: 9000, working: Some("Bundling mature bamboo"), actions: [
+            GiveItem(item_id: "bamboo", amount: 2),
+            GrantExperience(skill_id: "woodcraft", amount: 36),
+        ]),
+        (id: "pair_baskets", requirement: Some(("crafting", 2)), prompt: "Weave a pair", duration_ms: 2600, working: Some("Weaving two baskets"), actions: [
+            ConsumeItem(item_id: "bamboo", amount: 2),
+            GiveItem(item_id: "basket", amount: 2),
+            GrantExperience(skill_id: "crafting", amount: 52),
+        ]),
+        (id: "haul_prawns", requirement: Some(("fishing", 2)), resource: Some("catch"), prompt: "Haul with basket", duration_ms: 3600, recovery_ms: 7200, working: Some("Lifting a full basket"), actions: [
+            ConsumeItem(item_id: "basket", amount: 1),
+            GiveItem(item_id: "river_prawn", amount: 4),
+            GrantExperience(skill_id: "fishing", amount: 45),
+        ]),
+        (id: "prawn_wok", requirement: Some(("street_wok", 2)), prompt: "Fry basil prawns", duration_ms: 2200, working: Some("Frying basil prawns"), actions: [
+            ConsumeItem(item_id: "holy_basil", amount: 1),
+            ConsumeItem(item_id: "river_prawn", amount: 1),
+            GiveItem(item_id: "pad_kra_pao", amount: 2),
+            GrantExperience(skill_id: "street_wok", amount: 48),
+            AdvanceQuest(quest_id: "basil_for_mae", step_id: "cook_the_dish"),
+        ]),
+        (id: "cut_bamboo", resource: Some("culms"), prompt: "Cut bamboo", duration_ms: 2400, recovery_ms: 9000, working: Some("Cutting bamboo"), actions: [
+            GiveItem(item_id: "bamboo", amount: 1),
+            GrantExperience(skill_id: "woodcraft", amount: 20),
+            ShowMessage(text: "Take the bundle to a weaving table beside the bridge."),
+        ]),
+        (id: "weave_basket", prompt: "Weave basket", duration_ms: 1800, working: Some("Weaving basket"), actions: [
+            ConsumeItem(item_id: "bamboo", amount: 1),
+            GiveItem(item_id: "basket", amount: 1),
+            GrantExperience(skill_id: "crafting", amount: 24),
+            ShowMessage(text: "Right-click a canal fisher to sell your basket."),
+        ]),
+        (id: "sell_basket", prompt: "Sell a basket", actions: [
+            ConsumeItem(item_id: "basket", amount: 1),
+            ShowMessage(text: "Fisher: Just the size I need. Thank you!"),
+            GiveItem(item_id: "baht", amount: 6),
+        ]),
+        (id: "fisher_hint", prompt: "Talk to fisher", actions: [
+            ShowMessage(text: "Fisher: Check the bamboo traps with red flags."),
+            ShowMessage(text: "Fisher: The traders in purple pay 3 baht for each prawn."),
+        ]),
+        (id: "sell_prawn", prompt: "Sell a river prawn", actions: [
+            ConsumeItem(item_id: "river_prawn", amount: 1),
+            ShowMessage(text: "Trader: A fine catch! This one goes straight in the soup."),
+            GiveItem(item_id: "baht", amount: 3),
+        ]),
+        (id: "trader_hint", prompt: "Talk to prawn trader", actions: [
+            ShowMessage(text: "Trader: I pay 3 baht a prawn. Check the red flags, then right-click me to sell."),
+        ]),
+        (id: "fish_prawns", resource: Some("catch"), duration_ms: 2400, recovery_ms: 7200, working: Some("Checking trap"), prompt: "Check prawn trap", actions: [
+            ShowMessage(text: "You lift the bamboo trap and shake out a river prawn."),
+            GiveItem(item_id: "river_prawn", amount: 1),
+            GrantExperience(skill_id: "fishing", amount: 15),
+        ]),
+        (id: "ask_mae", prompt: "Ask about work", actions: [
+            ShowMessage(text: "Mae Som: Look for the temple notice west of the herb stalls."),
+            ShowMessage(text: "Mae Som: Then come back here. I could use another cook."),
+        ]),
+        (id: "inspect_herbs", prompt: "Smell the herbs", actions: [
+            ShowMessage(text: "Peppery holy basil, sweet lime leaves and fresh lemongrass."),
+        ]),
+        (id: "check_wok", prompt: "Check the heat", actions: [
+            ShowMessage(text: "A drop of water dances across the iron. Ready to cook."),
+        ]),
+        (id: "ask_weaver", prompt: "Ask about the dye", actions: [
+            ShowMessage(text: "Weaver: The cloth turns blue when it comes out of the indigo vat."),
+        ]),
+        (id: "lift_basil", duration_ms: 900, recovery_ms: 3600, working: Some("Taking basil"), prompt: "Swipe a sprig of basil", actions: [
+            ShowMessage(text: "You slip a sprig of basil into your pack."),
+            GiveItem(item_id: "holy_basil", amount: 1),
+            GrantExperience(skill_id: "streetwise", amount: 8),
+        ]),
+        (id: "browse_silk", prompt: "Inspect the silk", actions: [
+            ShowMessage(text: "A weaver shows you a lotus pattern picked out in gold thread."),
+        ]),
+        (id: "browse_fruit", prompt: "Browse the fruit", actions: [
+            ShowMessage(text: "The mangoes are still warm from the afternoon sun."),
+        ]),
+        (id: "greet_mae", prompt: "Talk to Mae Som", actions: [
+            ShowMessage(text: "Mae Som: The green stalls have basil. My wok is up the lane."),
+            AdvanceQuest(quest_id: "basil_for_mae", step_id: "deliver_dish", on_advance: [
+                ConsumeItem(item_id: "pad_kra_pao", amount: 1),
+                ShowMessage(text: "Mae Som: Just in time for the bell! Here is your pay."),
+                GiveItem(item_id: "baht", amount: 15),
+                GrantExperience(skill_id: "street_wok", amount: 75),
+            ]),
+            StartQuest(quest_id: "basil_for_mae"),
+            AdvanceQuest(quest_id: "basil_for_mae", step_id: "speak_to_mae"),
+        ]),
+        (id: "cook_wok", duration_ms: 1500, recovery_ms: 0, working: Some("Cooking"), prompt: "Cook Pad Kra Pao", actions: [
+            ConsumeItem(item_id: "holy_basil", amount: 1),
+            ShowMessage(text: "You toss holy basil and pork through the hot wok."),
+            GrantExperience(skill_id: "street_wok", amount: 25),
+            GiveItem(item_id: "pad_kra_pao", amount: 1),
+            AdvanceQuest(quest_id: "basil_for_mae", step_id: "cook_the_dish"),
+        ]),
+        (id: "read_notice", prompt: "Read the temple notice", actions: [
+            ShowMessage(text: "A temple cook needs fresh basil before the evening bell."),
+            StartQuest(quest_id: "basil_for_mae"),
+            SetFlag(name: "read_temple_notice", value: true),
+        ]),
+        (id: "practice_bag", duration_ms: 1800, recovery_ms: 0, working: Some("Training"), prompt: "Train on the heavy bag", actions: [
+            ShowMessage(text: "You practice a measured elbow strike. The old bag swings."),
+            GrantExperience(skill_id: "muay_thai", amount: 12),
+            GrantExperience(skill_id: "vitality", amount: 5),
+        ]),
+    ],
+)

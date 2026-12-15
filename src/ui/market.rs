@@ -1,0 +1,383 @@
+use super::*;
+use crate::protocol::{MAX_LOT, MAX_OFFERS, MAX_PRICE, MarketOrder as Order, Offer};
+
+#[derive(Default, Clone)]
+pub(crate) enum View {
+    #[default]
+    Browse,
+    Sell,
+    Mine,
+    List(String, u32, u32),
+    Buy(Offer),
+}
+#[derive(Component, Clone)]
+pub(crate) enum Action {
+    Close,
+    Show(View),
+    Page(usize),
+    Request(Order),
+}
+
+#[derive(Resource, Default)]
+pub(crate) struct Market {
+    counter: Option<String>,
+    root: Option<Entity>,
+    pending: bool,
+    dirty: bool,
+    view: View,
+    page: usize,
+    offers: Vec<Offer>,
+    notice: String,
+}
+impl Market {
+    pub fn open(&self) -> bool {
+        self.counter.is_some()
+    }
+    pub fn start(&mut self, id: String) {
+        *self = Self {
+            counter: Some(id),
+            root: self.root.take(),
+            pending: true,
+            dirty: true,
+            ..default()
+        };
+    }
+    pub fn close(&mut self) {
+        self.counter = None;
+        self.dirty = true;
+    }
+    pub fn receive(&mut self, offers: Vec<Offer>, notice: String) {
+        self.offers = offers;
+        self.notice = notice;
+        self.pending = false;
+        self.dirty = true;
+    }
+}
+const EDGE: Color = Color::srgb(0.69, 0.47, 0.2);
+const DARK: Color = Color::srgb(0.105, 0.062, 0.046);
+fn row() -> Node {
+    Node {
+        align_items: AlignItems::Center,
+        justify_content: JustifyContent::SpaceBetween,
+        column_gap: px(8),
+        ..default()
+    }
+}
+fn button(p: &mut ChildSpawnerCommands, text: &str, action: Action, active: bool) {
+    p.spawn((
+        action,
+        RelativeCursorPosition::default(),
+        Node {
+            padding: UiRect::axes(px(12), px(6)),
+            border: UiRect::all(px(1)),
+            ..default()
+        },
+        BorderColor::all(if active { GOLD } else { EDGE }),
+        BackgroundColor(INK),
+        children![label(text, 17., if active { GOLD } else { CREAM })],
+    ));
+}
+fn draw(
+    p: &mut ChildSpawnerCommands,
+    m: &Market,
+    db: &ContentDatabase,
+    session: &GameSession,
+    assets: &AssetServer,
+) {
+    use Action::*;
+    use View::*;
+    let count = |id: &str| session.state.inventory.get(id).copied().unwrap_or_default();
+    let goods = |p: &mut ChildSpawnerCommands, id: &str, n: u32| {
+        let item = db.game.items.iter().find(|i| i.id == id);
+        let path = item
+            .and_then(|i| i.icon.clone())
+            .unwrap_or_else(|| "ui/pack.png".into());
+        p.spawn((
+            Node {
+                width: px(34),
+                height: px(34),
+                ..default()
+            },
+            ImageNode::new(assets.load(path)),
+        ));
+        let name = item.map_or(id, |i| i.name.as_str());
+        p.spawn(label(&format!("{name}  x{n}"), 18., CREAM));
+    };
+    p.spawn(row()).with_children(|p| {
+        p.spawn(label("Chatuchak Exchange", 25., GOLD));
+        goods(p, "baht", count("baht"));
+        button(p, "X", Close, false);
+    });
+    let slots = m.offers.iter().filter(|o| o.mine).count();
+    p.spawn(row()).with_children(|p| {
+        button(p, "Browse", Show(Browse), matches!(m.view, Browse | Buy(_)));
+        button(p, "Sell", Show(Sell), matches!(m.view, Sell | List(..)));
+        button(
+            p,
+            &format!("My offers  {slots}/{MAX_OFFERS}"),
+            Show(Mine),
+            matches!(m.view, Mine),
+        );
+        button(p, "Refresh", Request(Order::Browse), false);
+    });
+    if m.pending {
+        p.spawn(label("Checking the ledger...", 17., GOLD));
+        return;
+    }
+    if !m.notice.is_empty() {
+        p.spawn(label(&m.notice, 16., GOLD));
+    }
+    match &m.view {
+        List(id, n, price) => {
+            let limit = count(id).min(MAX_LOT);
+            p.spawn(row()).with_children(|p| {
+                goods(p, id, *n);
+                p.spawn(label(&format!("{limit} available"), 16., GOLD));
+            });
+            for (title, value, max, qty) in [
+                ("Quantity", *n, limit, true),
+                ("Total baht", *price, MAX_PRICE, false),
+            ] {
+                p.spawn(row()).with_children(|p| {
+                    p.spawn(label(title, 18., CREAM));
+                    for delta in [-10i32, -1, 0, 1, 10] {
+                        if delta == 0 {
+                            p.spawn(label(&value.to_string(), 20., GOLD));
+                            continue;
+                        }
+                        let v = value.saturating_add_signed(delta).clamp(1, max.max(1));
+                        button(
+                            p,
+                            &format!("{delta:+}"),
+                            Show(if qty {
+                                List(id.clone(), v, *price)
+                            } else {
+                                List(id.clone(), *n, v)
+                            }),
+                            false,
+                        );
+                    }
+                });
+            }
+            p.spawn(label(
+                "The counter holds your goods until sold or cancelled.",
+                16.,
+                CREAM,
+            ));
+            button(
+                p,
+                &format!("List {n} for {price} baht total"),
+                Request(Order::List {
+                    item: id.clone(),
+                    quantity: *n,
+                    price: *price,
+                }),
+                true,
+            );
+        }
+        Buy(o) => {
+            p.spawn(row()).with_children(|p| {
+                goods(p, &o.item, o.quantity);
+                p.spawn(label(&format!("{} baht total", o.price), 18., GOLD));
+            });
+            if count("baht") >= o.price {
+                button(
+                    p,
+                    "Confirm purchase",
+                    Request(Order::Buy { id: o.id }),
+                    true,
+                );
+            } else {
+                p.spawn(label("You need more baht to buy this lot.", 17., GOLD));
+            }
+            button(p, "Back", Show(Browse), false);
+        }
+        _ => {
+            let mut entries = Vec::new();
+            if matches!(m.view, Sell) {
+                if slots >= MAX_OFFERS {
+                    p.spawn(label(
+                        "Collect or cancel an offer to free a slot.",
+                        17.,
+                        GOLD,
+                    ));
+                    return;
+                }
+                for item in &db.game.items {
+                    if let Some(price) = item.market_price
+                        && count(&item.id) > 0
+                    {
+                        entries.push((
+                            &item.id,
+                            count(&item.id),
+                            format!("{price} baht each"),
+                            "Set price",
+                            Show(List(item.id.clone(), 1, price)),
+                        ));
+                    }
+                }
+            } else {
+                for o in m.offers.iter().filter(|o| o.mine == matches!(m.view, Mine)) {
+                    let (text, action) = if !o.mine {
+                        ("Buy", Show(Buy(o.clone())))
+                    } else if o.sold {
+                        ("Collect", Request(Order::Collect { id: o.id }))
+                    } else {
+                        ("Cancel", Request(Order::Cancel { id: o.id }))
+                    };
+                    entries.push((
+                        &o.item,
+                        o.quantity,
+                        format!("{} baht total", o.price),
+                        text,
+                        action,
+                    ));
+                }
+            }
+            if entries.is_empty() {
+                p.spawn(label(
+                    match m.view {
+                        Sell => "Your pack has no goods to sell.",
+                        Mine => "You have no offers. Choose Sell to list goods.",
+                        _ => "No other players have goods for sale yet.",
+                    },
+                    18.,
+                    CREAM,
+                ));
+                p.spawn(label(
+                    "Right-click the counter to earn basil and 2 baht.",
+                    16.,
+                    GOLD,
+                ));
+            }
+            let pages = entries.len().div_ceil(4);
+            let page = m.page.min(pages.saturating_sub(1));
+            for (id, n, price, text, action) in entries.into_iter().skip(page * 4).take(4) {
+                p.spawn((
+                    Node {
+                        padding: UiRect::all(px(6)),
+                        ..row()
+                    },
+                    BackgroundColor(INK),
+                ))
+                .with_children(|p| {
+                    goods(p, id, n);
+                    p.spawn(label(&price, 16., GOLD));
+                    button(p, text, action, text == "Collect");
+                });
+            }
+            if pages > 1 {
+                p.spawn(row()).with_children(|p| {
+                    if page > 0 {
+                        button(p, "Previous", Page(page - 1), false);
+                    }
+                    p.spawn(label(&format!("{} / {pages}", page + 1), 16., CREAM));
+                    if page + 1 < pages {
+                        button(p, "Next", Page(page + 1), false);
+                    }
+                });
+            }
+        }
+    }
+}
+
+pub(crate) fn update(
+    mut commands: Commands,
+    mut market: ResMut<Market>,
+    client: Res<NetworkClient>,
+    session: Res<GameSession>,
+    db: Res<ContentDatabase>,
+    assets: Res<AssetServer>,
+    keys: Res<ButtonInput<KeyCode>>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    mut buttons: Query<(&Action, &RelativeCursorPosition, &mut BackgroundColor)>,
+) {
+    let m = &mut *market;
+    if m.open()
+        && keys.any_just_pressed([
+            KeyCode::Escape,
+            KeyCode::KeyW,
+            KeyCode::KeyA,
+            KeyCode::KeyS,
+            KeyCode::KeyD,
+        ])
+    {
+        m.close();
+    }
+    if m.open() && !m.dirty {
+        for (action, pos, mut bg) in &mut buttons {
+            bg.0 = if pos.cursor_over() {
+                Color::srgb(0.36, 0.21, 0.09)
+            } else {
+                INK
+            };
+            if !pos.cursor_over() || !mouse.just_pressed(MouseButton::Left) {
+                continue;
+            }
+            m.dirty = true;
+            m.notice.clear();
+            match action.clone() {
+                Action::Close => m.close(),
+                Action::Show(view) => {
+                    m.view = view;
+                    m.page = 0;
+                }
+                Action::Page(page) => m.page = page,
+                Action::Request(order) => {
+                    m.view = match order {
+                        Order::Buy { .. } => View::Browse,
+                        Order::Browse if !matches!(m.view, View::Mine) => View::Browse,
+                        _ => View::Mine,
+                    };
+                    m.page = 0;
+                    m.pending = true;
+                    client.market(m.counter.clone().unwrap(), order);
+                }
+            }
+            break;
+        }
+    }
+    if !m.dirty {
+        return;
+    }
+    m.dirty = false;
+    if let Some(root) = m.root.take() {
+        commands.entity(root).despawn();
+    }
+    if !m.open() {
+        return;
+    }
+    m.root = Some(
+        commands
+            .spawn((
+                Node {
+                    position_type: PositionType::Absolute,
+                    width: percent(100),
+                    height: percent(100),
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::Center,
+                    ..default()
+                },
+                GlobalZIndex(130),
+                BackgroundColor(Color::BLACK.with_alpha(0.45)),
+            ))
+            .with_children(|p| {
+                p.spawn((
+                    Node {
+                        width: px(548),
+                        min_height: px(438),
+                        max_width: percent(98),
+                        flex_direction: FlexDirection::Column,
+                        border: UiRect::all(px(2)),
+                        padding: UiRect::all(px(18)),
+                        row_gap: px(12),
+                        ..default()
+                    },
+                    BorderColor::all(EDGE),
+                    BackgroundColor(DARK),
+                ))
+                .with_children(|p| draw(p, m, &db, &session, &assets));
+            })
+            .id(),
+    );
+}

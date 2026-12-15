@@ -1,0 +1,12 @@
+/target
+/data/players.json
+/data/players.tmp
+.DS_Store
+
+__pycache__/
+/web/node_modules/
+/accounts/vendor/
+/accounts/.env
+/accounts/bootstrap/cache/*.php
+/accounts/storage/
+/data/*.sqlite*

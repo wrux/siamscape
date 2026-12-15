@@ -1,0 +1,667 @@
+use crate::{
+    content::{GameAction, GameDefinitions, InteractionDefinition},
+    protocol::PlayerGameState,
+};
+
+pub const MAX_LEVEL: u8 = 99;
+
+// Index zero is level one. Round each term before dividing the accumulated sum.
+pub static LEVEL_XP: std::sync::LazyLock<[u64; MAX_LEVEL as usize]> =
+    std::sync::LazyLock::new(|| {
+        let mut points = 0;
+        std::array::from_fn(|i| {
+            if i > 0 {
+                points += i as u64 + (300. * 2_f64.powf(i as f64 / 7.)).floor() as u64;
+            }
+            points / 4
+        })
+    });
+
+pub fn level_progress(xp: u64) -> (u8, Option<u64>) {
+    let level = LEVEL_XP.partition_point(|&threshold| threshold <= xp);
+    (level as u8, LEVEL_XP.get(level).map(|&next| next - xp))
+}
+
+fn check_level(
+    state: &PlayerGameState,
+    game: &GameDefinitions,
+    def: &InteractionDefinition,
+) -> Result<(), String> {
+    if let Some((id, required)) = &def.requirement {
+        let current = level_progress(state.skill_xp.get(id).copied().unwrap_or_default()).0;
+        if current < *required {
+            let name = game
+                .skills
+                .iter()
+                .find(|s| s.id == *id)
+                .map_or(id.as_str(), |s| s.name.as_str());
+            return Err(format!("You need level {required} {name} for this."));
+        }
+    }
+    Ok(())
+}
+
+// Evaluate against a copy so a missing ingredient cannot leave partial rewards.
+pub fn apply_interaction(
+    state: &mut PlayerGameState,
+    game: &GameDefinitions,
+    definition: &InteractionDefinition,
+) -> bool {
+    state.journal.push(definition.prompt.clone());
+    let mut next = state.clone();
+    let result = check_level(state, game, definition)
+        .and_then(|_| execute(&mut next, game, &definition.actions));
+    let success = result.is_ok();
+    match result {
+        Ok(()) => *state = next,
+        Err(reason) => state.journal.push(reason),
+    }
+    state
+        .journal
+        .drain(..state.journal.len().saturating_sub(32));
+    success
+}
+
+fn execute(
+    state: &mut PlayerGameState,
+    game: &GameDefinitions,
+    actions: &[GameAction],
+) -> Result<(), String> {
+    for action in actions {
+        match action {
+            GameAction::ShowMessage { text } => state.journal.push(text.clone()),
+            GameAction::ConsumeItem { item_id, amount }
+            | GameAction::GiveItem { item_id, amount } => {
+                let item = game
+                    .items
+                    .iter()
+                    .find(|i| i.id == *item_id)
+                    .ok_or_else(|| format!("Unknown item {item_id}"))?;
+                let count = state.inventory.entry(item_id.clone()).or_default();
+                if matches!(action, GameAction::ConsumeItem { .. }) {
+                    *count = count
+                        .checked_sub(*amount)
+                        .ok_or_else(|| format!("You need {} x{}.", item.name, amount))?;
+                    if *count == 0 {
+                        state.inventory.remove(item_id);
+                    }
+                } else {
+                    *count = count.checked_add(*amount).ok_or("Your pack is full.")?;
+                    state
+                        .journal
+                        .push(format!("You receive {} x{}.", item.name, amount));
+                }
+            }
+            GameAction::GrantExperience { skill_id, amount } => {
+                let skill = game
+                    .skills
+                    .iter()
+                    .find(|s| s.id == *skill_id)
+                    .ok_or_else(|| format!("Unknown skill {skill_id}"))?;
+                let xp = state.skill_xp.entry(skill_id.clone()).or_default();
+                let old = level_progress(*xp).0;
+                *xp = xp.saturating_add(*amount);
+                state.journal.push(format!("+{} {} XP", amount, skill.name));
+                let new = level_progress(*xp).0;
+                if new > old {
+                    state
+                        .journal
+                        .push(format!("Your {} level is now {new}!", skill.name));
+                    for action in &game.interactions {
+                        if let Some((id, level)) = &action.requirement
+                            && id == skill_id
+                            && *level > old
+                            && *level <= new
+                        {
+                            state.journal.push(format!("Unlocked {}", action.prompt));
+                        }
+                    }
+                }
+            }
+            GameAction::StartQuest { quest_id } => {
+                if state.quests.contains_key(quest_id) {
+                    continue;
+                }
+                let quest = game
+                    .quests
+                    .iter()
+                    .find(|q| q.id == *quest_id)
+                    .ok_or_else(|| format!("Unknown quest {quest_id}"))?;
+                state.quests.insert(quest_id.clone(), "started".into());
+                state.quest_steps.insert(quest_id.clone(), 0);
+                state.journal.push(format!("Quest started: {}", quest.name));
+                if let Some(step) = quest.steps.first() {
+                    state.journal.push(format!("Next: {}", step.description));
+                }
+            }
+            GameAction::AdvanceQuest {
+                quest_id,
+                step_id,
+                on_advance,
+            } => {
+                if state.quests.get(quest_id).map(String::as_str) != Some("started") {
+                    continue;
+                }
+                let quest = game
+                    .quests
+                    .iter()
+                    .find(|q| q.id == *quest_id)
+                    .ok_or_else(|| format!("Unknown quest {quest_id}"))?;
+                let index = state.quest_steps.get(quest_id).copied().unwrap_or_default();
+                if !quest.steps.get(index).is_some_and(|s| s.id == *step_id) {
+                    continue;
+                }
+                let next = index + 1;
+                state.quest_steps.insert(quest_id.clone(), next);
+                if next == quest.steps.len() {
+                    state.quests.insert(quest_id.clone(), "completed".into());
+                }
+                execute(state, game, on_advance)?;
+                if let Some(step) = quest.steps.get(next) {
+                    state.journal.push(format!("Next: {}", step.description));
+                } else {
+                    state
+                        .journal
+                        .push(format!("Quest complete: {}", quest.name));
+                }
+            }
+            GameAction::RequireFlag {
+                name,
+                value,
+                message,
+            } => {
+                if state.flags.get(name).copied().unwrap_or_default() != *value {
+                    return Err(message.clone());
+                }
+            }
+            GameAction::SetFlag { name, value } => {
+                state.flags.insert(name.clone(), *value);
+            }
+        }
+    }
+    Ok(())
+}
+
+use crate::protocol::{Bout, Work};
+
+impl Bout {
+    fn new(state: &PlayerGameState, health: u16) -> Self {
+        let level =
+            |id: &str| u16::from(level_progress(state.skill_xp.get(id).copied().unwrap_or(0)).0);
+        let maximum = 11 + level("vitality");
+        Self {
+            health: maximum,
+            maximum,
+            opponent: health,
+            power: 3 + (level("muay_thai") + level("strength") - 2) / 3,
+            guard: (level("defence") - 1) / 3,
+            prayer: 2 + (level("prayer") - 1) / 2,
+            protected: false,
+            food_wait: 0,
+            turn: 0,
+            last_hit: 0,
+        }
+    }
+
+    pub fn incoming(&self, def: &crate::content::BoutDefinition) -> u16 {
+        def.pattern[(self.turn / 2) as usize % def.pattern.len()]
+            .saturating_sub(self.guard)
+            .max(1)
+    }
+
+    fn exchange(&mut self, def: &crate::content::BoutDefinition) {
+        if self.turn % 2 == 0 {
+            self.last_hit = self.power.min(self.opponent);
+            self.opponent -= self.last_hit;
+        } else {
+            let mut damage = self.incoming(def);
+            if self.protected && self.prayer > 0 {
+                damage = damage.saturating_sub(3);
+                self.prayer -= 1;
+                if self.prayer == 0 {
+                    self.protected = false;
+                }
+            }
+            self.last_hit = damage.min(self.health);
+            self.health -= self.last_hit;
+        }
+        self.food_wait = self.food_wait.saturating_sub(1);
+        self.turn += 1;
+    }
+}
+
+pub fn eat(
+    work: &mut [Work],
+    actor: u64,
+    state: &mut PlayerGameState,
+    game: &GameDefinitions,
+    item_id: &str,
+) -> bool {
+    let Some(bout) = work
+        .iter_mut()
+        .find(|w| w.owner == Some(actor))
+        .and_then(|w| w.bout.as_mut())
+    else {
+        return false;
+    };
+    if bout.health == 0 || bout.health >= bout.maximum || bout.food_wait != 0 {
+        return false;
+    }
+    let Some(item) = game.items.iter().find(|item| item.id == item_id) else {
+        return false;
+    };
+    let Some(heal) = item.healing.filter(|n| *n > 0) else {
+        return false;
+    };
+    let Some(quantity) = state.inventory.get_mut(item_id).filter(|n| **n > 0) else {
+        return false;
+    };
+    *quantity -= 1;
+    if *quantity == 0 {
+        state.inventory.remove(item_id);
+    }
+    let restored = heal.min(bout.maximum - bout.health);
+    bout.health += restored;
+    bout.food_wait = 4;
+    state
+        .journal
+        .push(format!("You eat {} and recover {restored} HP.", item.name));
+    state
+        .journal
+        .drain(..state.journal.len().saturating_sub(32));
+    true
+}
+
+pub fn toggle_prayer(work: &mut [Work], actor: u64) {
+    if let Some(bout) = work
+        .iter_mut()
+        .find(|w| w.owner == Some(actor))
+        .and_then(|w| w.bout.as_mut())
+        && bout.prayer > 0
+    {
+        bout.protected = !bout.protected;
+    }
+}
+
+pub fn finish(
+    state: &mut PlayerGameState,
+    game: &GameDefinitions,
+    def: &InteractionDefinition,
+    won: bool,
+) -> bool {
+    if !won {
+        state
+            .journal
+            .push("The trainer wins this bout. Rest and try again.".into());
+        state
+            .journal
+            .drain(..state.journal.len().saturating_sub(32));
+        return false;
+    }
+    apply_interaction(state, game, def)
+}
+
+pub enum Start {
+    Immediate,
+    Waiting,
+    Unavailable(String),
+}
+
+pub fn cancel(work: &mut Vec<Work>, player: u64) {
+    work.retain(|job| job.owner != Some(player));
+}
+
+pub fn occupies(game: &GameDefinitions, job: &Work, def: &InteractionDefinition) -> bool {
+    job.interaction_id == def.id
+        || def.resource.as_ref().is_some_and(|key| {
+            game.interactions
+                .iter()
+                .any(|d| d.id == job.interaction_id && d.resource.as_ref() == Some(key))
+        })
+}
+
+pub fn begin(
+    game: &GameDefinitions,
+    work: &mut Vec<Work>,
+    player: u64,
+    object: &str,
+    def: &InteractionDefinition,
+    state: &PlayerGameState,
+) -> Start {
+    if let Err(reason) = check_level(state, game, def) {
+        return Start::Unavailable(reason);
+    }
+    if let Some(job) = work
+        .iter()
+        .find(|w| w.object_id == object && occupies(game, w, def))
+    {
+        return match job.owner {
+            Some(id) if id == player => Start::Waiting,
+            Some(_) => Start::Unavailable("Someone else is already working here.".into()),
+            None => Start::Unavailable(format!("Try again in {:.0}s.", job.remaining.ceil())),
+        };
+    }
+    cancel(work, player);
+    if def.duration_ms == 0 && def.bout.is_none() {
+        return Start::Immediate;
+    }
+    work.push(Work {
+        bout: def.bout.as_ref().map(|b| Bout::new(state, b.health)),
+        object_id: object.to_owned(),
+        interaction_id: def.id.clone(),
+        owner: Some(player),
+        remaining: def.bout.as_ref().map_or(def.duration_ms, |b| b.turn_ms) as f32 / 1000.,
+    });
+    Start::Waiting
+}
+
+// Gameplay time comes from the world tick online and Bevy time in solo play.
+pub fn advance(
+    work: &mut Vec<Work>,
+    dt: f32,
+    game: &GameDefinitions,
+    mut complete: impl FnMut(u64, &str, &InteractionDefinition, bool) -> bool,
+) {
+    work.retain_mut(|job| {
+        job.remaining -= dt;
+        if job.remaining > 0.00001 {
+            return true;
+        }
+        let Some(owner) = job.owner else { return false };
+        let Some(def) = game
+            .interactions
+            .iter()
+            .find(|a| a.id == job.interaction_id)
+        else {
+            return false;
+        };
+        let mut won = true;
+        if let (Some(bout), Some(rules)) = (&mut job.bout, &def.bout) {
+            bout.exchange(rules);
+            if bout.health > 0 && bout.opponent > 0 {
+                job.remaining += rules.turn_ms as f32 / 1000.;
+                return true;
+            }
+            won = bout.opponent == 0;
+            job.bout = None;
+        }
+        if !complete(owner, &job.object_id, def, won) || def.recovery_ms == 0 {
+            return false;
+        }
+        job.owner = None;
+        job.remaining = def.recovery_ms as f32 / 1000.;
+        true
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_successful_action_starts_resource_recovery() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let trap = game
+            .interactions
+            .iter()
+            .find(|i| i.id == "fish_prawns")
+            .unwrap();
+        let mut jobs = Vec::new();
+        begin(
+            &game,
+            &mut jobs,
+            1,
+            "trap",
+            trap,
+            &PlayerGameState::default(),
+        );
+        advance(&mut jobs, 1., &game, |_, _, _, _| panic!("paid early"));
+        let remaining = jobs[0].remaining;
+        begin(
+            &game,
+            &mut jobs,
+            1,
+            "trap",
+            trap,
+            &PlayerGameState::default(),
+        );
+        assert_eq!(remaining, jobs[0].remaining);
+        assert!(matches!(
+            begin(
+                &game,
+                &mut jobs,
+                2,
+                "trap",
+                trap,
+                &PlayerGameState::default()
+            ),
+            Start::Unavailable(_)
+        ));
+        cancel(&mut jobs, 1);
+        begin(
+            &game,
+            &mut jobs,
+            2,
+            "trap",
+            trap,
+            &PlayerGameState::default(),
+        );
+        advance(&mut jobs, 3., &game, |_, _, _, _| false);
+        assert!(jobs.is_empty());
+        begin(
+            &game,
+            &mut jobs,
+            2,
+            "trap",
+            trap,
+            &PlayerGameState::default(),
+        );
+        advance(&mut jobs, 3., &game, |id, _, _, _| id == 2);
+        assert!(jobs[0].owner.is_none());
+        assert!(matches!(
+            begin(
+                &game,
+                &mut jobs,
+                1,
+                "trap",
+                trap,
+                &PlayerGameState::default()
+            ),
+            Start::Unavailable(_)
+        ));
+        advance(&mut jobs, 8., &game, |_, _, _, _| panic!("double payout"));
+        assert!(jobs.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod skill_tests {
+    use super::*;
+
+    #[test]
+    fn level_boundaries_and_cap() {
+        assert_eq!(level_progress(0), (1, Some(83)));
+        assert_eq!(level_progress(82), (1, Some(1)));
+        assert_eq!(level_progress(83), (2, Some(91)));
+        assert_eq!(LEVEL_XP[9], 1_154);
+        assert_eq!(LEVEL_XP[49], 101_333);
+        assert_eq!(LEVEL_XP[91], 6_517_253);
+        for (i, &xp) in LEVEL_XP.iter().enumerate().skip(1) {
+            assert_eq!(level_progress(xp - 1), (i as u8, Some(1)));
+            assert_eq!(level_progress(xp).0, i as u8 + 1);
+        }
+        assert_eq!(level_progress(u64::MAX), (99, None));
+        assert_eq!(level_progress(13_034_431), (99, None));
+    }
+
+    #[test]
+    fn canal_unlocks_share_resources_and_preserve_ingredients() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let action = |id: &str| game.interactions.iter().find(|d| d.id == id).unwrap();
+        let mut jobs = Vec::new();
+        let mut state = PlayerGameState::default();
+        for (id, skill) in [
+            ("cut_stand", "woodcraft"),
+            ("pair_baskets", "crafting"),
+            ("haul_prawns", "fishing"),
+            ("prawn_wok", "street_wok"),
+        ] {
+            state.skill_xp.insert(skill.into(), 82);
+            assert!(matches!(
+                begin(&game, &mut jobs, 1, "station", action(id), &state),
+                Start::Unavailable(_)
+            ));
+            assert!(jobs.is_empty());
+            assert!(!apply_interaction(&mut state, &game, action(id)));
+            state.skill_xp.insert(skill.into(), 83);
+            assert!(matches!(
+                begin(&game, &mut jobs, 1, "station", action(id), &state),
+                Start::Waiting
+            ));
+            cancel(&mut jobs, 1);
+        }
+        let run = |s: &mut PlayerGameState, id| apply_interaction(s, &game, action(id));
+        assert!(run(&mut state, "cut_stand"));
+        assert!(run(&mut state, "pair_baskets"));
+        assert_eq!(state.inventory["basket"], 2);
+        state.inventory.insert("holy_basil".into(), 1);
+        assert!(!run(&mut state, "prawn_wok"));
+        assert_eq!(state.inventory["holy_basil"], 1);
+        begin(&game, &mut jobs, 1, "trap", action("haul_prawns"), &state);
+        let busy = |jobs: &mut Vec<Work>| {
+            matches!(
+                begin(
+                    &game,
+                    jobs,
+                    2,
+                    "trap",
+                    action("fish_prawns"),
+                    &PlayerGameState::default()
+                ),
+                Start::Unavailable(_)
+            )
+        };
+        assert!(busy(&mut jobs));
+        advance(&mut jobs, 4., &game, |_, _, def, won| {
+            finish(&mut state, &game, def, won)
+        });
+        assert!(busy(&mut jobs));
+        assert_eq!(state.inventory["basket"], 1);
+        assert_eq!(state.inventory["river_prawn"], 4);
+        assert!(run(&mut state, "prawn_wok"));
+        assert_eq!(state.inventory["river_prawn"], 3);
+        assert_eq!(state.inventory["pad_kra_pao"], 2);
+        assert_eq!(state.skill_xp["street_wok"], 131);
+    }
+
+    #[test]
+    fn endurance_requires_training_and_meals_belong_to_the_fighter() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let def = |id: &str| game.interactions.iter().find(|d| d.id == id).unwrap();
+        let mut jobs = Vec::new();
+        let mut state = PlayerGameState::default();
+        let meal = "pad_kra_pao";
+        state.inventory.insert(meal.into(), 2);
+        let challenge = def("spar_master");
+        assert!(matches!(
+            begin(&game, &mut jobs, 1, "kru_dao", challenge, &state),
+            Start::Unavailable(_)
+        ));
+        state.skill_xp.insert("muay_thai".into(), 83);
+        assert!(matches!(
+            begin(&game, &mut jobs, 1, "kru_dao", challenge, &state),
+            Start::Waiting
+        ));
+        assert!(matches!(
+            begin(&game, &mut jobs, 2, "kru_dao", def("spar_red"), &state),
+            Start::Unavailable(_)
+        ));
+        assert!(!eat(&mut jobs, 1, &mut state, &game, meal));
+        for turn in 1..=13 {
+            advance(&mut jobs, 0.95, &game, |_, _, d, won| {
+                finish(&mut state, &game, d, won)
+            });
+            if turn == 2 || turn == 6 {
+                assert!(!eat(&mut jobs, 2, &mut state, &game, meal));
+                assert!(!eat(&mut jobs, 1, &mut state, &game, "baht"));
+                assert!(eat(&mut jobs, 1, &mut state, &game, meal));
+                if turn == 2 {
+                    assert_eq!(jobs[0].bout.as_ref().unwrap().health, 12);
+                }
+            }
+            if turn == 4 {
+                assert!(!eat(&mut jobs, 1, &mut state, &game, meal));
+                assert_eq!(state.inventory[meal], 1);
+            }
+            if turn == 10 {
+                toggle_prayer(&mut jobs, 1);
+            }
+        }
+        assert!(!state.inventory.contains_key(meal));
+        assert_eq!(state.inventory["baht"], 10);
+        assert_eq!(state.skill_xp["muay_thai"], 143);
+        assert!(matches!(
+            begin(&game, &mut jobs, 2, "kru_dao", def("spar_red"), &state),
+            Start::Unavailable(_)
+        ));
+    }
+
+    #[test]
+    fn sparring_only_rewards_a_win_once() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let def = game
+            .interactions
+            .iter()
+            .find(|d| d.id == "spar_red")
+            .unwrap();
+        let mut jobs = Vec::new();
+        let mut state = PlayerGameState::default();
+        begin(&game, &mut jobs, 1, "trainer", def, &state);
+        cancel(&mut jobs, 1);
+        advance(&mut jobs, 20., &game, |_, _, _, _| panic!("cancelled"));
+        for protected in [false, true] {
+            begin(&game, &mut jobs, 1, "trainer", def, &state);
+            if protected {
+                toggle_prayer(&mut jobs, 1);
+            }
+            for _ in 0..300 {
+                advance(&mut jobs, 0.05, &game, |_, _, d, won| {
+                    finish(&mut state, &game, d, won)
+                });
+            }
+            if !protected {
+                assert!(state.skill_xp.is_empty());
+            }
+        }
+        assert_eq!(state.skill_xp["muay_thai"], 36);
+    }
+
+    #[test]
+    fn a_delivery_requires_the_item_and_pays_only_once() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let mut state = PlayerGameState::default();
+        let perform = |state: &mut PlayerGameState, id: &str| {
+            apply_interaction(
+                state,
+                &game,
+                game.interactions.iter().find(|d| d.id == id).unwrap(),
+            )
+        };
+        assert!(perform(&mut state, "talk_niran"));
+        assert!(!perform(&mut state, "talk_mali"));
+        assert_eq!(state.quests["petals"], "started");
+        assert!(perform(&mut state, "cut_bamboo"));
+        assert!(perform(&mut state, "weave_basket"));
+        assert!(perform(&mut state, "talk_mali"));
+        assert!(perform(&mut state, "talk_mali"));
+        assert_eq!(state.quests["petals"], "completed");
+        assert_eq!(state.inventory["baht"], 12);
+        assert_eq!(state.skill_xp["crafting"], 84);
+        assert!(!state.inventory.contains_key("basket"));
+    }
+}

@@ -1,0 +1,513 @@
+use crate::protocol::PlayerGameState;
+use bevy::input::mouse::{MouseMotion, MouseWheel};
+use bevy::prelude::*;
+
+use crate::{
+    content::ContentDatabase,
+    network::NetworkClient,
+    world::{WorldInteractable, spawn_prefab_visual},
+};
+
+use crate::navigation::Route;
+const INTERACT_RANGE: f32 = 4.5;
+
+pub struct GamePlugin;
+
+impl Plugin for GamePlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<OrbitCamera>()
+            .init_resource::<MoveTarget>()
+            .init_resource::<Route>()
+            .init_resource::<crate::pointer::Menu>()
+            .init_resource::<PendingInteraction>()
+            .init_resource::<InteractionCommand>()
+            .init_resource::<GameSession>()
+            .add_systems(Startup, setup_player.after(crate::world::setup_world))
+            .add_systems(
+                Update,
+                (
+                    handle_camera,
+                    move_residents,
+                    crate::pointer::point,
+                    follow_resident,
+                    advance_solo,
+                    move_player,
+                    interact,
+                    work_feedback,
+                )
+                    .chain(),
+            );
+    }
+}
+
+#[derive(Component)]
+pub struct Player;
+
+#[derive(Component)]
+pub struct FollowCamera;
+
+#[derive(Resource)]
+pub struct OrbitCamera {
+    pub yaw: f32,
+    pub pitch: f32,
+    pub distance: f32,
+}
+
+impl Default for OrbitCamera {
+    fn default() -> Self {
+        Self {
+            yaw: 0.34,
+            pitch: 0.46,
+            distance: 18.0,
+        }
+    }
+}
+
+#[derive(Resource, Default)]
+pub struct MoveTarget(pub Option<Vec3>);
+
+#[derive(Resource, Default)]
+pub struct PendingInteraction(pub Option<WorldInteractable>);
+
+#[derive(Resource, Default)]
+pub struct InteractionCommand(pub Option<WorldInteractable>);
+
+#[derive(Resource, Default)]
+pub struct GameSession {
+    pub state: PlayerGameState,
+    pub nearby: Option<String>,
+    pub actor: u64,
+    pub work: Vec<crate::protocol::Work>,
+}
+
+pub fn setup_player(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    asset_server: Res<AssetServer>,
+    content: Res<ContentDatabase>,
+) {
+    let player = commands
+        .spawn((
+            Transform::from_xyz(0.0, 0.0, 12.0),
+            Player,
+            Name::new("Player"),
+        ))
+        .id();
+    if let Some(prefab) = content.prefabs.get("player") {
+        spawn_prefab_visual(
+            &mut commands,
+            &mut meshes,
+            &mut materials,
+            &asset_server,
+            player,
+            prefab,
+        );
+    } else {
+        warn!("Missing 'player' prefab; spawning a simple placeholder avatar");
+        let skin = materials.add(StandardMaterial::from(Color::srgb(0.62, 0.39, 0.26)));
+        let wrap = materials.add(StandardMaterial::from(Color::srgb(0.14, 0.23, 0.48)));
+        let body = commands
+            .spawn((
+                Mesh3d(meshes.add(Capsule3d::new(0.42, 0.8))),
+                MeshMaterial3d(wrap),
+                Transform::from_xyz(0.0, 0.88, 0.0),
+            ))
+            .id();
+        let head = commands
+            .spawn((
+                Mesh3d(meshes.add(Sphere::new(0.29).mesh().ico(2).unwrap())),
+                MeshMaterial3d(skin),
+                Transform::from_xyz(0.0, 1.82, 0.0),
+            ))
+            .id();
+        commands.entity(player).add_children(&[body, head]);
+    }
+
+    commands.spawn((
+        Camera3d::default(),
+        Transform::default(),
+        FollowCamera,
+        DistanceFog {
+            color: Color::srgb(0.71, 0.81, 0.84),
+            falloff: FogFalloff::Linear {
+                start: 24.,
+                end: 83.,
+            },
+            ..default()
+        },
+    ));
+}
+
+fn axis(positive: bool, negative: bool) -> f32 {
+    f32::from(positive as u8) - f32::from(negative as u8)
+}
+
+pub fn handle_camera(
+    chat: Query<&bevy::ui::RelativeCursorPosition, With<crate::chat::LogPanel>>,
+    mut motion: MessageReader<MouseMotion>,
+    mut mouse_wheel: MessageReader<MouseWheel>,
+    buttons: Res<ButtonInput<MouseButton>>,
+    keys: Res<ButtonInput<KeyCode>>,
+    time: Res<Time>,
+    mut orbit: ResMut<OrbitCamera>,
+) {
+    let horizontal = axis(
+        keys.pressed(KeyCode::ArrowRight),
+        keys.pressed(KeyCode::ArrowLeft),
+    );
+    let vertical = axis(
+        keys.pressed(KeyCode::ArrowUp),
+        keys.pressed(KeyCode::ArrowDown),
+    );
+    orbit.yaw += horizontal * 1.6 * time.delta_secs();
+    orbit.pitch = (orbit.pitch + vertical * 0.9 * time.delta_secs()).clamp(0.18, 1.2);
+
+    for event in motion.read() {
+        if buttons.pressed(MouseButton::Middle) {
+            orbit.yaw -= event.delta.x * 0.006;
+            orbit.pitch = (orbit.pitch - event.delta.y * 0.005).clamp(0.18, 1.2);
+        }
+    }
+    if chat.iter().any(|cursor| cursor.cursor_over()) {
+        mouse_wheel.clear();
+        return;
+    }
+    for wheel in mouse_wheel.read() {
+        orbit.distance = (orbit.distance - wheel.y * 0.8).clamp(7.0, 26.0);
+    }
+}
+
+fn move_residents(
+    time: Res<Time>,
+    network: Res<NetworkClient>,
+    mut residents: Query<(
+        &WorldInteractable,
+        &mut crate::navigation::Patrol,
+        &mut Transform,
+    )>,
+) {
+    for (npc, mut patrol, mut transform) in &mut residents {
+        let pos = if network.connected {
+            let Some(&point) = network.npcs.get(&npc.object_id) else {
+                continue;
+            };
+            let latest = Vec2::from_array(point);
+            let here = transform.translation.xz();
+            if latest.distance(here) > 1.0 {
+                latest
+            } else {
+                here.lerp(latest, 1. - (-18. * time.delta_secs()).exp())
+            }
+        } else {
+            patrol.advance(time.delta_secs());
+            patrol.position
+        };
+        transform.translation.x = pos.x;
+        transform.translation.z = pos.y;
+    }
+}
+
+fn follow_resident(
+    pending: Res<PendingInteraction>,
+    mut destination: ResMut<MoveTarget>,
+    residents: Query<(&WorldInteractable, &Transform), With<crate::navigation::Patrol>>,
+) {
+    let Some(requested) = &pending.0 else {
+        return;
+    };
+    if let Some((_, transform)) = residents
+        .iter()
+        .find(|(npc, _)| npc.object_id == requested.object_id)
+        && destination
+            .0
+            .is_none_or(|goal| goal.distance(transform.translation) > 0.65)
+    {
+        destination.0 = Some(transform.translation);
+    }
+}
+
+pub fn move_player(
+    keys: Res<ButtonInput<KeyCode>>,
+    time: Res<Time>,
+    orbit: Res<OrbitCamera>,
+    mut target: ResMut<MoveTarget>,
+    mut pending: ResMut<PendingInteraction>,
+    mut player: Query<&mut Transform, With<Player>>,
+    mut camera: Query<&mut Transform, (With<FollowCamera>, Without<Player>)>,
+    content: Res<ContentDatabase>,
+    mut route: ResMut<Route>,
+) {
+    let (Ok(mut transform), Ok(mut camera_transform)) = (player.single_mut(), camera.single_mut())
+    else {
+        return;
+    };
+
+    let forward = Vec3::new(-orbit.yaw.sin(), 0.0, -orbit.yaw.cos());
+    let right = Vec3::new(-forward.z, 0.0, forward.x);
+    let mut manual_direction = Vec3::ZERO;
+    if keys.pressed(KeyCode::KeyW) {
+        manual_direction += forward;
+    }
+    if keys.pressed(KeyCode::KeyS) {
+        manual_direction -= forward;
+    }
+    if keys.pressed(KeyCode::KeyD) {
+        manual_direction += right;
+    }
+    if keys.pressed(KeyCode::KeyA) {
+        manual_direction -= right;
+    }
+
+    if manual_direction != Vec3::ZERO {
+        target.0 = None;
+        pending.0 = None;
+    }
+    let next = route.advance(
+        &content.world,
+        transform.translation.xz(),
+        manual_direction.xz().normalize_or_zero(),
+        target.0.map(|p| p.xz()),
+        time.delta_secs(),
+    );
+    transform.translation.x = next.x;
+    transform.translation.z = next.y;
+    if route.finished() {
+        target.0 = None;
+    }
+
+    let focus = transform.translation + Vec3::Y * 1.0;
+    let horizontal = orbit.distance * orbit.pitch.cos();
+    let offset = Vec3::new(
+        orbit.yaw.sin() * horizontal,
+        orbit.distance * orbit.pitch.sin(),
+        orbit.yaw.cos() * horizontal,
+    );
+    camera_transform.translation = focus + offset;
+    camera_transform.look_at(focus, Vec3::Y);
+}
+
+fn advance_solo(
+    time: Res<Time>,
+    network: Res<NetworkClient>,
+    content: Res<ContentDatabase>,
+    mut session: ResMut<GameSession>,
+    keys: Res<ButtonInput<KeyCode>>,
+    destination: Res<MoveTarget>,
+) {
+    if network.connected {
+        return;
+    }
+    let GameSession { state, work, .. } = &mut *session;
+    if destination.0.is_some()
+        || keys.any_pressed([KeyCode::KeyW, KeyCode::KeyS, KeyCode::KeyA, KeyCode::KeyD])
+    {
+        crate::actions::cancel(work, 0);
+    }
+    crate::actions::advance(work, time.delta_secs(), &content.game, |_, _, def, won| {
+        crate::actions::finish(state, &content.game, def, won)
+    });
+}
+
+pub fn work_feedback(mut session: ResMut<GameSession>, content: Res<ContentDatabase>) {
+    if let Some(work) = session.work.iter().find(|w| w.owner == Some(session.actor))
+        && let Some(def) = content
+            .game
+            .interactions
+            .iter()
+            .find(|d| d.id == work.interaction_id)
+    {
+        if work.bout.is_some() {
+            session.nearby = Some("Walk away to end the bout".into());
+            return;
+        }
+        session.nearby = Some(format!(
+            "{}   {:.1}s",
+            def.working.as_deref().unwrap_or(&def.prompt),
+            work.remaining
+        ));
+    }
+}
+
+pub fn interact(
+    guide: Res<crate::ui::guide::Guide>,
+    market: Res<crate::ui::market::Market>,
+    mut talk: ResMut<crate::ui::dialogue::Conversation>,
+    keys: Res<ButtonInput<KeyCode>>,
+    player: Query<&Transform, With<Player>>,
+    targets: Query<(&Transform, &WorldInteractable)>,
+    mut residents: Query<(&WorldInteractable, &mut crate::navigation::Patrol)>,
+    content: Res<ContentDatabase>,
+    network: Res<NetworkClient>,
+    mut pending: ResMut<PendingInteraction>,
+    mut command: ResMut<InteractionCommand>,
+    mut move_target: ResMut<MoveTarget>,
+    mut session: ResMut<GameSession>,
+) {
+    let Ok(player) = player.single() else { return };
+    // Leave a small margin for residents walking during network transit.
+    let distance = |transform: &Transform, target: &WorldInteractable| {
+        let current = network.npcs.get(&target.object_id);
+        let position = current
+            .copied()
+            .map(Vec2::from_array)
+            .unwrap_or(transform.translation.xz());
+        let sparring = content
+            .game
+            .interactions
+            .iter()
+            .any(|def| def.id == target.interaction_id && def.bout.is_some());
+        let range = if sparring {
+            1.7
+        } else if current.is_some() {
+            INTERACT_RANGE - 0.4
+        } else {
+            INTERACT_RANGE
+        };
+        let d = position.distance(network.position.unwrap_or(player.translation).xz());
+        (d <= range).then_some(d)
+    };
+    let nearest = targets
+        .iter()
+        .filter_map(|(transform, target)| distance(transform, target).map(|d| (d, target)))
+        .min_by(|a, b| a.0.total_cmp(&b.0));
+    session.nearby = nearest.and_then(|(_, target)| {
+        content
+            .game
+            .interactions
+            .iter()
+            .find(|action| action.id == target.interaction_id)
+            .map(|action| {
+                if let Some(job) = session.work.iter().find(|w| {
+                    w.object_id == target.object_id
+                        && crate::actions::occupies(&content.game, w, action)
+                }) {
+                    let status = if job.owner.is_none() {
+                        "Ready in"
+                    } else {
+                        "In use"
+                    };
+                    format!("{}   {status} {:.0}s", target.name, job.remaining.ceil())
+                } else {
+                    format!("[E]  {}", action.prompt)
+                }
+            })
+    });
+
+    let clicked_target = pending.0.as_ref().and_then(|requested| {
+        targets
+            .iter()
+            .find(|(transform, target)| {
+                target.object_id == requested.object_id && distance(transform, requested).is_some()
+            })
+            .map(|_| requested.clone())
+    });
+    let target = if let Some(target) = clicked_target {
+        pending.0 = None;
+        move_target.0 = None;
+        Some(target)
+    } else if !guide.open() && !market.open() && !talk.open() && keys.just_pressed(KeyCode::KeyE) {
+        nearest.map(|(_, target)| target.clone())
+    } else {
+        None
+    };
+    let Some(target) = target else { return };
+    if let Some(dialogue) = content
+        .game
+        .interactions
+        .iter()
+        .find(|d| d.id == target.interaction_id)
+        .and_then(|d| d.dialogue.as_ref())
+    {
+        pending.0 = None;
+        move_target.0 = None;
+        talk.start(target.clone(), dialogue.clone(), &session.state.quests);
+    }
+    if network.connected {
+        command.0 = Some(target);
+        return;
+    }
+    if !content.world.objects.iter().any(|o| {
+        o.id == target.object_id
+            && content
+                .game
+                .permits(o, &target.interaction_id, &session.state.quests)
+    }) {
+        return;
+    }
+    let Some(definition) = content
+        .game
+        .interactions
+        .iter()
+        .find(|entry| entry.id == target.interaction_id)
+    else {
+        session
+            .state
+            .journal
+            .push(format!("{} is not available yet.", target.name));
+        return;
+    };
+    if let Some((_, mut path)) = residents
+        .iter_mut()
+        .find(|(npc, _)| npc.object_id == target.object_id)
+    {
+        path.hold(2. + definition.duration_ms as f32 / 1000.);
+    }
+    let GameSession { work, state, .. } = &mut *session;
+    match crate::actions::begin(&content.game, work, 0, &target.object_id, definition, state) {
+        crate::actions::Start::Immediate => {
+            crate::actions::apply_interaction(&mut session.state, &content.game, definition);
+        }
+        crate::actions::Start::Unavailable(reason) => session.state.journal.push(reason),
+        crate::actions::Start::Waiting => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn selected_action_waits_for_server_position_and_fires_once() {
+        let mut app = App::new();
+        app.init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<crate::ui::guide::Guide>()
+            .init_resource::<crate::ui::market::Market>()
+            .init_resource::<crate::ui::dialogue::Conversation>()
+            .init_resource::<ContentDatabase>()
+            .init_resource::<NetworkClient>()
+            .init_resource::<InteractionCommand>()
+            .init_resource::<GameSession>()
+            .add_systems(Update, interact);
+        let destination = Vec3::X * 12.;
+        let mut action = WorldInteractable {
+            object_id: "vendor".into(),
+            interaction_id: "talk".into(),
+            name: "Vendor".into(),
+            pick_size: Vec3::ONE,
+        };
+        let world = app.world_mut();
+        world.spawn((Player, Transform::from_translation(destination)));
+        world.spawn((Transform::from_translation(destination), action.clone()));
+        action.interaction_id = "ask".into();
+        world.insert_resource(PendingInteraction(Some(action)));
+        world.insert_resource(MoveTarget(Some(destination)));
+        let mut client = world.resource_mut::<NetworkClient>();
+        client.connected = true;
+        client.position = Some(Vec3::ZERO);
+        app.update();
+        assert!(app.world().resource::<InteractionCommand>().0.is_none());
+        app.world_mut().resource_mut::<NetworkClient>().position = Some(destination);
+        app.update();
+        let sent = app
+            .world_mut()
+            .resource_mut::<InteractionCommand>()
+            .0
+            .take()
+            .unwrap();
+        assert_eq!(sent.interaction_id, "ask");
+        assert!(app.world().resource::<MoveTarget>().0.is_none());
+        app.update();
+        assert!(app.world().resource::<InteractionCommand>().0.is_none());
+    }
+}

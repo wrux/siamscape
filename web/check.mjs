@@ -1,0 +1,271 @@
+// Run against a preview served by serve.mjs. Uses a fresh save key per run.
+import assert from 'node:assert/strict';
+import { WebSocket } from 'ws';
+import { once } from 'node:events';
+const host = '127.0.0.1:' + (process.env.SIAMSCAPE_WEB_PORT || 4173);
+const timeout = setTimeout(() => { throw Error('Timed out waiting for world update'); }, 115000);
+const clients = [];
+const send = (client, msg) => client.send(JSON.stringify(msg));
+async function join(name,start) {
+  const response=await fetch('http://'+host+'/api/ticket',{method:'POST',headers:{
+    'content-type':'application/json',origin:'http://'+host},body:JSON.stringify({name})});
+  assert.equal(response.status,200);
+  const {ticket}=await response.json();
+  const socket = new WebSocket('ws://' + host + '/world', {origin:'http://' + host});
+  clients.push(socket);
+  const greeted = wait(socket, msg => msg.type === 'welcome');
+  await once(socket,'open');
+  send(socket, {type:'join',name,account_id:name,start,ticket});
+  const welcome = await greeted;
+  socket.player = welcome.player_id;
+  return socket;
+}
+function wait(socket, predicate) {
+  return new Promise(resolve => {
+    function receive(data) {
+      const packet = JSON.parse(data);
+      if (predicate(packet)) {
+        socket.off('message', receive);
+        resolve(packet);
+      }
+    }
+    socket.on('message', receive);
+  });
+}
+async function interact(socket, object_id, interaction_id) {
+  send(socket,{type:'interact',object_id,interaction_id});
+  const packet = await wait(socket, p => p.type === 'player_state' && p.player_id === socket.player);
+  return packet.state;
+}
+async function walk(client, observer, destination) {
+  send(client,{type:'move_to',destination});
+  await wait(observer, msg => msg.type === 'snapshot' && msg.players.some(({id,position:p}) =>
+    id === client.player && Math.hypot(p[0]-destination[0],p[2]-destination[2]) < 4.45));
+}
+async function checkTraining(observer,name) {
+  const student=await join('Temple'+name,'temple');
+  await walk(student,observer,[-25,0,-12]);
+  const refused=await interact(student,'river-spirit','pacify');
+  assert.deepEqual(refused.skill_xp,{});
+  assert.match(refused.journal.at(-1),/assignment/);
+  await walk(student,observer,[-25,0,-2]);
+  await interact(student,'notice_board','contract');
+  const assigned=await interact(student,'notice_board','contract');
+  assert.equal(assigned.flags.spirit_task,true);
+  await walk(student,observer,[-25,0,-12]);
+  const completed=await interact(student,'river-spirit','pacify');
+  assert.equal(completed.flags.spirit_task,false);
+  assert.equal(completed.skill_xp.warden,35);
+  assert.equal(completed.inventory.baht,8);
+  await walk(student,observer,[-30,0,-2]);
+  await interact(student,'lotus-altar','pray');
+  await walk(student,observer,[-30,0,2]);
+  for (const id of ['magic','inscribe','quill']) await interact(student,'scriptorium',id);
+  await walk(student,observer,[-21,0,10]);
+  await interact(student,'ore-rock','mine');
+  await walk(student,observer,[-21,0,5]);
+  await interact(student,'kiln','tend');
+  await interact(student,'kiln','smelt');
+  await walk(student,observer,[-8,0,10]);
+  await interact(student,'stall_07','lift_basil');
+  await walk(student,observer,[-20,0,-5]);
+  const trained=await interact(student,'medicine','brew');
+  assert.deepEqual(trained.inventory,{baht:8,ingot:1,balm:1});
+  await walk(student,observer,[-8,0,10]);
+  const purchase=await interact(student,'stall_07','buy_basil');
+  assert.deepEqual(purchase.inventory,{baht:6,ingot:1,balm:1,holy_basil:1});
+  await walk(student,observer,[8,0,10]);
+  // A following valid conversation acts as a barrier for rejected packets.
+  send(student,{type:'interact',object_id:'stall_08',interaction_id:'bring_balm'});
+  send(student,{type:'interact',object_id:'stall_07',interaction_id:'buy_basil'});
+  send(student,{type:'interact',object_id:'stall_08',interaction_id:'buy_basil'});
+  const intro=await interact(student,'stall_08','talk_08');
+  assert.deepEqual(intro.inventory,purchase.inventory);
+  assert.equal(intro.quests.silk_balm,undefined);
+  const accepted=await interact(student,'stall_08','take_order');
+  assert.equal(accepted.quests.silk_balm,'started');
+  const done=await interact(student,'stall_08','bring_balm');
+  assert.equal(done.quests.silk_balm,'completed');
+  assert.deepEqual(done.inventory,{baht:24,ingot:1,holy_basil:1});
+  assert.equal(done.skill_xp.herblore,83);
+  send(student,{type:'interact',object_id:'stall_08',interaction_id:'bring_balm'});
+  send(student,{type:'interact',object_id:'stall_08',interaction_id:'take_order'});
+  const after=await interact(student,'stall_08','talk_08');
+  assert.deepEqual(after.inventory,done.inventory);
+  assert.equal(after.quests.silk_balm,'completed');
+  assert.equal(after.skill_xp.herblore,83);
+  console.log('Conversation checks passed for distance, shop, quest state and one-time rewards.');
+  return done.skill_xp;
+}
+
+async function checkSpeech(speaker, name, witness, distant) {
+  const players = [speaker, witness, distant];
+  const ready = await wait(distant, p => p.type === 'snapshot' &&
+    p.players.some(other => other.id === distant.player && other.position[0] === 43));
+  const received = players.map(() => []);
+  const listeners = players.map((socket, i) => {
+    const collect = data => {
+      const packet = JSON.parse(data);
+      if (packet.type === 'speech' && packet.player_id === speaker.player) received[i].push(packet);
+    };
+    socket.on('message', collect);
+    return collect;
+  });
+  send(speaker, {type:'say',text:'   '});
+  send(speaker, {type:'say',text:'  Market\n  check  ',player_name:'Fake'});
+  send(speaker, {type:'say',text:'too soon'});
+  await Promise.all(players.map(socket => wait(socket,p => p.type === 'snapshot' && p.tick > ready.tick + 6)));
+  players.forEach((socket,i) => socket.off('message', listeners[i]));
+  const expected = [{type:'speech',player_id:speaker.player,player_name:name,text:'Market check'}];
+  assert.deepEqual(received,[expected,expected,[]]);
+  console.log('Nearby speech, sender identity, rate limiting and distance filtering passed.');
+}
+
+async function checkMeals(player,observer) {
+  await walk(player,observer,[-8,0,-10]);
+  await interact(player,'stall_03','lift_basil');
+  await walk(player,observer,[-3.8,0,-3.8]);
+  const meal = await interact(player,'wok_station','cook_wok');
+  assert.equal(meal.inventory.pad_kra_pao,1);
+  const eat = {type:'eat',item_id:'pad_kra_pao'};
+  send(player,eat);
+  send(player,{type:'move_to',destination:[-23.45,0,6]});
+  await wait(observer,p=>p.type==='snapshot' && p.players.some(a=>a.id===player.player &&
+    Math.hypot(a.position[0]+25,a.position[2]-6)<1.85));
+  const locked=await interact(player,'kru_dao','spar_master');
+  assert.match(locked.journal.at(-1),/level 2 Muay Thai/);
+  assert.equal(locked.inventory.pad_kra_pao,1);
+  const bout = test => wait(observer,p=>p.type==='snapshot' &&
+    p.work.some(w=>w.owner===player.player && w.bout && test(w.bout)));
+  send(player,{type:'interact',object_id:'kru_dao',interaction_id:'spar_red'});
+  await bout(b=>b.turn===0);
+  send(player,eat); // Full health. Preserve the meal.
+  await bout(b=>b.health===6);
+  send(player,{type:'eat',item_id:'baht'});
+  send(player,eat);
+  send(player,eat);
+  const healed = await wait(player,p=>p.type==='player_state' && p.player_id===player.player);
+  assert.deepEqual(healed.state.inventory,{baht:15});
+  assert.match(healed.state.journal.at(-1),/recover 6 HP/);
+  await bout(b=>b.health===12 && b.food_wait>0);
+  const win = await wait(player,p=>p.type==='player_state' && p.player_id===player.player);
+  assert.equal(win.state.skill_xp.muay_thai,36);
+  assert.deepEqual(win.state.inventory,{baht:15,boxing_wraps:1});
+  console.log('Cooking, eating during a bout, shared health and victory rewards passed.');
+}
+
+async function checkPatrol(observer,visitor){
+  const positions=new Map();
+  function collect(data){
+    const msg=JSON.parse(data);
+    if(msg.type==='snapshot') positions.set(msg.tick,msg.npcs.niran);
+  }
+  visitor.on('message',collect);
+  const first=await wait(observer,p=>p.type==='snapshot');
+  const near=await wait(observer,p=>p.type==='snapshot' &&
+    Math.abs(p.npcs.niran[0]-43)<2 && Math.abs(p.npcs.niran[0]-first.npcs.niran[0])>0.3);
+  const conversation=await interact(visitor,'niran','talk_niran');
+  assert.equal(conversation.quests.petals,'started');
+  const paused=await wait(observer,p=>p.type==='snapshot' && p.tick>near.tick+10);
+  assert.deepEqual(positions.get(near.tick),near.npcs.niran);
+  assert.ok(Math.abs(paused.npcs.niran[0]-near.npcs.niran[0])<0.5);
+  visitor.off('message',collect);
+  console.log('Both clients saw Niran at the same position and the live interaction passed.');
+}
+
+try {
+  const name = 'QA' + Date.now();
+  const player = await join(name);
+  const observer = await join('Witness');
+  const visitor=await join('Bridge'+name,'canal');
+  await checkSpeech(player,name,observer,visitor);
+  const temple=checkTraining(observer,name);
+  const bridge=checkPatrol(observer,visitor);
+  await interact(player,'mae_som','greet_mae');
+  const repeat = await interact(player,'mae_som','greet_mae');
+  assert.equal(repeat.quest_steps.basil_for_mae,1);
+  assert.ok(!repeat.journal.some(line=>line.includes("Market check")));
+  await walk(player,observer,[-3.8,0,-3.8]);
+  const locked = await interact(player,'wok_station','prawn_wok');
+  assert.match(locked.journal.at(-1),/level 2 Street Wok/);
+  assert.deepEqual(locked.skill_xp,{});
+  const empty = await interact(player,'wok_station','cook_wok');
+  assert.deepEqual(empty.inventory,{});
+  assert.deepEqual(empty.skill_xp,{});
+  await walk(player,observer,[-8,0,-10]);
+  await interact(player,'stall_03','lift_basil');
+  await walk(player,observer,[-3.8,0,-3.8]);
+  const cooked = await interact(player,'wok_station','cook_wok');
+  assert.deepEqual(cooked.inventory,{pad_kra_pao:1});
+  await walk(player,observer,[-3.5,0,10]);
+  await interact(player,'mae_som','greet_mae');
+  const finished = await interact(player,'mae_som','greet_mae');
+  assert.equal(finished.quests.basil_for_mae,'completed');
+  assert.deepEqual(finished.inventory,{baht:15});
+  assert.equal(finished.skill_xp.street_wok,100);
+  assert.ok(finished.journal.includes('Unlocked Fry basil prawns'));
+  await walk(player,observer,[-3.8,0,-3.8]);
+  const unlocked = await interact(player,'wok_station','prawn_wok');
+  assert.match(unlocked.journal.at(-1),/Holy Basil/);
+  assert.equal(unlocked.skill_xp.street_wok,100);
+  const meals = checkMeals(player,observer);
+  const angler = await join('Fish' + name,'canal');
+  await wait(observer, msg => msg.type === 'snapshot' && msg.players.some(p => p.id===angler.player && p.position[0]===43));
+  await walk(angler, observer, [34.4,0,-8]);
+  const rival = await join('Rival'+name,'canal');
+  await walk(rival,observer,[34.4,0,-8]);
+  const trap = {type:'interact',object_id:'trap_0',interaction_id:'fish_prawns'};
+  const reserved = id => wait(observer,p=>p.type==='snapshot' && p.work.some(w=>w.object_id==='trap_0' && w.owner===id));
+  send(rival,trap);
+  await reserved(rival.player);
+  const busy = await interact(angler,'trap_0','fish_prawns');
+  assert.match(busy.journal.at(-1),/already working/);
+  send(rival,{type:'move_to',destination:[32,0,-8]});
+  await wait(observer,p=>p.type==='snapshot' && !p.work.some(w=>w.object_id==='trap_0'));
+  const start = Date.now();
+  const result = interact(angler,'trap_0','fish_prawns');
+  await reserved(angler.player);
+  send(angler,trap);
+  const caught = await result;
+  assert.ok(Date.now()-start>=2150,'Trap paid too early');
+  await reserved(null);
+  const retry = await interact(rival,'trap_0','fish_prawns');
+  assert.match(retry.journal.at(-1),/Try again/);
+  assert.deepEqual(retry.inventory,{});
+  assert.deepEqual(retry.skill_xp,{});
+  assert.equal(caught.skill_xp.fishing,15);
+  assert.deepEqual(caught.inventory,{river_prawn:1});
+  await walk(angler, observer, [32.65,0,-16]);
+  await interact(angler,'quay_npc_1','sell_prawn');
+  const traded = await interact(angler,'quay_npc_1','sell_prawn');
+  assert.deepEqual(traded.inventory,{baht:3});
+  await walk(angler,observer,[29,0,-7]);
+  const harvested = await interact(angler,'bamboo_0','cut_bamboo');
+  assert.equal(harvested.skill_xp.woodcraft,20);
+  assert.equal(harvested.inventory.bamboo,1);
+  await walk(angler,observer,[29.55,0,-2.6]);
+  const woven = await interact(angler,'weave_0','weave_basket');
+  assert.equal(woven.skill_xp.crafting,24);
+  assert.deepEqual(woven.inventory,{baht:3,basket:1});
+  await walk(angler,observer,[32,0,-4]);
+  const sale = await interact(angler,'quay_npc_0','sell_basket');
+  assert.deepEqual(sale.inventory,{baht:9});
+  await wait(observer,p=>p.type==='snapshot' && !p.work.some(w=>w.object_id==='trap_0'));
+  const refilled = await interact(rival,'trap_0','fish_prawns');
+  assert.equal(refilled.inventory.river_prawn,1);
+  console.log('Shared reservations, movement cancellation, depletion, recovery, crafting and trade passed.');
+  await meals;
+  await walk(player,observer,[5.5,0,17]);
+  for (const id of ['practice_bag','guard','power','step']) await interact(player,'training_bag',id);
+  await walk(player,observer,[-3,0,17]);
+  const practice=await interact(player,'range-target','target');
+  const tracked=await interact(rival,'trap_0','track');
+  await bridge;
+  const xp={...await temple,...practice.skill_xp,...sale.skill_xp,...tracked.skill_xp};
+  assert.equal(Object.keys(xp).length,21,JSON.stringify(xp));
+  assert.ok(Object.values(xp).every(value=>value>0));
+  console.log('Gameplay awarded XP for all 21 skills:',Object.keys(xp).join(', '));
+} finally {
+  clearTimeout(timeout);
+  for (const socket of clients) socket.close();
+}

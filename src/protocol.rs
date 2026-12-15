@@ -1,0 +1,150 @@
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+
+pub const CHAT_LIMIT: usize = 80;
+pub const CHAT_DELAY_MS: u64 = 900;
+pub const CHAT_RANGE: f32 = 18.;
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ClientMessage {
+    Market {
+        object_id: String,
+        order: MarketOrder,
+    },
+    Eat {
+        item_id: String,
+    },
+    TogglePrayer,
+    Say {
+        text: String,
+    },
+    Join {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ticket: Option<String>,
+        #[serde(default)]
+        name: String,
+        #[serde(default)]
+        account_id: String,
+        #[serde(default)]
+        start: Option<String>,
+    },
+    MoveTo {
+        destination: [f32; 3],
+    },
+    MoveInput {
+        direction: [f32; 2],
+    },
+    Interact {
+        object_id: String,
+        interaction_id: String,
+    },
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ServerMessage {
+    Market {
+        offers: Vec<Offer>,
+        notice: String,
+    },
+    JoinRejected {
+        reason: String,
+    },
+    Welcome {
+        player_id: u64,
+        state: PlayerGameState,
+    },
+    PlayerState {
+        player_id: u64,
+        state: PlayerGameState,
+    },
+    Snapshot {
+        tick: u64,
+        #[serde(default)]
+        npcs: HashMap<String, [f32; 2]>,
+        #[serde(default)]
+        work: Vec<Work>,
+        players: Vec<PlayerSnapshot>,
+    },
+    Speech {
+        player_id: u64,
+        player_name: String,
+        text: String,
+    },
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct PlayerGameState {
+    pub skill_xp: HashMap<String, u64>,
+    pub inventory: HashMap<String, u32>,
+    pub quests: HashMap<String, String>,
+    pub quest_steps: HashMap<String, usize>,
+    pub flags: HashMap<String, bool>,
+    pub journal: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct PlayerSnapshot {
+    pub id: u64,
+    pub name: String,
+    pub position: [f32; 3],
+}
+
+// A reserved resource has an owner. A recovering one has no owner.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Work {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bout: Option<Bout>,
+    pub object_id: String,
+    pub interaction_id: String,
+    pub owner: Option<u64>,
+    pub remaining: f32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Bout {
+    pub health: u16,
+    pub maximum: u16,
+    pub opponent: u16,
+    pub power: u16,
+    pub guard: u16,
+    pub prayer: u16,
+    pub protected: bool,
+    #[serde(default)]
+    pub food_wait: u8,
+    pub turn: u32,
+    pub last_hit: u16,
+}
+
+pub const MAX_PRICE: u32 = 9999;
+pub const MAX_LOT: u32 = 99;
+pub const MAX_OFFERS: usize = 6;
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum MarketOrder {
+    Browse,
+    List {
+        item: String,
+        quantity: u32,
+        price: u32,
+    },
+    Buy {
+        id: i64,
+    },
+    Cancel {
+        id: i64,
+    },
+    Collect {
+        id: i64,
+    },
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Offer {
+    pub id: i64,
+    pub item: String,
+    pub quantity: u32,
+    pub price: u32,
+    pub mine: bool,
+    pub sold: bool,
+}
