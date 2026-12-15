@@ -6,6 +6,7 @@ use std::{
     io::{BufRead, BufReader},
     net::{TcpListener, TcpStream},
     path::PathBuf,
+    process::ExitCode,
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicU64, Ordering},
@@ -113,7 +114,28 @@ struct ServerPlayer {
     counter_reply: Option<ServerMessage>,
 }
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+// Only the local preview gateway owns this pipe. A game packet cannot request
+// a process restart. Exit 75 tells the gateway to launch the rebuilt world.
+const RESTART: u8 = 75;
+
+fn preview_control() -> std::io::Result<Arc<AtomicBool>> {
+    let requested = Arc::new(AtomicBool::new(false));
+    if env::var_os("SIAMSCAPE_PREVIEW_CONTROL").is_some() {
+        let flag = Arc::clone(&requested);
+        thread::Builder::new()
+            .name("preview-control".into())
+            .spawn(move || {
+                for line in std::io::stdin().lock().lines().map_while(Result::ok) {
+                    if line == "restart" {
+                        flag.store(true, Ordering::Relaxed);
+                    }
+                }
+            })?;
+    }
+    Ok(requested)
+}
+
+fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
     let addr = env::var("SIAMSCAPE_BIND").unwrap_or_else(|_| "127.0.0.1:7777".into());
     let content_dir = env::var_os("SIAMSCAPE_CONTENT_DIR")
         .map(PathBuf::from)
@@ -139,6 +161,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     let store = Arc::new(Mutex::new(accounts::Store::open(db, save_path)?));
 
+    let restart = preview_control()?;
     let stopping = Arc::new(AtomicBool::new(false));
     let signal = Arc::clone(&stopping);
     ctrlc::set_handler(move || signal.store(true, Ordering::Relaxed))?;
@@ -180,6 +203,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut next_tick = Instant::now();
 
     while !stopping.load(Ordering::Relaxed) {
+        if restart.swap(false, Ordering::Relaxed) {
+            let mut shared = state.lock().unwrap();
+            let mut storage = store.lock().unwrap();
+            // Keep live sessions and their in-memory progress on any save error.
+            if !shared.pending_saves.is_empty() {
+                eprintln!("Restart cancelled: disconnected characters still have pending saves.");
+            } else {
+                let mut count = 0;
+                let mut failed = false;
+                for player in shared
+                    .players
+                    .values_mut()
+                    .filter(|p| !p.account_id.is_empty())
+                {
+                    player.persist(&mut storage);
+                    failed |= player.unsaved;
+                    count += 1;
+                }
+                if failed {
+                    eprintln!("Restart cancelled: character save failed. World still running.");
+                } else {
+                    drop(listener);
+                    shared.players.clear();
+                    println!("Restart ready. Saved {count} character(s).");
+                    return Ok(ExitCode::from(RESTART));
+                }
+            }
+        }
         match listener.accept() {
             Ok((stream, address)) => {
                 // macOS can inherit O_NONBLOCK from the listener. Each reader thread blocks.
@@ -328,7 +379,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     flush_shutdown(&mut shared.pending_saves, &mut storage)?;
-    Ok(())
+    Ok(ExitCode::SUCCESS)
 }
 
 fn flush_shutdown(

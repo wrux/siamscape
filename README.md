@@ -368,7 +368,15 @@ Laravel issues a single-use world ticket lasting 30 seconds. Rust consumes it in
 
 To copy a pre-migration save, open the intended new character once, then disconnect it. Run `php accounts/artisan game:characters` to find the new ID. Run `php accounts/artisan game:import 1 Wayfarer` with that ID and the old name, then reconnect. This command reads `target/browser-players.json` or a file supplied with `--file=PATH`. It leaves the original untouched and refuses to replace progress.
 
-After building the world server, run `node web/check-shutdown.mjs` to test a restart with two connected characters. It starts its own preview on temporary ports and uses a disposable SQLite database.
+### Reload the local Rust world
+
+For a server-only change, build the replacement with `cargo build --locked --no-default-features --bin game-server --bin validate-content` in a second terminal. In the terminal running `./web/preview.sh`, type `restart` and press Enter. A managed preview without a terminal also accepts SIGUSR2 on the Node gateway process.
+
+The gateway checks the executable and validates content before requesting a save. If validation fails, a disconnected character still has a pending save, or a live character cannot be saved, the current world keeps running. Resolve the error and request another restart. On success the gateway keeps Laravel and HTTP running, waits for the old world to exit and launches the replacement on the same port. Browser clients reconnect with fresh tickets. Completed rewards, pins and positions persist. In-progress actions, timed runs and temporary world state reset, so finish those first.
+
+A client or shared protocol change also needs `./web/preview.sh --build-only` and a browser refresh. Refresh after changing definitions so the client reads the same content as the world. Gateway changes require a full preview restart. The gateway never restarts an externally managed world.
+
+Run `node web/check-shutdown.mjs` after building both binaries to test with two connected characters. It starts its own preview on temporary ports and uses a disposable SQLite database. The check simulates a failed save, tests another movement command, then reloads the world and checks both characters after reconnecting.
 
 The local PHP preview handles one account request at a time. The gateway can hold up to 32 waiting requests for six seconds each, with a separate four-second timeout once processing starts. If the queue fills, the form reports that the service is busy. The browser retries world tickets automatically. It never resubmits a registration form automatically.
 

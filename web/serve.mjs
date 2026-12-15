@@ -2,7 +2,7 @@ import { accountQueue } from './ticket-response.mjs';
 import { createServer } from 'node:http';
 import { connect } from 'node:net';
 import { serveAsset } from './asset-response.mjs';
-import { mkdir, open } from 'node:fs/promises';
+import { access, constants, mkdir, open } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { spawn, execFileSync } from 'node:child_process';
 import { extname, resolve, sep } from 'node:path';
@@ -122,19 +122,57 @@ function shutdown(code,signal='SIGTERM') {
   }
   if (!children.size) process.exit(exitCode);
 }
-function launch(command,args,settings) {
-  const child=spawn(command,args,{stdio:'inherit',env:settings});
+let world;
+function launch(command,args,settings,managed=false) {
+  const child=spawn(command,args,{stdio:managed?['pipe','inherit','inherit']:'inherit',env:settings});
   children.add(child);
-  child.on('exit',(code,signal) => {
+  child.on('error',error=>console.error(command,error.message));
+  child.on('close',(code,signal) => {
     children.delete(child);
+    // Only the world can confirm that all saves finished. Never relaunch
+    // after a crash, a failed shutdown or an explicit gateway stop.
+    if (managed && code===75) {
+      if (!stopping) return startWorld();
+      return shutdown(0);
+    }
     const interrupted = signal === 'SIGTERM' || signal === 'SIGINT';
     shutdown(code ?? (interrupted ? 0 : 1));
   });
+  return child;
+}
+const binary='target/debug/game-server';
+function startWorld() {
+  world=launch(binary,[],{...env,SIAMSCAPE_BIND:`127.0.0.1:${gamePort}`,SIAMSCAPE_PREVIEW_CONTROL:'1'},true);
+  world.stdin.on('error',error=>{ if (!stopping) console.error('World control pipe:',error.message); });
+}
+let checking=false;
+async function restartWorld() {
+  if (checking || stopping || !world) return;
+  checking=true;
+  const current=world;
+  try {
+    await access(binary,constants.X_OK);
+    execFileSync('target/debug/validate-content',[],{stdio:'inherit',env});
+    if (!stopping && current===world && current.stdin.writable) current.stdin.write('restart\n');
+  } catch (error) {
+    console.error('Restart cancelled. Check the world build and definitions.',error.message);
+  } finally {
+    checking=false;
+  }
 }
 process.on('exit', () => { for (const child of children) child.kill(); });
 for (const signal of ['SIGINT','SIGTERM']) process.on(signal, () => shutdown(0,signal));
 server.listen(port, '127.0.0.1', () => {
   if (accounts) launch('php',['-S',`127.0.0.1:${apiPort}`,'-t','accounts/public','accounts/public/index.php'],env);
-  if (!external) launch('target/debug/game-server',[],{...env, SIAMSCAPE_BIND:`127.0.0.1:${gamePort}`});
+  if (!external) {
+    startWorld();
+    process.on('SIGUSR2',restartWorld);
+    if (process.stdin.isTTY) {
+      console.log('Type restart and press Enter to reload the Rust world.');
+      createInterface({input:process.stdin,terminal:false}).on('line',line=>{
+        if (line.trim()==='restart') restartWorld();
+      });
+    }
+  }
   console.log(`Preview at http://127.0.0.1:${port}/`);
 });

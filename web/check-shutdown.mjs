@@ -39,6 +39,26 @@ async function start() {
     exit.then(()=>reject(Error(log)),reject);
   });
 }
+async function restart(expectation) {
+  const offset=log.length;
+  await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>finish(Error('No restart result: '+log.slice(offset))),10000);
+    function finish(error) {
+      clearTimeout(timer);
+      preview.stdout.off('data',check);
+      preview.stderr.off('data',check);
+      if(error) reject(error);
+      else resolve();
+    }
+    function check(){
+      if(log.slice(offset).includes(expectation)) finish();
+    }
+    preview.stdout.on('data',check);
+    preview.stderr.on('data',check);
+    preview.kill('SIGUSR2');
+  });
+  return log.slice(offset);
+}
 async function stop(signal) {
   preview.kill(signal);
   const [code]=await exit;
@@ -99,6 +119,30 @@ try {
   const frame=await read(arrived.socket,'snapshot');
   assert.deepEqual(arrived.position(frame),[-517,0,-636]);
   assert.ok(!frame.work.some(job=>job.object_id==='clay_south'));
+  // Simulate a storage error while both clients are live. The original world
+  // must remain authoritative, including commands sent after the failed save.
+  const sql=statement=>execFileSync('php',['-r',
+    "$db=new PDO('sqlite:'.getenv('SIAMSCAPE_ACCOUNTS_DB')); $db->exec($argv[1]);",statement],{env});
+  sql("CREATE TRIGGER stall BEFORE UPDATE OF progress ON characters WHEN OLD.name='Miner' BEGIN SELECT RAISE(ABORT,'test save failure'); END");
+  try {
+    await restart('Restart cancelled: character save failed');
+    arrived.send({type:'teleport_to',point:[-517,-631]});
+    await read(arrived.socket,'snapshot',frame=>arrived.position(frame)[2]===-631);
+    assert.equal(resumed.socket.readyState,WebSocket.OPEN);
+  } finally { sql('DROP TRIGGER stall'); }
+  const recipe={training:{object:'wok_station',action:'prawn_wok',supplies:true}};
+  resumed.send({type:'set_pin',pin:recipe});
+  const pinned=(await read(resumed.socket,'player_state')).state;
+  assert.deepEqual(pinned.map_pin,recipe);
+  const closes=Promise.all([resumed,arrived].map(p=>once(p.socket,'close')));
+  const restartLog=await restart('world server listening');
+  await closes;
+  assert.match(restartLog,/Restart ready. Saved 2 character/);
+  assert.doesNotMatch(restartLog,/Development Server/);
+  const [rejoined,moved]=await Promise.all([enter('Miner',resumed),enter('Walker',arrived)]);
+  assert.deepEqual(rejoined.state,pinned);
+  assert.deepEqual(moved.position(await read(moved.socket,'snapshot')),[-517,0,-631]);
+  console.log('Failed restart kept both clients online. Successful reload preserved inventory, XP, recipe pin and movement.');
   await stop('SIGINT');
   console.log('SIGTERM and SIGINT saved connected characters. Restart restored movement and only completed rewards.');
 } finally {
