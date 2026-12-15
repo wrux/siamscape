@@ -1,7 +1,9 @@
 mod history;
+mod layout;
+mod overhead;
 use crate::{
-    game::{FollowCamera, GameSession, Player},
-    network::{NetworkClient, RemotePlayer},
+    game::GameSession,
+    network::NetworkClient,
     protocol::{CHAT_DELAY_MS, CHAT_LIMIT, Emote},
     ui::label,
 };
@@ -11,13 +13,17 @@ use bevy::{
     ui::RelativeCursorPosition,
 };
 use history::{Channel, Draft, History, Peer};
+pub(crate) use overhead::nameplate;
 use std::collections::HashMap;
 
 pub fn install(app: &mut App) {
     app.init_resource::<Chat>()
         .add_systems(PreUpdate, compose.after(InputSystems))
         .add_systems(Update, update_panel.after(crate::game::work_feedback))
-        .add_systems(PostUpdate, place_speech.after(TransformSystems::Propagate));
+        .add_systems(
+            PostUpdate,
+            overhead::position.after(TransformSystems::Propagate),
+        );
 }
 
 #[derive(Default, Resource)]
@@ -197,7 +203,7 @@ impl Chat {
                     border_radius: BorderRadius::all(px(5)),
                     ..default()
                 },
-                UiTransform::from_translation(Val2::percent(-50., -100.)),
+                overhead::anchor(),
                 BackgroundColor(Color::srgba(0.1, 0.055, 0.03, 0.84)),
                 TextLayout::justify(Justify::Center),
                 label(text, 17., Color::srgb(1., 0.89, 0.36)),
@@ -731,45 +737,5 @@ fn update_panel(
     };
     if input.0 != value {
         input.0 = value;
-    }
-}
-
-fn place_speech(
-    mut commands: Commands,
-    scale: Res<UiScale>,
-    time: Res<Time<Real>>,
-    session: Res<GameSession>,
-    camera: Single<(&Camera, &GlobalTransform), With<FollowCamera>>,
-    players: Query<
-        (&GlobalTransform, Option<&RemotePlayer>),
-        Or<(With<Player>, With<RemotePlayer>)>,
-    >,
-    mut bubbles: Query<(Entity, &mut Speech, &mut Node)>,
-    mut chat: ResMut<Chat>,
-) {
-    let (camera, view) = camera.into_inner();
-    for (entity, mut speech, mut node) in &mut bubbles {
-        let target = players
-            .iter()
-            .find(|(_, remote)| remote.map_or(session.actor, |remote| remote.id) == speech.owner);
-        if chat.bubbles.get(&speech.owner) != Some(&entity)
-            || speech.remaining <= time.delta_secs()
-            || target.is_none()
-        {
-            if chat.bubbles.get(&speech.owner) == Some(&entity) {
-                chat.bubbles.remove(&speech.owner);
-            }
-            commands.entity(entity).despawn();
-            continue;
-        }
-        speech.remaining -= time.delta_secs();
-        let (pos, remote) = target.unwrap();
-        if let Ok(at) = camera.world_to_viewport(view, pos.translation() + Vec3::Y * 2.6) {
-            node.display = Display::Flex;
-            node.left = px(at.x / scale.0);
-            node.top = px(at.y / scale.0 - if remote.is_some() { 26. } else { 2. });
-        } else {
-            node.display = Display::None;
-        }
     }
 }

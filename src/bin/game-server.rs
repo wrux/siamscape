@@ -21,6 +21,9 @@ mod actions;
 #[cfg(test)]
 #[path = "../chat/history.rs"]
 mod chat_history;
+#[cfg(test)]
+#[path = "../chat/layout.rs"]
+mod chat_layout;
 #[path = "../content.rs"]
 mod content;
 #[path = "../delivery.rs"]

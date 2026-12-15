@@ -29,7 +29,6 @@ impl Plugin for NetworkPlugin {
         app.add_systems(Update, receive_browser.before(apply_server_messages))
             .add_systems(Last, flush_browser);
         app.init_resource::<NetworkClient>()
-            .add_systems(PostUpdate, place_names.after(TransformSystems::Propagate))
             .add_systems(Startup, start_network)
             .add_systems(
                 Update,
@@ -940,21 +939,7 @@ fn sync_players(
         if let Some(prefab) = crate::character::outfit_prefab(content, p.outfit.as_deref()) {
             spawn_prefab_visual(commands, meshes, materials, asset_server, entity, prefab);
         }
-        commands.spawn((
-            Nameplate(entity),
-            Text::new(p.name.clone()),
-            TextFont {
-                font_size: FontSize::Px(14.),
-                ..default()
-            },
-            TextColor(Color::srgb(1., 0.89, 0.52)),
-            BackgroundColor(Color::srgba(0.08, 0.05, 0.03, 0.74)),
-            Node {
-                position_type: PositionType::Absolute,
-                padding: UiRect::axes(px(6), px(2)),
-                ..default()
-            },
-        ));
+        crate::chat::nameplate(commands, entity, &p.name);
         client.remote_players.insert(*id, entity);
     }
     let departed = client
@@ -966,56 +951,6 @@ fn sync_players(
     for id in departed {
         if let Some(entity) = client.remote_players.remove(&id) {
             commands.entity(entity).despawn();
-        }
-    }
-}
-
-#[derive(Component)]
-struct Nameplate(Entity);
-
-fn place_names(
-    chat: Res<crate::chat::Chat>,
-    network: Res<NetworkClient>,
-    scale: Res<UiScale>,
-    mut commands: Commands,
-    camera: Query<(&Camera, &GlobalTransform), With<crate::game::FollowCamera>>,
-    players: Query<(&GlobalTransform, &Name, &RemotePlayer)>,
-    mut labels: Query<(Entity, &Nameplate, &mut Node, &mut Text, &mut TextColor)>,
-) {
-    let Ok((camera, view)) = camera.single() else {
-        return;
-    };
-    for (entity, label, mut node, mut text, mut color) in &mut labels {
-        let Ok((transform, name, remote)) = players.get(label.0) else {
-            commands.entity(entity).despawn();
-            continue;
-        };
-        let leader = network
-            .following
-            .as_ref()
-            .is_some_and(|(id, _)| *id == remote.id);
-        color.set_if_neq(TextColor(if leader {
-            Color::srgb(0.5, 1., 0.62)
-        } else {
-            use crate::chart::local::PlayerRole::*;
-            match chat.player_role(remote.id) {
-                Leader => Color::srgb(1., 0.75, 0.18),
-                Member => Color::srgb(0.27, 1., 0.79),
-                Friend => Color::srgb(0.86, 0.7, 1.),
-                Visitor => Color::srgb(1., 0.89, 0.52),
-            }
-        }));
-        if text.0 != name.as_str() {
-            text.0 = name.to_string();
-        }
-        if transform.translation().distance_squared(view.translation()) < 42. * 42.
-            && let Ok(at) = camera.world_to_viewport(view, transform.translation() + Vec3::Y * 2.6)
-        {
-            node.display = Display::Flex;
-            node.left = px(at.x / scale.0 - 6. - name.as_str().chars().count() as f32 * 4.);
-            node.top = px(at.y / scale.0 - 20.);
-        } else {
-            node.display = Display::None;
         }
     }
 }

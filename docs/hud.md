@@ -183,6 +183,14 @@ Press **2** to open the pack. Hover for the quantity and description, right-clic
 - [Logout and world switching](https://oldschool.runescape.wiki/w/World_switching) · The logout panel also lets a player change worlds and mark favourites. Siamscape currently uses one game server.
 - [Music](https://oldschool.runescape.wiki/w/Music_Player) · Location unlocks tracks, which can later be selected manually. The list distinguishes unlocked tracks from those still to discover.
 
+### Reading a crowd
+
+The client measures each overhead message and name in HUD units, then moves the pair up together to clear other labels. The local player's speech gets first choice. Among other players, speakers take priority, followed by the player you follow, group leaders, group members, friends and visitors. Ties use a stable player ID for the duration of the session.
+
+The stack stops after 116 units of vertical displacement to keep names near their owners. If a name disappears, right-click the crowd and use **Prev** or **Next** to reach that player. **Nearby** retains the messages even after the bubbles disappear.
+
+To check this in a test world, put six visitors at the same city entrance. Have two speak at once, one with a message long enough to wrap. Rotate the camera, then follow the last visitor from the target menu. After the speech clears, the followed name should appear in green nearest the character.
+
 ### Keeping a place in storage
 
 The [bank controls](https://oldschool.runescape.wiki/w/Bank) separate three choices that can look similar in a screenshot.
