@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 
 #[derive(Clone, Copy, Default, PartialEq)]
-pub(super) enum Channel {
+pub enum Channel {
     #[default]
     All,
     Game,
@@ -28,6 +28,7 @@ pub(super) struct History {
     messages: VecDeque<(Channel, String, Option<Peer>)>,
     journal: Vec<String>,
     pub filter: Channel,
+    pub overhead_only: bool,
     pub offset: usize,
     pub unread: u32,
     pub group_unread: u32,
@@ -38,6 +39,10 @@ impl History {
     pub fn show(&mut self, channel: Channel) {
         self.filter = channel;
         self.offset = 0;
+        self.mark_read(channel);
+    }
+
+    fn mark_read(&mut self, channel: Channel) {
         if matches!(channel, Channel::All | Channel::Group) {
             self.group_unread = 0;
         }
@@ -49,8 +54,47 @@ impl History {
         }
     }
 
+    // Drop only local transcript entries. Keep the rolling save cursor so the
+    // next player snapshot does not replay old journal lines.
+    pub fn clear(&mut self, channel: Channel) {
+        self.mark_read(channel);
+        if channel == Channel::All {
+            self.messages.clear();
+            self.offset = 0;
+            return;
+        }
+        if self.filter == channel {
+            self.offset = 0;
+        } else if self.filter == Channel::All && self.offset > 0 {
+            // Keep the same scroll anchor if messages below it disappear.
+            self.offset -= self
+                .messages
+                .iter()
+                .rev()
+                .take(self.offset)
+                .filter(|(c, ..)| *c == channel)
+                .count();
+        }
+        self.messages.retain(|(c, ..)| *c != channel);
+        self.offset = self.offset.min(self.visible().count().saturating_sub(1));
+    }
+
     pub fn push(&mut self, channel: Channel, line: String) {
         self.append(channel, line, None, false);
+    }
+
+    pub fn speech(&mut self, owner: u64, name: &str, text: &str, outgoing: bool) {
+        if !self.overhead_only {
+            self.append(
+                Channel::Nearby,
+                format!("{name}  >  {text}"),
+                (!outgoing).then(|| Peer {
+                    id: owner,
+                    name: name.into(),
+                }),
+                outgoing,
+            );
+        }
     }
 
     pub fn append(&mut self, channel: Channel, line: String, peer: Option<Peer>, outgoing: bool) {
@@ -115,6 +159,55 @@ impl History {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn clearing_a_channel_keeps_other_badges_and_the_rolling_save_cursor() {
+        let mut h = History::default();
+        h.sync(&["one".into(), "two".into()]);
+        h.show(Channel::Game);
+        h.push(Channel::Nearby, "speech".into());
+        h.push(Channel::Private, "reply".into());
+        h.push(Channel::Group, "party".into());
+        h.clear(Channel::Private);
+        assert_eq!((h.unread, h.private_unread, h.group_unread), (1, 0, 1));
+        assert_eq!(h.visible().count(), 2);
+        h.clear(Channel::Game);
+        h.sync(&["two".into(), "three".into()]);
+        assert_eq!(h.visible().next().unwrap().1, "three");
+        h.show(Channel::All);
+        assert_eq!(h.visible().count(), 3);
+        h.clear(Channel::All);
+        h.sync(&["two".into(), "three".into()]);
+        assert_eq!(h.visible().count(), 0);
+    }
+
+    #[test]
+    fn overhead_only_skips_new_speech_without_losing_scroll_position() {
+        let mut h = History::default();
+        h.push(Channel::Game, "anchor".into());
+        h.push(Channel::Nearby, "old".into());
+        h.push(Channel::Private, "friend".into());
+        h.offset = 2;
+        h.overhead_only = true;
+        h.speech(1, "Mali", "hidden", false);
+        assert_eq!((h.visible().count(), h.offset), (3, 2));
+        h.clear(Channel::Nearby);
+        assert_eq!(h.offset, 1);
+        assert_eq!(h.visible().rev().nth(h.offset).unwrap().1, "anchor");
+        h.show(Channel::Group);
+        h.speech(1, "Mali", "still hidden", false);
+        assert_eq!(h.unread, 0);
+        h.show(Channel::Nearby);
+        h.push(Channel::Nearby, "Ignore list updated".into());
+        assert_eq!(h.visible().count(), 1);
+        h.clear(Channel::Nearby);
+        h.show(Channel::Group);
+        h.overhead_only = false;
+        h.speech(1, "Mali", "back", false);
+        assert_eq!(h.unread, 1);
+        h.show(Channel::Nearby);
+        assert_eq!(h.visible().count(), 1);
+    }
+
     #[test]
     fn merged_timeline_and_filters_survive_rolling_saves() {
         let mut h = History::default();

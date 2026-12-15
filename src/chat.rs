@@ -12,7 +12,8 @@ use bevy::{
     prelude::*,
     ui::RelativeCursorPosition,
 };
-use history::{Channel, Draft, History, Peer};
+pub use history::Channel;
+use history::{Draft, History, Peer};
 pub(crate) use overhead::nameplate;
 use std::collections::HashMap;
 
@@ -48,6 +49,16 @@ struct Speech {
 }
 
 impl Chat {
+    pub(crate) fn clear_log(&mut self, channel: Channel) {
+        self.history.clear(channel);
+    }
+    pub(crate) fn overhead_only(&self) -> bool {
+        self.history.overhead_only
+    }
+    pub(crate) fn set_overhead_only(&mut self, enabled: bool) {
+        self.history.overhead_only = enabled;
+    }
+
     pub(crate) fn player_role(&self, id: u64) -> crate::chart::local::PlayerRole {
         crate::chart::local::PlayerRole::resolve(id, &self.members, &self.online_friends)
     }
@@ -199,15 +210,7 @@ impl Chat {
         text: &str,
         outgoing: bool,
     ) {
-        self.history.append(
-            Channel::Nearby,
-            format!("{name}  >  {text}"),
-            (!outgoing).then(|| Peer {
-                id: owner,
-                name: name.into(),
-            }),
-            outgoing,
-        );
+        self.history.speech(owner, name, text, outgoing);
         let bubble = commands
             .spawn((
                 Speech {
@@ -252,9 +255,14 @@ fn compose(
         || guide.open()
         || market.open()
         || talk.open()
-        || menu.root.is_some()
+        || (menu.root.is_some() && !menu.chat_controls_open())
     {
         chat.draft = None;
+        events.clear();
+        return;
+    }
+    // Leave Escape to the menu, and never submit a draft behind it.
+    if menu.root.is_some() {
         events.clear();
         return;
     }
@@ -310,7 +318,7 @@ fn compose(
 }
 
 #[derive(Component, Clone, Copy)]
-enum Part {
+pub(crate) enum Part {
     Gesture(Emote),
     Filter(Channel),
 }
@@ -332,10 +340,7 @@ struct Track;
 struct Thumb;
 #[derive(Component)]
 struct Caption(Channel);
-#[derive(Component)]
-pub(crate) struct PrivateTab;
-#[derive(Component)]
-pub(crate) struct GroupTab;
+
 const INK: Color = Color::srgb(0.17, 0.094, 0.065);
 const TEAL: Color = Color::srgb(0.015, 0.26, 0.28);
 const ROWS: usize = 5;
@@ -481,8 +486,8 @@ pub fn panel(assets: &AssetServer) -> impl Bundle {
                     tab(assets, Part::Filter(Channel::All), "All", 43.),
                     tab(assets, Part::Filter(Channel::Game), "Game", 55.),
                     channel_tab(assets, Channel::Nearby),
-                    (PrivateTab, channel_tab(assets, Channel::Private)),
-                    (GroupTab, channel_tab(assets, Channel::Group)),
+                    channel_tab(assets, Channel::Private),
+                    channel_tab(assets, Channel::Group),
                     tab(assets, Part::Gesture(Emote::Wai), "Wai", 43.),
                     tab(assets, Part::Gesture(Emote::Wave), "Wave", 49.),
                     tab(assets, Part::Gesture(Emote::Cheer), "Cheer", 49.)
@@ -595,6 +600,7 @@ fn update_panel(
     }
     let drafting = chat.draft.is_some();
     let invited = chat.invitation.is_some();
+    let grouped = !chat.members.is_empty();
     let h = &mut chat.history;
     let max_offset = h.visible().count().saturating_sub(1);
     h.offset = h.offset.min(max_offset);
@@ -636,7 +642,16 @@ fn update_panel(
                     ("Group", h.group_unread)
                 }
             } else {
-                ("Nearby", h.unread)
+                (
+                    if h.overhead_only && h.unread > 0 {
+                        "Above"
+                    } else if h.overhead_only {
+                        "Overhead"
+                    } else {
+                        "Nearby"
+                    },
+                    h.unread,
+                )
             }
         };
         let value = if unread > 0 {
@@ -664,6 +679,9 @@ fn update_panel(
         }
         let (channel, body) = match shown[ROWS - 1 - idx.0] {
             Some((c, s, _)) => (*c, s.as_str()),
+            None if idx.0 == ROWS - 1 && h.filter == Channel::Group && grouped => {
+                (Channel::Group, "Press Enter to chat with your group.")
+            }
             None if idx.0 == ROWS - 1 && h.filter == Channel::Group => (
                 Channel::Group,
                 "Right-click a nearby player to invite them.",
@@ -680,9 +698,13 @@ fn update_panel(
             ),
             None if idx.0 == ROWS - 1 && h.filter == Channel::Nearby => (
                 Channel::Nearby,
-                "No messages yet. Press Enter to talk to nearby players.",
+                if h.overhead_only {
+                    "Nearby speech appears above players only."
+                } else {
+                    "No messages yet. Press Enter to talk to nearby players."
+                },
             ),
-            None if idx.0 == ROWS - 1 => (Channel::Game, "Welcome to Siamscape."),
+
             _ => (Channel::Game, ""),
         };
         if text.0 != body {
@@ -748,6 +770,8 @@ fn update_panel(
         } else {
             "Choose Message on a nearby player".into()
         }
+    } else if chat.history.filter == Channel::Nearby && chat.overhead_only() {
+        "Enter to speak   /   Right-click Overhead to restore the log".into()
     } else if chat.reply.is_some() {
         format!("{name}   /   Enter for nearby   /   Shift+Enter to reply")
     } else {

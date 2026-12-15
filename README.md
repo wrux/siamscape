@@ -357,7 +357,11 @@ Open the [temple gym](http://127.0.0.1:4173/?start=yard&name=Anan) and [temple c
 
 Press **Enter** or click the chat bar to start typing. **Enter** sends and **Escape** cancels. Other players within 18 world units see your message above your character for five seconds and in their **Nearby** tab. **All** combines game events, nearby speech, private messages and group chat. The other four tabs show one stream each. Scroll the log or drag its brass handle to review older entries. Select the channel again to return to the latest message.
 
-In crowds, a message stays with the speaker’s name. Speakers get space first, then the player you follow, group members, friends and visitors. When there is no room near a character, their overhead label hides until space opens up. The **Nearby** log still shows the conversation. Right-click a crowd to browse individual players.
+Right-click **Nearby** and select **Show overhead only** to keep new speech out of the log for this session. You can still speak and other players can still hear you. Right-click the same tab and select **Show speech in chat** to resume logging new speech.
+
+Right-click any channel to clear its history from your screen, including its entries in **All**. Clearing **All** clears every channel. This keeps your draft, last private reply target, group membership and saved game journal intact. Saved game events may return on your next login.
+
+In crowds, a message stays with the speaker’s name. Speakers get space first, then the player you follow, group members, friends and visitors. When there is no room near a character, their overhead label hides until space opens up. With normal logging enabled, **Nearby** still shows the conversation. Right-click a crowd to browse individual players.
 
 Right-click another player within 24 world units and choose **Message**. The input shows the recipient. Switching tabs while typing preserves the draft and its destination. **Shift+Enter** opens the latest private conversation from any tab. On **Private**, Enter replies to the name shown in the input bar. Click a purple message to reply to that specific player. With no recipient, the Private tab never sends to Nearby. Messages appear only in the two participants’ logs.
 

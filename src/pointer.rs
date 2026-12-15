@@ -2,6 +2,7 @@ use bevy::{prelude::*, ui::RelativeCursorPosition};
 
 use crate::ui::wayfinding::{self, Atlas, MapControl};
 use crate::{
+    chat::{Channel, Part as ChatPart},
     content::ContentDatabase,
     cursor::{Feedback, Intent},
     game::{FollowCamera, GameSession, MoveTarget, PendingInteraction},
@@ -39,6 +40,8 @@ pub enum Choice {
     Compare(u64),
     Message(u64, String),
     PrivateChat(bool),
+    ClearLog(Channel),
+    OverheadOnly(bool),
     Group(GroupAction),
     ShowPlace(u64, usize),
     Friends { manage: bool },
@@ -62,6 +65,14 @@ const GOLD: Color = Color::srgb(1., 0.81, 0.43);
 const HOVER: Color = Color::srgb(0.47, 0.19, 0.09);
 
 impl Menu {
+    pub(crate) fn chat_controls_open(&self) -> bool {
+        self.pages.iter().any(|page| {
+            page.choices
+                .iter()
+                .any(|(_, choice)| matches!(choice, Choice::ClearLog(_)))
+        })
+    }
+
     pub(crate) fn close(&mut self, commands: &mut Commands) {
         self.pages.clear();
         if let Some(root) = self.root.take() {
@@ -361,8 +372,7 @@ pub fn point(
         mut search,
         mut gains,
         mut chat,
-        private_tab,
-        group_tab,
+        chat_tabs,
         chat_lines,
         mut graphics,
     ): (
@@ -375,8 +385,7 @@ pub fn point(
         ResMut<wayfinding::search::Search>,
         ResMut<crate::ui::gains::Tracking>,
         ResMut<crate::chat::Chat>,
-        Single<&RelativeCursorPosition, With<crate::chat::PrivateTab>>,
-        Single<&RelativeCursorPosition, With<crate::chat::GroupTab>>,
+        Query<(&ChatPart, &RelativeCursorPosition)>,
         Query<(&crate::chat::Line, &RelativeCursorPosition)>,
         ResMut<crate::lighting::Graphics>,
     ),
@@ -686,6 +695,8 @@ pub fn point(
                         atlas.display = Display::Flex;
                     }
                 }
+                Choice::ClearLog(channel) => chat.clear_log(*channel),
+                Choice::OverheadOnly(enabled) => chat.set_overhead_only(*enabled),
                 Choice::PrivateChat(enabled) => network.private_chat(*enabled),
                 Choice::Compare(id) => {
                     feedback.mark(menu.origin, Intent::Use);
@@ -874,7 +885,53 @@ pub fn point(
         }
         return;
     }
-    if group_tab.cursor_over() && network.connected {
+    let tab = chat_tabs.iter().find_map(|(part, pos)| match part {
+        ChatPart::Filter(channel) if pos.cursor_over() => Some(*channel),
+        _ => None,
+    });
+    if let Some(channel @ (Channel::All | Channel::Game | Channel::Nearby)) = tab {
+        feedback.interactive = true;
+        feedback.hint = Some(
+            if channel == Channel::Nearby {
+                "Right-click for nearby speech and history"
+            } else {
+                "Right-click to clear local history"
+            }
+            .into(),
+        );
+        if right {
+            let mut options = Vec::new();
+            let (title, clear) = match channel {
+                Channel::Nearby => {
+                    let overhead = chat.overhead_only();
+                    options.push((
+                        (if overhead {
+                            "Show speech in chat"
+                        } else {
+                            "Show overhead only"
+                        })
+                        .into(),
+                        Choice::OverheadOnly(!overhead),
+                    ));
+                    ("Nearby speech", "Clear nearby history")
+                }
+                Channel::Game => ("Game messages", "Clear game history"),
+                _ => ("All channels", "Clear all chat history"),
+            };
+            options.push((clear.into(), Choice::ClearLog(channel)));
+            options.push(("Cancel".into(), Choice::Cancel));
+            menu.open(
+                &mut commands,
+                window.size() / scale.0,
+                pointer / scale.0,
+                title,
+                options,
+            );
+            menu.consumed = true;
+        }
+        return;
+    }
+    if tab == Some(Channel::Group) && network.connected {
         feedback.interactive = true;
         feedback.hint = Some("Right-click for invitations and group members".into());
         if right {
@@ -931,6 +988,10 @@ pub fn point(
             } else {
                 "Invite a nearby player".into()
             };
+            options.push((
+                "Clear group history".into(),
+                Choice::ClearLog(Channel::Group),
+            ));
             options.push(("Cancel".into(), Choice::Cancel));
             menu.open(
                 &mut commands,
@@ -943,7 +1004,7 @@ pub fn point(
         }
         return;
     }
-    if private_tab.cursor_over() && network.connected {
+    if tab == Some(Channel::Private) && network.connected {
         feedback.interactive = true;
         feedback.hint = Some("Right-click for friends, privacy and ignores".into());
         if right {
@@ -972,6 +1033,10 @@ pub fn point(
                     Choice::Unignore(entry.slot),
                 ));
             }
+            options.push((
+                "Clear private history".into(),
+                Choice::ClearLog(Channel::Private),
+            ));
             options.push(("Cancel".into(), Choice::Cancel));
             menu.open(
                 &mut commands,
