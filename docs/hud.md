@@ -9,10 +9,51 @@ The reference screenshots show a compact side panel and a fixed set of controls 
 | [Combat options](https://oldschool.runescape.wiki/w/Attack_style) | Gear category determines available styles and which skill gains XP. The last choice is remembered per category. | Unarmed and hand wraps each have three styles. The server validates the active category and uses the selected style when awarding the melee portion of training XP. Existing skill IDs remain stable. |
 | [Combat level](https://oldschool.runescape.wiki/w/Combat_level) | Combine the defensive base with the strongest contribution from melee, Ranged or Magic. Round down at the end. | Calculated from saved skill XP. New characters start at level 1 in Hitpoints. The gym grants additional health for a bout. |
 | [Auto retaliate](https://oldschool.runescape.wiki/w/Auto_Retaliate) | Controls automatic responses to an attack. | Bouts begin by mutual interaction. With automatic responses off, the opening turn still happens. Click Strike to queue each following turn. The wraps grant one special per bout. |
-| [Chat](https://oldschool.runescape.wiki/w/Chat_Interface) | Filters separate game messages, nearby speech, private conversations, channels and trade. The send channel may differ from the displayed filter. | All merges Game, Nearby, Private and Group. A draft keeps its original recipient when filters change. Shift+Enter opens the latest private conversation. Group is invite-only and supports five players. Trade chat is still pending. |
+| [Chat](https://oldschool.runescape.wiki/w/Chat_interface) | Filters separate game messages, nearby speech, private conversations, channels and trade. The send channel may differ from the displayed filter. | All merges Game, Nearby, Private and Group. A draft keeps its original recipient when filters change. Shift+Enter opens the latest private conversation. Group is invite-only and supports five players. Chatuchak uses exchange listings. There are no direct trade requests. |
 | [Inventory](https://oldschool.runescape.wiki/w/Inventory_slot) | A 28-slot inventory limits what can be carried. | Four columns of seven stacks per page. Hover for a description and exact count. Additional pages keep larger inventories accessible. Preserves existing item storage, drag, swap, combinations and equipment. |
 | [Minimap](https://oldschool.runescape.wiki/w/Minimap) and [XP drops](https://oldschool.runescape.wiki/w/Update%3AXP_Drops%2C_Jad_Pet_%26_Slayer) | Compass, world map, XP control and status orbs share a corner. The orbs show health, Prayer, run energy and special energy. | Circular local map, rotating compass with four camera directions, globe for region travel, four status orbs, configurable XP tracker and optional XP drops. |
 | [Quick prayers](https://oldschool.runescape.wiki/w/Quick_prayers) | Choose a prayer set through a context menu and toggle it with a click. | Pick one quick prayer from the Prayer tab. The character remembers it between sessions. |
+
+## Desktop HUD reading guide
+
+The [interface overview](https://oldschool.runescape.wiki/w/Interface) groups fourteen controls around the side panel. Several lead to more than one view. For example, someone looking for a quest opens Character Summary, then the quest list. The table groups the controls by what the player is trying to do.
+
+| Player task | Reference controls | Siamscape equivalent |
+| --- | --- | --- |
+| Change how the next turn plays out | Combat Options, Prayer, Spellbook | [Bout feedback](#reading-a-bout), [styles](#from-a-combat-style-to-a-skill-guide), [Prayer](#prayer-and-charge-costs), [Magic](#spellbook) |
+| Check progress or pick a task | Skills, Character Summary | [Skill guides](#from-a-combat-style-to-a-skill-guide) and Quest journal. Account statistics and area diaries are gaps. |
+| Use or inspect possessions | Inventory, Worn Equipment | [Pack slots](#what-counts-as-a-slot) and equipment preview |
+| Find or contact another player | Chat-channel, Friends List | [Chat and privacy](#chat-and-privacy), group roster, ignore list and minimap markers. No persistent friend roster. |
+| Manage the session | Account Management, Logout, Settings | Browser account controls and [tab preferences](#tab-shortcuts). No world switcher. |
+| Perform or listen | Emotes, Music Player | Gestures below chat. No track browser. |
+
+The world remains a separate input surface. See [minimap and orbs](#reading-the-corner-of-the-screen), [world actions](#world-actions-and-recovery) and [destination flag](#walking-and-the-destination-flag). The [layout notes](#how-controls-share-the-screen) cover temporary interfaces and keyboard focus.
+
+### Chat and privacy
+
+The [Chat Interface](https://oldschool.runescape.wiki/w/Chat_interface) separates four decisions. A useful example is a player reading game messages at Chatuchak who wants to reply privately without broadcasting to the market.
+
+| Decision | Wiki behaviour | Consequence for Siamscape |
+| --- | --- | --- |
+| Which history am I reading? | All combines streams subject to active filters. Individual views narrow the transcript. Several menus can clear just one history. | Keep the five current views. A future Clear action should remove the same entries from All, preserving other streams and drafts. |
+| Where will my words go? | The input has a send mode. All, Game and Trade normally default to public speech. Tab replies to the last private sender. | Shift+Enter opens a private reply. Keep the recipient visible through filter changes. If the recipient leaves, never fall back to Nearby. |
+| Where will speech appear? | Public chat can be hidden from the log while still appearing above characters. | A future overhead-only option would let market chatter stay visible in the world while leaving the transcript quiet. Ignore already suppresses both surfaces. |
+| Who can contact me? | Private visibility and request filters restrict incoming contact. The Trade view handles requests. Group Ironman accounts use that space for Group messages. | Private has a saved on/off setting. The existing Group tab holds temporary party chat. Exchange purchases use a separate confirmation screen. |
+
+The [Friends List](https://oldschool.runescape.wiki/w/Friends_List) also acts as a presence display. A player can add a friend from a chat name, see their world and start a conversation. Private set to Off makes the player appear offline. Friends-only restricts who can reach them. In Siamscape, two guests can share a display name. A future friend roster needs a stable character identity and server-side privacy checks before disclosing online status.
+
+**Market walkthrough for the current client**
+
+1. With two characters together, right-click the second character and choose Message. Type a draft, switch to Game and confirm the recipient stays visible.
+2. Send the draft. Check that it appears in Private and All for both players and creates no speech bubble. Reply with Shift+Enter from Game.
+3. Turn Private off and attempt another reply. Check that the message never appears in Nearby. Restore Private and start a fresh conversation.
+4. Open the exchange counter. Browse a listing and back out before confirming. A listing belongs to the counter and should never appear as a personal invitation.
+
+### Feedback outside the active panel
+
+- The [wiki lookup control](https://oldschool.runescape.wiki/w/Interface#Wiki_lookup) offers target selection and text search. A Siamscape equivalent could open the existing guide for a selected station. Cancel should leave the current route intact.
+- [Hitsplats](https://oldschool.runescape.wiki/w/Hitsplat) can tint other players’ damage and trim maximum hits. This helps spectators distinguish ownership from magnitude. A crowded gym is a useful test case for whether observers can tell two bouts apart.
+- [Emotes](https://oldschool.runescape.wiki/w/Emotes) retain hover names even when locked. The [Music Player](https://oldschool.runescape.wiki/w/Music_Player) shows undiscovered tracks alongside playable ones and restricts random playback to unlocked tracks. Both let a player discover future rewards before earning them.
 
 ## Prayer and charge costs
 
@@ -131,7 +172,7 @@ Press **2** to open the pack. Hover for the quantity and description, right-clic
 ### How controls share the screen
 
 - [Mouse and keyboard](https://oldschool.runescape.wiki/w/Game_controls) · Left-click performs the default action. Right-click exposes alternatives. Shift-click can drop an item when enabled. [Settings](https://oldschool.runescape.wiki/w/Settings) can bind function keys to panels and let a second press close an open panel in the modern layout.
-- [Chat](https://oldschool.runescape.wiki/w/Chat_Interface) · The transcript sits above the input line. A filter determines which history is visible. Player names offer actions directly from that history, including reporting. In Siamscape, a right-click on a chat line lets you message or ignore that player. Right-click Private to manage the saved ignore list. The input bar keeps the recipient visible when changing filters.
+- [Chat](https://oldschool.runescape.wiki/w/Chat_interface) · The transcript sits above the input line. A filter determines which history is visible. Player names offer actions directly from that history, including reporting. In Siamscape, a right-click on a chat line lets you message or ignore that player. Right-click Private to manage the saved ignore list. The input bar keeps the recipient visible when changing filters.
 - [Quest list](https://oldschool.runescape.wiki/w/Quest_List) · Red, yellow and green indicate unstarted, active and completed quests. Opening a row reveals its journal. A completed journal can still provide useful details. Show status in text as well as colour in Siamscape.
 - [Worn equipment](https://oldschool.runescape.wiki/w/Worn_equipment) · The slot view leads to equipment statistics, price checks, death information and follower controls. Swapping gear can change the available combat styles while the player stays in the equipment panel.
 - [Spellbook](https://oldschool.runescape.wiki/w/Spellbook) · The tab's context menu enables filters. Filtering determines which spells appear. Availability determines which visible spells can be used.
