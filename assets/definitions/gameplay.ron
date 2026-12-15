@@ -17,7 +17,7 @@
         (id: "firemaking", name: "Firemaking", icon: Some("ui/fire.png"), hint: "Fire clay at the Bagan kiln or right-click Bangkok's copper kiln to tend the fire.", color: "#ac864a"),
         (id: "sak_yant", name: "Magic", icon: Some("ui/magic.png"), hint: "Open the Spellbook to choose a combat spell or cast charms. Study at the temple desk or help calm the river spirit.", color: "#b66c3b"),
         (id: "fletching", name: "Fletching", icon: Some("ui/feather.png"), hint: "Bind a star kite at Kite Meadow or a feather fan in Hatyai.", color: "#7c8c5a"),
-        (id: "woodcraft", name: "Woodcutting", icon: Some("ui/hud-tree.png"), hint: "Harvest bamboo along the canal to supply the weaving tables.", color: "#ac864a"),
+        (id: "woodcraft", name: "Woodcutting", icon: Some("ui/hud-tree.png"), hint: "Cut bamboo by the canal or mulberry in Lamphun. Golden teak unlocks at level 5.", color: "#ac864a"),
         (id: "runecraft", name: "Runecraft", icon: Some("ui/inscription.png"), hint: "Inscribe sun tiles at Bagan's turquoise desk or engrave copper bells in Bangkok.", color: "#b66c3b"),
         (id: "warden", name: "Slayer", icon: Some("ui/warden.png"), hint: "Take a Bangkok temple assignment or join Lin on pond watch in Sukhothai.", color: "#7c8c5a"),
         (id: "hunter", name: "Hunter", icon: Some("ui/hunter.png"), hint: "Watch the elephant herd east of Bagan, read bird tracks in Hatyai or look for otter tracks at a Bangkok canal trap.", color: "#ac864a"),
@@ -53,6 +53,9 @@
         ]),
     ],
     items: [
+        (id: "mulberry_wood", market_price: Some(3), icon: Some("ui/mulberry-wood.png"), name: "Mulberry Wood", description: "Make paper at the vat or light the hearth in Carvers' Grove.", color: "#96ba43", stackable: true),
+        (id: "teak_log", market_price: Some(7), icon: Some("ui/teak-log.png"), name: "Teak Log", description: "Shape at the carving table west of Lamphun's chedi.", color: "#ce8538", stackable: true),
+        (id: "teak_elephant", market_price: Some(15), icon: Some("ui/teak-elephant.png"), name: "Teak Elephant", description: "Leave at the Elephant Shrine in western Lamphun.", color: "#cd7634", stackable: true),
         (id: "sea_salt", market_price: Some(3), icon: Some("ui/sea-salt.png"), name: "Sea Salt", description: "White crystals from the southern pans. Toast with sticky rice.", color: "#d1ece3", stackable: true),
         (id: "rice_cracker", healing: Some(4), market_price: Some(7), icon: Some("ui/rice-cracker.png"), name: "Rice Cracker", description: "A crisp round of toasted rice and salt. Restores 4 HP in a bout.", color: "#e59943", stackable: true),
         (id: "sticky_rice", market_price: Some(2), icon: Some("ui/sticky-rice.png"), name: "Sticky Rice", description: "Roast with bamboo at a hearth on Rice Road.", color: "#fff2bc", stackable: true),
@@ -1020,6 +1023,35 @@
         ]),
         (id: "market_hint", prompt: "Talk to shopper", actions: [
             ShowMessage(text: "Shopper: The canal is east of here, through the gap between the houses."),
+        ]),
+        (id: "cut_mulberry", motion: Gather, rounds: 4, resource: Some("mulberry"), prompt: "Cut mulberry", duration_ms: 2700, recovery_ms: 9200, working: Some("Gathering mulberry"), actions: [
+            GiveItem(item_id: "mulberry_wood", amount: 1),
+            GrantExperience(skill_id: "woodcraft", amount: 26),
+        ]),
+        (id: "gather_teak", motion: Gather, rounds: 4, requirement: Some(("woodcraft", 5)), resource: Some("teak"), prompt: "Cut golden teak", duration_ms: 3800, recovery_ms: 14000, working: Some("Gathering teak"), actions: [
+            GiveItem(item_id: "teak_log", amount: 1),
+            GrantExperience(skill_id: "woodcraft", amount: 62),
+        ]),
+        (id: "pulp_mulberry", motion: Lift, rounds: 10, prompt: "Press mulberry paper", duration_ms: 2700, working: Some("Lifting paper pulp"), actions: [
+            ConsumeItem(item_id: "mulberry_wood", amount: 1),
+            GiveItem(item_id: "saa_paper", amount: 2),
+            GrantExperience(skill_id: "crafting", amount: 31),
+        ]),
+        (id: "light_mulberry", motion: Reach, prompt: "Light grove hearth", resource: Some("grove_fire"), duration_ms: 1800, recovery_ms: 12000, working: Some("Banking the coals"), actions: [
+            ConsumeItem(item_id: "mulberry_wood", amount: 1),
+            GrantExperience(skill_id: "firemaking", amount: 42),
+            ShowMessage(text: "A curl of flame catches among the embers."),
+        ]),
+        (id: "carve_elephant", motion: Weave, rounds: 10, prompt: "Carve teak elephant", duration_ms: 3600, working: Some("Carving a small elephant"), actions: [
+            ConsumeItem(item_id: "teak_log", amount: 1),
+            GiveItem(item_id: "teak_elephant", amount: 1),
+            GrantExperience(skill_id: "crafting", amount: 54),
+            ShowMessage(text: "You paint a jade cloth across the elephant's back."),
+        ]),
+        (id: "offer_elephant", motion: Bow, prompt: "Offer teak elephant", resource: Some("elephant_offering"), duration_ms: 2100, recovery_ms: 16000, working: Some("Making an offering"), actions: [
+            ConsumeItem(item_id: "teak_elephant", amount: 1),
+            GrantExperience(skill_id: "prayer", amount: 58),
+            ShowMessage(text: "You leave the little elephant beneath the lanterns."),
         ]),
         (id: "cut_stand", motion: Gather, requirement: Some(("woodcraft", 2)), resource: Some("culms"), prompt: "Cut mature culms", duration_ms: 3400, recovery_ms: 9000, working: Some("Bundling mature bamboo"), actions: [
             GiveItem(item_id: "bamboo", amount: 2),

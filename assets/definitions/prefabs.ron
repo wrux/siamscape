@@ -85,6 +85,13 @@
         (id: "launch-scarlet", model: Some("models/kite-reel.glb"), depleted_model: Some("models/kite-empty.glb"), recovery_parts: [(model: "models/kite-scarlet.glb", pivot: (0.,1.,0.), radians: (0.063,0.14,0.085), period: 5.6, tether: Some((line: "models/kite-line.glb", from: (0.,1.25,-1.5), to: (0.,3.5,-3.2), seconds: 2.4, start_pitch: -0.62)))], pick_size: Some((1.5,1.6,1.)), parts: []),
         (id: "leaf-bench", model: Some("models/leaf-bench.glb"), depleted_model: Some("models/leaf-rest.glb"), lamps: [(kind: Paper, position: (-0.98,2.32,-0.51), size: 0.75, lumens: 38000.),(kind: Paper, position: (0.98,2.32,-0.51), size: 0.75, lumens: 38000.)], pick_size: Some((2.5,2.8,1.24)), parts: []),
         (id: "float-pier", model: Some("models/float-pier.glb"), depleted_model: Some("models/float-pier-lit.glb"), recovery_parts: [(model: "models/candle-float.glb", pivot: (0.,0.08,2.9), lamps: [(kind: Flame, position: (0.,1.07,0.), size: 0.6, lumens: 23000., reflection: true)], travel: Some((1.4,0.,7.6)), radians: (0.058,0.24,0.08), period: 4.6)], recovery_lamps: [(kind: Flame, position: (-1.04,1.36,1.59), size: 0.33, lumens: 48000.),(kind: Flame, position: (1.04,1.36,1.59), size: 0.33, lumens: 48000.)], pick_size: Some((2.5,1.4,2.6)), parts: []),
+        (id: "grove-grass", model: Some("models/grove-grass.glb"), parts: []),
+        (id: "grove-teak", model: Some("models/grove-teak.glb"), depleted_model: Some("models/grove-teak-stump.glb"), pick_size: Some((1.6,4.7,1.6)), parts: []),
+        (id: "paper-mulberry", model: Some("models/paper-mulberry.glb"), depleted_model: Some("models/paper-mulberry-stump.glb"), pick_size: Some((1.6,3.2,1.6)), parts: []),
+        (id: "grove-shrine", model: Some("models/grove-shrine.glb"), depleted_model: Some("models/elephant-shrine.glb"), lamps: [(kind: Flame, position: (-1.12,2.36,-0.48), size: 0.45, lumens: 12000.),(kind: Flame, position: (1.12,2.36,-0.48), size: 0.45, lumens: 12000.)], pick_size: Some((2.9,3.6,1.9)), parts: []),
+        (id: "grove-embers", model: Some("models/grove-embers.glb"), depleted_model: Some("models/grove-fire.glb"), recovery_lamps: [(kind: Flame, position: (0.,0.76,0.), size: 0.8, lumens: 36000.)], pick_size: Some((2.0,1.0,2.0)), parts: []),
+        (id: "carving-table", model: Some("models/carving-table.glb"), lamps: [(kind: Flame, position: (-1.12,2.36,-0.48), size: 0.45, lumens: 12000.),(kind: Flame, position: (1.12,2.36,-0.48), size: 0.45, lumens: 12000.)], pick_size: Some((2.8,2.8,1.4)), parts: []),
+        (id: "paper-vat", model: Some("models/paper-vat.glb"), pick_size: Some((2.1,1.8,2.1)), parts: []),
     // END REGION
     (id: "ploy", character: Some((
         long_skirt: true,

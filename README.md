@@ -159,6 +159,16 @@ Steep a bunch at the brass kettle on the west side for two cups of River Tea and
 
 The quest and supplies are defined in `gameplay.ron`. Use `energy_action: Drink` on a consumable with `run_energy` to change its inventory action and journal message. Other energy items default to **Apply**. Run `python3 tools/ferry_tea.py` to rebuild the garden, stove and icons.
 
+### Carvers' Grove
+
+[Start in the grove](http://localhost:4174/?start=carvers) or follow the road west from Lamphun's chedi. The red-fruited paper mulberries grow on the grass beside the paving. Each harvest gives one Mulberry Wood and 26 Woodcutting XP. Walk between trees while the stumps regrow or right-click to queue up to four harvests.
+
+- Press one bundle at the **Paper Vat** for two sheets of Mulberry Paper and 31 Crafting XP. Use the paper for kites, parasols or boat lanterns.
+- Burn a bundle at the **Grove Hearth** for 42 Firemaking XP. The flames last 12 seconds for everyone nearby.
+- At Woodcutting 5, cut **Golden Teak** for 62 XP and a log. A new character needs 15 mulberry harvests to reach that level. Shape the log at the **Carving Table** for 54 Crafting XP. Trade the elephant or offer it at the shrine to the east for 58 Prayer XP. The carving stays on display for 16 seconds.
+
+The interactions and rewards live in `assets/definitions/gameplay.ron`. Run `python3 tools/region.py` to rebuild the models, icons and map from `tools/carvers.py`. With an isolated preview and the test database environment set, run `node web/check-carvers.mjs` for the two-player progression and persistence check.
+
 ### Three Lotus Rings
 
 In [Lamphun](http://127.0.0.1:4173/?start=lamphun), click the rack under the red pennants just northwest of the entrance. Ring **Rose**, **Amber** and **Jade** in order within 45 seconds. Count the pale bands on each post from one to three. Click the next post or click the timer once per toss. Let the hoop settle before moving.

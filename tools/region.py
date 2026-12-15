@@ -478,6 +478,9 @@ kite_meadow(prefabs, objects, districts, place, rect, dot, tup)
 from lotus_landing import build as lotus_landing
 lotus_landing(prefabs, objects, districts, place, dot, tup)
 
+from carvers import build as carvers
+carvers(prefabs, objects, districts, place, dot, tup)
+
 # A north-up route chart. City names are live UI controls in the game.
 from atlas import draw_atlas
 atlas=draw_atlas(towns,roads)
