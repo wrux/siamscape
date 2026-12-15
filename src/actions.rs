@@ -194,6 +194,25 @@ fn apply_reward(
     let success = result.is_ok();
     match result {
         Ok(()) => {
+            if strike.is_none_or(|hit| hit.remaining == 0)
+                && game.diary.iter().any(|task| task.action == definition.id)
+                && next.diary_stamps.insert(definition.id.clone())
+            {
+                let earned = game
+                    .diary
+                    .iter()
+                    .filter(|task| next.diary_stamps.contains(&task.action))
+                    .count();
+                next.journal.push(format!(
+                    "City diary {earned}/{} - {}",
+                    game.diary.len(),
+                    definition.prompt
+                ));
+                if earned == game.diary.len() {
+                    next.journal
+                        .push("City diary complete! You have every stamp.".into());
+                }
+            }
             next.sync_pack(game);
             *state = next;
         }
@@ -1193,6 +1212,40 @@ pub fn advance_with_hits(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn diary_stamps_require_success_and_announce_completion_once() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let mut state = PlayerGameState::default();
+        let action = |id: &str| game.interactions.iter().find(|a| a.id == id).unwrap();
+        assert!(!apply_interaction(
+            &mut state,
+            &game,
+            action("paint_parasol")
+        ));
+        assert!(!apply_interaction(&mut state, &game, action("tag_indigo")));
+        assert!(state.diary_stamps.is_empty());
+        state.diary_stamps.extend(
+            game.diary
+                .iter()
+                .filter(|d| d.action != "pick_tea")
+                .map(|d| d.action.clone()),
+        );
+        for _ in 0..2 {
+            assert!(apply_interaction(&mut state, &game, action("pick_tea")));
+        }
+        assert_eq!(state.inventory["tea_tips"], 2);
+        assert_eq!(state.diary_stamps.len(), game.diary.len());
+        assert_eq!(
+            state
+                .journal
+                .iter()
+                .filter(|s| s.starts_with("City diary complete"))
+                .count(),
+            1
+        );
+    }
 
     #[test]
     fn newly_available_prayers_spells_and_station_actions_are_announced_once() {

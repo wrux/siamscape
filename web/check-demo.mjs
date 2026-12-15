@@ -64,6 +64,9 @@ try {
   assert.deepEqual(reordered.worn,['boxing_wraps','basket']);
   first.socket.send(JSON.stringify(insert)); // A stale drag cannot reorder a second time.
   const {state}=await first.request({type:'interact',object_id:'exchange_counter',interaction_id:'sort_goods'},'player_state');
+  assert.equal(first.state.diary_stamps,undefined);
+  assert.deepEqual(state.diary_stamps,['sort_goods']);
+  assert.ok(state.journal.some(line=>line.startsWith('City diary 1/')));
   assert.equal(state.inventory.holy_basil,31);
   assert.deepEqual(state.pack_slots,reordered.pack_slots);
   const closed=once(first.socket,'close');
@@ -80,6 +83,8 @@ try {
   const resumed=await enter(first.browser);
   assert.equal(first.id,resumed.id);
   assert.deepEqual(resumed.state,state);
+  assert.equal(second.state.diary_stamps,undefined);
+  console.log('City diary stamp persisted privately across sign-in.');
   console.log('Inventory insertion, saved mode and independent layouts passed.');
   async function seeGear(expected){
     for(let i=0;i<15;i++){

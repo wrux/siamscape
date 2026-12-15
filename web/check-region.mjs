@@ -535,6 +535,7 @@ async function checkLotusRings(){
   const done=await toss('jade');
   assert.equal(done.skill_xp.archery,70);
   assert.equal(done.completions.lotus_rings,1);
+  assert.deepEqual(done.diary_stamps,['ring_jade']);
   assert.equal(done.trial,undefined);
   const best=done.best_ms.lotus_rings;
   assert.ok(best>=6000 && best<45000 && best%50===0);
@@ -563,6 +564,7 @@ async function checkDrumRun(){
   await walk(runner,-127.6,-624);
   const skipped=await act(runner,'post_indigo','tag_indigo');
   assert.equal(skipped.quest_steps.drum_run,0);
+  assert.deepEqual(skipped.diary_stamps,undefined);
   assert.deepEqual(skipped.skill_xp,{});
   const cancelled=read(runner.socket,'player_state');
   await teleport(runner,'chiang-rai');
@@ -582,6 +584,7 @@ async function checkDrumRun(){
   assert.equal(state.skill_xp.agility,72);
   assert.equal(state.inventory.baht,9);
   assert.equal(state.completions.drum_run,1);
+  assert.deepEqual(state.diary_stamps,['tag_indigo']);
   const best=state.best_ms.drum_run;
   assert.ok(best>4000 && best<60000 && best%50===0);
   await teleport(runner,'chiang-rai');
@@ -621,7 +624,9 @@ async function checkOwlWatch(){
   const resumed=await join(null,actor.cookie,actor.name);
   assert.equal(resumed.state.quest_steps.pond_watch,1);
   await walk(resumed,-124,-241);
-  assert.equal((await act(resumed,'dawn_owl','wake_dawn')).quest_steps.pond_watch,2);
+  const stamped=await act(resumed,'dawn_owl','wake_dawn');
+  assert.deepEqual(stamped.diary_stamps,['wake_dawn']);
+  assert.equal(stamped.quest_steps.pond_watch,2);
   await walk(resumed,-128,-245);
   const reward=await act(resumed,'lin_warden','finish_watch');
   assert.equal(reward.quests.pond_watch,'completed');
@@ -652,7 +657,9 @@ async function checkSunGate(){
   assert.match(early.journal.at(-1),/Sun Tile/);
   assert.deepEqual(early.inventory,{});
   await both(-517,-631);
-  assert.equal((await act(actor,'clay_south','dig_clay')).inventory.red_clay,1);
+  const stamped=await act(actor,'clay_south','dig_clay');
+  assert.deepEqual(stamped.diary_stamps,['dig_clay']);
+  assert.equal(stamped.inventory.red_clay,1);
   assert.match((await act(other,'clay_south','dig_clay')).journal.at(-1),/Try again/);
   await walk(other,-517,-636);
   assert.equal((await act(other,'clay_north','dig_clay')).inventory.red_clay,1);
@@ -722,6 +729,7 @@ async function checkFerryTea(){
   await Promise.all([actor,other].map(who=>walk(who,-123,-764)));
   assert.equal((await act(actor,'tea_south','pick_tea')).inventory.tea_tips,1);
   const blocked=await act(other,'tea_south','pick_tea');
+  assert.deepEqual(blocked.diary_stamps,undefined);
   assert.match(blocked.journal.at(-1),/Try again/);
   assert.deepEqual(blocked.inventory,{});
   await walk(other,-123,-772);
@@ -729,6 +737,7 @@ async function checkFerryTea(){
   other.socket.close();
   await walk(actor,-131.8,-765);
   const brewed=await act(actor,'tea_kettle','brew_tea');
+  assert.deepEqual(brewed.diary_stamps,['pick_tea']);
   assert.deepEqual(brewed.inventory,{river_tea:2});
   assert.deepEqual(brewed.skill_xp,{herblore:14,street_wok:18});
   await walk(actor,-128,-760);
@@ -767,7 +776,9 @@ async function checkSilkLanding(){
   assert.equal(early.quests.river_weft,'started');
   assert.match(early.journal.at(-1),/River Sash/);
   await Promise.all([actor,observer].map(who=>walk(who,2.65,-109)));
-  assert.deepEqual((await act(actor,'silk_frame','take_silk')).inventory,{raw_silk:2});
+  const stamped=await act(actor,'silk_frame','take_silk');
+  assert.deepEqual(stamped.diary_stamps,['take_silk']);
+  assert.deepEqual(stamped.inventory,{raw_silk:2});
   const waiting=await act(observer,'silk_frame','take_silk');
   assert.deepEqual(waiting.inventory,{});
   assert.match(waiting.journal.at(-1),/Try again/);
@@ -814,6 +825,7 @@ async function checkParasolLane(){
     await act(who,'lane_culms','cut_bamboo');
     await walk(who,-258.8,-503);
     const made=await act(who,'shade_bench','paint_parasol');
+    assert.deepEqual(made.diary_stamps,['paint_parasol']);
     assert.deepEqual(made.inventory,{paper_parasol:1});
     assert.equal(made.skill_xp.crafting,42);
     await walk(who,-258.5,-515.5);
@@ -874,6 +886,7 @@ async function checkHatyai(){
   assert.equal(tracks.skill_xp.hunter,14);
   await Promise.all([actor,observer].map(who=>walk(who,-147.5,521)));
   const plumes=await act(actor,'canal_bird','find_plumes');
+  assert.deepEqual(plumes.diary_stamps,['find_plumes']);
   assert.deepEqual(plumes.inventory,{shed_plumes:1});
   assert.equal(plumes.skill_xp.hunter,38);
   const snapshot=await read(observer.socket,'snapshot');
@@ -912,12 +925,14 @@ async function climb(actor) {
   assert.equal(rack.owner,null);
   await walk(actor,138,-496.25);
   const missing=await act(actor,'lantern_table','fold_lantern');
+  assert.deepEqual(missing.diary_stamps,undefined);
   assert.match(missing.journal.at(-1),/Bamboo/);
   assert.deepEqual(missing.inventory,{saa_paper:1});
   await walk(actor,147,-497.9);
   await act(actor,'river_culms','cut_bamboo');
   await walk(actor,138,-496.25);
   const folded=await act(actor,'lantern_table','fold_lantern');
+  assert.deepEqual(folded.diary_stamps,['fold_lantern']);
   assert.deepEqual(folded.inventory,{boat_lantern:1});
   assert.equal(folded.skill_xp.crafting,36);
   await walk(actor,128,-496);

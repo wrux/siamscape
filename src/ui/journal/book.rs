@@ -34,9 +34,18 @@ impl Filter {
     }
 }
 
+#[derive(Default, Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum View {
+    #[default]
+    Quests,
+    Character,
+    Diary,
+}
+
 #[derive(Default)]
 pub(crate) struct Book {
-    pub summary: bool,
+    pub view: View,
+    pub stamp: usize,
     pub filter: Filter,
     pub selected: usize,
     pub visible: Vec<usize>,
@@ -44,7 +53,7 @@ pub(crate) struct Book {
 impl Book {
     pub fn focus(&mut self, index: usize) {
         self.filter = Filter::All;
-        self.summary = false;
+        self.view = View::Quests;
         self.selected = index;
     }
 
@@ -133,11 +142,11 @@ mod tests {
         book.refresh(&state, &quests);
         assert_eq!(book.filter, Filter::All);
         assert_eq!(book.selected, 1);
-        book.summary = true;
+        book.view = View::Character;
         book.filter = Filter::Completed;
         book.focus(3);
         book.refresh(&state, &quests);
-        assert!(!book.summary);
+        assert_eq!(book.view, View::Quests);
         assert_eq!(book.selected, 3);
         assert_eq!(book.filter, Filter::All);
         assert_eq!(book.page(3), 1);

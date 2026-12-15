@@ -580,6 +580,8 @@ pub struct PlayerGameState {
     pub chest_slots: Vec<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub keep_slots: bool,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub diary_stamps: std::collections::BTreeSet<String>,
     pub quests: HashMap<String, String>,
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub completions: HashMap<String, u32>,

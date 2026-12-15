@@ -712,7 +712,12 @@ fn setup_ui(
             .id();
         commands.entity(grid).add_child(slot);
     }
-    journal::setup(&mut commands, quests, content.game.quests.len(), &assets);
+    journal::setup(
+        &mut commands,
+        quests,
+        content.game.quests.len().max(content.game.diary.len()),
+        &assets,
+    );
     commands.spawn((
         RelativeCursorPosition::default(),
         Node {

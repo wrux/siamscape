@@ -27,6 +27,16 @@ pub struct GameDefinitions {
     pub quests: Vec<QuestDefinition>,
     #[serde(default)]
     pub interactions: Vec<InteractionDefinition>,
+    #[serde(default)]
+    pub diary: Vec<DiaryTask>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct DiaryTask {
+    pub city: String,
+    pub action: String,
+    pub at: String,
+    pub hint: String,
 }
 
 #[derive(Clone, Debug, Deserialize)]

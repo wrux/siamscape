@@ -289,6 +289,18 @@
             ],
         ),
     ],
+    diary: [
+        (city: "bangkok", action: "sort_goods", at: "exchange_counter", hint: "Right-click the exchange and sort herbs for the clerk."),
+        (city: "ayutthaya", action: "take_silk", at: "silk_frame", hint: "Lift two skeins from the silk rack beside the river."),
+        (city: "sukhothai", action: "wake_dawn", at: "dawn_owl", hint: "Take a watch from Lin. Wake Dusk before Dawn."),
+        (city: "lamphun", action: "ring_jade", at: "lotus_jade", hint: "Borrow rings at the rack. Ring Rose, Amber and Jade in order."),
+        (city: "chiang-mai", action: "paint_parasol", at: "shade_bench", hint: "Paint a parasol with one sheet of saa paper and one bamboo bundle."),
+        (city: "chiang-rai", action: "tag_indigo", at: "post_indigo", hint: "Start at the drum. Pass Ruby, Sun and Jade, then finish at Indigo."),
+        (city: "bagan", action: "dig_clay", at: "clay_south", hint: "Dig red clay from either bed near the tablet kiln."),
+        (city: "luang-prabang", action: "fold_lantern", at: "lantern_table", hint: "Fold a boat lantern using one sheet of saa paper and one bamboo bundle."),
+        (city: "sipsongbana", action: "pick_tea", at: "tea_south", hint: "Pick fresh shoots from either tea bush beside the river."),
+        (city: "hatyai", action: "find_plumes", at: "canal_bird", hint: "Gather the feathers shed by the peacock near the canal."),
+    ],
     interactions: [
         (id: "talk_mook", prompt: "Talk to Mook", dialogue: Some((speaker: "Mook", text: "Can you smell the rain? The carters want something crisp for the road. Help me get the last of the dry salt in.", choices: [
             (label: "I'll help with the order.", reply: Act("accept_salt"), when: Some(("salt_order","new"))),

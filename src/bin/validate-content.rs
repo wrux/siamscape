@@ -675,8 +675,12 @@ fn main() -> ExitCode {
         }
     }
 
+    if let Err(reason) = validate_diary(&game, &world) {
+        return fail(reason);
+    }
     println!(
-        "Content OK: {} skills, {} items, {} quests, {} interactions, {} prefabs, {} placed objects.",
+        "Content OK: {} diary stamps, {} skills, {} items, {} quests, {} interactions, {} prefabs, {} placed objects.",
+        game.diary.len(),
         game.skills.len(),
         game.items.len(),
         game.quests.len(),
@@ -685,6 +689,50 @@ fn main() -> ExitCode {
         world.objects.len()
     );
     ExitCode::SUCCESS
+}
+
+// Stamps are keyed by action, so every station offering it must be local.
+fn validate_diary(game: &GameDefinitions, world: &WorldDefinition) -> Result<(), String> {
+    let mut actions = HashSet::new();
+    for task in &game.diary {
+        let city = world
+            .districts
+            .iter()
+            .find(|d| d.city && d.id == task.city)
+            .ok_or_else(|| format!("Unknown diary city {}", task.city))?;
+        if !actions.insert(&task.action)
+            || task.hint.trim().is_empty()
+            || !game
+                .interactions
+                .iter()
+                .any(|d| d.id == task.action && !d.actions.is_empty() && d.spell_icon.is_none())
+        {
+            return Err(format!("Invalid or duplicate diary action {}", task.action));
+        }
+        let mut found = false;
+        let [l, t, r, b] = city.bounds;
+        for obj in world
+            .objects
+            .iter()
+            .filter(|o| game.offers(o, &task.action, |_| true))
+        {
+            let [x, _, z] = obj.position;
+            if !(l..=r).contains(&x) || !(t..=b).contains(&z) {
+                return Err(format!(
+                    "Diary action {} also offered outside {} at {}",
+                    task.action, city.name, obj.id
+                ));
+            }
+            found |= obj.id == task.at;
+        }
+        if !found {
+            return Err(format!(
+                "Missing diary action {} at {}",
+                task.action, task.at
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn has_duplicate<'a>(values: impl Iterator<Item = &'a str>) -> bool {
@@ -708,6 +756,37 @@ mod tests {
     use super::*;
     use bevy_math::{Vec2, Vec3, Vec3Swizzles};
     use std::collections::HashMap;
+
+    #[test]
+    fn diary_covers_every_city_and_rejects_ambiguous_sources() {
+        let mut game: GameDefinitions =
+            ron::from_str(include_str!("../../assets/definitions/gameplay.ron")).unwrap();
+        let mut world: WorldDefinition =
+            ron::from_str(include_str!("../../assets/definitions/world.ron")).unwrap();
+        validate_diary(&game, &world).unwrap();
+        assert!(
+            world
+                .districts
+                .iter()
+                .filter(|d| d.city)
+                .all(|d| game.diary.iter().any(|task| task.city == d.id))
+        );
+        game.diary.push(game.diary[0].clone());
+        assert!(validate_diary(&game, &world).is_err());
+        game.diary.pop();
+        world
+            .objects
+            .iter_mut()
+            .find(|o| o.id == "exchange_counter")
+            .unwrap()
+            .alternatives
+            .push("pick_tea".into());
+        assert!(
+            validate_diary(&game, &world)
+                .unwrap_err()
+                .contains("outside")
+        );
+    }
 
     #[test]
     fn river_weft_tracks_spare_silk_even_after_dyeing_every_skein() {

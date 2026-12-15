@@ -21,7 +21,7 @@ The [interface overview](https://oldschool.runescape.wiki/w/Interface) groups fo
 | Player task | Reference controls | Siamscape equivalent |
 | --- | --- | --- |
 | Change how the next turn plays out | Combat Options, Prayer, Spellbook | [Bout feedback](#reading-a-bout), [styles](#from-a-combat-style-to-a-skill-guide), [Prayer](#prayer-and-charge-costs), [Magic](#spellbook) |
-| Check progress or pick a task | Skills, Character Summary | [Skill guides](#from-a-combat-style-to-a-skill-guide) and Quest journal. The Character view shares the journal. Area diaries remain a gap. |
+| Check progress or pick a task | Skills, Character Summary | [Skill guides](#from-a-combat-style-to-a-skill-guide) and Quest journal. Character and Diary share the journal. The diary has one task for each city. |
 | Use or inspect possessions | Inventory, Worn Equipment | [Pack slots](#what-counts-as-a-slot) and equipment preview |
 | Find or contact another player | Chat-channel, Friends List | [Chat and privacy](#chat-and-privacy), group roster, ignore list and minimap markers. Right-click Private for the saved friends list. |
 | Manage the session | Account Management, Logout, Settings | Browser account controls and [tab preferences](#tab-shortcuts). No world switcher. |
@@ -178,7 +178,7 @@ For shared training, set the style’s primary `skill` and list the additional s
 The [interface overview](https://oldschool.runescape.wiki/w/Interface) and [settings reference](https://oldschool.runescape.wiki/w/Settings) describe several other panels and layout choices.
 
 - **Layout and controls.** Fixed and resizable layouts arrange the side controls differently. The modern resizable arrangement attaches controls to the lower edge. Background transparency, key bindings, audio and chat settings belong to player preferences. Siamscape scales the HUD with the window. Right-click a tab to move the strip above or below the panel and reassign its number key.
-- **Character and quests.** Account statistics, quest status and area achievements are separate views. Quest colours progress from red to yellow to green. In Siamscape, press **3** and click **Character** to check levels, total XP, session gains and lifetime quest completion. The three counts open filtered pages of the journal. A replay can be in progress and previously completed. The progress bar counts each quest once. Tracking and walking still use the selected quest’s content ID. **Quest journal** clears the filter without clearing the pin. Area achievements are still absent.
+- **Character and quests.** Account statistics, quest status and area achievements are separate views. Quest colours progress from red to yellow to green. In Siamscape, press **3** and click **Character** to check levels, total XP, session gains and lifetime quest completion. The three counts open filtered pages of the journal. A replay can be in progress and previously completed. The progress bar counts each quest once. Tracking and walking still use the selected quest’s content ID. **Quests** clears the filter without clearing the pin. **Diary** opens the city task list.
 - **Equipment.** The reference separates eleven worn slots from carried inventory. This game supports Hands, Back and Waist. A worn item stays in the pack and has a coloured marker. Removing gear keeps it in inventory. Press **5** for the live character preview. Click the model to rotate it and right-click a slot to change gear. The preview and the world share a character rig. Power and Guard use the same calculation as a fresh bout. During a bout the footer shows the values fixed at its start.
 - **Magic.** A spellbook communicates availability before the player acts. A spell with a level requirement above the player's level appears disabled. Open the spellbook with **7**. Dim tiles indicate a level or ingredient requirement. Hover for the exact quantities and click an available spell to cast.
 - **Social controls.** Friends, ignored players, clan membership, guest channels and activity groups have distinct controls. Private message permissions are separate from the current chat filter. Grouping can lead to an activity entrance and its chat channel. Siamscape offers nearby speech, temporary group conversations, direct messages with a saved privacy toggle, per-character ignores, skill comparison, follow, gestures and temporary meeting markers.
@@ -218,6 +218,14 @@ Siamscape adds a clickable book above a nearby quest contact or objective. A mat
 At Chatuchak Market, click the book over Mae Som to open **Basil for Mae Som**. Right-click the book above the exchange and choose **Track quest**. The pin moves to **The Magpie Run** while the journal stays on Mae Som. This lets you read one quest while travelling toward another. Use **Unpin quest** to clear the pin.
 
 When two quests lead to Fresh Limes, the books sit side by side. Hover either book to read its quest name. If the camera lines up books from different sites, a **+1** indicates another quest under the pointer. Click to open the nearest book or right-click and use **Next** and **Prev** to choose among them.
+
+### City diary
+
+Press **3** and choose **Diary**. The heading counts distinct stamps and shows the current page. City names turn green and gain a **Done** label when the character completes the task. Select a city for a hint. **Track** points to the activity itself, including the last checkpoint on a timed course. The hint explains where to start. **Walk there** also pins the activity. Switching views preserves the selected quest and diary row separately.
+
+Add tasks to the `diary` list in [gameplay.ron](../assets/definitions/gameplay.ron). Each entry names a city, an interaction ID, a suggested world object and a short hint. The interaction ID is the saved stamp key. Keep it stable when editing text or relocating the station. The content validator checks that the destination offers the interaction and every other source of that interaction is in the same city. Both tea bushes in Sipsongbana count, for example.
+
+The server records a stamp when rewards succeed. A rejected recipe, busy resource, incomplete bout or skipped checkpoint earns nothing. Repetition still gives ordinary rewards. It cannot add another copy of a stamp. Existing saves start with no stamps because item counts and skill levels do not establish which activities the character completed.
 
 ### Reading a bout
 

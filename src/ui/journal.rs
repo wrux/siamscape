@@ -2,7 +2,7 @@ mod book;
 use super::*;
 use crate::navigation::Stop;
 pub(super) use book::book_x;
-use book::{Book, Filter};
+use book::{Book, Filter, View};
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Source {
     Quest(usize),
@@ -100,7 +100,7 @@ const SELECTED: Color = Color::srgb(0.39, 0.19, 0.09);
 
 #[derive(Component, Clone, Copy)]
 pub(super) enum Entry {
-    Show(bool),
+    Show(View),
     Browse(Filter),
     Heading,
     Name,
@@ -248,8 +248,9 @@ pub(super) fn setup(commands: &mut Commands, pane: Entity, count: usize, assets:
             ..default()
         })
         .with_children(|row| {
-            button(row, Entry::Show(false), "Quest journal", assets);
-            button(row, Entry::Show(true), "Character", assets);
+            button(row, Entry::Show(View::Quests), "Quests", assets);
+            button(row, Entry::Show(View::Character), "Character", assets);
+            button(row, Entry::Show(View::Diary), "Diary", assets);
         });
         let column = |display, gap| Node {
             display,
@@ -288,6 +289,30 @@ pub(super) fn setup(commands: &mut Commands, pane: Entity, count: usize, assets:
             });
     });
 }
+impl Book {
+    fn selected_source(&self, db: &ContentDatabase) -> Option<Source> {
+        if self.view != View::Diary {
+            return Some(Source::Quest(self.selected));
+        }
+        let task = db.game.diary.get(self.stamp)?;
+        let object = db.world.objects.iter().position(|o| o.id == task.at)?;
+        let action = db
+            .game
+            .interactions
+            .iter()
+            .position(|d| d.id == task.action)?;
+        Some(Source::Training(object, action))
+    }
+
+    fn pagination(&self, count: usize) -> (usize, usize) {
+        if self.view == View::Diary {
+            (self.stamp / SIZE, count.div_ceil(SIZE).max(1))
+        } else {
+            (self.page(SIZE), self.visible.len().div_ceil(SIZE).max(1))
+        }
+    }
+}
+
 pub(super) fn update(
     page: Res<Page>,
     content: Res<ContentDatabase>,
@@ -345,8 +370,8 @@ pub(super) fn update(
     }
     let state = &session.state;
     book.refresh(state, quests);
-    let pages = book.visible.len().div_ceil(SIZE).max(1);
-    let current = book.page(SIZE);
+    let diary = &content.game.diary;
+    let (current, pages) = book.pagination(diary.len());
     if !menu.consumed && menu.root.is_none() {
         for (entry, _, _, _, button) in &entries {
             if !button.is_some_and(|(cursor, _)| cursor.cursor_over()) {
@@ -358,21 +383,21 @@ pub(super) fn update(
                 }
                 feedback.hint = Some(format!("Show quests   /   {}", filter.label()));
             }
-            if matches!(entry, Entry::Show(false)) {
+            if matches!(entry, Entry::Show(View::Quests)) {
                 feedback.hint = Some("Show all quests".into());
             }
             feedback.interactive = true;
             if mouse.just_pressed(MouseButton::Left) {
                 match entry {
-                    Entry::Show(summary) => {
-                        book.summary = *summary;
-                        if !summary {
+                    Entry::Show(view) => {
+                        book.view = *view;
+                        if *view == View::Quests {
                             book.filter = Filter::All;
                         }
                         book.refresh(state, quests);
                     }
                     Entry::Browse(filter) => {
-                        book.summary = false;
+                        book.view = View::Quests;
                         book.filter = *filter;
                         book.refresh(state, quests);
                     }
@@ -383,20 +408,23 @@ pub(super) fn update(
                             Entry::Title(i) => current * SIZE + i,
                             _ => unreachable!(),
                         };
-                        if let Some(&index) = book.visible.get(row) {
+                        if book.view == View::Diary {
+                            if row < diary.len() {
+                                book.stamp = row;
+                            }
+                        } else if let Some(&index) = book.visible.get(row) {
                             book.selected = index;
                         }
                     }
                     Entry::Track | Entry::Walk => {
-                        if matches!(entry, Entry::Track)
-                            && tracking.source == Some(Source::Quest(book.selected))
-                        {
+                        let Some(source) = book.selected_source(&content) else {
+                            continue;
+                        };
+                        if matches!(entry, Entry::Track) && tracking.source == Some(source) {
                             *tracking = default();
-                        } else if let Some((obj, point, station)) =
-                            destination(Source::Quest(book.selected))
-                        {
+                        } else if let Some((obj, point, station)) = destination(source) {
                             *tracking = Tracking {
-                                source: Some(Source::Quest(book.selected)),
+                                source: Some(source),
                                 station: Some(station),
                                 radius: obj.collision_radius,
                                 point: Some(point.xz()),
@@ -424,8 +452,8 @@ pub(super) fn update(
     let completed = Filter::Completed.count(state, quests);
     for (section, mut node) in &mut sections {
         let visible = match section {
-            Section::Journal => !book.summary,
-            Section::Profile => book.summary,
+            Section::Journal => book.view != View::Character,
+            Section::Profile => book.view == View::Character,
             Section::Progress => {
                 let width = percent(100. * completed as f32 / quests.len().max(1) as f32);
                 if node.width != width {
@@ -443,28 +471,24 @@ pub(super) fn update(
             node.display = display;
         }
     }
-    let pages = book.visible.len().div_ceil(SIZE).max(1);
-    let current = book.page(SIZE);
-    let selected_target = destination(Source::Quest(book.selected));
+    let (current, pages) = book.pagination(diary.len());
+    let source = book.selected_source(&content);
+    let selected_target = source.and_then(destination);
     for (entry, mut text, mut color, mut node, button) in &mut entries {
         if let Entry::Show(summary) = entry {
             if let Some((cursor, mut bg)) = button {
-                bg.set_if_neq(BackgroundColor(if *summary == book.summary {
+                bg.set_if_neq(BackgroundColor(if *summary == book.view {
                     SELECTED
                 } else if cursor.cursor_over() {
                     Color::srgb(0.32, 0.17, 0.09)
                 } else {
                     INK
                 }));
-                color.set_if_neq(TextColor(if *summary == book.summary {
-                    GOLD
-                } else {
-                    CREAM
-                }));
+                color.set_if_neq(TextColor(if *summary == book.view { GOLD } else { CREAM }));
             }
             continue;
         }
-        if book.summary {
+        if book.view == View::Character {
             let value = match entry {
                 Entry::Name => {
                     if network.connected && !network.character_name.is_empty() {
@@ -510,7 +534,18 @@ pub(super) fn update(
             continue;
         }
         if matches!(entry, Entry::Heading) {
-            let value = if quests.is_empty() {
+            let value = if book.view == View::Diary {
+                let earned = diary
+                    .iter()
+                    .filter(|task| state.diary_stamps.contains(&task.action))
+                    .count();
+                format!(
+                    "Stamps {earned}/{}    {}/{}",
+                    diary.len(),
+                    current + 1,
+                    pages
+                )
+            } else if quests.is_empty() {
                 "No quests".into()
             } else {
                 format!("{}    {}/{}", book.filter.label(), current + 1, pages)
@@ -541,9 +576,10 @@ pub(super) fn update(
             if node.display != Display::Flex {
                 node.display = Display::Flex;
             }
-            let pinned = matches!(entry, Entry::Track)
-                && tracking.source == Some(Source::Quest(book.selected));
-            let value = if matches!(entry, Entry::Walk) {
+            let pinned = matches!(entry, Entry::Track) && tracking.source == source;
+            let value = if matches!(entry, Entry::Walk) && book.view == View::Diary {
+                "Walk there".into()
+            } else if matches!(entry, Entry::Walk) {
                 format!("Walk: {}", obj.name)
             } else if pinned {
                 "Unpin".into()
@@ -561,6 +597,56 @@ pub(super) fn update(
                 } else {
                     INK
                 }));
+            }
+            continue;
+        }
+        if book.view == View::Diary {
+            let index = match entry {
+                Entry::Title(i) => current * SIZE + i,
+                Entry::Detail => book.stamp,
+                _ => continue,
+            };
+            let Some(task) = diary.get(index) else {
+                if node.display != Display::None {
+                    node.display = Display::None;
+                }
+                continue;
+            };
+            if node.display != Display::Flex {
+                node.display = Display::Flex;
+            }
+            let earned = state.diary_stamps.contains(&task.action);
+            let value = if let Some((cursor, mut bg)) = button {
+                let name = content
+                    .world
+                    .districts
+                    .iter()
+                    .find(|d| d.id == task.city)
+                    .map_or(task.city.as_str(), |d| d.name.as_str());
+                bg.set_if_neq(BackgroundColor(
+                    if index == book.stamp || cursor.cursor_over() {
+                        SELECTED
+                    } else {
+                        INK
+                    },
+                ));
+                color.set_if_neq(TextColor(if earned { COMPLETE } else { CREAM }));
+                if earned {
+                    format!("{name}   /   Done")
+                } else {
+                    name.into()
+                }
+            } else {
+                let place =
+                    selected_target.map_or(task.at.as_str(), |(obj, _, _)| obj.name.as_str());
+                format!(
+                    "{}   /   {place}\n{}",
+                    if earned { "Stamped" } else { "Open" },
+                    task.hint
+                )
+            };
+            if text.0 != value {
+                text.0 = value;
             }
             continue;
         }
