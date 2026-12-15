@@ -107,6 +107,12 @@ pub enum ClientMessage {
         player_id: u64,
         text: String,
     },
+    AddFriend {
+        player_id: u64,
+    },
+    RemoveFriend {
+        slot: u8,
+    },
     Ignore {
         player_id: u64,
     },
@@ -235,6 +241,9 @@ pub enum ServerMessage {
         peer_name: String,
         outgoing: bool,
         text: String,
+    },
+    FriendPresence {
+        online: Vec<(u8, u64)>,
     },
     IgnoreNotice {
         ignored: Option<u64>,
@@ -389,10 +398,11 @@ fn tab_shortcuts_swap_and_reuse_free_numbers() {
     assert!(!layout.valid());
 }
 
+pub const FRIEND_LIMIT: u8 = 12;
 pub const IGNORE_LIMIT: u8 = 16;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct Ignored {
+pub struct SocialEntry {
     pub slot: u8,
     pub name: String,
     // Only present in the server save. Never send character keys over the wire.
@@ -409,7 +419,9 @@ pub struct PlayerGameState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quick_prayer: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub ignored: Vec<Ignored>,
+    pub ignored: Vec<SocialEntry>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub friends: Vec<SocialEntry>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub private_chat_off: bool,
     #[serde(default, skip_serializing_if = "XpHud::is_default")]

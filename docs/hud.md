@@ -23,7 +23,7 @@ The [interface overview](https://oldschool.runescape.wiki/w/Interface) groups fo
 | Change how the next turn plays out | Combat Options, Prayer, Spellbook | [Bout feedback](#reading-a-bout), [styles](#from-a-combat-style-to-a-skill-guide), [Prayer](#prayer-and-charge-costs), [Magic](#spellbook) |
 | Check progress or pick a task | Skills, Character Summary | [Skill guides](#from-a-combat-style-to-a-skill-guide) and Quest journal. Account statistics and area diaries are gaps. |
 | Use or inspect possessions | Inventory, Worn Equipment | [Pack slots](#what-counts-as-a-slot) and equipment preview |
-| Find or contact another player | Chat-channel, Friends List | [Chat and privacy](#chat-and-privacy), group roster, ignore list and minimap markers. No persistent friend roster. |
+| Find or contact another player | Chat-channel, Friends List | [Chat and privacy](#chat-and-privacy), group roster, ignore list and minimap markers. Right-click Private for the saved friends list. |
 | Manage the session | Account Management, Logout, Settings | Browser account controls and [tab preferences](#tab-shortcuts). No world switcher. |
 | Perform or listen | Emotes, Music Player | Gestures below chat. No track browser. |
 
@@ -40,7 +40,7 @@ The [Chat Interface](https://oldschool.runescape.wiki/w/Chat_interface) separate
 | Where will speech appear? | Public chat can be hidden from the log while still appearing above characters. | A future overhead-only option would let market chatter stay visible in the world while leaving the transcript quiet. Ignore already suppresses both surfaces. |
 | Who can contact me? | Private visibility and request filters restrict incoming contact. The Trade view handles requests. Group Ironman accounts use that space for Group messages. | Private has a saved on/off setting. The existing Group tab holds temporary party chat. Exchange purchases use a separate confirmation screen. |
 
-The [Friends List](https://oldschool.runescape.wiki/w/Friends_List) also acts as a presence display. A player can add a friend from a chat name, see their world and start a conversation. Private set to Off makes the player appear offline. Friends-only restricts who can reach them. In Siamscape, two guests can share a display name. A future friend roster needs a stable character identity and server-side privacy checks before disclosing online status.
+The [Friends List](https://oldschool.runescape.wiki/w/Friends_List) also acts as a presence display. A player can add a friend from a chat name, see their world and start a conversation. Private set to Off makes the player appear offline. Friends-only restricts who can reach them. In Siamscape, two guests can share a display name. The server stores friends by character identity. Both players must add each other and enable private chat for presence. Only the local list slot and a live session ID are sent in presence updates.
 
 **Market walkthrough for the current client**
 

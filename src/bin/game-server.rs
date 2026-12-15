@@ -87,7 +87,8 @@ struct ServerPlayer {
     updates: Vec<ServerMessage>,
     last_rally: Option<Instant>,
     last_speech: Option<Instant>,
-    last_ignore: Option<Instant>,
+    online_friends: Vec<(u8, u64)>,
+    last_social_edit: Option<Instant>,
     contacts: HashSet<u64>,
     group: groups::Group,
     recent: RecentSpeakers,
@@ -194,7 +195,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         updates: Vec::new(),
                         last_rally: None,
                         last_speech: None,
-                        last_ignore: None,
+                        online_friends: Vec::new(),
+                        last_social_edit: None,
                         contacts: HashSet::new(),
                         group: Default::default(),
                         recent: RecentSpeakers::default(),
@@ -389,6 +391,7 @@ fn read_client(
                         break;
                     }
                     println!("Player {player_id} joined as {}", player.name);
+                    social::refresh_presence(players);
                     continue;
                 }
                 if let ClientMessage::Emote { kind, toward, yaw } = message {
@@ -488,16 +491,25 @@ fn read_client(
                 }
                 if matches!(
                     message,
-                    ClientMessage::Ignore { .. } | ClientMessage::Unignore { .. }
+                    ClientMessage::Ignore { .. }
+                        | ClientMessage::Unignore { .. }
+                        | ClientMessage::AddFriend { .. }
+                        | ClientMessage::RemoveFriend { .. }
                 ) {
                     if player
-                        .last_ignore
+                        .last_social_edit
                         .is_some_and(|t| t.elapsed() < Duration::from_millis(200))
                     {
                         continue;
                     }
-                    player.last_ignore = Some(Instant::now());
+                    player.last_social_edit = Some(Instant::now());
                 }
+                let social_edit = matches!(
+                    message,
+                    ClientMessage::RemoveFriend { .. }
+                        | ClientMessage::Unignore { .. }
+                        | ClientMessage::SetPrivateChat { .. }
+                );
                 let mut changed_state = false;
 
                 match message {
@@ -605,8 +617,30 @@ fn read_client(
                         broadcast_nearby(players, player_id, origin, marker);
                         continue;
                     }
+                    ClientMessage::AddFriend { player_id: peer } => {
+                        if social::add_friend(players, player_id, peer) {
+                            let actor = players.get_mut(&player_id).unwrap();
+                            actor.persist(&mut store.lock().unwrap());
+                            actor.queue_state(player_id);
+                            social::refresh_presence(players);
+                        }
+                        continue;
+                    }
+                    ClientMessage::RemoveFriend { slot } => {
+                        if let Some(index) =
+                            player.state.friends.iter().position(|f| f.slot == slot)
+                        {
+                            let entry = player.state.friends.remove(index);
+                            player.notice(
+                                None,
+                                format!("Removed {} from your friends list.", entry.name),
+                            );
+                            changed_state = true;
+                        }
+                    }
                     ClientMessage::Ignore { player_id: peer } => {
                         ignore_player(players, player_id, peer, &store);
+                        social::refresh_presence(players);
                         continue;
                     }
                     ClientMessage::Unignore { slot } => {
@@ -904,6 +938,9 @@ fn read_client(
                         forget_contacts(players, player_id, contacts);
                         groups::leave(players, player_id);
                     }
+                    if social_edit {
+                        social::refresh_presence(players);
+                    }
                 }
             }
             Err(error) => {
@@ -949,6 +986,7 @@ fn disconnect(shared: &mut SharedState, store: &Mutex<accounts::Store>, id: u64)
             id,
             std::mem::take(&mut player.contacts),
         );
+        social::refresh_presence(&mut shared.players);
         // Keep the final full save serialized with the next join.
         player.persist(&mut store.lock().unwrap());
         if player.unsaved {
@@ -1153,7 +1191,7 @@ fn step_world(state: &mut SharedState, world: &WorldDefinition) {
 impl ServerPlayer {
     fn client_state(&self) -> PlayerGameState {
         let mut state = self.state.clone();
-        for entry in &mut state.ignored {
+        for entry in state.ignored.iter_mut().chain(&mut state.friends) {
             entry.character.clear();
         }
         state

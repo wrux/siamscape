@@ -40,6 +40,10 @@ pub enum Choice {
     Message(u64, String),
     PrivateChat(bool),
     Group(GroupAction),
+    Friends { manage: bool },
+    Friend(u8),
+    AddFriend(u64),
+    RemoveFriend(u8),
     Ignore(u64),
     Unignore(u8),
     Greet(u64),
@@ -176,7 +180,7 @@ impl Menu {
                     });
             }
             for (text, choice) in &page.choices {
-                let action = matches!(&choice, Choice::Use(..));
+                let action = matches!(&choice, Choice::Use(..) | Choice::Friend(_));
                 parent
                     .spawn((
                         choice.clone(),
@@ -218,13 +222,29 @@ enum ActionStatus {
 }
 
 pub(crate) fn refresh_actions(
+    chat: Res<crate::chat::Chat>,
     session: Res<GameSession>,
     content: Res<ContentDatabase>,
     rows: Query<&Choice>,
     mut labels: Query<(&ChildOf, &mut ActionBadge, &mut Text, &mut TextColor)>,
 ) {
     for (parent, mut badge, mut text, mut color) in &mut labels {
-        let Ok(Choice::Use(_, target)) = rows.get(parent.parent()) else {
+        let Ok(choice) = rows.get(parent.parent()) else {
+            continue;
+        };
+        if let Choice::Friend(slot) = choice {
+            let (status, tint) = if chat.online_friends.contains_key(slot) {
+                ("Online", Color::srgb(0.60, 0.91, 0.69))
+            } else {
+                ("Offline", Color::srgb(0.81, 0.68, 0.56))
+            };
+            if text.0 != status {
+                text.0 = status.into();
+                color.0 = tint;
+            }
+            continue;
+        }
+        let Choice::Use(_, target) = choice else {
             continue;
         };
         let Some(def) = content
@@ -526,6 +546,16 @@ pub fn point(
             }));
             if cursor.cursor_over() {
                 feedback.interactive = true;
+                if let Choice::Friend(slot) = choice {
+                    feedback.hint = Some(
+                        if chat.online_friends.contains_key(slot) {
+                            "Click to send a private message"
+                        } else {
+                            "Both players must add each other and enable private chat"
+                        }
+                        .into(),
+                    );
+                }
                 if let Choice::Graphics(mode) = choice {
                     use crate::lighting::Graphics;
                     feedback.hint = Some(
@@ -548,6 +578,72 @@ pub fn point(
                     return;
                 }
                 Choice::Message(id, name) => chat.message(*id, name.clone()),
+                Choice::AddFriend(id) => network.add_friend(*id),
+                Choice::RemoveFriend(slot) => network.remove_friend(*slot),
+                Choice::Friends { manage } => {
+                    let Ok(window) = windows.single() else { return };
+                    let Some(pointer) = window.cursor_position() else {
+                        return;
+                    };
+                    let friends = &session.state.friends;
+                    let mut options = Vec::new();
+                    for f in friends {
+                        options.push(if *manage {
+                            (
+                                format!("Remove #{}  {}", f.slot, f.name),
+                                Choice::RemoveFriend(f.slot),
+                            )
+                        } else {
+                            (format!("#{}    {}", f.slot, f.name), Choice::Friend(f.slot))
+                        });
+                    }
+                    if friends.is_empty() {
+                        options.push((
+                            "Right-click a player to add a friend".into(),
+                            Choice::Cancel,
+                        ));
+                    } else {
+                        options.push((
+                            (if *manage {
+                                "Back to friends"
+                            } else {
+                                "Manage friends"
+                            })
+                            .into(),
+                            Choice::Friends { manage: !*manage },
+                        ));
+                    }
+                    options.push(("Close".into(), Choice::Cancel));
+                    let title = if *manage {
+                        "Remove a friend".into()
+                    } else {
+                        format!(
+                            "Friends   /   {} of {}",
+                            friends.len(),
+                            crate::protocol::FRIEND_LIMIT
+                        )
+                    };
+                    menu.open(
+                        &mut commands,
+                        window.size() / scale.0,
+                        pointer / scale.0,
+                        &title,
+                        options,
+                    );
+                    menu.consumed = true;
+                    return;
+                }
+                Choice::Friend(slot) => {
+                    if let Some(&id) = chat.online_friends.get(slot)
+                        && let Some(f) = session.state.friends.iter().find(|f| f.slot == *slot)
+                        && !session.state.private_chat_off
+                    {
+                        chat.message(id, f.name.clone());
+                    } else {
+                        menu.consumed = true;
+                        return;
+                    }
+                }
                 Choice::Ignore(id) => network.ignore(*id),
                 Choice::Unignore(slot) => network.unignore(*slot),
                 Choice::Group(action) => network.group(action.clone()),
@@ -725,6 +821,7 @@ pub fn point(
             if !session.state.private_chat_off {
                 options.push((format!("Message {name}"), Choice::Message(id, name.into())));
             }
+            options.push((format!("Add friend  {name}"), Choice::AddFriend(id)));
             options.push((format!("Ignore {name}"), Choice::Ignore(id)));
             options.push(("Cancel".into(), Choice::Cancel));
             menu.open(
@@ -794,7 +891,7 @@ pub fn point(
     }
     if private_tab.cursor_over() && network.connected {
         feedback.interactive = true;
-        feedback.hint = Some("Right-click for privacy and ignore list".into());
+        feedback.hint = Some("Right-click for friends, privacy and ignores".into());
         if right {
             let off = session.state.private_chat_off;
             let ignored = &session.state.ignored;
@@ -807,6 +904,14 @@ pub fn point(
                 .into(),
                 Choice::PrivateChat(off),
             )];
+            options.push((
+                format!(
+                    "Friends   ({}/{} online)",
+                    chat.online_friends.len(),
+                    session.state.friends.len()
+                ),
+                Choice::Friends { manage: false },
+            ));
             for entry in ignored {
                 options.push((
                     format!("Unignore #{}  {}", entry.slot, entry.name),
@@ -1180,6 +1285,7 @@ pub fn point(
         } else {
             choices.push((format!("Follow {name}"), Choice::Follow(Some(id))));
         }
+        choices.push((format!("Add friend  {name}"), Choice::AddFriend(id)));
         choices.push((format!("Ignore {name}"), Choice::Ignore(id)));
         pages.push((
             depth,
@@ -1228,6 +1334,7 @@ mod tests {
             ..default()
         })
         .init_resource::<GameSession>()
+        .init_resource::<crate::chat::Chat>()
         .add_systems(Update, refresh_actions);
         let row = app
             .world_mut()

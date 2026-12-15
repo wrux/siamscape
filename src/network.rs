@@ -250,6 +250,16 @@ impl NetworkClient {
             });
         }
     }
+    pub fn add_friend(&self, player_id: u64) {
+        if let Some(outbound) = &self.outbound {
+            let _ = outbound.send(ClientMessage::AddFriend { player_id });
+        }
+    }
+    pub fn remove_friend(&self, slot: u8) {
+        if let Some(outbound) = &self.outbound {
+            let _ = outbound.send(ClientMessage::RemoveFriend { slot });
+        }
+    }
     pub fn ignore(&self, player_id: u64) {
         if let Some(outbound) = &self.outbound {
             let _ = outbound.send(ClientMessage::Ignore { player_id });
@@ -719,6 +729,9 @@ fn apply_server_messages(
                     point: Vec2::from_array(point),
                     sent: Instant::now(),
                 });
+            }
+            NetworkEvent::Message(ServerMessage::FriendPresence { online }) => {
+                chat.online_friends = online.into_iter().collect();
             }
             NetworkEvent::Message(ServerMessage::IgnoreNotice { ignored, text }) => {
                 if client

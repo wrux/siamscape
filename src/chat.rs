@@ -28,6 +28,7 @@ pub struct Chat {
     draft: Option<Draft>,
     reply: Option<Peer>,
     next_send: f64,
+    pub(crate) online_friends: HashMap<u8, u64>,
     pub(crate) members: Vec<(u64, String)>,
     pub(crate) invitation: Option<(u64, String)>,
     pub(crate) revision: u64,

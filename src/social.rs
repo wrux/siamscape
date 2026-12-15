@@ -1,4 +1,4 @@
-//! Session-scoped contact routing and persistent, character-specific ignores.
+//! Character-specific friends, ignores and session-scoped conversations.
 use crate::{ServerMessage, ServerPlayer, accounts, protocol};
 use bevy_math::{Vec3, Vec3Swizzles};
 use std::{
@@ -71,12 +71,7 @@ pub(crate) fn clean_text(value: &str, limit: usize) -> String {
         .to_owned()
 }
 
-pub(crate) fn ignore_player(
-    players: &mut HashMap<u64, ServerPlayer>,
-    id: u64,
-    peer: u64,
-    store: &Mutex<accounts::Store>,
-) {
+fn resolve_peer(players: &HashMap<u64, ServerPlayer>, id: u64, peer: u64) -> Option<Speaker> {
     let actor = &players[&id];
     let other = players.get(&peer).filter(|other| {
         id != peer
@@ -88,11 +83,104 @@ pub(crate) fn ignore_player(
                     .distance(Vec3::from_array(other.position).xz())
                     <= protocol::FOLLOW_RANGE)
     });
+    other
+        .map(|other| Speaker::new(peer, other))
+        .or_else(|| players[&id].recent.find(peer))
+        .filter(|p| !p.character.is_empty() && p.character != actor.account_id)
+}
+
+fn mutual(a: &ServerPlayer, b: &ServerPlayer) -> bool {
+    a.state.friends.iter().any(|f| f.character == b.account_id)
+        && b.state.friends.iter().any(|f| f.character == a.account_id)
+}
+
+// Send only the viewer's own slots and live session IDs, never account keys.
+// Recompute on social changes and connection transitions, outside the tick loop.
+pub(crate) fn refresh_presence(players: &mut HashMap<u64, ServerPlayer>) {
+    let changes = {
+        let live: HashMap<_, _> = players
+            .iter()
+            .filter(|(_, p)| !p.account_id.is_empty() && !p.state.private_chat_off)
+            .map(|(&id, p)| (p.account_id.as_str(), (id, p)))
+            .collect();
+        players
+            .iter()
+            .filter_map(|(&id, p)| {
+                let online: Vec<_> = p
+                    .state
+                    .friends
+                    .iter()
+                    .filter_map(|f| {
+                        let &(peer, other) = live.get(f.character.as_str())?;
+                        (!p.state.private_chat_off
+                            && mutual(p, other)
+                            && !p.ignores(&other.account_id)
+                            && !other.ignores(&p.account_id))
+                        .then_some((f.slot, peer))
+                    })
+                    .collect();
+                (online != p.online_friends).then_some((id, online))
+            })
+            .collect::<Vec<_>>()
+    };
+    for (id, online) in changes {
+        let p = players.get_mut(&id).unwrap();
+        p.online_friends = online.clone();
+        p.updates.push(ServerMessage::FriendPresence { online });
+    }
+}
+
+pub(crate) fn add_friend(players: &mut HashMap<u64, ServerPlayer>, id: u64, peer: u64) -> bool {
+    let target = resolve_peer(players, id, peer);
+    let actor = players.get_mut(&id).unwrap();
     let Some(Speaker {
         character, name, ..
-    }) = other
-        .map(|other| Speaker::new(peer, other))
-        .or_else(|| actor.recent.find(peer))
+    }) = target
+    else {
+        actor.notice(None, "Choose a nearby player or a recent speaker.".into());
+        return false;
+    };
+    if actor.ignores(&character) {
+        actor.notice(
+            None,
+            "Remove that character from your ignore list first.".into(),
+        );
+        return false;
+    }
+    if actor.state.friends.iter().any(|f| f.character == character) {
+        actor.notice(None, format!("{name} is already on your friends list."));
+        return false;
+    }
+    let Some(slot) =
+        (1..=protocol::FRIEND_LIMIT).find(|n| !actor.state.friends.iter().any(|f| f.slot == *n))
+    else {
+        actor.notice(
+            None,
+            "Friends list full. Right-click Private to manage it.".into(),
+        );
+        return false;
+    };
+    actor.notice(
+        None,
+        format!("Added {name}. Both players must add each other for online status."),
+    );
+    actor.state.friends.push(protocol::SocialEntry {
+        slot,
+        name,
+        character,
+    });
+    true
+}
+
+pub(crate) fn ignore_player(
+    players: &mut HashMap<u64, ServerPlayer>,
+    id: u64,
+    peer: u64,
+    store: &Mutex<accounts::Store>,
+) {
+    let Some(Speaker {
+        character, name, ..
+    }) = resolve_peer(players, id, peer)
     else {
         players
             .get_mut(&id)
@@ -101,13 +189,9 @@ pub(crate) fn ignore_player(
         return;
     };
     // A player can reconnect under a new session ID before the listener acts.
-    let live = if other.is_some() {
-        Some(peer)
-    } else {
-        players
-            .iter()
-            .find_map(|(&id, p)| (p.account_id == character).then_some(id))
-    };
+    let live = players
+        .iter()
+        .find_map(|(&id, p)| (p.account_id == character).then_some(id));
     let actor = players.get_mut(&id).unwrap();
     if let Some(entry) = actor
         .state
@@ -130,7 +214,8 @@ pub(crate) fn ignore_player(
         );
         return;
     };
-    actor.state.ignored.push(protocol::Ignored {
+    actor.state.friends.retain(|f| f.character != character);
+    actor.state.ignored.push(protocol::SocialEntry {
         slot,
         name: name.clone(),
         character,
@@ -185,7 +270,7 @@ pub(crate) fn forget_contacts(
     }
 }
 
-// New conversations start in the same area. A connection ID is never reused
+// Mutual friends and teammates may start conversations across cities. A connection ID is never reused
 // during the lifetime of the world, even if the same character signs in again.
 pub(crate) fn whisper(
     players: &mut HashMap<u64, ServerPlayer>,
@@ -207,7 +292,8 @@ pub(crate) fn whisper(
             && !other.ignores(&actor.account_id)
             && !actor.state.private_chat_off
             && !other.state.private_chat_off
-            && (actor.group.includes(peer)
+            && (mutual(actor, other)
+                || actor.group.includes(peer)
                 || actor.contacts.contains(&peer) && other.contacts.contains(&sender)
                 || Vec3::from_array(actor.position)
                     .xz()

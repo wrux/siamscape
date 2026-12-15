@@ -315,13 +315,21 @@ Press **Enter** or click the chat bar to start typing. **Enter** sends and **Esc
 
 Right-click another player within 24 world units and choose **Message**. The input shows the recipient. Switching tabs while typing preserves the draft and its destination. **Shift+Enter** opens the latest private conversation from any tab. On **Private**, Enter replies to the name shown in the input bar. Click a purple message to reply to that specific player. With no recipient, the Private tab never sends to Nearby. Messages appear only in the two participants’ logs.
 
-After the first message you can continue across cities while both players stay connected. Right-click **Private** to switch private chat off or on. Switching off closes existing contacts and prevents sending and receiving private messages. This setting is saved per character. Conversations end when either player disconnects. Select the player again after reconnecting. Display names can be shared by separate guest profiles, so delivery uses live player IDs.
+After the first message you can continue across cities while both players stay connected. Right-click **Private** to switch private chat off or on. Switching off closes existing contacts and prevents sending and receiving private messages. This setting is saved per character. Conversations end when either player disconnects. Select the player again after reconnecting, either nearby or through Friends. Display names can be shared by separate guest profiles, so delivery uses live player IDs.
 
 Right-click a player or one of their chat messages and choose **Ignore**. Ignored characters remain visible in the world. Their nearby speech, overhead bubbles and meeting markers stop reaching you. Private messages and following stop in both directions. Your own nearby speech is still public. Earlier messages stay in your log. Recent messages can be used to ignore a speaker who has just signed out.
 
 Right-click **Private** to review up to 16 saved entries and choose **Unignore** by name and entry number. This also works while that character is offline. The server matches characters independently of their display names. Choosing **Ignore** again on the same character tells you which list entry belongs to them.
 
 The server accepts up to 80 characters per message, with a shared 900 ms delay across nearby, private and group messages. Chat stays out of character saves. Each client keeps up to 32 entries per stream until disconnect.
+
+### Friends
+
+Right-click a nearby player or a recent chat line and select **Add friend**. Right-click **Private** and choose **Friends** to see up to 12 saved characters. Each entry has a number so you can distinguish players who share a name.
+
+Both players must add each other and enable private chat to see each other online. Click a green **Online** row to message that player from any city, even after reconnecting. Hidden and one-way contacts appear offline. Friends never share their location through the list.
+
+Choose **Manage friends** to remove an entry, including while offline. Removal hides presence. An existing conversation stays open for that session. **Ignore** also removes the friend, ends contact and blocks messages. Unignoring does not restore the friendship.
 
 ### Group chat
 
