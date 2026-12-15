@@ -160,6 +160,10 @@ Add a timed interaction in gameplay.ron with a spell_icon, a sak_yant requiremen
 
 Add a category in the combat list in gameplay.ron. Give it a stable ID, a display name, styles with unique IDs and valid skill IDs, and an optional special damage value. Attach the category ID to a Hands equipment definition through its combat field. Categories share a saved selection across items. The unarmed category is the fallback. Use GrantStyleExperience for the variable part of a reward and GrantExperience for fixed rewards such as Hitpoints. Both are applied through the same transaction.
 
+Set the optional `motion` on a style to `straight`, `kick`, `hook`, `guard` or `mixed`. The default is `straight`. The server includes the selected motion in shared bout updates. Clients use the turn timer to animate the pose. Spellcasting takes precedence during magic bouts. Style motions leave the damage calculation unchanged.
+
+Right-click a style tile to open a guide for one of its training skills. Hovering previews the meters while preserving the saved style. Each meter measures XP earned within its own level. They do not represent the percentage of damage awarded to each skill.
+
 For shared training, set the style’s primary `skill` and list the additional skill IDs in `share_with`. The content validator checks that every ID exists and occurs once per style. Rewards split evenly. Any leftover points go one at a time to the primary skill, then to the others in list order. The skill guide uses the same calculation. With four styles the panel moves Spellbook, Strike or Cast beside Auto retaliate.
 
 ## Other interface behaviour

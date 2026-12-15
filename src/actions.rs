@@ -536,6 +536,9 @@ pub fn combat_input(
             }
             state.autocast = None;
             state.combat_styles.insert(category, style);
+            if let Some(b) = bout {
+                b.sync_motion(state, game);
+            }
             true
         }
         Auto { enabled } => {
@@ -597,6 +600,13 @@ pub fn bout_stats(state: &PlayerGameState, game: &GameDefinitions) -> (u16, u16)
 }
 
 impl Bout {
+    pub fn sync_motion(&mut self, state: &PlayerGameState, game: &GameDefinitions) {
+        self.motion = state
+            .combat(game)
+            .map(|(_, s)| s.motion)
+            .unwrap_or_default();
+    }
+
     pub fn will_strike(&self) -> bool {
         self.turn % 2 == 0 && (self.turn == 0 || !self.manual || self.queued || self.charged)
     }
@@ -606,6 +616,10 @@ impl Bout {
         let (maximum, prayer) = bout_capacity(state);
         let spell = state.autocast(game);
         Self {
+            motion: state
+                .combat(game)
+                .map(|(_, s)| s.motion)
+                .unwrap_or_default(),
             spell: spell.map(|s| s.id.clone()),
             manual: state.manual_combat,
             queued: false,
@@ -2322,6 +2336,10 @@ mod combat_tests {
         ));
         step(&mut jobs, &mut state);
         assert!(!state.skill_xp.contains_key("strength"));
+        assert_eq!(
+            jobs[0].bout.as_ref().unwrap().motion,
+            crate::content::StyleMotion::Kick
+        );
         step(&mut jobs, &mut state);
         assert_eq!(state.skill_xp["muay_thai"], 8);
         assert_eq!(state.skill_xp["strength"], 9);

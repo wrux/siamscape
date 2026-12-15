@@ -166,7 +166,17 @@ try {
   await wear(balanced,'boxing_wraps');
   const chosen=await choose(balanced,'wraps','balanced');
   assert.equal(chosen.combat_styles.wraps,'balanced');
+  const seenMotions=new Set();
+  function watchStyle(raw) {
+    const packet=JSON.parse(raw);
+    if(packet.type!=='snapshot')return;
+    const job=packet.work.find(w=>w.owner===balanced.player_id);
+    if(job?.bout)seenMotions.add(job.bout.motion);
+  }
+  fighter.socket.on('message',watchStyle);
   const shared=(await balanced.request({type:'interact',object_id:'somchai',interaction_id:'spar_green'},'player_state')).state;
+  fighter.socket.off('message',watchStyle);
+  assert.deepEqual([...seenMotions],['mixed']);
   const expected={...balanced.state.skill_xp};
   for(const [id,xp] of Object.entries({muay_thai:12,strength:11,defence:11,vitality:12})){
     expected[id]+=xp;

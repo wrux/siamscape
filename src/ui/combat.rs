@@ -26,6 +26,9 @@ pub(super) enum Caption {
 #[derive(Component)]
 pub(super) struct Icon(Control);
 
+#[derive(Component)]
+pub(super) struct TrainingMeter(usize, bool);
+
 fn button(
     parent: &mut ChildSpawnerCommands,
     assets: &AssetServer,
@@ -115,6 +118,7 @@ pub(super) fn setup(
     fight: Entity,
     gear: Entity,
     portrait: Handle<Image>,
+    game: &crate::content::GameDefinitions,
 ) {
     let center = || Node {
         width: percent(100),
@@ -169,18 +173,43 @@ pub(super) fn setup(
                 bevy::text::LineHeight::Px(16.),
             ));
             p.spawn((
-                Caption::Progress,
-                lettering(assets, "", 16., CREAM, true),
-                bevy::text::LineHeight::Px(16.),
                 Node {
                     width: px(253),
-                    height: px(23),
-                    padding: UiRect::top(px(3)),
+                    height: px(26),
+                    padding: UiRect::top(px(2)),
+                    justify_content: JustifyContent::Center,
                     ..default()
                 },
-                TextLayout::justify(Justify::Center),
-                BackgroundColor(Color::srgba(0.06, 0.035, 0.025, 0.65)),
-            ));
+                BackgroundColor(Color::srgba(0.06, 0.035, 0.025, 0.75)),
+            ))
+            .with_children(|panel| {
+                panel.spawn((
+                    Caption::Progress,
+                    lettering(assets, "", 16., CREAM, true),
+                    bevy::text::LineHeight::Px(16.),
+                ));
+                let slots = game
+                    .combat
+                    .iter()
+                    .flat_map(|c| &c.styles)
+                    .map(|style| style.skills().count())
+                    .max()
+                    .unwrap_or(1);
+                for i in 0..slots {
+                    for track in [true, false] {
+                        panel.spawn((
+                            TrainingMeter(i, track),
+                            Node {
+                                position_type: PositionType::Absolute,
+                                bottom: px(0),
+                                height: px(4),
+                                ..default()
+                            },
+                            BackgroundColor(GOLD),
+                        ));
+                    }
+                }
+            });
         });
     });
     commands.entity(gear).with_children(|parent| {
@@ -243,6 +272,7 @@ pub(super) fn update(
     mut feedback: ResMut<crate::cursor::Feedback>,
     mut buttons: Query<(&Control, &RelativeCursorPosition, &mut Node, &mut ImageNode)>,
     mut labels: Query<(&Caption, &mut Text)>,
+    mut meters: Query<(&TrainingMeter, &mut Node, &mut BackgroundColor), Without<Control>>,
     mut icons: Query<(&Icon, &mut ImageNode, &mut Visibility), Without<Control>>,
 ) {
     if !matches!(*page, Page::Combat | Page::Gear) {
@@ -341,6 +371,41 @@ pub(super) fn update(
         }
         let click = mouse.just_pressed(MouseButton::Left);
         feedback.interactive = true;
+        if let Control::Style(n) = *control
+            && mouse.just_pressed(MouseButton::Right)
+            && let Some(point) = window.cursor_position()
+        {
+            use crate::pointer::Choice;
+            let entry = &kit.styles[n];
+            let mut choices = Vec::new();
+            for id in entry.skills() {
+                if let Some((index, skill)) =
+                    db.game.skills.iter().enumerate().find(|(_, s)| s.id == id)
+                {
+                    let xp = state.skill_xp.get(id).copied().unwrap_or_default();
+                    let (level, left) = level_progress(xp);
+                    let next = left.map_or_else(
+                        || "Max".into(),
+                        |v| format!("{} XP left", super::guide::number(v)),
+                    );
+                    choices.push((
+                        format!("{} {}   /   {next}", skill.name, level),
+                        Choice::SkillGuide(index, super::guide::GuideTab::Training),
+                    ));
+                }
+            }
+            choices.push(("Cancel".into(), Choice::Cancel));
+            menu.origin = point;
+            menu.open(
+                &mut commands,
+                window.size() / scale.0,
+                point / scale.0,
+                &format!("{} training guides", entry.name),
+                choices,
+            );
+            menu.consumed = true;
+            continue;
+        }
         feedback.hint = Some(match *control {
             Control::Spell { .. } => {
                 if bout.is_some() && state.manual_combat {
@@ -377,7 +442,11 @@ pub(super) fn update(
                             style: s.id.clone(),
                         });
                     }
-                    format!("{}  /  Trains {}", s.name, training(s))
+                    format!(
+                        "{}  /  Trains {}\nRight-click for skill guides",
+                        s.name,
+                        training(s)
+                    )
                 }
             }
             Control::Auto => {
@@ -525,6 +594,44 @@ pub(super) fn update(
             vis.set_if_neq(Visibility::Inherited);
         } else {
             vis.set_if_neq(Visibility::Hidden);
+        }
+    }
+    if *page == Page::Combat {
+        let shown = preview.unwrap_or(style);
+        let magic = spell.is_some() && preview.is_none();
+        let count = if magic { 1 } else { shown.skills().count() };
+        for (meter, mut node, mut color) in &mut meters {
+            let i = meter.0;
+            let id = if magic {
+                (i == 0).then_some("sak_yant")
+            } else {
+                shown.skills().nth(i)
+            };
+            let Some(id) = id else {
+                if node.display != Display::None {
+                    node.display = Display::None;
+                }
+                continue;
+            };
+            let xp = state.skill_xp.get(id).copied().unwrap_or_default();
+            let fraction = super::guide::percent_complete(xp) / 100.;
+            let slot = 253. / count as f32;
+            let left = px(slot * i as f32);
+            let width =
+                px((slot - if count > 1 { 3. } else { 0. }) * if meter.1 { 1. } else { fraction });
+            if node.left != left || node.width != width || node.display != Display::Flex {
+                node.left = left;
+                node.width = width;
+                node.display = Display::Flex;
+            }
+            let tint = if meter.1 {
+                Color::srgb(0.29, 0.21, 0.14)
+            } else if fraction == 1. {
+                GOLD
+            } else {
+                Color::srgb(0.34, 0.84, 0.68)
+            };
+            color.set_if_neq(BackgroundColor(tint));
         }
     }
     for (part, mut text) in &mut labels {

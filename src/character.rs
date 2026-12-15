@@ -1,6 +1,6 @@
 #[path = "character_cast.rs"]
 mod cast;
-use crate::content::{CharacterRig, Motion};
+use crate::content::{CharacterRig, Motion, StyleMotion};
 use bevy::prelude::*;
 
 #[derive(Component, Default)]
@@ -15,6 +15,9 @@ struct Gait {
     work: f32,
     guard: f32,
     strike: f32,
+    kick: f32,
+    hook: f32,
+    cover: f32,
     casting: f32,
     recoil: f32,
     phase: f32,
@@ -424,7 +427,10 @@ fn track_motion(
         let bout = job.and_then(|w| w.bout.as_ref());
         let guard = if bout.is_some() { 1. } else { 0. };
         gait.guard += (guard - gait.guard) * (1. - (-16. * dt).exp());
-        gait.strike = 0.;
+        let mut strike = 0.;
+        let mut kick = 0.;
+        let mut hook = 0.;
+        let mut cover = 0.;
         gait.casting = 0.;
         gait.recoil = 0.;
         if let (Some(bout), Some(job)) = (bout, job) {
@@ -435,15 +441,37 @@ fn track_motion(
             } else if attacking && actor.is_some() && bout.spell.is_some() {
                 gait.casting = (1. - (job.remaining - 0.38).abs() / 0.37).clamp(0., 1.);
             } else if attacking {
-                gait.strike = if (bout.turn / 2) % 2 == 0 {
-                    pulse
+                let side = if (bout.turn / 2) % 2 == 0 { 1. } else { -1. };
+                let motion = if actor.is_some() {
+                    bout.motion
                 } else {
-                    -pulse
+                    StyleMotion::Straight
                 };
+                match motion {
+                    StyleMotion::Kick => kick = side * swing_weight(job.remaining, 0.52),
+                    StyleMotion::Hook => hook = side * swing_weight(job.remaining, 0.39),
+                    StyleMotion::Guard => {
+                        cover = 0.68;
+                        strike = side * pulse * 0.72;
+                    }
+                    StyleMotion::Mixed if side < 0. => {
+                        kick = side * swing_weight(job.remaining, 0.52)
+                    }
+                    _ => strike = side * pulse,
+                }
             } else {
+                if actor.is_some() && bout.spell.is_none() && bout.motion == StyleMotion::Guard {
+                    cover = 1.;
+                }
                 gait.recoil = pulse;
             }
         }
+        // Ease between 20 Hz snapshots and let the final pose settle on completion.
+        let blend = 1. - (-24. * dt).exp();
+        gait.strike += (strike - gait.strike) * blend;
+        gait.kick += (kick - gait.kick) * blend;
+        gait.hook += (hook - gait.hook) * blend;
+        gait.cover += (cover - gait.cover) * blend;
         gait.toss = None;
         if let Some(job) = job.filter(|j| j.bout.is_none())
             && let Some(def) = content
@@ -498,6 +526,11 @@ fn track_motion(
             gait.stance.gesture(*gesture);
         }
     }
+}
+
+fn swing_weight(remaining: f32, span: f32) -> f32 {
+    let t = ((span - remaining) / (span - 0.07)).clamp(0., 1.);
+    t * t * (3. - 2. * t)
 }
 
 const HIP: f32 = 1.035;
@@ -668,9 +701,10 @@ impl Stance {
                 Motion::Drill => 0.,
                 _ => 0.16 + 0.04 * wave,
             };
-        let twist = 0.105 * g.phase.sin() * walk - attack * 0.56;
-        let pitch =
-            0.015 * sway + lean + shoot * 0.12 - g.recoil * 0.18 + walk * (0.07 + 0.14 * g.run);
+        let twist = 0.105 * g.phase.sin() * walk - attack * 0.56 - g.hook * 0.84 + g.kick * 0.31;
+        let pitch = 0.015 * sway + lean + shoot * 0.12 - g.kick.abs() * 0.25 + 0.13 * g.cover
+            - g.recoil * 0.18
+            + walk * (0.07 + 0.14 * g.run);
         let spine = Quat::from_rotation_y(twist) * Quat::from_rotation_x(pitch);
         let idle = 1. - walk.max(action).max(guard);
         let neck = Quat::from_rotation_y(-twist * 0.86 + idle * 0.17 * (clock * 0.83).sin())
@@ -689,7 +723,7 @@ impl Stance {
             - 0.065 * (guard + drill)
             - squat;
         let pelvis = Vec3::new(
-            -0.031 * g.phase.cos() * walk,
+            -0.031 * g.phase.cos() * walk - 0.105 * g.kick,
             0.165 + down,
             shoot * 0.11 - g.recoil * 0.075,
         );
@@ -702,7 +736,11 @@ impl Stance {
                 } else {
                     0.15 + 0.12 * g.run
                 };
-            let leg = Leg::solve(side * forward - pelvis.z, down - lift);
+            let foot = (g.kick * side).max(0.);
+            let leg = Leg::solve(
+                side * forward * (1. - foot) - pelvis.z + 0.88 * foot * foot,
+                down * (1. - foot) - lift - 0.16 * foot,
+            );
             let reach = (side * attack).max(0.) + g.casting * 0.8;
             let (arm, bend, inward) = match g.motion {
                 Motion::Weave => (
@@ -746,6 +784,13 @@ impl Stance {
                             - 1.94 * ready
                             + 1.82 * reach,
                     );
+            let arc = (side * g.hook).max(0.);
+            let shoulder = shoulder
+                * Quat::from_rotation_z(side * (arc * 1.04 + foot * 0.48))
+                * Quat::from_rotation_x(-0.78 * arc - 0.44 * g.cover);
+            let elbow = elbow
+                * Quat::from_rotation_y(-side * arc * 0.88)
+                * Quat::from_rotation_x(0.48 * arc + 0.26 * foot - 0.14 * g.cover);
             Limb {
                 shoulder,
                 elbow,
@@ -787,6 +832,36 @@ fn pose(actors: Query<&Gait>, mut joints: Query<(&Joint, &mut Transform)>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn animated_styles_keep_the_support_foot_planted() {
+        for side in [-1., 1.] {
+            for frame in 0..=60 {
+                let weight = swing_weight(0.6 - frame as f32 * 0.01, 0.52);
+                let pose = Stance::sample(
+                    &Gait {
+                        guard: 1.,
+                        kick: side * weight,
+                        ..default()
+                    },
+                    0.,
+                );
+                let support = pose.sides[usize::from(side < 0.)].leg;
+                let height = pose.pelvis.y
+                    - THIGH * support.hip.cos()
+                    - CALF * (support.hip + support.knee).cos();
+                assert!((height - 0.165).abs() < 0.0001);
+                let raised = pose.sides[usize::from(side > 0.)].leg;
+                let ankle = pose.pelvis.y
+                    - THIGH * raised.hip.cos()
+                    - CALF * (raised.hip + raised.knee).cos();
+                assert!(ankle >= 0.1649);
+                if frame == 60 {
+                    assert!(ankle > 1.);
+                }
+            }
+        }
+    }
 
     #[test]
     fn stance_keeps_support_foot_flat_at_ground_height() {

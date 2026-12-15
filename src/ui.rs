@@ -569,7 +569,7 @@ fn setup_ui(
     spellbook::setup(&mut commands, spells, &content, &assets);
     prayer::setup(&mut commands, prayers, &content, &assets);
     let portrait = portrait::camera(&mut commands, &mut images);
-    combat::setup(&mut commands, &assets, fight, gear, portrait);
+    combat::setup(&mut commands, &assets, fight, gear, portrait, &content.game);
     let skill_grid = commands
         .spawn(Node {
             display: Display::Grid,

@@ -260,6 +260,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     player.queue_state(id);
                 }
             }
+            // Equipment can change through inventory actions as well as the style UI.
+            // Replicate the same selection used for this tick's XP.
+            for job in work.iter_mut() {
+                if let (Some(bout), Some(player)) =
+                    (&mut job.bout, job.owner.and_then(|id| players.get(&id)))
+                {
+                    bout.sync_motion(&player.state, &game);
+                }
+            }
             actions::advance_with_hits(
                 work,
                 hits,

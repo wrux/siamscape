@@ -439,6 +439,11 @@ fn advance_solo(
     {
         crate::actions::cancel(work, 0);
     }
+    for job in work.iter_mut() {
+        if let Some(bout) = &mut job.bout {
+            bout.sync_motion(state, &content.game);
+        }
+    }
     crate::actions::advance_with_hits(
         work,
         hits,

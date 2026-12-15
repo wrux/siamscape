@@ -38,14 +38,14 @@
     combat: [
         (id: "unarmed", name: "Unarmed", styles: [
             (id: "punch", name: "Punch", icon: Some("ui/style-punch.png"), skill: "muay_thai"),
-            (id: "kick", name: "Kick", icon: Some("ui/style-kick.png"), skill: "strength"),
-            (id: "block", name: "Block", icon: Some("ui/style-block.png"), skill: "defence"),
+            (id: "kick", motion: kick, name: "Kick", icon: Some("ui/style-kick.png"), skill: "strength"),
+            (id: "block", motion: guard, name: "Block", icon: Some("ui/style-block.png"), skill: "defence"),
         ]),
         (id: "wraps", name: "Hand wraps", special: 4, styles: [
             (id: "jab", name: "Jab", icon: Some("ui/style-jab.png"), skill: "muay_thai"),
-            (id: "hook", name: "Hook", icon: Some("ui/style-hook.png"), skill: "strength"),
-            (id: "guard", name: "Guard", icon: Some("ui/style-guard.png"), skill: "defence"),
-            (id: "balanced", name: "Balanced", icon: Some("ui/style-balanced.png"), skill: "muay_thai", share_with: ["strength", "defence"]),
+            (id: "hook", motion: hook, name: "Hook", icon: Some("ui/style-hook.png"), skill: "strength"),
+            (id: "guard", motion: guard, name: "Guard", icon: Some("ui/style-guard.png"), skill: "defence"),
+            (id: "balanced", motion: mixed, name: "Balanced", icon: Some("ui/style-balanced.png"), skill: "muay_thai", share_with: ["strength", "defence"]),
         ]),
     ],
     items: [

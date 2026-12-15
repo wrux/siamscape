@@ -85,8 +85,21 @@ pub struct CombatCategory {
     #[serde(default)]
     pub special: u16,
 }
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StyleMotion {
+    #[default]
+    Straight,
+    Kick,
+    Hook,
+    Guard,
+    Mixed,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 pub struct Style {
+    #[serde(default)]
+    pub motion: StyleMotion,
     #[serde(default)]
     pub icon: Option<String>,
     pub id: String,

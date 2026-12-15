@@ -498,7 +498,9 @@ Set `requirement: Some(("fishing", 2))` on an interaction in gameplay.ron to gat
 
 Press **4** to choose which skill to train. Punch, Kick and Block train Attack, Strength and Defence respectively. Equip Muay Thai Wraps from the pack to switch to Jab, Hook, Guard and Balanced. Press **5** to take the wraps off. Each category remembers its last selection.
 
-The strip below the combat category shows the selected skill, its level and XP to the next level. Hover another style to preview it. Move away to see your current choice again. Balanced lists the three skills sharing the reward. Each style can define an optional `icon` in `gameplay.ron`. Run `python3 tools/styles.py` with Pillow to rebuild the combat sprites.
+The strip below the combat category shows the selected skill, its level and XP to the next level. Hover another style to preview it. Move away to see your current choice again. Balanced shows three meters in order from left to right for Attack, Strength and Defence. Each meter shows progress through the current level and turns gold at level 99. Right-click a style to inspect exact XP remaining and open a training guide without selecting the style.
+
+The [Market Gym](http://localhost:4174/?start=gym) is a short walk from Chatuchak. Press **4** for Combat, select Kick and press **E** beside Somchai. Other players see the chosen animation. Equip the wraps for Hook, Guard and Balanced. Balanced alternates its animation each turn you attack. Each style can define an optional `icon` in `gameplay.ron`. Run `python3 tools/styles.py` with Pillow to rebuild the combat sprites.
 
 **Balanced** divides melee XP across Attack, Strength and Defence. The heavy bag gives 4 XP to each, plus 5 Hitpoints XP. A win against Somchai gives 12 Attack, 11 Strength, 11 Defence and 12 Hitpoints XP. Check the Skills guide for each share. With four styles visible, Spellbook and the manual turn button share the row beside Auto retaliate.
 

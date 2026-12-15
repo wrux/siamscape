@@ -631,6 +631,8 @@ pub struct Work {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Bout {
+    #[serde(default)]
+    pub motion: crate::content::StyleMotion,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spell: Option<String>,
     pub manual: bool,
