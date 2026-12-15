@@ -24,6 +24,7 @@ pub enum Choice {
     RestoreEnergy(String),
     Examine(String),
     Walk(Vec3),
+    Rally(Vec2),
     Follow(Option<u64>),
     Compare(u64),
     Greet(u64),
@@ -340,6 +341,10 @@ pub fn point(
                     selection.0 = None;
                     network.follow(*id);
                 }
+                Choice::Rally(point) => {
+                    network.mark_ground(*point);
+                    feedback.mark(menu.origin, Intent::Use);
+                }
                 Choice::Walk(pos) => {
                     feedback.mark(menu.origin, Intent::Walk);
                     target.set(Some(*pos));
@@ -408,6 +413,24 @@ pub fn point(
     let Some(pointer) = window.cursor_position() else {
         return;
     };
+    if let Some((MapControl::Rally(point), _)) = hover {
+        // Only accept clicks on the point drawn last frame, even if a new mark just arrived.
+        if network.rally.as_ref().is_none_or(|r| r.point != *point) {
+            return;
+        }
+        feedback.hint = Some("Walk to marker  /  Right-click to hide".into());
+        if right {
+            network.rally = None;
+            menu.consumed = true;
+        } else if left {
+            selection.0 = None;
+            pending.0 = None;
+            target.set(Some(Vec3::new(point.x, 0., point.y)));
+            feedback.mark(pointer, Intent::Walk);
+            menu.consumed = true;
+        }
+        return;
+    }
     if matches!(hover, Some((MapControl::Checkpoint, _))) {
         if left
             && let Some((_, _, id)) = session.checkpoint(&content)
@@ -665,6 +688,12 @@ pub fn point(
     }
     if let Some(pos) = ground {
         choices.push(("Walk here".into(), Choice::Walk(pos)));
+        if network.can_mark()
+            && here.translation.xz().distance(pos.xz()) <= crate::protocol::CHAT_RANGE
+            && crate::navigation::walkable(&content.world, pos.xz().to_array())
+        {
+            choices.push(("Mark for nearby players".into(), Choice::Rally(pos.xz())));
+        }
     }
     choices.push(("Cancel".into(), Choice::Cancel));
     menu.origin = pointer;

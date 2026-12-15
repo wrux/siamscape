@@ -70,6 +70,7 @@ struct ServerPlayer {
     state: PlayerGameState,
     outbox: delivery::Outbox,
     updates: Vec<ServerMessage>,
+    last_rally: Option<Instant>,
     last_speech: Option<Instant>,
     speech: VecDeque<ServerMessage>,
     market: Option<ServerMessage>,
@@ -172,6 +173,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         state: PlayerGameState::default(),
                         outbox,
                         updates: Vec::new(),
+                        last_rally: None,
                         last_speech: None,
                         speech: VecDeque::new(),
                         market: None,
@@ -542,6 +544,25 @@ fn read_client(
                         };
                         player.market = Some(ServerMessage::Market { offers, notice });
                     }
+                    ClientMessage::Rally { point } => {
+                        let now = Instant::now();
+                        let origin = player.position;
+                        if player.last_rally.is_some_and(|t| {
+                            now.duration_since(t) < Duration::from_millis(protocol::RALLY_DELAY_MS)
+                        }) || !within_range(origin, [point[0], 0., point[1]])
+                            || !navigation::walkable(&world, point)
+                        {
+                            continue;
+                        }
+                        player.last_rally = Some(now);
+                        let marker = ServerMessage::Rally {
+                            player_id,
+                            player_name: player.name.clone(),
+                            point,
+                        };
+                        broadcast_nearby(players, origin, marker);
+                        continue;
+                    }
                     ClientMessage::Say { text } => {
                         let now = Instant::now();
                         let Some(text) = accept_speech(&text, &mut player.last_speech, now) else {
@@ -553,16 +574,7 @@ fn read_client(
                             player_name: player.name.clone(),
                             text,
                         };
-                        for listener in players.values_mut() {
-                            if !listener.account_id.is_empty()
-                                && within_range(origin, listener.position)
-                            {
-                                if listener.speech.len() >= 16 {
-                                    listener.speech.pop_front();
-                                }
-                                listener.speech.push_back(speech.clone());
-                            }
-                        }
+                        broadcast_nearby(players, origin, speech);
                         continue;
                     }
                     ClientMessage::Eat { item_id } => {
@@ -896,6 +908,21 @@ fn clean_text(value: &str, limit: usize) -> String {
         .collect::<String>()
         .trim()
         .to_owned()
+}
+
+fn broadcast_nearby(
+    players: &mut HashMap<u64, ServerPlayer>,
+    origin: [f32; 3],
+    message: ServerMessage,
+) {
+    for listener in players.values_mut() {
+        if !listener.account_id.is_empty() && within_range(origin, listener.position) {
+            if listener.speech.len() >= 16 {
+                listener.speech.pop_front();
+            }
+            listener.speech.push_back(message.clone());
+        }
+    }
 }
 
 fn accept_speech(text: &str, last: &mut Option<Instant>, now: Instant) -> Option<String> {

@@ -75,8 +75,16 @@ pub struct Comparison {
     pub levels: HashMap<String, u8>,
 }
 
+pub struct Rally {
+    pub point: Vec2,
+    pub caption: String,
+    pub sent: Instant,
+}
+
 #[derive(Resource, Default)]
 pub struct NetworkClient {
+    pub rally: Option<Rally>,
+    last_mark: Option<Instant>,
     pub run: crate::protocol::Run,
     pub gestures: HashMap<u64, crate::protocol::Gesture>,
     outbound: Option<Sender<ClientMessage>>,
@@ -189,6 +197,23 @@ impl NetworkClient {
     pub fn market(&self, object_id: String, order: crate::protocol::MarketOrder) {
         if let Some(tx) = &self.outbound {
             let _ = tx.send(ClientMessage::Market { object_id, order });
+        }
+    }
+    pub fn can_mark(&self) -> bool {
+        self.connected
+            && self.last_mark.is_none_or(|t| {
+                t.elapsed() >= Duration::from_millis(crate::protocol::RALLY_DELAY_MS)
+            })
+    }
+    pub fn mark_ground(&mut self, point: Vec2) {
+        if !self.can_mark() {
+            return;
+        }
+        self.last_mark = Some(Instant::now());
+        if let Some(tx) = &self.outbound {
+            let _ = tx.send(ClientMessage::Rally {
+                point: point.to_array(),
+            });
         }
     }
     pub fn say(&self, text: String) {
@@ -529,6 +554,8 @@ fn apply_server_messages(
                 }
                 client.reconnecting = true;
                 client.reset_controls = true;
+                client.rally = None;
+                client.last_mark = None;
                 client.following = None;
                 client.comparison = None;
                 client.pending_compare = None;
@@ -614,6 +641,21 @@ fn apply_server_messages(
                     players,
                 );
             }
+            NetworkEvent::Message(ServerMessage::Rally {
+                player_id,
+                player_name,
+                point,
+            }) => {
+                client.rally = Some(Rally {
+                    caption: if Some(player_id) == client.local_player_id {
+                        "You marked here".into()
+                    } else {
+                        format!("{player_name} marked here")
+                    },
+                    point: Vec2::from_array(point),
+                    sent: Instant::now(),
+                });
+            }
             NetworkEvent::Message(ServerMessage::Speech {
                 player_id,
                 player_name,
@@ -687,6 +729,12 @@ fn sync_players(
             client.run = snapshot.run;
             if let Ok(mut local) = player.single_mut() {
                 let authoritative = Vec3::from_array(snapshot.position);
+                if client.rally.as_ref().is_some_and(|r| {
+                    r.sent.elapsed() >= Duration::from_millis(crate::protocol::RALLY_DURATION_MS)
+                        || r.point.distance(authoritative.xz()) > 2. * crate::protocol::CHAT_RANGE
+                }) {
+                    client.rally = None;
+                }
                 // Do not stream every chunk on the line between two cities.
                 if client
                     .position

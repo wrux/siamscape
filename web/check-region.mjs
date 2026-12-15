@@ -148,6 +148,28 @@ async function teleport(actor,city) {
 async function checkGestures() {
   const a=await join('chiang-mai'), b=await join('chiang-mai'), far=await join('hatyai');
   await walk(b,-256,-462);
+  // A mark is a transient suggestion. It must never issue movement for a listener.
+  const seen = [a,b,far].map(actor=>{
+    const arrivals=[];
+    actor.socket.on('message',bytes=>{
+      const msg=JSON.parse(bytes);
+      if(msg.type==='rally' && msg.player_id===a.id) arrivals.push(msg);
+    });
+    return arrivals;
+  });
+  const mark=point=>a.socket.send(JSON.stringify({type:'rally',point,player_name:'Impostor'}));
+  mark(cities.hatyai);
+  mark([-248,-475]); // moat, away from the bridge
+  mark([-256,-470]);
+  mark([-256,-471]); // cooldown
+  for(let i=0;i<6;i++)await position(a);
+  assert.equal(seen[0].length,1);
+  assert.deepEqual(seen[0][0].point,[-256,-470]);
+  assert.equal(seen[0][0].player_name,a.name);
+  assert.deepEqual(seen[1],seen[0]);
+  assert.deepEqual(seen[2],[]);
+  assert.deepEqual(await position(b),[-256,0,-462]);
+  console.log('Local meeting marker, blocked ground, cooldown, identity and opt-in travel passed.');
   const send=(kind,toward)=>a.socket.send(JSON.stringify({type:'emote',kind,toward,yaw:1.2}));
   const pose=async viewer=>(await read(viewer.socket,'snapshot')).players.find(p=>p.id===a.id)?.gesture;
   async function expectPose(kind) {

@@ -252,6 +252,12 @@ To test with two characters, open [the south gate](http://127.0.0.1:4173/?start=
 
 Stand still and click **Wai**, **Wave** or **Cheer** above the chat log to face the camera and perform a gesture. Right-click another player within 24 units and choose **Wai to** to turn towards them and bow. Nearby players see the same gesture. Walking, teleporting, following or starting work ends it. Gestures are unavailable during work or travel and are never saved.
 
+## Meeting points
+
+While online, right-click walkable ground within 18 units and choose **Mark for nearby players**. Everyone within 18 units of you sees a pink flag and a pulsing ring on the minimap. Click the ring to walk to the exact spot or right-click it to hide it for yourself. Marking ground leaves everyone’s current actions and saved quest pins alone.
+
+Only the latest marker appears. It lasts 12 seconds and clears when you disconnect or move more than 36 units from the point. The server accepts one mark every three seconds per player.
+
 ## Nearby chat
 
 Open the [temple gym](http://127.0.0.1:4173/?start=yard&name=Anan) and [temple courtyard](http://127.0.0.1:4173/?start=temple&name=Dao) in separate tabs. Cyan dots on the ward map show other players.

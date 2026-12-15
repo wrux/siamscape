@@ -19,6 +19,10 @@ pub struct UiPlugin;
 impl Plugin for UiPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<wayfinding::ChartState>()
+            .add_systems(
+                PostUpdate,
+                wayfinding::show_rally.after(TransformSystems::Propagate),
+            )
             .add_systems(Update, wayfinding::navigate.before(crate::pointer::point))
             .init_resource::<dialogue::Conversation>()
             .init_resource::<market::Market>()

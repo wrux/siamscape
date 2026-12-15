@@ -5,6 +5,8 @@ pub const TICK_MS: u32 = 50;
 pub const FOLLOW_RANGE: f32 = 24.;
 pub const CHAT_LIMIT: usize = 80;
 pub const CHAT_DELAY_MS: u64 = 900;
+pub const RALLY_DELAY_MS: u64 = 3000;
+pub const RALLY_DURATION_MS: u64 = 12000;
 pub const CHAT_RANGE: f32 = 18.;
 
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
@@ -76,6 +78,9 @@ pub enum ClientMessage {
         level: u8,
     },
     TogglePrayer,
+    Rally {
+        point: [f32; 2],
+    },
     Say {
         text: String,
     },
@@ -165,6 +170,11 @@ pub enum ServerMessage {
         #[serde(default)]
         work: Vec<Work>,
         players: Vec<PlayerSnapshot>,
+    },
+    Rally {
+        player_id: u64,
+        player_name: String,
+        point: [f32; 2],
     },
     Speech {
         player_id: u64,

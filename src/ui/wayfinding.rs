@@ -24,6 +24,7 @@ const DOTS: usize = 64;
 #[derive(Component)]
 pub(crate) enum MapControl {
     Checkpoint,
+    Rally(Vec2),
     Run,
     Toggle,
     City(String),
@@ -480,6 +481,7 @@ pub(super) fn setup(
         },
     ));
 
+    setup_rally(commands, map);
     commands.entity(map).with_children(|p| {
         p.spawn(pin(Mark::Pin));
         for i in 0..DOTS {
@@ -728,5 +730,116 @@ pub(super) fn update(
         } else if node.display != Display::None {
             node.display = Display::None;
         }
+    }
+}
+
+#[derive(Component)]
+pub(super) struct RallyRing;
+#[derive(Component)]
+pub(super) struct RallyFlag;
+#[derive(Component)]
+pub(super) struct RallyName;
+
+const LOTUS: Color = Color::srgb(1., 0.53, 0.74);
+
+fn setup_rally(commands: &mut Commands, map: Entity) {
+    commands.entity(map).with_child((
+        RallyRing,
+        MapControl::Rally(Vec2::ZERO),
+        RelativeCursorPosition::default(),
+        Node {
+            position_type: PositionType::Absolute,
+            display: Display::None,
+            border: UiRect::all(px(3)),
+            border_radius: BorderRadius::all(px(20)),
+            ..default()
+        },
+        UiTransform::from_translation(Val2::percent(-50., -50.)),
+        BorderColor::all(LOTUS),
+        BackgroundColor(Color::srgba(0.28, 0.04, 0.15, 0.52)),
+        ZIndex(6),
+    ));
+    commands.spawn((
+        RallyFlag,
+        Node {
+            position_type: PositionType::Absolute,
+            display: Display::None,
+            flex_direction: FlexDirection::Column,
+            align_items: AlignItems::Center,
+            ..default()
+        },
+        UiTransform::from_translation(Val2::percent(-50., -100.)),
+        children![
+            (
+                RallyName,
+                label("", 15., LOTUS),
+                Node {
+                    padding: UiRect::axes(px(8), px(3)),
+                    border_radius: BorderRadius::all(px(5)),
+                    ..default()
+                },
+                BackgroundColor(INK)
+            ),
+            (
+                Node {
+                    width: px(2),
+                    height: px(23),
+                    ..default()
+                },
+                BackgroundColor(LOTUS)
+            ),
+            (
+                Node {
+                    width: px(10),
+                    height: px(10),
+                    border: UiRect::all(px(1)),
+                    ..default()
+                },
+                UiTransform::from_rotation(Rot2::degrees(45.)),
+                BackgroundColor(LOTUS),
+                BorderColor::all(INK)
+            )
+        ],
+    ));
+}
+
+// Keep the flag transparent to world clicks. Only the minimap ring initiates travel.
+pub(super) fn show_rally(
+    network: Res<NetworkClient>,
+    db: Res<ContentDatabase>,
+    scale: Res<UiScale>,
+    orbit: Res<OrbitCamera>,
+    here: Single<&Transform, With<Player>>,
+    camera: Single<(&Camera, &GlobalTransform), With<crate::game::FollowCamera>>,
+    ring: Single<(&mut Node, &mut MapControl), With<RallyRing>>,
+    mut flag: Single<&mut Node, (With<RallyFlag>, Without<RallyRing>)>,
+    mut name: Single<&mut Text, With<RallyName>>,
+) {
+    let (mut dot, mut target) = ring.into_inner();
+    let Some(mark) = &network.rally else {
+        if dot.display != Display::None {
+            dot.display = Display::None;
+        }
+        if flag.display != Display::None {
+            flag.display = Display::None;
+        }
+        return;
+    };
+    let p = mark.point;
+    *target = MapControl::Rally(p);
+    place(&mut dot, p, here.translation.xz(), orbit.yaw);
+    let pulse = px(19. + 3. * (mark.sent.elapsed().as_secs_f32() * 6.).sin());
+    dot.width = pulse;
+    dot.height = pulse;
+    let point = Vec3::new(p.x, db.world.height(p) + 0.12, p.y);
+    if let Ok(at) = camera.0.world_to_viewport(camera.1, point) {
+        flag.display = Display::Flex;
+        flag.left = px(at.x / scale.0);
+        flag.top = px(at.y / scale.0);
+        if name.0 != mark.caption {
+            name.0.clone_from(&mark.caption);
+        }
+    } else {
+        flag.display = Display::None;
     }
 }
