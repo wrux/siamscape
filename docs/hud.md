@@ -51,7 +51,7 @@ The [Friends List](https://oldschool.runescape.wiki/w/Friends_List) also acts as
 
 ### Feedback outside the active panel
 
-- The [wiki lookup control](https://oldschool.runescape.wiki/w/Interface#Wiki_lookup) offers target selection and text search. A Siamscape equivalent could open the existing guide for a selected station. Cancel should leave the current route intact.
+- The [wiki lookup control](https://oldschool.runescape.wiki/w/Interface#Wiki_lookup) offers target selection and text search. In Siamscape, right-click a station and choose **Training guide**. The first view groups direct XP rewards by skill at that station. **All methods** expands the selected skill to its worldwide guide. Opening and closing the guide leaves the current route intact.
 - [Hitsplats](https://oldschool.runescape.wiki/w/Hitsplat) can tint other players’ damage and trim maximum hits. This helps spectators distinguish ownership from magnitude. A crowded gym is a useful test case for whether observers can tell two bouts apart.
 - [Emotes](https://oldschool.runescape.wiki/w/Emotes) retain hover names even when locked. The [Music Player](https://oldschool.runescape.wiki/w/Music_Player) shows undiscovered tracks alongside playable ones and restricts random playback to unlocked tracks. Both let a player discover future rewards before earning them.
 

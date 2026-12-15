@@ -30,6 +30,7 @@ pub enum Choice {
     TargetPage(usize),
     Use(Vec3, WorldInteractable),
     MapRecipe(crate::navigation::Stop),
+    StationGuide(usize, usize),
     SetWorn(String, bool),
     RestoreEnergy(String),
     Cast(String, bool),
@@ -406,7 +407,7 @@ fn player_actions(
 
 pub fn point(
     (
-        guide,
+        mut guide,
         market,
         talk,
         mut selection,
@@ -421,7 +422,7 @@ pub fn point(
         stop_batch,
         mut graphics,
     ): (
-        Res<crate::ui::guide::Guide>,
+        ResMut<crate::ui::guide::Guide>,
         Res<crate::ui::market::Market>,
         Res<crate::ui::dialogue::Conversation>,
         ResMut<pack::Selection>,
@@ -787,6 +788,9 @@ pub fn point(
                     feedback.mark(menu.origin, Intent::Walk);
                     target.set(Some(*pos));
                     pending.0 = None;
+                }
+                Choice::StationGuide(station, skill) => {
+                    guide.inspect_station(*station, *skill, here.translation.xz());
                 }
                 Choice::MapRecipe(stop) => {
                     tracking.pin_training(*stop);
@@ -1490,11 +1494,12 @@ pub fn point(
     players.sort_by_key(|p| p.1);
     let mut pages = Vec::new();
     for (depth, pos, action, _) in objects {
-        let Some(object) = content
+        let Some((station, object)) = content
             .world
             .objects
             .iter()
-            .find(|o| o.id == action.object_id)
+            .enumerate()
+            .find(|(_, o)| o.id == action.object_id)
         else {
             continue;
         };
@@ -1509,6 +1514,12 @@ pub fn point(
                 selected.repeat = true;
                 choices.push((format!("{title} x{count}"), Choice::Use(pos, selected)));
             }
+        }
+        if let Some(&skill) = content.game.station_skills(object, &session.state).first() {
+            choices.push((
+                "Training guide".into(),
+                Choice::StationGuide(station, skill),
+            ));
         }
         if !chat.members.is_empty() && object.interaction.is_some() {
             choices.push((

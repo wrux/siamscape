@@ -21,12 +21,21 @@ pub(crate) struct Guide {
     goal: Option<Goal>,
     tab: GuideTab,
     training_page: usize,
+    station: Option<usize>,
     origin: Vec2,
     overlay: Option<(Entity, View)>,
     // Inventory and shared resource availability may change while the guide is open.
     shown_sources: Vec<(Source, Option<usize>)>,
 }
 impl Guide {
+    pub(crate) fn inspect_station(&mut self, station: usize, skill: usize, origin: Vec2) {
+        self.selected = Some(skill);
+        self.station = Some(station);
+        self.origin = origin;
+        self.tab = GuideTab::Training;
+        self.training_page = 0;
+    }
+
     pub fn open(&self) -> bool {
         self.selected.is_some()
     }
@@ -39,6 +48,7 @@ struct View {
     goal: Option<Goal>,
     tab: GuideTab,
     training_page: usize,
+    station: Option<usize>,
     origin: Vec2,
 }
 
@@ -48,6 +58,8 @@ pub(super) enum Control {
     Goal(u8),
     ClearGoal,
     Training(usize),
+    StationSkill(usize),
+    AllMethods,
     Levels(usize),
     Unlocks(usize),
     Open(Page),
@@ -142,11 +154,21 @@ fn activities(
     id: &str,
     origin: Vec2,
     session: &GameSession,
+    station: Option<usize>,
 ) -> Vec<Activity> {
     let mut entries = Vec::new();
     for (method, def) in db.game.interactions.iter().enumerate() {
-        let Some(object) = nearest_station(db, origin, method) else {
-            continue;
+        let object = if let Some(i) = station {
+            let obj = &db.world.objects[i];
+            if obj.interaction.as_ref() != Some(&def.id) && !obj.alternatives.contains(&def.id) {
+                continue;
+            }
+            i
+        } else {
+            let Some(i) = nearest_station(db, origin, method) else {
+                continue;
+            };
+            i
         };
         let training = Source::Training(object, method);
         let Some(stop) = training.stop(db, session, None) else {
@@ -171,36 +193,17 @@ fn activities(
                         on_advance,
                         quest_id,
                         ..
-                    } => sources.push((on_advance, Some(quest_id))),
-                    GameAction::GrantExperience { amount, .. }
-                    | GameAction::GrantStyleExperience { amount } => {
-                        let mut reward = *amount;
-                        let style = match action {
-                            GameAction::GrantExperience { skill_id, .. } if skill_id == id => None,
-                            GameAction::GrantStyleExperience { .. }
-                                if def.bout.is_some() && id == "sak_yant" =>
-                            {
-                                None
-                            }
-                            GameAction::GrantStyleExperience { .. } => {
-                                let Some((kit, active)) = session.state.combat(&db.game) else {
-                                    continue;
-                                };
-                                // Quote the equipped style first, including its exact share.
-                                let Some((style, xp)) = std::iter::once(active)
-                                    .chain(kit.styles.iter())
-                                    .find_map(|s| {
-                                        s.rewards(*amount)
-                                            .find(|(skill, _)| *skill == id)
-                                            .map(|(_, xp)| (s, xp))
-                                    })
-                                else {
-                                    continue;
-                                };
-                                reward = xp;
-                                Some(style)
-                            }
-                            _ => continue,
+                    } if station.is_none() => sources.push((on_advance, Some(quest_id))),
+                    GameAction::GrantExperience { .. }
+                    | GameAction::GrantStyleExperience { .. } => {
+                        let Some((reward, style)) = crate::guidance::training_reward(
+                            &db.game,
+                            &session.state,
+                            action,
+                            def.bout.is_some(),
+                            id,
+                        ) else {
+                            continue;
                         };
                         let mut info = format!("{}  /  {}", obj.name, area);
                         if obj.alternatives.contains(&def.id) {
@@ -217,7 +220,24 @@ fn activities(
                             }
                         }
                         if let Some(style) = style {
-                            info.push_str(&format!("  /  {}", style.name));
+                            info.push_str(&format!("  /  {style}"));
+                        }
+                        if station.is_some() {
+                            if let Some(gate) = &def.requires_active {
+                                info.push_str(&format!("\n{}", gate.message));
+                            }
+                            if def.duration_ms > 0 && def.bout.is_none() {
+                                info.push_str(&format!(
+                                    "\n{:.1}s per action",
+                                    def.duration_ms as f32 / 1000.
+                                ));
+                                if def.recovery_ms > 0 {
+                                    info.push_str(&format!(
+                                        "    /    {:.1}s recovery",
+                                        def.recovery_ms as f32 / 1000.
+                                    ));
+                                }
+                            }
                         }
                         let mut costs = Vec::new();
                         let mut products = Vec::new();
@@ -374,8 +394,13 @@ fn draw(
         return;
     }
     let goal = view.goal.filter(|g| g.skill == view.skill);
+    let page_size = if view.station.is_some() {
+        2
+    } else {
+        ACTIVITIES_PER_PAGE
+    };
     let methods = if view.tab == GuideTab::Training {
-        activities(db, &skill.id, view.origin, session)
+        activities(db, &skill.id, view.origin, session, view.station)
     } else {
         Vec::new()
     };
@@ -419,7 +444,7 @@ fn draw(
             if page > 0 {
                 button(tabs, "< Back", Control::Training(page - 1), false);
             }
-            if (page + 1) * ACTIVITIES_PER_PAGE < methods.len() {
+            if (page + 1) * page_size < methods.len() {
                 button(tabs, "Next >", Control::Training(page + 1), false);
             }
         }
@@ -492,7 +517,34 @@ fn draw(
             }
         });
     } else {
-        p.spawn(label(&skill.hint, 17., GOLD));
+        if let Some(i) = view.station {
+            let object = &db.world.objects[i];
+            p.spawn(row()).with_children(|r| {
+                r.spawn(lettering(assets, &object.name, 21., GOLD, true));
+                button(r, "All methods", Control::AllMethods, false);
+            });
+            let skills = db.game.station_skills(object, &session.state);
+            if skills.len() > 1 {
+                p.spawn(Node {
+                    flex_wrap: FlexWrap::Wrap,
+                    column_gap: px(6),
+                    row_gap: px(4),
+                    ..default()
+                })
+                .with_children(|r| {
+                    for index in skills {
+                        button(
+                            r,
+                            &db.game.skills[index].name,
+                            Control::StationSkill(index),
+                            index == view.skill,
+                        );
+                    }
+                });
+            }
+        } else {
+            p.spawn(label(&skill.hint, 17., GOLD));
+        }
         for Activity {
             title: action,
             info: where_to,
@@ -501,8 +553,8 @@ fn draw(
             source,
         } in methods
             .into_iter()
-            .skip(view.training_page * ACTIVITIES_PER_PAGE)
-            .take(ACTIVITIES_PER_PAGE)
+            .skip(view.training_page * page_size)
+            .take(page_size)
         {
             let other_skill = match source {
                 Source::Training(_, method) => db.game.interactions[method]
@@ -737,6 +789,14 @@ pub(super) fn update(
                                 }
                             }
                         }
+                        Control::StationSkill(index) => {
+                            guide.selected = Some(index);
+                            guide.training_page = 0;
+                        }
+                        Control::AllMethods => {
+                            guide.station = None;
+                            guide.training_page = 0;
+                        }
                         Control::Training(page) => {
                             guide.tab = GuideTab::Training;
                             guide.training_page = page;
@@ -756,6 +816,7 @@ pub(super) fn update(
         if click {
             guide.origin = player.single().map_or(Vec2::ZERO, |t| t.translation.xz());
             guide.selected = over;
+            guide.station = None;
             guide.training_page = 0;
             guide.tab = GuideTab::Training;
         }
@@ -772,6 +833,7 @@ pub(super) fn update(
         goal: guide.goal,
         tab: guide.tab,
         training_page: guide.training_page,
+        station: guide.station,
         origin: guide.origin,
     });
     let locate = |node: &mut Node| {
@@ -956,10 +1018,10 @@ mod tests {
             ..default()
         };
         for skill in &db.game.skills {
-            let entries = activities(&db, &skill.id, Vec2::ZERO, &default());
+            let entries = activities(&db, &skill.id, Vec2::ZERO, &default(), None);
             assert!(!entries.is_empty(), "{}", skill.name);
         }
-        let crafting = activities(&db, "crafting", Vec2::ZERO, &default());
+        let crafting = activities(&db, "crafting", Vec2::ZERO, &default(), None);
         assert!(
             crafting
                 .iter()
@@ -983,7 +1045,7 @@ mod tests {
             let entry = district.entry;
             let start = Vec2::from_array(entry);
             for skill in &db.game.skills {
-                for entry in activities(&db, &skill.id, start, &default()) {
+                for entry in activities(&db, &skill.id, start, &default(), None) {
                     let index = entry.source.object(&db, &default()).unwrap();
                     let obj = &db.world.objects[index];
                     let goal = Vec3::from_array(obj.position).xz();

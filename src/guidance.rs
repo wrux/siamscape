@@ -61,6 +61,61 @@ impl Stop {
     }
 }
 
+// Share the exact style split with the global skill guide and station lookup.
+pub(crate) fn training_reward<'a>(
+    game: &'a GameDefinitions,
+    state: &crate::protocol::PlayerGameState,
+    action: &crate::content::GameAction,
+    bout: bool,
+    skill: &str,
+) -> Option<(u64, Option<&'a str>)> {
+    use crate::content::GameAction::*;
+    match action {
+        GrantExperience { skill_id, amount } if skill_id == skill => Some((*amount, None)),
+        GrantStyleExperience { amount } if bout && skill == "sak_yant" => Some((*amount, None)),
+        GrantStyleExperience { amount } => {
+            let (kit, active) = state.combat(game)?;
+            std::iter::once(active)
+                .chain(kit.styles.iter())
+                .find_map(|style| {
+                    style
+                        .rewards(*amount)
+                        .find(|(id, _)| *id == skill)
+                        .map(|(_, xp)| (xp, Some(style.name.as_str())))
+                })
+        }
+        _ => None,
+    }
+}
+
+impl GameDefinitions {
+    // Keep the default interaction first. A one-off quest payout belongs to
+    // the quest guide, not the list of actions that can be trained here.
+    pub(crate) fn station_skills(
+        &self,
+        object: &crate::content::WorldObjectDefinition,
+        state: &crate::protocol::PlayerGameState,
+    ) -> Vec<usize> {
+        let mut skills = Vec::new();
+        for id in object.interaction.iter().chain(&object.alternatives) {
+            let Some(method) = self.interactions.iter().find(|d| d.id == *id) else {
+                continue;
+            };
+            for action in &method.actions {
+                for (index, skill) in self.skills.iter().enumerate() {
+                    if !skills.contains(&index)
+                        && training_reward(self, state, action, method.bout.is_some(), &skill.id)
+                            .is_some()
+                    {
+                        skills.push(index);
+                    }
+                }
+            }
+        }
+        skills
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -71,6 +126,26 @@ mod tests {
             ron::from_str(include_str!("../assets/definitions/world.ron")).unwrap(),
             ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap(),
         )
+    }
+
+    #[test]
+    fn station_skills_follow_content_and_deduplicate_recipes() {
+        let (world, game) = definitions();
+        let list = |id: &str| {
+            let station = world.objects.iter().find(|o| o.id == id).unwrap();
+            game.station_skills(station, &Default::default())
+                .into_iter()
+                .map(|i| game.skills[i].name.as_str())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(list("scriptorium"), ["Magic", "Runecraft", "Fletching"]);
+        assert_eq!(list("lotus-altar"), ["Prayer"]);
+        assert_eq!(list("clay_south"), ["Mining"]);
+        assert!(list("chest_bagan").is_empty());
+        let gym = list("kru_dao");
+        for skill in ["Attack", "Strength", "Defence", "Magic", "Hitpoints"] {
+            assert!(gym.contains(&skill), "{skill} missing from {gym:?}");
+        }
     }
 
     fn job(object: &str, action: &str, owner: Option<u64>) -> Work {

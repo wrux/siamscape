@@ -36,6 +36,8 @@ Press **3** and choose **Character** for combat level, total level, lifetime XP 
 
 Choose **Quest journal** to return to the full list. Choose a quest and click **Track** to pin the next destination. A turquoise diamond follows the target on the rotating minimap and stays on the rim when the target is far away. Press **M** and click the diamond or **Teleport to pin** to land beside the objective. Right-click either to walk there. The pin follows quest steps and missing ingredients. **Unpin** clears it. Walking from the journal also pins the quest. Click the resident or object yourself when you arrive.
 
+Right-click a station that awards XP and choose **Training guide**. Try the Writing Desk east of the [Guardian Court entrance](http://127.0.0.1:4173/?start=guardians). Switch from Magic to Runecraft to see the copper bell recipes, their ingredients, timing and XP. **All methods** shows training options across the world. **Walk** and **Map** use the same routing as the Skills tab. Quest rewards that only trigger on a particular step appear in the full skill guide.
+
 Quest pins, training pins and guided walks can switch to a free station when another player is using the suggested one or it is recovering. The switch happens when the station enters the server’s nearby activity feed. If every station in the group is busy, the destination stays put. You still choose when to interact. Clicking a specific map dot or object always selects that exact target.
 
 The marker updates as you collect ingredients and complete steps. If you spend a required item, it points you back to its source. **Unpin** removes the marker. The pin lasts for this session or until completion. Your quest progress is saved separately.
