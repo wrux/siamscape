@@ -197,6 +197,11 @@
         recovery_parts: [(model: "models/carp-shoal.glb", pivot: (0.,0.068,-2.85), spin_axis: Some((0.,1.,0.)), period: 5.8)],
         pick_size: Some((2.2,1.18,2.3)), parts: []),
     (id: "carp-arch", model: Some("models/carp-arch.glb"), depleted_model: Some("models/carp-arch-active.glb"),
+        lamps: [
+            (kind: Paper, position: (-0.96,1.92,-1.), size: 0.86, lumens: 42000., reflection: true, reflection_offset: (0.,-0.7)),
+            (kind: Paper, position: (0.,2.04,-1.), size: 0.94, lumens: 48000., reflection: true, reflection_offset: (0.,-0.7)),
+            (kind: Paper, position: (0.96,1.92,-1.), size: 0.86, lumens: 42000., reflection: true, reflection_offset: (0.,-0.7)),
+        ],
         recovery_parts: [(model: "models/carp-golden.glb", pivot: (0.,0.078,-3.3), spin_axis: Some((0.,1.,0.)), period: 7.)],
         pick_size: Some((2.4,2.8,2.3)), parts: []),
     (id: "outfit-jade", character: Some((

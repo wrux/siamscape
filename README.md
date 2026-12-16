@@ -54,6 +54,10 @@ Right-click a station that awards XP and choose **Training guide**. Try the Writ
 
 Quest pins, training pins and guided walks can switch to a free station when another player is using the suggested one or it is recovering. The switch happens when the station enters the server’s nearby activity feed. If every station in the group is busy, the destination stays put. You still choose when to interact. Clicking a specific map dot or object always selects that exact target.
 
+To choose another location yourself, right-click a grouped station and select **Nearby stations...**. The first row marks the clicked object with **>**. Identical names use compass directions and distances measured from that object. The list uses the original station’s left-click action, including batch mode. Timers update in place. Choosing a row walks over and requests that action. Another player can still get there first.
+
+Right-click **Lantern Lookout** and select **Feed river carp...** to choose a pier. **Active** counts down how long that shoal will stay. When both are active, hover the lookout for the remaining time to start watching. The same controls link the Moon Moth to its beacons and the Lotus Shrine to its guardians.
+
 The marker updates as you collect ingredients and complete steps. If you spend a required item, it points you back to its source. **Unpin** removes the marker. The pin lasts for this session or until completion. Your quest progress is saved separately.
 
 These links put your character at a city entrance on login. Use a separate character name to leave your regular save where it is. The routes and distances are compressed for play. Bangkok retains the detailed starting district. The other nine cities are rough layouts for testing travel, sight lines and scale.

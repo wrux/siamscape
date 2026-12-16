@@ -543,6 +543,12 @@ pub fn interact(
                     action,
                 ) {
                     format!("{}   {}", target.name, job.availability())
+                } else if let Some(gate) = &action.requires_active {
+                    format!(
+                        "[E]  {}   {}",
+                        action.prompt,
+                        gate.window_label(&session.work)
+                    )
                 } else {
                     format!("[E]  {}", action.prompt)
                 }

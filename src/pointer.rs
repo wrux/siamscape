@@ -1,3 +1,4 @@
+mod stations;
 use bevy::{prelude::*, ui::RelativeCursorPosition};
 
 use crate::ui::quest_marks::{BookMark, OpenJournal};
@@ -30,6 +31,8 @@ struct TargetPage {
 pub enum Choice {
     TargetPage(usize),
     Use(Vec3, WorldInteractable),
+    StationList(String, Vec<(String, Choice)>),
+    Station(Vec3, WorldInteractable, Option<usize>),
     EditLeftClick(usize),
     SetLeftClick(String, Option<crate::protocol::LeftClick>),
     MapRecipe(crate::navigation::Stop),
@@ -212,7 +215,10 @@ impl Menu {
                     });
             }
             for (text, choice) in &page.choices {
-                let action = matches!(&choice, Choice::Use(..) | Choice::Friend(_));
+                let action = matches!(
+                    &choice,
+                    Choice::Use(..) | Choice::Station(..) | Choice::Friend(_)
+                );
                 parent
                     .spawn((
                         choice.clone(),
@@ -221,7 +227,12 @@ impl Menu {
                         BackgroundColor(Color::NONE),
                     ))
                     .with_children(|row| {
-                        row.spawn(label(text, 14., Color::srgb(1., 0.95, 0.81)));
+                        let size = if matches!(choice, Choice::Station(..)) {
+                            13.
+                        } else {
+                            14.
+                        };
+                        row.spawn(label(text, size, Color::srgb(1., 0.95, 0.81)));
                         if action {
                             row.spawn((
                                 ActionBadge::default(),
@@ -245,15 +256,7 @@ impl Menu {
 #[derive(Component, Default)]
 pub(crate) struct ActionBadge(Option<ActionStatus>);
 
-#[derive(Clone, Copy, PartialEq)]
-enum ActionStatus {
-    Busy,
-    Recovery(u32),
-    Requirement(bool),
-    Partial(usize),
-    Open(u32),
-    Plain,
-}
+use crate::guidance::ActionStatus;
 
 pub(crate) fn refresh_actions(
     chat: Res<crate::chat::Chat>,
@@ -278,8 +281,13 @@ pub(crate) fn refresh_actions(
             }
             continue;
         }
-        let Choice::Use(_, target) = choice else {
-            continue;
+        let (target, gate) = match choice {
+            Choice::Use(_, target) => (target, None),
+            Choice::Station(_, target, parent) => (
+                target,
+                parent.and_then(|i| content.game.interactions[i].requires_active.as_ref()),
+            ),
+            _ => continue,
         };
         let Some(def) = content
             .game
@@ -289,36 +297,31 @@ pub(crate) fn refresh_actions(
         else {
             continue;
         };
-        let status = if let Some(work) = crate::actions::blocking_job(
-            &content.game,
+        let status = content.game.station_status(
+            &session.state,
             &session.work,
             session.actor,
             &target.object_id,
             def,
-        ) {
-            if work.owner.is_some() {
-                ActionStatus::Busy
-            } else {
-                ActionStatus::Recovery(work.remaining.ceil().max(1.) as u32)
-            }
-        } else if let Some(gate) = &def.requires_active {
-            let (count, left) = gate.progress(&session.work);
-            match left {
-                Some(t) => ActionStatus::Open(t.ceil() as u32),
-                None => ActionStatus::Partial(count),
-            }
-        } else if let Some((id, required)) = &def.requirement {
-            let xp = session.state.skill_xp.get(id).copied().unwrap_or_default();
-            ActionStatus::Requirement(crate::actions::level_progress(xp).0 >= *required)
-        } else {
-            ActionStatus::Plain
-        };
+            gate,
+        );
         if badge.0 == Some(status) {
             continue;
         }
         badge.0 = Some(status);
         let (value, tint) = match status {
+            ActionStatus::Free if matches!(choice, Choice::Station(..)) => {
+                ("Free".into(), Color::srgb(0.60, 0.91, 0.69))
+            }
+            ActionStatus::Missing(i) if matches!(choice, Choice::Station(..)) => (
+                format!("Need {}", content.game.items[i].name),
+                Color::srgb(1., 0.56, 0.45),
+            ),
+            ActionStatus::Active(t) => (format!("Active {t}s"), GOLD),
             ActionStatus::Busy => ("In use".to_string(), GOLD),
+            ActionStatus::Recovery(seconds) if matches!(choice, Choice::Station(..)) => {
+                (format!("Wait {seconds}s"), GOLD)
+            }
             ActionStatus::Recovery(seconds) => (format!("Ready in {seconds}s"), GOLD),
             ActionStatus::Partial(count) => {
                 let Some(gate) = &def.requires_active else {
@@ -351,7 +354,7 @@ pub(crate) fn refresh_actions(
                 let prefix = if met { "" } else { "Need " };
                 (format!("{prefix}{skill} {level}"), tint)
             }
-            ActionStatus::Plain => (String::new(), GOLD),
+            ActionStatus::Free | ActionStatus::Missing(_) => (String::new(), GOLD),
         };
         text.0 = value;
         color.0 = tint;
@@ -820,6 +823,15 @@ pub fn point(
             }));
             if cursor.cursor_over() {
                 feedback.interactive = true;
+                if let Choice::Station(_, station, _) = choice
+                    && let Some(def) = content
+                        .game
+                        .interactions
+                        .iter()
+                        .find(|d| d.id == station.interaction_id)
+                {
+                    feedback.hint = Some(format!("{}  /  {}", def.prompt, station.name));
+                }
                 if let Choice::Gesture(kind) = choice {
                     feedback.hint = Some(
                         if let Some(index) = session.state.locked_emote(&content.game, *kind) {
@@ -1108,6 +1120,21 @@ pub fn point(
                     tracking.pin_training(*stop);
                     atlas.display = Display::Flex;
                 }
+                Choice::StationList(title, links) => {
+                    let origin = menu.origin;
+                    let Ok(window) = windows.single() else { return };
+                    let mut options = links.clone();
+                    options.push(("Cancel".into(), Choice::Cancel));
+                    menu.open(
+                        &mut commands,
+                        window.size() / scale.0,
+                        origin / scale.0,
+                        title,
+                        options,
+                    );
+                    menu.consumed = true;
+                    return;
+                }
                 Choice::EditLeftClick(index) => {
                     let options = left_click_options(&content, &session, *index);
                     let origin = menu.origin;
@@ -1125,7 +1152,7 @@ pub fn point(
                 Choice::SetLeftClick(object, choice) => {
                     network.set_left_click(&mut session.state, object.clone(), choice.clone());
                 }
-                Choice::Use(pos, action) => {
+                Choice::Use(pos, action) | Choice::Station(pos, action, _) => {
                     feedback.mark(menu.origin, Intent::Use);
                     target.set(Some(*pos));
                     pending.0 = Some(action.clone());
@@ -1925,6 +1952,22 @@ pub fn point(
             job.remaining.ceil().max(1.)
         ));
     }
+    if feedback.hint.is_none()
+        && let Some((_, _, action, _)) = hit
+        && let Some(def) = content
+            .game
+            .interactions
+            .iter()
+            .find(|d| d.id == action.interaction_id)
+        && let Some(gate) = &def.requires_active
+    {
+        feedback.hint = Some(format!(
+            "{}  /  {}\n{}  /  Right-click",
+            def.prompt,
+            action.name,
+            gate.window_label(&session.work)
+        ));
+    }
     if let Some((action, prompt)) = &preferred
         && feedback.hint.is_none()
     {
@@ -2091,6 +2134,14 @@ pub fn point(
         {
             choices[..=i].rotate_right(1);
         }
+        stations::append(
+            &mut choices,
+            &content,
+            station,
+            targets
+                .iter()
+                .map(|(_, transform, t, _, _)| (transform.translation(), t)),
+        );
         if let Some(primary) = object.interaction.as_deref() {
             let mut available = content.game.menu_actions(object, primary);
             if available.next().is_some_and(|def| def.repeatable())

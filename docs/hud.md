@@ -449,6 +449,10 @@ To check this in a local multiplayer session, have two players stand together at
 
 Right-click a station and leave its menu open. The right column updates as other players use it. Gold shows **In use** or the remaining seconds. When the resource returns, a green skill level means you meet the level requirement. **Need** in red identifies a higher requirement. Recipes may still require materials. The row keeps its position while its status changes.
 
+**Check the same timer from two places.** At [Carp Landing](http://localhost:4174/?start=carp_landing), have one character right-click Lantern Lookout and open **Feed river carp...**. Have the other feed the west pier. Its row should go from **In use** to **Active** with seconds remaining. Select the east pier with rice in the pack. When the second shoal surfaces, the lookout’s timer should follow whichever shoal will leave first.
+
+Right-click the east pier and open **Nearby stations...**. Both rows now report the wait until they can be fed again. The first row stays marked **>** as the timers change. A station with no remaining wait can still require supplies. Confirm that a player without rice sees **Need Sticky Rice**. The [shortcut menu](../src/pointer/stations.rs) captures exact targets and actions. The [live status check](../src/guidance.rs) reads the current snapshot and inventory.
+
 At Wat Saphan, the Lotus Shrine menu shows **0/2 lamps** or **1/2 lamps** beside **Twin blessing**. Once both guardians are lit, **Open** counts down to the first lamp going out. Start the blessing before that timer expires. **Ready in** shows the separate cooldown after a blessing. Ordinary prayer stays available throughout.
 
 Other details from the same wiki guide help distinguish actions in a crowded market.

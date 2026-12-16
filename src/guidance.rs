@@ -6,6 +6,70 @@ use crate::{
     protocol::Work,
 };
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum ActionStatus {
+    Busy,
+    Free,
+    Active(u32),
+    Recovery(u32),
+    Requirement(bool),
+    Partial(usize),
+    Open(u32),
+    Missing(usize),
+}
+
+impl crate::content::ActiveRequirement {
+    pub(crate) fn window_label(&self, work: &[Work]) -> String {
+        let (count, left) = self.progress(work);
+        match left {
+            Some(t) => format!("Open {:.0}s", t.ceil()),
+            None => format!("{count}/{} {}", self.objects.len(), self.label),
+        }
+    }
+}
+
+impl GameDefinitions {
+    pub(crate) fn station_status(
+        &self,
+        state: &crate::protocol::PlayerGameState,
+        work: &[Work],
+        actor: u64,
+        object: &str,
+        def: &crate::content::InteractionDefinition,
+        prerequisite_for: Option<&crate::content::ActiveRequirement>,
+    ) -> ActionStatus {
+        use ActionStatus::*;
+        if let Some(active) = prerequisite_for.and_then(|g| g.active(work, object)) {
+            return Active(active.remaining.ceil() as u32);
+        }
+        if let Some(job) = blocking_job(self, work, actor, object, def) {
+            return if job.owner.is_some() {
+                Busy
+            } else {
+                Recovery(job.remaining.ceil().max(1.) as u32)
+            };
+        }
+        if let Some(gate) = &def.requires_active {
+            let (count, left) = gate.progress(work);
+            return left.map_or(Partial(count), |t| Open(t.ceil() as u32));
+        }
+        if let Some((id, required)) = &def.requirement {
+            let xp = state.skill_xp.get(id).copied().unwrap_or_default();
+            return Requirement(crate::actions::level_progress(xp).0 >= *required);
+        }
+        for action in &def.actions {
+            if let crate::content::GameAction::ConsumeItem { item_id, .. } = action
+                && u64::from(state.inventory.get(item_id).copied().unwrap_or_default())
+                    < def.item_cost(item_id)
+                && let Some(i) = self.items.iter().position(|it| it.id == *item_id)
+            {
+                return Missing(i);
+            }
+        }
+        Free
+    }
+}
+
 impl MoveTarget {
     pub fn refresh_station(
         &mut self,
@@ -202,6 +266,53 @@ mod tests {
                 .position(|a| a.id == action)
                 .unwrap(),
         }
+    }
+
+    #[test]
+    fn station_badges_distinguish_recovery_from_active_shared_requirements() {
+        use ActionStatus::*;
+        let (_, game) = definitions();
+        let mut state = crate::protocol::PlayerGameState::default();
+        let feed = game
+            .interactions
+            .iter()
+            .find(|d| d.id == "feed_carp")
+            .unwrap();
+        let watch = game
+            .interactions
+            .iter()
+            .find(|d| d.id == "spot_carp")
+            .unwrap();
+        let gate = watch.requires_active.as_ref().unwrap();
+        let west = "carp_west";
+        assert!(
+            matches!(game.station_status(&state,&[],1,west,feed,Some(gate)), Missing(i) if game.items[i].id == "sticky_rice")
+        );
+        state.inventory.insert("sticky_rice".into(), 1);
+        let status = |jobs: &[Work]| game.station_status(&state, jobs, 1, west, feed, Some(gate));
+        assert_eq!(status(&[]), Free);
+        let mut jobs = vec![job(west, "feed_carp", Some(2))];
+        assert_eq!(status(&jobs), Busy);
+        assert_eq!(gate.window_label(&jobs), "0/2 shoals");
+        jobs[0].owner = None;
+        assert_eq!(status(&jobs), Active(3));
+        assert_eq!(
+            game.station_status(&state, &jobs, 1, west, feed, None),
+            Recovery(3)
+        );
+        assert_eq!(gate.window_label(&jobs), "1/2 shoals");
+        jobs.push(job("carp_east", "feed_carp", None));
+        jobs[1].remaining = 1.1;
+        assert_eq!(gate.window_label(&jobs), "Open 2s");
+        assert_eq!(
+            game.station_status(&state, &jobs, 1, "carp_lookout", watch, None),
+            Open(2)
+        );
+        jobs[1].remaining = 0.;
+        assert_eq!(
+            game.station_status(&state, &jobs, 1, "carp_lookout", watch, None),
+            Partial(1)
+        );
     }
 
     #[test]
