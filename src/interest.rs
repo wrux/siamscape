@@ -157,6 +157,7 @@ mod tests {
         let viewer = cell([-64.01, 10., -0.01]);
         assert_eq!(viewer, IVec2::new(-5, -1));
         let job = Work {
+            work_ms: None,
             gathering: None,
             object_id: "trap".into(),
             interaction_id: "collect".into(),

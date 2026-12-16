@@ -46,6 +46,11 @@ fn placement(stance: &Stance, prop: &WorkProp) -> Transform {
             Transform::from_translation((left + right) * 0.5).with_rotation(align * pitch)
         }
         Grip::Left => Transform::from_translation(left).with_rotation(pitch),
+        Grip::RightWrist => {
+            let arm = stance.sides[1];
+            let wrist = stance.spine * arm.shoulder * arm.elbow;
+            Transform::from_translation(right).with_rotation(wrist * pitch)
+        }
         Grip::Right => Transform::from_translation(right).with_rotation(pitch),
     }
 }
@@ -122,7 +127,7 @@ mod tests {
                 let pose = placement(&stance, prop);
                 match prop.grip {
                     Grip::Left => assert_eq!(pose.translation, left),
-                    Grip::Right => assert_eq!(pose.translation, right),
+                    Grip::Right | Grip::RightWrist => assert_eq!(pose.translation, right),
                     Grip::Both => {
                         for (palm, offset) in [(left, -0.27), (right, 0.27)] {
                             let error = pose.transform_point(Vec3::X * offset).distance(palm);

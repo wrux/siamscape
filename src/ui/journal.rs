@@ -1147,6 +1147,7 @@ mod diary_tests {
             assert_eq!(db.world.objects[stop.chosen].id, paper);
             if paper == "saa_east" {
                 session.work.push(crate::protocol::Work {
+                    work_ms: None,
                     object_id: paper.into(),
                     interaction_id: "lift_paper".into(),
                     owner: Some(2),

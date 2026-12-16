@@ -538,8 +538,12 @@ fn track_motion(
                         })
                     });
             if bout.is_none() || ring_turn {
-                let duration =
-                    def.bout.as_ref().map_or(def.duration_ms, |b| b.turn_ms) as f32 * 0.001;
+                let duration = def
+                    .bout
+                    .as_ref()
+                    .map_or(job.work_ms.unwrap_or(def.duration_ms), |b| b.turn_ms)
+                    as f32
+                    * 0.001;
                 let elapsed = (duration - job.remaining).max(0.);
                 gait.action_time = (gait.action_time + dt).clamp(elapsed, elapsed + 0.05);
                 let practice = ring_turn || ring_drill;

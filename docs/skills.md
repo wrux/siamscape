@@ -1,0 +1,149 @@
+# Siamscape skill design
+
+The [live skill ledger](skill-ledger.md) lists all 99 levels, XP thresholds, explicit unlocks and direct payouts from the game. Use it to answer “what happens when my character gains this level?” The proposals below describe future content. They do not grant XP or appear in the client.
+
+## Reading a level
+
+Level 1 starts at zero. For each completed level n, add floor(n + 300 × 2^(n/7)) to a running sum, then divide the sum by four and round down. The server uses the resulting threshold for the next level. The last threshold is 13,034,431. Level 92 takes 6,517,253 XP, leaving almost half the progression for the last seven levels. Keep an interesting use for late materials beyond the first unlock.
+
+A level can open a new activity, improve an existing ability or simply advance the next milestone. An activity that requires another skill's product should accept it from trading or storage. Owning the product does not grant the producer's XP. For example, someone can buy a Tamarind Log and burn it with Firemaking 15 and Woodcutting 1. The inverse also holds. Someone with Woodcutting 15 can supply logs before learning to burn them.
+
+## Tree reference and live progression
+
+Selected permanent resources from the OSRS Wiki [Woodcutting experience table](https://oldschool.runescape.wiki/w/Woodcutting/Experience_table), [tree list](https://oldschool.runescape.wiki/w/Woodcutting) and [Firemaking table](https://oldschool.runescape.wiki/w/Firemaking). Reference XP is base XP per successful cut and per log burned, before any bonuses. The game awards whole XP. Its working times, quantities and recovery windows are independent design choices.
+
+| Level | Reference tree | Reference cut / burn XP | Live resource | Yield | Cut XP | Burn XP per log | Cut / recovery in seconds |
+|---:|---|---:|---|---|---:|---:|---:|
+| 1 | Normal | 25 / 40 | Paper Mulberry | 1 wood | 26 | 42 | 2.7 / 9.2 |
+| 1 | — | — | Bamboo | 1 bundle | 20 | — | 2.4 / 9 |
+| 2 | — | — | Mature culms | 2 bundles | 36 | — | 3.4 / 9 |
+| 5 | — | — | Golden Teak | 1 log | 37 | 105 at level 35 | 3.8 / 14 |
+| 15 | Oak | 37.5 / 60 | Tamarind | 1 log | 38 | 60 | 3 / 9.8 |
+| 30 | Willow | 67.5 / 90 | Rain Tree | 1 log | 68 | 90 | 3.7 / 12.1 |
+| 35 | Teak | 85 / 105 | Old Teak | 2 logs | 85 | 105 | 4.4 / 15.1 |
+| 45 | Maple | 100 / 135 | Khasi Pine | 1 log | 100 | 135 | 4.7 / 16.4 |
+| 50 | Mahogany | 125 / 157.5 | Padauk | 1 log | 125 | 158 | 5.3 / 18.2 |
+| 60 | Yew | 175 / 202.5 | Ironwood | 1 log | 175 | 203 | 6.5 / 22 |
+| 75 | Magic | 250 / 303.8 | Agarwood | 1 log | 250 | 304 | 8.2 / 27.5 |
+| 90 | Redwood | 380 / 350 | Spirit Fig | 1 log | 380 | 350 | 11 / 34.5 |
+
+Each new grove has three trees and a local hearth. A tree pays once per cut, even when it drops two logs. Each hearth consumes one matching log, takes 2.4 seconds and rests for six seconds. Mulberry uses the separate grove hearth. Golden and Old Teak share the same log, allowing both to supply the carving table. Golden Teak stays available early for the workshop. Its former 62 XP exceeded the next tree's reward, so new cuts give 37. Bamboo remains a hand-gathered material for baskets, kites and cooking.
+
+The reference also has specialist branches. Examples include achey at 1 (25 XP), jatoba at 40 (92), hollow bark at 45 (82.5), arctic pine at 54 (40), blisterwood at 62 (76), camphor at 66 (143.5), ironwood at 80 (175) and rosewood at 92 (212.5). These show how a high level can unlock a specific material with modest XP. Local Ironwood occupies the level-60 role. Reserve future branches for recipe needs such as lacquer, dyes and incense. [Wiki source](https://oldschool.runescape.wiki/w/Woodcutting/Experience_table)
+
+## Equipment and materials
+
+**Live.** Right-click a harvestable tree for a Hatchet or the Bangkok Copper Outcrop for a Pickaxe. One reusable tool can be borrowed at a time per type. A stored tool must be withdrawn. The server checks the pack before reserving a resource and again when paying a reward. A tool is never spent by that interaction. Loans have no market price. Bamboo, loose salt and soft clay remain accessible by hand. Traps and lift nets are fixed equipment. Hauling four prawns spends a basket. A regular catch spends nothing.
+
+**Live upgrades.** The [axe levels](https://oldschool.runescape.wiki/w/Axe) and [pickaxe levels](https://oldschool.runescape.wiki/w/Mining) informed the equipment milestones. Each town counter sells both tools. A Hatchet checks Woodcutting and a Pickaxe checks Mining. Players can buy or trade a tool before meeting its level requirement. The server automatically uses the fastest eligible tool in the pack. Stored tools give no benefit and multiple copies never stack. The free loan remains usable at every resource.
+
+| Level | Quality | Work time | Baht each | Seller location |
+|---:|---|---:|---:|---|
+| 1 | Village loan | 100% | Free | Right-click a tree or outcrop |
+| 6 | Forged | 97% | 12 | Bangkok, beside the copper kiln |
+| 11 | Tempered | 94% | 35 | Ayutthaya, near Silk Landing |
+| 21 | Inlaid | 90% | 90 | Sukhothai, near Lin |
+| 31 | Folded | 86% | 180 | Lamphun, south road |
+| 41 | Blue Steel | 82% | 420 | Chiang Mai, inside the south gate |
+| 61 | Meteor | 78% | 1,250 | Chiang Rai, by the drum circuit |
+| 71 | Temple | 75% | 2,800 | Luang Prabang, south of Lantern Walk |
+
+Open a skill's Unlocks tab to find a seller on the map once eligible. The Training tab shows working time with the current pack. The times in the tables and ledger are base values. The public job carries the adjusted work time so observers see the same animation and the player sees an accurate countdown.
+
+**Live mastery.** Each level above a resource's unlock reduces its work time by 0.2% up to a 6% cap. This covers tree cutting, bamboo, Mining and the prawn trap, lift net and basket haul. Fishing observation and feeding stay on fixed times. Multiply the base duration by 1 − 0.002 × min(30, level − requirement) and the tool's work multiplier. Round up once to the next 50 ms server tick. Individual level gains can fall within the same tick.
+
+At level 45 a borrowed hatchet takes 2.85 seconds on Tamarind after rounding. A Blue Steel Hatchet brings this to 2.35 seconds. The same character has just unlocked Khasi Pine, so the corresponding times are 4.70 and 3.90 seconds. Timing is fixed at the start of each batch. A level gained mid-batch applies on the next order. XP, yield, the shared recovery period and the one-second window for other players between repeated rounds stay unchanged.
+
+## Mining and Smithing
+
+The [Mining reference](https://oldschool.runescape.wiki/w/Mining/Experience_table) and [bar table](https://oldschool.runescape.wiki/w/Bars) use independent skill gates. Reference copper and tin give 17.5 XP each at 1, iron 35 at 15, silver 40 at 20, coal 50 at 30, gold 65 at 40, mithril 80 at 55, adamantite 95 at 70 and runite 125 at 85. A processed item needs an explicit use. Avoid unlocking an ore with no buyer, recipe or commission.
+
+| Level | Local material | Mining XP / yield | Downstream use | Status |
+|---:|---|---|---|---|
+| 1 | Sea salt | 14 / 1 | Rice crackers | Live |
+| 1 | Red clay | 16 / 1 | Tablets and sun tiles | Live |
+| 1 | Copper | 18 / 1 | Smithing 1, one ingot for 23 XP | Live |
+| 2 | Deep copper | 32 / 2 | Smithing 2, two ingots for 46 XP | Live |
+| 10 | Limestone | 27 / 1 | Crafting 10, plaster for 22 XP | Proposed |
+| 15 | Iron sand | 35 / 1 | Smithing 15, iron fitting for 32 XP | Proposed |
+| 20 | Silver | 40 / 1 | Smithing 20, silver wire for 36 XP | Proposed |
+| 30 | Coal | 50 / 1 | Smithing 30, iron fitting and coal for 48 XP | Proposed |
+| 40 | Gold | 65 / 1 | Smithing 40, gold leaf for 55 XP | Proposed |
+| 55 | Blue ore | 80 / 1 | Smithing 55, blue ingot for 68 XP | Proposed |
+| 70 | Star stone | 95 / 1 | Smithing 70, inlaid bell for 90 XP | Proposed |
+| 85 | Temple crystal | 125 / 1 | Smithing 85, shrine chime for 115 XP | Proposed |
+
+Trade lets a smith specialise without owning a pickaxe. Keep workshop tools at the kiln for the basic bell quest. Proposed advanced recipes use a reusable mould or hammer plus the materials shown.
+
+## Fishing and Cooking
+
+The [Fishing table](https://oldschool.runescape.wiki/w/Fishing) pairs catch level, method and cooking level. For example, trout gives 50 Fishing XP at 20 and 70 Cooking XP at 15. Lobster gives 90 at Fishing 40 and 120 at Cooking 40. [Cooking burn thresholds](https://oldschool.runescape.wiki/w/Cooking/Burn_level) illustrate a separate benefit from gaining levels after a recipe opens. Keep the current guaranteed results on quest food.
+
+Live prawn traps give 15 XP and one prawn, lift nets 18 and one prawn, and a basket haul at 2 gives 45 and four prawns. The [ledger](skill-ledger.md#direct-rewards) lists the kitchen recipes. The following catches are proposed. Each success gives one fish. Only bait is consumed during fishing. The kitchen consumes one fish per dish.
+
+| Fishing | Catch | Required item | XP | Cooking | Dish | XP |
+|---:|---|---|---:|---:|---|---:|
+| 5 | Silver barb | Rod and rice bait | 20 | 5 | Salted barb | 40 |
+| 10 | Gourami | Cast net | 30 | 8 | Grilled gourami | 50 |
+| 15 | Anchovy | Fine net | 40 | 10 | Dried anchovies | 55 |
+| 20 | River catfish | Rod and bait | 50 | 15 | Catfish salad | 70 |
+| 30 | Snakehead | Basket trap | 70 | 25 | Clay-pot fish | 90 |
+| 40 | Mud crab | Crab pot | 90 | 40 | Pepper crab | 120 |
+| 50 | Sea bass | Coastal net | 100 | 45 | Lime sea bass | 140 |
+| 65 | Giant prawn | Reinforced trap | 125 | 60 | Grilled river prawn | 165 |
+| 80 | Golden pomfret | Offshore net | 150 | 75 | Steamed pomfret | 200 |
+| 92 | Moonfin | Moon basket | 180 | 90 | Moonfin banquet | 235 |
+
+## Remaining skills
+
+All rows below describe **proposed extensions** to the shipped activities. A number before a name is the required skill level. A number in parentheses is XP for completing the named action once. Each production action spends its named material and produces one item. A listed workstation is reusable. Progression between milestones preserves the base rewards. At 99 offer a cosmetic guild mark for each skill with no further level gate.
+
+| Skill | Inputs or station | Proposed milestones and XP |
+|---|---|---|
+| Crafting | Loom, vat or carving bench | 10 lime plaster (22), 20 silver thread (38), 35 teak relief (65), 50 padauk chest (95), 65 ironwood loom (125), 80 agarwood case (160), 92 spirit mask (215) |
+| Herblore | Mortar, empty jar and one plant | 8 ginger paste (30), 18 lemongrass oil (42), 30 indigo wash (58), 45 camphor balm (85), 60 lotus perfume (115), 75 incense paste (145), 90 moon cordial (190) |
+| Fletching | Frame, fibre and wood | 10 bamboo pins (18), 25 rain tree ribs (45), 40 teak fan frame (65), 55 pine festival kite (95), 70 padauk canopy (130), 85 ceremonial fan (175), 95 spirit glider (210) |
+| Runecraft | Inscription desk and blank tablet | 10 wind seal (25), 20 tide seal (36), 35 rain seal (48), 50 dawn seal (66), 65 mountain seal (85), 80 lunar seal (105), 95 eclipse seal (135) |
+| Agility | Courses with ordered checkpoints | 10 canal lap (95), 25 wall lap (180), 40 river stairs (275), 55 hill race (385), 70 ridge traverse (510), 85 summit circuit (680), 95 temple relay (810) |
+| Thieving | Fictional festival challenges | 15 spice token (48), 25 silk token (60), 40 jade token (85), 55 gold token (115), 70 palace token (150), 85 masked festival (190), 95 moon festival (235) |
+| Hunter | Field journal and observation hides | 10 kingfisher (26), 20 gibbon (40), 35 hornbill (64), 50 tapir (90), 65 clouded leopard (125), 80 forest elephant (165), 95 white stag (225) |
+| Slayer | Guild assignment and matching spirit | 10 reed wisp (30), 20 clay sentinel (48), 35 rain dancer (82), 50 gate guardian (125), 65 cloud lion (180), 80 moon naga (240), 95 eclipse guardian (320) |
+
+### Combat progression
+
+The current server computes these effects at every level. Integer divisions round down. The last column lists **future** milestones. Keep experience tied to participation, with completion rewards paid once. For example, the live tiger gives a total of 45 style XP, 15 Hitpoints XP and 15 Slayer XP. Balanced divides the 45 equally between Attack, Strength and Defence. The seal drops on victory.
+
+| Skill | Live effect | Proposed milestone unlocks |
+|---|---|---|
+| Attack | Base power 3 plus (Attack + Strength − 2) / 3 | 10 courtyard trials, 25 city league, 45 regional league, 65 royal league, 90 master exhibition |
+| Strength | Shares the power calculation with Attack | 12 temple bell test, 30 mill wheel, 50 cargo lift, 70 stone festival, 90 great bell |
+| Defence | Base guard (level − 1) / 3 plus equipment | 10 cotton sash, 25 woven vest, 45 lacquer vest, 65 guild sash, 85 guardian mantle |
+| Hitpoints | Health 11 + level | 15 stamina challenge, 35 relay, 60 endurance exhibition, 85 mountain festival |
+| Ranged | Festival ring power 3 + (level − 1) / 2 | 10 moving hoops, 25 river rings, 45 wind court, 65 lantern course, 90 moon rings |
+| Prayer | Charges 2 + (level − 1) / 2 | 40 quiet mind, 55 river ward, 70 shared blessing, 85 guardian light, 95 first sunrise |
+| Magic | Spell power plus (level − 1) / 3 | 40 rain charm, 52 valley recall, 65 cloud bridge, 78 moon weave, 90 eclipse, 96 star gate |
+
+## World distribution and review
+
+Central rice plots, forested northern passes and southern palm clusters draw on [Thailand's country report](https://www.adrc.asia/aboutus/vrdata/CR/FY2023_Thailand_CountryReport.pdf#page=5) and [national communication](https://unfccc.int/sites/default/files/resource/Thailand%20NC4_22122022.pdf#page=35). The map compresses travel and blends in fictional species. It is a game setting with broad regional cues. Specific stands and road alignments are authored for play.
+
+| Grove | Map centre (east, south) | Region |
+|---|---|---|
+| Tamarind | −9, −205 | North of Ayutthaya |
+| Rain Tree | 9, −238 | Fields east of Sukhothai |
+| Old Teak | −137, −347 | Road toward Lamphun |
+| Khasi Pine | −186, −503 | East of Chiang Mai |
+| Padauk | 9, 179 | South of Kite Meadow |
+| Ironwood | −137, 302 | North of the salt gardens |
+| Agarwood | −9, 220 | North of Mill Bend |
+| Spirit Fig | 26, −521 | Western approach to Luang Prabang |
+
+Check region access, tool availability, a missing tool, a stored tool, one XP below the gate, exact threshold, recipe costs and simultaneous claims before accepting a new tier. Review whether players still use earlier materials and whether a shared site stays contested. Adjust yield, active time and recovery independently. The OSRS figures are reference points. Their economy, success rolls and depletion rules differ from these fixed rewards and shared timers.
+
+Edit `assets/definitions/gameplay.ron` for rewards and `tools/hinterland.py` for grove placement. Run `python3 tools/region.py` after placement changes. Regenerate tool icons, hand props and shop models with `python3 tools/gathering_icons.py`. Regenerate the live ledger after balance edits with the following commands.
+
+```sh
+cargo run --locked --no-default-features --bin game-server -- --skill-book > target/skill-ledger.md
+cp target/skill-ledger.md docs/skill-ledger.md
+cargo test --locked --no-default-features --bins
+```

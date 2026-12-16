@@ -724,6 +724,9 @@ pub const HIT_SECONDS: f32 = 0.85;
 // A reserved resource has an owner. A recovering one has no owner.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Work {
+    /// Per-round time fixed by the server at reservation, including mastery and tools.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub work_ms: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gathering: Option<Gathering>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

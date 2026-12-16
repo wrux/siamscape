@@ -197,15 +197,16 @@ def build(prefabs,objects,districts,place,dot,tup):
         if model in ['grove-shrine','carving-table']:
             extra+='lamps: ['+','.join(f'(kind: Flame, position: ({x},2.36,-0.48), size: 0.45, lumens: 12000.)' for x in [-1.12,1.12])+'], '
         prefabs.append(f'(id: "{model}", model: Some("models/{model}.glb"), {extra}pick_size: Some({tup(*size)}), parts: []),')
-    def station(key,name,kind,x,z,r,action,hint,yaw=0):
-        objects.append(f'(id: "{key}", name: "{name}", prefab: "{kind}", position: {tup(x,0,z)}, yaw: {float(yaw)}, collision_radius: {float(r)}, interaction: Some("{action}"), examine: Some("{hint}")),')
+    def station(key,name,kind,x,z,r,action,hint,yaw=0,alternative=None):
+        extra=f'alternatives: ["{alternative}"], ' if alternative else ""
+        objects.append(f'(id: "{key}", name: "{name}", prefab: "{kind}", position: {tup(x,0,z)}, yaw: {float(yaw)}, collision_radius: {float(r)}, interaction: Some("{action}"), {extra}examine: Some("{hint}")),')
         dot(x,z,1.6,'508145' if r < 1 else 'ffdc57')
     for i,(x,z) in enumerate([(-282,-387),(-286,-389),(-287,-379),(-282,-377)]):
-        station(f'mulberry_{i}','Paper Mulberry','paper-mulberry',x,z,.7,'cut_mulberry','The inner bark makes fine writing paper.',i*1.4)
+        station(f'mulberry_{i}','Paper Mulberry','paper-mulberry',x,z,.7,'cut_mulberry','The inner bark makes fine writing paper.',i*1.4,'borrow_hatchet')
     for i,(x,z) in enumerate([(-277,-392),(-271,-391),(-272,-377)]):
-        station(f'teak_{i}','Golden Teak','grove-teak',x,z,.84,'gather_teak','At Woodcutting 5, take logs to the carving table.',i*1.7)
+        station(f'teak_{i}','Golden Teak','grove-teak',x,z,.84,'gather_teak','At Woodcutting 5, take logs to the carving table.',i*1.7,'borrow_hatchet')
     station('grove_vat','Paper Vat','paper-vat',-279,-388,1.1,'pulp_mulberry','A fine screen lifts paper from a bath of mulberry pulp.')
-    station('grove_table','Carving Table','carving-table',-274,-387,1.24,'carve_elephant','A small teak elephant stands among the lacquer pots.',-.3)
+    station('grove_table','Carving Table','carving-table',-274,-387,1.24,'carve_elephant','A small teak elephant stands among the lacquer pots.',-.3,'bind_tiger')
     station('grove_fire','Grove Hearth','grove-embers',-280,-380,1.,'light_mulberry','Burn mulberry wood here for Firemaking experience.')
     station('grove_altar','Elephant Shrine','grove-shrine',-269,-383,1.37,'offer_elephant','Leave a carved teak elephant for the travellers who follow.',-1.35)
     for x,z in [(-284,-391),(-276,-378),(-270,-388),(-288,-383),(-274,-391)]:

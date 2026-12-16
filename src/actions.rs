@@ -103,6 +103,47 @@ impl PlayerGameState {
     }
 }
 
+impl GameDefinitions {
+    /// Choose one eligible tool. Buying a higher tier never bypasses a level gate.
+    pub fn packed_tool<'a>(
+        &'a self,
+        state: &PlayerGameState,
+        base: &str,
+    ) -> Option<&'a crate::content::ItemDefinition> {
+        self.items
+            .iter()
+            .filter(|item| {
+                (item.id == base
+                    || item.upgrade.as_ref().is_some_and(|up| {
+                        up.base == base
+                            && level_progress(state.skill_xp.get(&up.skill).copied().unwrap_or(0)).0
+                                >= up.level
+                    }))
+                    && state.inventory.get(&item.id).copied().unwrap_or(0) > 0
+            })
+            .min_by_key(|item| item.upgrade.as_ref().map_or(100, |up| up.work_percent))
+    }
+
+    pub fn work_ms(&self, state: &PlayerGameState, def: &InteractionDefinition) -> u32 {
+        let Some(skill) = &def.mastery else {
+            return def.duration_ms;
+        };
+        let level = level_progress(state.skill_xp.get(skill).copied().unwrap_or(0)).0;
+        let gate = def.requirement.as_ref().map_or(1, |(_, level)| *level);
+        let bonus = u64::from(level.saturating_sub(gate).min(30)) * 2;
+        let percent = def
+            .tool
+            .as_deref()
+            .and_then(|base| self.packed_tool(state, base))
+            .and_then(|item| item.upgrade.as_ref())
+            .map_or(100, |up| up.work_percent);
+        // Multiply before rounding so the client and world agree even at tick boundaries.
+        let tick = u64::from(crate::protocol::TICK_MS);
+        let numerator = u64::from(def.duration_ms) * (1000 - bonus) * u64::from(percent);
+        (numerator.div_ceil(100_000 * tick) * tick).min(u64::from(def.duration_ms)) as u32
+    }
+}
+
 fn check_requirements(
     state: &PlayerGameState,
     game: &GameDefinitions,
@@ -118,6 +159,23 @@ fn check_requirements(
                 .map_or(id.as_str(), |s| s.name.as_str());
             return Err(format!("You need level {required} {name} for this."));
         }
+    }
+    if let Some(id) = &def.tool
+        && game.packed_tool(state, id).is_none()
+    {
+        let item = game
+            .items
+            .iter()
+            .find(|i| i.id == *id)
+            .ok_or("Unknown tool.")?;
+        let hint = if state.storage.contains_key(id) {
+            "Withdraw it from a Lotus Chest."
+        } else if item.loan {
+            "Right-click the resource to borrow one."
+        } else {
+            "Carry it in your pack."
+        };
+        return Err(format!("You need a {}. {hint}", item.name));
     }
     // Reject out-of-order visits before reserving a shared station.
     for action in &def.actions {
@@ -258,6 +316,14 @@ fn execute(
                     .iter()
                     .find(|i| i.id == *item_id)
                     .ok_or_else(|| format!("Unknown item {item_id}"))?;
+                if item.loan && matches!(action, GameAction::GiveItem { .. }) {
+                    if state.storage.contains_key(item_id) {
+                        return Err(format!("Your {} is in the Lotus Chest.", item.name));
+                    }
+                    if state.inventory.contains_key(item_id) {
+                        return Err(format!("You already carry a {}.", item.name));
+                    }
+                }
                 let count = state.inventory.entry(item_id.clone()).or_default();
                 if matches!(action, GameAction::ConsumeItem { .. }) {
                     *count = count
@@ -903,7 +969,7 @@ pub fn finish(
     if matches!(outcome, Outcome::Defeat) {
         state
             .journal
-            .push("The trainer wins this bout. Rest and try again.".into());
+            .push("You lost the bout. Rest and try again.".into());
         state
             .journal
             .drain(..state.journal.len().saturating_sub(32));
@@ -1068,6 +1134,9 @@ pub fn begin_action(
     if let Some(job) = blocking_job(game, work, player, object, def) {
         return match job.owner {
             Some(id) if id == player => Start::Waiting,
+            Some(_) if job.bout.is_some() => {
+                Start::Unavailable("Someone else is facing this opponent.".into())
+            }
             Some(_) => Start::Unavailable("Someone else is already working here.".into()),
             None => Start::Unavailable(format!("Try again in {:.0}s.", job.remaining.ceil())),
         };
@@ -1088,7 +1157,9 @@ pub fn begin_action(
     } else {
         Start::Waiting
     };
+    let duration = game.work_ms(state, def);
     work.push(Work {
+        work_ms: (duration != def.duration_ms).then_some(duration),
         gathering: (total > 1).then_some(crate::protocol::Gathering {
             total,
             player,
@@ -1099,7 +1170,7 @@ pub fn begin_action(
         object_id: object.to_owned(),
         interaction_id: def.id.clone(),
         owner: Some(player),
-        remaining: def.bout.as_ref().map_or(def.duration_ms, |b| b.turn_ms) as f32 / 1000.,
+        remaining: def.bout.as_ref().map_or(duration, |b| b.turn_ms) as f32 / 1000.,
     });
     result
 }
@@ -1111,7 +1182,7 @@ impl Work {
     // follows the final round from this player's perspective.
     pub fn batch_time(&self, def: &InteractionDefinition) -> Option<(f32, f32)> {
         let series = self.gathering.as_ref()?;
-        let duration = def.duration_ms as f32 / 1000.;
+        let duration = self.work_ms.unwrap_or(def.duration_ms) as f32 / 1000.;
         let recovery = def.recovery_ms as f32 / 1000.;
         let gap = if recovery > 0. {
             recovery + HANDOFF_SECONDS
@@ -1175,7 +1246,7 @@ pub fn advance_with_hits(
             if series.yielding {
                 series.yielding = false;
                 job.owner = Some(series.player);
-                job.remaining = def.duration_ms as f32 / 1000.;
+                job.remaining = job.work_ms.unwrap_or(def.duration_ms) as f32 / 1000.;
             } else {
                 series.yielding = true;
                 job.remaining = HANDOFF_SECONDS;
@@ -1241,6 +1312,117 @@ pub fn advance_with_hits(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tool_tiers_unlock_exactly_and_never_stack() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let mut state = PlayerGameState::default();
+        for item in game.items.iter().filter(|i| i.upgrade.is_some() || i.loan) {
+            state.inventory.insert(item.id.clone(), 2);
+        }
+        for item in &game.items {
+            let Some(up) = &item.upgrade else { continue };
+            let gate = LEVEL_XP[up.level as usize - 1];
+            state.skill_xp.insert(up.skill.clone(), gate - 1);
+            assert_ne!(game.packed_tool(&state, &up.base).unwrap().id, item.id);
+            state.skill_xp.insert(up.skill.clone(), gate);
+            assert_eq!(game.packed_tool(&state, &up.base).unwrap().id, item.id);
+            assert!(
+                game.unlocked_between(&up.skill, up.level - 1, up.level)
+                    .any(|u| u.name() == item.name)
+            );
+            state.inventory.remove(&item.id);
+            state.storage.insert(item.id.clone(), 2);
+            assert_ne!(game.packed_tool(&state, &up.base).unwrap().id, item.id);
+            state.storage.remove(&item.id);
+            state.inventory.insert(item.id.clone(), 2);
+        }
+        let action = |id: &str| game.interactions.iter().find(|a| a.id == id).unwrap();
+        state.skill_xp.insert("woodcraft".into(), LEVEL_XP[98]);
+        let tree = action("cut_tamarind");
+        assert_eq!(game.work_ms(&state, tree), 2150); // 3000 * .94 * .75 rounded up
+        let mut jobs = vec![];
+        begin_action(&game, &mut jobs, 9, "tree", tree, &state, true);
+        let work = &jobs[0];
+        assert_eq!(work.work_ms, Some(2150));
+        let (left, total) = work.batch_time(tree).unwrap();
+        assert!((total - (4. * 2.15 + 3. * 10.8)).abs() < 0.001);
+        assert!((left - total).abs() < 0.001);
+        state.inventory.clear();
+        state.inventory.insert("hatchet".into(), 1);
+        assert_eq!(game.work_ms(&state, tree), 2850);
+        state.skill_xp.insert("woodcraft".into(), LEVEL_XP[44]);
+        assert_eq!(game.work_ms(&state, tree), 2850);
+        assert_eq!(game.work_ms(&state, action("cut_pine")), 4700);
+        state.skill_xp.insert("fishing".into(), LEVEL_XP[98]);
+        assert_eq!(game.work_ms(&state, action("fish_prawns")), 2300);
+        assert_eq!(game.work_ms(&state, action("burn_tamarind")), 2400);
+    }
+
+    #[test]
+    fn tools_and_level_thresholds_gate_gathering_and_its_rewards() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let action = |id: &str| game.interactions.iter().find(|a| a.id == id).unwrap();
+        for def in game.interactions.iter().filter(|d| d.tool.is_some()) {
+            let tool = def.tool.as_ref().unwrap();
+            let loan = action(&format!("borrow_{tool}"));
+            let mut state = PlayerGameState::default();
+            let mut jobs = Vec::new();
+            let (skill, level) = def.requirement.clone().unwrap_or_else(|| {
+                (
+                    if tool == "hatchet" {
+                        "woodcraft"
+                    } else {
+                        "mining"
+                    }
+                    .into(),
+                    1,
+                )
+            });
+            let xp = LEVEL_XP[level as usize - 1];
+            state.skill_xp.insert(skill.clone(), xp);
+            assert!(matches!(
+                begin_action(&game, &mut jobs, 1, "site", def, &state, false),
+                Start::Unavailable(_)
+            ));
+            assert!(jobs.is_empty());
+            assert!(apply_interaction(&mut state, &game, loan));
+            assert!(!apply_interaction(&mut state, &game, loan));
+            assert!(matches!(
+                begin_action(&game, &mut jobs, 1, "site", def, &state, false),
+                Start::Waiting
+            ));
+            state
+                .storage
+                .insert(tool.clone(), state.inventory.remove(tool).unwrap());
+            assert!(!apply_interaction(&mut state, &game, def));
+            assert!(!apply_interaction(&mut state, &game, loan));
+            assert!(state.inventory.is_empty());
+            assert_eq!(state.skill_xp[&skill], xp);
+            state
+                .inventory
+                .insert(tool.clone(), state.storage.remove(tool).unwrap());
+            if level > 1 {
+                state.skill_xp.insert(skill.clone(), xp - 1);
+                assert!(!apply_interaction(&mut state, &game, def));
+                state.skill_xp.insert(skill.clone(), xp);
+            }
+            assert!(apply_interaction(&mut state, &game, def));
+            assert_eq!(state.inventory[tool], 1);
+            assert!(state.skill_xp[&skill] > xp);
+            if let Some(key) = def.id.strip_prefix("cut_")
+                && key != "mulberry"
+            {
+                let burn = action(&format!("burn_{key}"));
+                assert!(!apply_interaction(&mut state, &game, burn));
+                state.skill_xp.insert("firemaking".into(), xp);
+                assert!(apply_interaction(&mut state, &game, burn));
+                assert_eq!(state.inventory.len(), if key == "old_teak" { 2 } else { 1 });
+            }
+        }
+    }
 
     #[test]
     fn diary_stamps_require_success_and_announce_completion_once() {

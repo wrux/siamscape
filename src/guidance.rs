@@ -53,6 +53,12 @@ impl GameDefinitions {
             let (count, left) = gate.progress(work);
             return left.map_or(Partial(count), |t| Open(t.ceil() as u32));
         }
+        if let Some(tool) = &def.tool
+            && self.packed_tool(state, tool).is_none()
+            && let Some(i) = self.items.iter().position(|it| it.id == *tool)
+        {
+            return Missing(i);
+        }
         if let Some((id, required)) = &def.requirement {
             let xp = state.skill_xp.get(id).copied().unwrap_or_default();
             return Requirement(crate::actions::level_progress(xp).0 >= *required);
@@ -246,6 +252,7 @@ mod tests {
 
     fn job(object: &str, action: &str, owner: Option<u64>) -> Work {
         Work {
+            work_ms: None,
             object_id: object.into(),
             interaction_id: action.into(),
             owner,

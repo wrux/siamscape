@@ -17,9 +17,9 @@
         (id: "firemaking", name: "Firemaking", icon: Some("ui/fire.png"), hint: "Fire clay at the Bagan kiln or right-click Bangkok's copper kiln to tend the fire.", color: "#ac864a"),
         (id: "sak_yant", name: "Magic", icon: Some("ui/magic.png"), hint: "Open the Spellbook to choose a combat spell or cast charms. Study at the temple desk or help calm the river spirit.", color: "#b66c3b"),
         (id: "fletching", name: "Fletching", icon: Some("ui/feather.png"), hint: "Bind a star kite at Kite Meadow or a feather fan in Hatyai.", color: "#7c8c5a"),
-        (id: "woodcraft", name: "Woodcutting", icon: Some("ui/hud-tree.png"), hint: "Cut bamboo by the canal or mulberry in Lamphun. Golden teak unlocks at level 5.", color: "#ac864a"),
+        (id: "woodcraft", name: "Woodcutting", icon: Some("ui/hud-tree.png"), hint: "Borrow a hatchet at a tree. Try mulberry in Lamphun or gather bamboo by hand along the canal.", color: "#ac864a"),
         (id: "runecraft", name: "Runecraft", icon: Some("ui/inscription.png"), hint: "Inscribe sun tiles at Bagan's turquoise desk or engrave copper bells in Bangkok.", color: "#b66c3b"),
-        (id: "warden", name: "Slayer", icon: Some("ui/warden.png"), hint: "Take a temple assignment, join Lin in Sukhothai or light both beacons west of Bagan.", color: "#7c8c5a"),
+        (id: "warden", name: "Slayer", icon: Some("ui/warden.png"), hint: "Challenge tiger spirits in Carvers' Grove, join Lin in Sukhothai or light both beacons west of Bagan.", color: "#7c8c5a"),
         (id: "hunter", name: "Hunter", icon: Some("ui/hunter.png"), hint: "Watch the elephant herd east of Bagan, read bird tracks in Hatyai or look for otter tracks at a Bangkok canal trap.", color: "#ac864a"),
     ],
     prayers: [
@@ -53,8 +53,33 @@
         ]),
     ],
     items: [
+        (id: "tamarind_log", market_price: Some(5), icon: Some("ui/tamarind-log.png"), name: "Tamarind Log", description: "Burn at a trail hearth beside the Tamarind grove.", color: "#965031", stackable: true),
+        (id: "rain_log", market_price: Some(10), icon: Some("ui/rain-log.png"), name: "Rain Tree Log", description: "Burn at a trail hearth beside the Rain Tree grove.", color: "#9b6841", stackable: true),
+        (id: "pine_log", market_price: Some(15), icon: Some("ui/pine-log.png"), name: "Khasi Pine Log", description: "Burn at a trail hearth beside the Khasi Pine grove.", color: "#e2af6f", stackable: true),
+        (id: "padauk_log", market_price: Some(16), icon: Some("ui/padauk-log.png"), name: "Padauk Log", description: "Burn at a trail hearth beside the Padauk grove.", color: "#b44726", stackable: true),
+        (id: "ironwood_log", market_price: Some(20), icon: Some("ui/ironwood-log.png"), name: "Ironwood Log", description: "Burn at a trail hearth beside the Ironwood grove.", color: "#683a35", stackable: true),
+        (id: "agarwood_log", market_price: Some(25), icon: Some("ui/agarwood-log.png"), name: "Agarwood Log", description: "Burn at a trail hearth beside the Agarwood grove.", color: "#844345", stackable: true),
+        (id: "spirit_log", market_price: Some(30), icon: Some("ui/spirit-log.png"), name: "Spirit Fig Log", description: "Burn at a trail hearth beside the Spirit Fig grove.", color: "#884f91", stackable: true),
         (id: "mulberry_wood", market_price: Some(3), icon: Some("ui/mulberry-wood.png"), name: "Mulberry Wood", description: "Make paper at the vat or light the hearth in Carvers' Grove.", color: "#96ba43", stackable: true),
         (id: "teak_log", market_price: Some(7), icon: Some("ui/teak-log.png"), name: "Teak Log", description: "Shape at the carving table west of Lamphun's chedi.", color: "#ce8538", stackable: true),
+        (id: "forged_hatchet", upgrade: Some((base: "hatchet", skill: "woodcraft", level: 6, work_percent: 97)), market_price: Some(12), icon: Some("ui/forged-hatchet.png"), name: "Forged Hatchet", description: "Requires Woodcutting 6. Cuts work time by 3% while carried. Only the best usable tool applies.", color: "#dfbf76", stackable: true),
+        (id: "forged_pickaxe", upgrade: Some((base: "pickaxe", skill: "mining", level: 6, work_percent: 97)), market_price: Some(12), icon: Some("ui/forged-pickaxe.png"), name: "Forged Pickaxe", description: "Requires Mining 6. Cuts work time by 3% while carried. Only the best usable tool applies.", color: "#dfbf76", stackable: true),
+        (id: "tempered_hatchet", upgrade: Some((base: "hatchet", skill: "woodcraft", level: 11, work_percent: 94)), market_price: Some(35), icon: Some("ui/tempered-hatchet.png"), name: "Tempered Hatchet", description: "Requires Woodcutting 11. Cuts work time by 6% while carried. Only the best usable tool applies.", color: "#dfbf76", stackable: true),
+        (id: "tempered_pickaxe", upgrade: Some((base: "pickaxe", skill: "mining", level: 11, work_percent: 94)), market_price: Some(35), icon: Some("ui/tempered-pickaxe.png"), name: "Tempered Pickaxe", description: "Requires Mining 11. Cuts work time by 6% while carried. Only the best usable tool applies.", color: "#dfbf76", stackable: true),
+        (id: "inlaid_hatchet", upgrade: Some((base: "hatchet", skill: "woodcraft", level: 21, work_percent: 90)), market_price: Some(90), icon: Some("ui/inlaid-hatchet.png"), name: "Inlaid Hatchet", description: "Requires Woodcutting 21. Cuts work time by 10% while carried. Only the best usable tool applies.", color: "#dfbf76", stackable: true),
+        (id: "inlaid_pickaxe", upgrade: Some((base: "pickaxe", skill: "mining", level: 21, work_percent: 90)), market_price: Some(90), icon: Some("ui/inlaid-pickaxe.png"), name: "Inlaid Pickaxe", description: "Requires Mining 21. Cuts work time by 10% while carried. Only the best usable tool applies.", color: "#dfbf76", stackable: true),
+        (id: "folded_hatchet", upgrade: Some((base: "hatchet", skill: "woodcraft", level: 31, work_percent: 86)), market_price: Some(180), icon: Some("ui/folded-hatchet.png"), name: "Folded Hatchet", description: "Requires Woodcutting 31. Cuts work time by 14% while carried. Only the best usable tool applies.", color: "#dfbf76", stackable: true),
+        (id: "folded_pickaxe", upgrade: Some((base: "pickaxe", skill: "mining", level: 31, work_percent: 86)), market_price: Some(180), icon: Some("ui/folded-pickaxe.png"), name: "Folded Pickaxe", description: "Requires Mining 31. Cuts work time by 14% while carried. Only the best usable tool applies.", color: "#dfbf76", stackable: true),
+        (id: "blue_hatchet", upgrade: Some((base: "hatchet", skill: "woodcraft", level: 41, work_percent: 82)), market_price: Some(420), icon: Some("ui/blue-hatchet.png"), name: "Blue Steel Hatchet", description: "Requires Woodcutting 41. Cuts work time by 18% while carried. Only the best usable tool applies.", color: "#dfbf76", stackable: true),
+        (id: "blue_pickaxe", upgrade: Some((base: "pickaxe", skill: "mining", level: 41, work_percent: 82)), market_price: Some(420), icon: Some("ui/blue-pickaxe.png"), name: "Blue Steel Pickaxe", description: "Requires Mining 41. Cuts work time by 18% while carried. Only the best usable tool applies.", color: "#dfbf76", stackable: true),
+        (id: "meteor_hatchet", upgrade: Some((base: "hatchet", skill: "woodcraft", level: 61, work_percent: 78)), market_price: Some(1250), icon: Some("ui/meteor-hatchet.png"), name: "Meteor Hatchet", description: "Requires Woodcutting 61. Cuts work time by 22% while carried. Only the best usable tool applies.", color: "#dfbf76", stackable: true),
+        (id: "meteor_pickaxe", upgrade: Some((base: "pickaxe", skill: "mining", level: 61, work_percent: 78)), market_price: Some(1250), icon: Some("ui/meteor-pickaxe.png"), name: "Meteor Pickaxe", description: "Requires Mining 61. Cuts work time by 22% while carried. Only the best usable tool applies.", color: "#dfbf76", stackable: true),
+        (id: "temple_hatchet", upgrade: Some((base: "hatchet", skill: "woodcraft", level: 71, work_percent: 75)), market_price: Some(2800), icon: Some("ui/temple-hatchet.png"), name: "Temple Hatchet", description: "Requires Woodcutting 71. Cuts work time by 25% while carried. Only the best usable tool applies.", color: "#dfbf76", stackable: true),
+        (id: "temple_pickaxe", upgrade: Some((base: "pickaxe", skill: "mining", level: 71, work_percent: 75)), market_price: Some(2800), icon: Some("ui/temple-pickaxe.png"), name: "Temple Pickaxe", description: "Requires Mining 71. Cuts work time by 25% while carried. Only the best usable tool applies.", color: "#dfbf76", stackable: true),
+        (id: "hatchet", loan: true, icon: Some("ui/hatchet.png"), name: "Hatchet", description: "Keep this borrowed hatchet in your pack while gathering. Reusable.", color: "#d5a867", stackable: false),
+        (id: "pickaxe", loan: true, icon: Some("ui/pickaxe.png"), name: "Pickaxe", description: "Keep this borrowed pickaxe in your pack while gathering. Reusable.", color: "#d5a867", stackable: false),
+        (id: "tiger_seal", market_price: Some(9), icon: Some("ui/tiger-seal.png"), name: "Tiger Seal", description: "Combine with Mulberry Wood at the Carving Table in Lamphun.", color: "#ee9239", stackable: true),
+        (id: "tiger_sash", equipment: Some((slot: Waist, model: "models/tiger-sash.glb", guard: 1)), market_price: Some(18), icon: Some("ui/tiger-sash.png"), name: "Tiger Sash", description: "A woven waist sash with a jade tiger seal. Adds 1 Guard.", color: "#ea894c", stackable: true),
         (id: "teak_elephant", market_price: Some(15), icon: Some("ui/teak-elephant.png"), name: "Teak Elephant", description: "Leave at the Elephant Shrine in western Lamphun.", color: "#cd7634", stackable: true),
         (id: "sea_salt", market_price: Some(3), icon: Some("ui/sea-salt.png"), name: "Sea Salt", description: "White crystals from the southern pans. Toast with sticky rice.", color: "#d1ece3", stackable: true),
         (id: "rice_cracker", healing: Some(4), market_price: Some(7), icon: Some("ui/rice-cracker.png"), name: "Rice Cracker", description: "A crisp round of toasted rice and salt. Restores 4 HP in a bout.", color: "#e59943", stackable: true),
@@ -384,7 +409,7 @@
             (label: "Where is the salt?", reply: Ask("Look for white heaps in the two baskets beside the boardwalk. Take one scoop of rice from the bins and toast it with the salt on my griddle.")),
         ]))),
         (id: "accept_salt", prompt: "Help Mook", actions: [StartQuest(quest_id: "salt_order")]),
-        (id: "collect_salt", prompt: "Collect sea salt", motion: Gather, rounds: 3, duration_ms: 1850, recovery_ms: 9000, resource: Some("salt"), working: Some("Gathering salt"), actions: [
+        (id: "collect_salt", mastery: Some("mining"), prompt: "Collect sea salt", motion: Gather, rounds: 3, duration_ms: 1850, recovery_ms: 9000, resource: Some("salt"), working: Some("Gathering salt"), actions: [
             GiveItem(item_id: "sea_salt", amount: 1),
             GrantExperience(skill_id: "mining", amount: 14),
             AdvanceQuest(quest_id: "salt_order", step_id: "harvest", on_advance: []),
@@ -406,6 +431,34 @@
                 GrantExperience(skill_id: "street_wok", amount: 32),
                 ShowMessage(text: "Mook: Just listen to that crunch! The carters will be pleased."),
             ]),
+        ]),
+        (id: "tools_forged", prompt: "Trade tools", shop: [
+            (item: "forged_hatchet", buy: 12, sell: 6),
+            (item: "forged_pickaxe", buy: 12, sell: 6),
+        ]),
+        (id: "tools_tempered", prompt: "Trade tools", shop: [
+            (item: "tempered_hatchet", buy: 35, sell: 17),
+            (item: "tempered_pickaxe", buy: 35, sell: 17),
+        ]),
+        (id: "tools_inlaid", prompt: "Trade tools", shop: [
+            (item: "inlaid_hatchet", buy: 90, sell: 45),
+            (item: "inlaid_pickaxe", buy: 90, sell: 45),
+        ]),
+        (id: "tools_folded", prompt: "Trade tools", shop: [
+            (item: "folded_hatchet", buy: 180, sell: 90),
+            (item: "folded_pickaxe", buy: 180, sell: 90),
+        ]),
+        (id: "tools_blue", prompt: "Trade tools", shop: [
+            (item: "blue_hatchet", buy: 420, sell: 210),
+            (item: "blue_pickaxe", buy: 420, sell: 210),
+        ]),
+        (id: "tools_meteor", prompt: "Trade tools", shop: [
+            (item: "meteor_hatchet", buy: 1250, sell: 625),
+            (item: "meteor_pickaxe", buy: 1250, sell: 625),
+        ]),
+        (id: "tools_temple", prompt: "Trade tools", shop: [
+            (item: "temple_hatchet", buy: 2800, sell: 1400),
+            (item: "temple_pickaxe", buy: 2800, sell: 1400),
         ]),
         (id: "market_supplies", prompt: "Trade supplies", shop: [
             (item: "holy_basil", buy: 2, sell: 1),
@@ -505,7 +558,7 @@
             (label: "Which net?", reply: Ask("Look for a red flag by the water. Grey means somebody just emptied it. Try the other one.")),
         ]))),
         (id: "accept_catch", prompt: "Help Lek", actions: [StartQuest(quest_id: "mill_catch")]),
-        (id: "raise_net", prop: Some((model: "models/work-creel.glb", grip: Both, pitch: 0.0)), prompt: "Raise lift net", motion: Lift, resource: Some("mill_net"), duration_ms: 2500, recovery_ms: 10000, working: Some("Lifting the net"), actions: [
+        (id: "raise_net", mastery: Some("fishing"), prop: Some((model: "models/work-creel.glb", grip: Both, pitch: 0.0)), prompt: "Raise lift net", motion: Lift, resource: Some("mill_net"), duration_ms: 2500, recovery_ms: 10000, working: Some("Lifting the net"), actions: [
             GiveItem(item_id: "river_prawn", amount: 1),
             GrantExperience(skill_id: "fishing", amount: 18),
             AdvanceQuest(quest_id: "mill_catch", step_id: "lift", on_advance: []),
@@ -525,7 +578,7 @@
             (label: "How do I make a tile?", reply: Ask("Dig red clay west of the road. The kiln stands beyond the clay beds. Take the fired tablet across the square to the blue desk, then south to the gate.")),
         ]))),
         (id: "accept_sun", prompt: "Help Mya", actions: [StartQuest(quest_id: "sun_gate"),ShowMessage(text: "Mya: Look for red clay west of the road.")]),
-        (id: "dig_clay", prompt: "Dig red clay", motion: Gather, rounds: 3, duration_ms: 1800, recovery_ms: 8000, resource: Some("clay"), working: Some("Digging clay"), actions: [
+        (id: "dig_clay", mastery: Some("mining"), prompt: "Dig red clay", motion: Gather, rounds: 3, duration_ms: 1800, recovery_ms: 8000, resource: Some("clay"), working: Some("Digging clay"), actions: [
             GiveItem(item_id: "red_clay", amount: 1), GrantExperience(skill_id: "mining", amount: 16),
         ]),
         (id: "fire_tablet", prompt: "Fire a tablet", motion: Lift, rounds: 10, duration_ms: 2200, working: Some("Firing tablets"), actions: [
@@ -914,7 +967,15 @@
                 GrantExperience(skill_id: "prayer", amount: 57),
             ]),
         ]),
-        (id: "mine_seam", motion: Gather, requirement: Some(("mining", 2)), resource: Some("vein"), prompt: "Work the deep seam", duration_ms: 3400, recovery_ms: 5400, working: Some("Mining the seam"), actions: [
+        (id: "borrow_hatchet", prompt: "Borrow hatchet", actions: [
+            GiveItem(item_id: "hatchet", amount: 1),
+            ShowMessage(text: "You pack a hatchet from the shared tools. Keep it with you while gathering."),
+        ]),
+        (id: "borrow_pickaxe", prompt: "Borrow pickaxe", actions: [
+            GiveItem(item_id: "pickaxe", amount: 1),
+            ShowMessage(text: "You pack a pickaxe from the shared tools. Keep it with you while gathering."),
+        ]),
+        (id: "mine_seam", tool: Some("pickaxe"), prop: Some((model: "models/work-pickaxe.glb", grip: RightWrist, pitch: 1.39)), mastery: Some("mining"), motion: Gather, requirement: Some(("mining", 2)), resource: Some("vein"), prompt: "Work the deep seam", duration_ms: 3400, recovery_ms: 5400, working: Some("Mining the seam"), actions: [
             GiveItem(item_id: "copper", amount: 2),
             GrantExperience(skill_id: "mining", amount: 32),
         ]),
@@ -1010,6 +1071,20 @@
             ShowMessage(text: "Open your pack during a bout and click a meal to heal."),
             ShowMessage(text: "Walk away to stop. Health and charges reset each bout."),
         ]),
+        (id: "challenge_tiger", prompt: "Challenge tiger spirit", bout: Some((health: 15, pattern: [2,3,2,4], turn_ms: 900)), recovery_ms: 18000, actions: [
+            GrantStyleExperience(amount: 45),
+            GrantExperience(skill_id: "vitality", amount: 15),
+            GrantExperience(skill_id: "warden", amount: 15),
+            GiveItem(item_id: "tiger_seal", amount: 1),
+            ShowMessage(text: "The spirit retreats into the plinth. Take its seal and Mulberry Wood to the Carving Table."),
+        ]),
+        (id: "bind_tiger", prompt: "Weave Tiger Sash", motion: Weave, duration_ms: 3200, working: Some("Binding the tiger seal"), actions: [
+            ConsumeItem(item_id: "tiger_seal", amount: 1),
+            ConsumeItem(item_id: "mulberry_wood", amount: 1),
+            GiveItem(item_id: "tiger_sash", amount: 1),
+            GrantExperience(skill_id: "crafting", amount: 32),
+            ShowMessage(text: "You thread the seal onto the sash. Wear it for 1 extra Guard."),
+        ]),
         (id: "spar_green", prompt: "Spar with Somchai", bout: Some((health: 12, pattern: [2,3,2], turn_ms: 950)), recovery_ms: 2000, actions: [
             ShowMessage(text: "You win the practice bout."),
             GrantStyleExperience(amount: 34),
@@ -1058,7 +1133,7 @@
         (id: "smelt", rounds: 10, motion: Gather, prompt: "Smelt copper", duration_ms: 1800, recovery_ms: 0, working: Some("Smelting"), actions: [
             ConsumeItem(item_id: "copper", amount: 1), GrantExperience(skill_id: "smithing", amount: 23), GiveItem(item_id: "ingot", amount: 1),
         ]),
-        (id: "mine", rounds: 3, motion: Gather, resource: Some("vein"), prompt: "Mine copper", duration_ms: 2400, recovery_ms: 5400, working: Some("Mining copper"), actions: [
+        (id: "mine", tool: Some("pickaxe"), prop: Some((model: "models/work-pickaxe.glb", grip: RightWrist, pitch: 1.39)), mastery: Some("mining"), rounds: 3, motion: Gather, resource: Some("vein"), prompt: "Mine copper", duration_ms: 2400, recovery_ms: 5400, working: Some("Mining copper"), actions: [
             GrantExperience(skill_id: "mining", amount: 18), GiveItem(item_id: "copper", amount: 1),
         ]),
         (id: "brew", rounds: 10, motion: Stir, prompt: "Prepare basil balm", duration_ms: 1800, recovery_ms: 0, working: Some("Grinding basil"), actions: [
@@ -1118,13 +1193,77 @@
         (id: "market_hint", prompt: "Talk to shopper", actions: [
             ShowMessage(text: "Shopper: The canal is east of here, through the gap between the houses."),
         ]),
-        (id: "cut_mulberry", motion: Gather, rounds: 4, resource: Some("mulberry"), prompt: "Cut mulberry", duration_ms: 2700, recovery_ms: 9200, working: Some("Gathering mulberry"), actions: [
+        (id: "cut_mulberry", tool: Some("hatchet"), prop: Some((model: "models/work-hatchet.glb", grip: RightWrist, pitch: 1.13)), mastery: Some("woodcraft"), motion: Gather, rounds: 4, resource: Some("mulberry"), prompt: "Cut mulberry", duration_ms: 2700, recovery_ms: 9200, working: Some("Gathering mulberry"), actions: [
             GiveItem(item_id: "mulberry_wood", amount: 1),
             GrantExperience(skill_id: "woodcraft", amount: 26),
         ]),
-        (id: "gather_teak", motion: Gather, rounds: 4, requirement: Some(("woodcraft", 5)), resource: Some("teak"), prompt: "Cut golden teak", duration_ms: 3800, recovery_ms: 14000, working: Some("Gathering teak"), actions: [
+        (id: "gather_teak", tool: Some("hatchet"), prop: Some((model: "models/work-hatchet.glb", grip: RightWrist, pitch: 1.13)), mastery: Some("woodcraft"), motion: Gather, rounds: 4, requirement: Some(("woodcraft", 5)), resource: Some("teak"), prompt: "Cut golden teak", duration_ms: 3800, recovery_ms: 14000, working: Some("Gathering teak"), actions: [
             GiveItem(item_id: "teak_log", amount: 1),
-            GrantExperience(skill_id: "woodcraft", amount: 62),
+            GrantExperience(skill_id: "woodcraft", amount: 37),
+        ]),
+        (id: "cut_tamarind", tool: Some("hatchet"), prop: Some((model: "models/work-hatchet.glb", grip: RightWrist, pitch: 1.13)), mastery: Some("woodcraft"), motion: Gather, rounds: 4, requirement: Some(("woodcraft", 15)), resource: Some("tamarind"), prompt: "Cut Tamarind", duration_ms: 3000, recovery_ms: 9800, working: Some("Cutting Tamarind"), actions: [
+            GiveItem(item_id: "tamarind_log", amount: 1),
+            GrantExperience(skill_id: "woodcraft", amount: 38),
+        ]),
+        (id: "burn_tamarind", motion: Reach, requirement: Some(("firemaking", 15)), resource: Some("trail_hearth"), prompt: "Burn Tamarind", duration_ms: 2400, recovery_ms: 6000, working: Some("Tending the trail hearth"), actions: [
+            ConsumeItem(item_id: "tamarind_log", amount: 1),
+            GrantExperience(skill_id: "firemaking", amount: 60),
+        ]),
+        (id: "cut_rain", tool: Some("hatchet"), prop: Some((model: "models/work-hatchet.glb", grip: RightWrist, pitch: 1.13)), mastery: Some("woodcraft"), motion: Gather, rounds: 4, requirement: Some(("woodcraft", 30)), resource: Some("rain"), prompt: "Cut Rain Tree", duration_ms: 3700, recovery_ms: 12100, working: Some("Cutting Rain Tree"), actions: [
+            GiveItem(item_id: "rain_log", amount: 1),
+            GrantExperience(skill_id: "woodcraft", amount: 68),
+        ]),
+        (id: "burn_rain", motion: Reach, requirement: Some(("firemaking", 30)), resource: Some("trail_hearth"), prompt: "Burn Rain Tree", duration_ms: 2400, recovery_ms: 6000, working: Some("Tending the trail hearth"), actions: [
+            ConsumeItem(item_id: "rain_log", amount: 1),
+            GrantExperience(skill_id: "firemaking", amount: 90),
+        ]),
+        (id: "cut_old_teak", tool: Some("hatchet"), prop: Some((model: "models/work-hatchet.glb", grip: RightWrist, pitch: 1.13)), mastery: Some("woodcraft"), motion: Gather, rounds: 4, requirement: Some(("woodcraft", 35)), resource: Some("old_teak"), prompt: "Cut Old Teak", duration_ms: 4400, recovery_ms: 15100, working: Some("Cutting Old Teak"), actions: [
+            GiveItem(item_id: "teak_log", amount: 2),
+            GrantExperience(skill_id: "woodcraft", amount: 85),
+        ]),
+        (id: "burn_old_teak", motion: Reach, requirement: Some(("firemaking", 35)), resource: Some("trail_hearth"), prompt: "Burn Teak", duration_ms: 2400, recovery_ms: 6000, working: Some("Tending the trail hearth"), actions: [
+            ConsumeItem(item_id: "teak_log", amount: 1),
+            GrantExperience(skill_id: "firemaking", amount: 105),
+        ]),
+        (id: "cut_pine", tool: Some("hatchet"), prop: Some((model: "models/work-hatchet.glb", grip: RightWrist, pitch: 1.13)), mastery: Some("woodcraft"), motion: Gather, rounds: 4, requirement: Some(("woodcraft", 45)), resource: Some("pine"), prompt: "Cut Khasi Pine", duration_ms: 4700, recovery_ms: 16400, working: Some("Cutting Khasi Pine"), actions: [
+            GiveItem(item_id: "pine_log", amount: 1),
+            GrantExperience(skill_id: "woodcraft", amount: 100),
+        ]),
+        (id: "burn_pine", motion: Reach, requirement: Some(("firemaking", 45)), resource: Some("trail_hearth"), prompt: "Burn Khasi Pine", duration_ms: 2400, recovery_ms: 6000, working: Some("Tending the trail hearth"), actions: [
+            ConsumeItem(item_id: "pine_log", amount: 1),
+            GrantExperience(skill_id: "firemaking", amount: 135),
+        ]),
+        (id: "cut_padauk", tool: Some("hatchet"), prop: Some((model: "models/work-hatchet.glb", grip: RightWrist, pitch: 1.13)), mastery: Some("woodcraft"), motion: Gather, rounds: 4, requirement: Some(("woodcraft", 50)), resource: Some("padauk"), prompt: "Cut Padauk", duration_ms: 5300, recovery_ms: 18200, working: Some("Cutting Padauk"), actions: [
+            GiveItem(item_id: "padauk_log", amount: 1),
+            GrantExperience(skill_id: "woodcraft", amount: 125),
+        ]),
+        (id: "burn_padauk", motion: Reach, requirement: Some(("firemaking", 50)), resource: Some("trail_hearth"), prompt: "Burn Padauk", duration_ms: 2400, recovery_ms: 6000, working: Some("Tending the trail hearth"), actions: [
+            ConsumeItem(item_id: "padauk_log", amount: 1),
+            GrantExperience(skill_id: "firemaking", amount: 158),
+        ]),
+        (id: "cut_ironwood", tool: Some("hatchet"), prop: Some((model: "models/work-hatchet.glb", grip: RightWrist, pitch: 1.13)), mastery: Some("woodcraft"), motion: Gather, rounds: 4, requirement: Some(("woodcraft", 60)), resource: Some("ironwood"), prompt: "Cut Ironwood", duration_ms: 6500, recovery_ms: 22000, working: Some("Cutting Ironwood"), actions: [
+            GiveItem(item_id: "ironwood_log", amount: 1),
+            GrantExperience(skill_id: "woodcraft", amount: 175),
+        ]),
+        (id: "burn_ironwood", motion: Reach, requirement: Some(("firemaking", 60)), resource: Some("trail_hearth"), prompt: "Burn Ironwood", duration_ms: 2400, recovery_ms: 6000, working: Some("Tending the trail hearth"), actions: [
+            ConsumeItem(item_id: "ironwood_log", amount: 1),
+            GrantExperience(skill_id: "firemaking", amount: 203),
+        ]),
+        (id: "cut_agarwood", tool: Some("hatchet"), prop: Some((model: "models/work-hatchet.glb", grip: RightWrist, pitch: 1.13)), mastery: Some("woodcraft"), motion: Gather, rounds: 4, requirement: Some(("woodcraft", 75)), resource: Some("agarwood"), prompt: "Cut Agarwood", duration_ms: 8200, recovery_ms: 27500, working: Some("Cutting Agarwood"), actions: [
+            GiveItem(item_id: "agarwood_log", amount: 1),
+            GrantExperience(skill_id: "woodcraft", amount: 250),
+        ]),
+        (id: "burn_agarwood", motion: Reach, requirement: Some(("firemaking", 75)), resource: Some("trail_hearth"), prompt: "Burn Agarwood", duration_ms: 2400, recovery_ms: 6000, working: Some("Tending the trail hearth"), actions: [
+            ConsumeItem(item_id: "agarwood_log", amount: 1),
+            GrantExperience(skill_id: "firemaking", amount: 304),
+        ]),
+        (id: "cut_spirit", tool: Some("hatchet"), prop: Some((model: "models/work-hatchet.glb", grip: RightWrist, pitch: 1.13)), mastery: Some("woodcraft"), motion: Gather, rounds: 4, requirement: Some(("woodcraft", 90)), resource: Some("spirit"), prompt: "Cut Spirit Fig", duration_ms: 11000, recovery_ms: 34500, working: Some("Cutting Spirit Fig"), actions: [
+            GiveItem(item_id: "spirit_log", amount: 1),
+            GrantExperience(skill_id: "woodcraft", amount: 380),
+        ]),
+        (id: "burn_spirit", motion: Reach, requirement: Some(("firemaking", 90)), resource: Some("trail_hearth"), prompt: "Burn Spirit Fig", duration_ms: 2400, recovery_ms: 6000, working: Some("Tending the trail hearth"), actions: [
+            ConsumeItem(item_id: "spirit_log", amount: 1),
+            GrantExperience(skill_id: "firemaking", amount: 350),
         ]),
         (id: "pulp_mulberry", prop: Some((model: "models/work-screen.glb", grip: Both, pitch: -0.16)), motion: Lift, rounds: 10, prompt: "Press mulberry paper", duration_ms: 2700, working: Some("Lifting paper pulp"), actions: [
             ConsumeItem(item_id: "mulberry_wood", amount: 1),
@@ -1147,7 +1286,7 @@
             GrantExperience(skill_id: "prayer", amount: 58),
             ShowMessage(text: "You leave the little elephant beneath the lanterns."),
         ]),
-        (id: "cut_stand", motion: Gather, requirement: Some(("woodcraft", 2)), resource: Some("culms"), prompt: "Cut mature culms", duration_ms: 3400, recovery_ms: 9000, working: Some("Bundling mature bamboo"), actions: [
+        (id: "cut_stand", mastery: Some("woodcraft"), motion: Gather, requirement: Some(("woodcraft", 2)), resource: Some("culms"), prompt: "Cut mature culms", duration_ms: 3400, recovery_ms: 9000, working: Some("Bundling mature bamboo"), actions: [
             GiveItem(item_id: "bamboo", amount: 2),
             GrantExperience(skill_id: "woodcraft", amount: 36),
         ]),
@@ -1156,7 +1295,7 @@
             GiveItem(item_id: "basket", amount: 2),
             GrantExperience(skill_id: "crafting", amount: 52),
         ]),
-        (id: "haul_prawns", prop: Some((model: "models/work-creel.glb", grip: Both, pitch: 0.0)), motion: Lift, requirement: Some(("fishing", 2)), resource: Some("catch"), prompt: "Haul with basket", duration_ms: 3600, recovery_ms: 7200, working: Some("Lifting a full basket"), actions: [
+        (id: "haul_prawns", mastery: Some("fishing"), prop: Some((model: "models/work-creel.glb", grip: Both, pitch: 0.0)), motion: Lift, requirement: Some(("fishing", 2)), resource: Some("catch"), prompt: "Haul with basket", duration_ms: 3600, recovery_ms: 7200, working: Some("Lifting a full basket"), actions: [
             ConsumeItem(item_id: "basket", amount: 1),
             GiveItem(item_id: "river_prawn", amount: 4),
             GrantExperience(skill_id: "fishing", amount: 45),
@@ -1168,7 +1307,7 @@
             GrantExperience(skill_id: "street_wok", amount: 48),
             AdvanceQuest(quest_id: "basil_for_mae", step_id: "cook_the_dish"),
         ]),
-        (id: "cut_bamboo", rounds: 3, motion: Gather, resource: Some("culms"), prompt: "Cut bamboo", duration_ms: 2400, recovery_ms: 9000, working: Some("Cutting bamboo"), actions: [
+        (id: "cut_bamboo", mastery: Some("woodcraft"), rounds: 3, motion: Gather, resource: Some("culms"), prompt: "Cut bamboo", duration_ms: 2400, recovery_ms: 9000, working: Some("Cutting bamboo"), actions: [
             GiveItem(item_id: "bamboo", amount: 1),
             GrantExperience(skill_id: "woodcraft", amount: 20),
             ShowMessage(text: "You tie the slender stems into a bundle."),
@@ -1196,7 +1335,7 @@
         (id: "trader_hint", prompt: "Talk to prawn trader", actions: [
             ShowMessage(text: "Trader: I pay 3 baht a prawn. Check the red flags, then right-click me to sell."),
         ]),
-        (id: "fish_prawns", prop: Some((model: "models/work-creel.glb", grip: Both, pitch: 0.0)), rounds: 3, motion: Lift, resource: Some("catch"), duration_ms: 2400, recovery_ms: 7200, working: Some("Checking trap"), prompt: "Check prawn trap", actions: [
+        (id: "fish_prawns", mastery: Some("fishing"), prop: Some((model: "models/work-creel.glb", grip: Both, pitch: 0.0)), rounds: 3, motion: Lift, resource: Some("catch"), duration_ms: 2400, recovery_ms: 7200, working: Some("Checking trap"), prompt: "Check prawn trap", actions: [
             ShowMessage(text: "You lift the bamboo trap and shake out a river prawn."),
             GiveItem(item_id: "river_prawn", amount: 1),
             GrantExperience(skill_id: "fishing", amount: 15),

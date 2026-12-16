@@ -1,3 +1,4 @@
+mod duelist;
 mod hoist;
 use crate::navigation::{CHUNK, chunk};
 use bevy::prelude::*;
@@ -16,7 +17,11 @@ impl Plugin for WorldPlugin {
             )
             .add_systems(
                 Update,
-                (drift, (animate_parts, hoist::animate).after(show_resources)),
+                (
+                    drift,
+                    (animate_parts, hoist::animate).after(show_resources),
+                    duelist::animate.after(animate_parts),
+                ),
             )
             .add_systems(
                 Update,
@@ -598,6 +603,9 @@ fn spawn_parts(
                 },
             ))
             .id();
+        if part.duelist {
+            commands.entity(entity).insert(duelist::Duelist::default());
+        }
         art.spawn(commands, entity, &part.lamps);
     }
 }
@@ -856,6 +864,7 @@ mod sight_tests {
             name: "Indigo Textiles".into(),
         };
         session.work.push(crate::protocol::Work {
+            work_ms: None,
             object_id: target.object_id.clone(),
             interaction_id: "lift_raw_silk_stall".into(),
             owner: Some(7),

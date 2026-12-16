@@ -42,6 +42,41 @@ pub(super) fn draw(
             .goal
             .is_some_and(|g| g.skill == view.skill && g.level == required);
         let (icon, detail, button_label, action) = match entry {
+            Unlock::Tool(item, upgrade) => {
+                let seller = db
+                    .game
+                    .interactions
+                    .iter()
+                    .enumerate()
+                    .find_map(|(i, def)| {
+                        let row = def.shop.iter().find(|r| r.item == item.id)?;
+                        let object = nearest_station(db, view.origin, i)?;
+                        Some((object, i, row.buy))
+                    });
+                let detail = seller.map_or_else(
+                    || "Reusable tool".to_owned(),
+                    |(object, _, price)| {
+                        let shop = &db.world.objects[object];
+                        let [x, _, z] = shop.position;
+                        let town = db.world.districts.iter().find(|d| {
+                            let [left, north, right, south] = d.bounds;
+                            d.city && (left..=right).contains(&x) && (north..=south).contains(&z)
+                        });
+                        format!(
+                            "{} / {} baht / -{}% time",
+                            town.map_or(&shop.name, |d| &d.name),
+                            price,
+                            100 - upgrade.work_percent
+                        )
+                    },
+                );
+                (
+                    item.icon.as_ref(),
+                    detail,
+                    "Map",
+                    seller.map(|(object, i, _)| Control::Map(Source::Training(object, i))),
+                )
+            }
             Unlock::Prayer(prayer) => (
                 Some(&prayer.icon),
                 format!("{}   /   Cost {}", prayer.effect.description(), prayer.cost),

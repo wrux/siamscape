@@ -16,6 +16,12 @@ try {
   assert.match((await teak()).journal.at(-1),/level 5 Woodcutting/);
   const trees=[[-281,-386],[-285,-388],[-286,-380],[-281,-378]];
   await watcher.walk(...trees[0]);
+  assert.match((await watcher.act('mulberry_0','cut_mulberry')).journal.at(-1), /Hatchet/);
+  for (const p of [watcher, player]) {
+    if (p === player) await p.walk(...trees[0]);
+    assert.equal((await p.act('mulberry_0','borrow_hatchet')).inventory.hatchet,1);
+    assert.match((await p.act('mulberry_0','borrow_hatchet')).journal.at(-1), /already carry/);
+  }
   // Level 5 requires 388 XP. Fourteen harvests must leave teak locked.
   for(let i=0;i<15;i++){
     const id='mulberry_'+i%4;
@@ -58,7 +64,7 @@ try {
   player.socket.close();
   await gone;
   const back=await join(name,player.cookie,'carvers');
-  assert.equal(back.state.skill_xp.woodcraft,452);
+  assert.equal(back.state.skill_xp.woodcraft,427);
   assert.equal(back.state.skill_xp.crafting,85);
   assert.equal(back.state.skill_xp.prayer,58);
   assert.deepEqual(back.state.inventory,prayer.inventory);

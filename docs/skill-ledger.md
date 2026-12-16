@@ -1,0 +1,227 @@
+# Live skill ledger
+
+Generated from the server and gameplay definitions. See [skill design](skills.md) for design targets and the regeneration command.
+
+## Level thresholds
+
+All skills use these cumulative XP totals. The last column shows explicit gates in the skill guide. A dash means no new gated activity. Passive bonuses, quest conditions, required items and access to locations are separate.
+
+| Level | Total XP | XP from previous | New gates |
+|---:|---:|---:|---|
+| 1 | 0 | 0 | Prayer · Lotus Ward<br>Magic · Lotus Dew<br>Magic · Temple Spark |
+| 2 | 83 | 83 | Attack · Take the endurance test<br>Mining · Work the deep seam<br>Smithing · Smelt two ingots<br>Fishing · Haul with basket<br>Thieving · Swipe a coconut<br>Cooking · Fry basil prawns<br>Crafting · Weave a pair<br>Woodcutting · Cut mature culms<br>Runecraft · Engrave two bells |
+| 3 | 174 | 91 | Thieving · Swipe mulberry paper |
+| 4 | 276 | 102 | Prayer · Tiger Spirit |
+| 5 | 388 | 112 | Thieving · Swipe raw silk<br>Magic · Hearth Glow<br>Woodcutting · Cut golden teak |
+| 6 | 512 | 124 | Mining · Forged Pickaxe<br>Woodcutting · Forged Hatchet |
+| 7 | 650 | 138 | Prayer · River Blessing |
+| 8 | 801 | 151 | — |
+| 9 | 969 | 168 | — |
+| 10 | 1154 | 185 | Thieving · Swipe blue silk<br>Magic · Sun Smelt<br>Magic · Naga Tide |
+| 11 | 1358 | 204 | Mining · Tempered Pickaxe<br>Woodcutting · Tempered Hatchet |
+| 12 | 1584 | 226 | Prayer · Naga Shield |
+| 13 | 1833 | 249 | — |
+| 14 | 2107 | 274 | — |
+| 15 | 2411 | 304 | Firemaking · Burn Tamarind<br>Woodcutting · Cut Tamarind |
+| 16 | 2746 | 335 | Magic · Golden Leaf |
+| 17 | 3115 | 369 | — |
+| 18 | 3523 | 408 | — |
+| 19 | 3973 | 450 | — |
+| 20 | 4470 | 497 | Prayer · Sun Crest |
+| 21 | 5018 | 548 | Mining · Inlaid Pickaxe<br>Woodcutting · Inlaid Hatchet |
+| 22 | 5624 | 606 | — |
+| 23 | 6291 | 667 | — |
+| 24 | 7028 | 737 | Magic · River Dye |
+| 25 | 7842 | 814 | Magic · Lotus Flare |
+| 26 | 8740 | 898 | — |
+| 27 | 9730 | 990 | — |
+| 28 | 10824 | 1094 | — |
+| 29 | 12031 | 1207 | — |
+| 30 | 13363 | 1332 | Prayer · First Light<br>Firemaking · Burn Rain Tree<br>Woodcutting · Cut Rain Tree |
+| 31 | 14833 | 1470 | Mining · Folded Pickaxe<br>Woodcutting · Folded Hatchet |
+| 32 | 16456 | 1623 | Magic · Moon Chime |
+| 33 | 18247 | 1791 | — |
+| 34 | 20224 | 1977 | — |
+| 35 | 22406 | 2182 | Firemaking · Burn Teak<br>Woodcutting · Cut Old Teak |
+| 36 | 24815 | 2409 | — |
+| 37 | 27473 | 2658 | — |
+| 38 | 30408 | 2935 | — |
+| 39 | 33648 | 3240 | — |
+| 40 | 37224 | 3576 | — |
+| 41 | 41171 | 3947 | Mining · Blue Steel Pickaxe<br>Woodcutting · Blue Steel Hatchet |
+| 42 | 45529 | 4358 | — |
+| 43 | 50339 | 4810 | — |
+| 44 | 55649 | 5310 | — |
+| 45 | 61512 | 5863 | Firemaking · Burn Khasi Pine<br>Woodcutting · Cut Khasi Pine |
+| 46 | 67983 | 6471 | — |
+| 47 | 75127 | 7144 | — |
+| 48 | 83014 | 7887 | — |
+| 49 | 91721 | 8707 | — |
+| 50 | 101333 | 9612 | Firemaking · Burn Padauk<br>Woodcutting · Cut Padauk |
+| 51 | 111945 | 10612 | — |
+| 52 | 123660 | 11715 | — |
+| 53 | 136594 | 12934 | — |
+| 54 | 150872 | 14278 | — |
+| 55 | 166636 | 15764 | — |
+| 56 | 184040 | 17404 | — |
+| 57 | 203254 | 19214 | — |
+| 58 | 224466 | 21212 | — |
+| 59 | 247886 | 23420 | — |
+| 60 | 273742 | 25856 | Firemaking · Burn Ironwood<br>Woodcutting · Cut Ironwood |
+| 61 | 302288 | 28546 | Mining · Meteor Pickaxe<br>Woodcutting · Meteor Hatchet |
+| 62 | 333804 | 31516 | — |
+| 63 | 368599 | 34795 | — |
+| 64 | 407015 | 38416 | — |
+| 65 | 449428 | 42413 | — |
+| 66 | 496254 | 46826 | — |
+| 67 | 547953 | 51699 | — |
+| 68 | 605032 | 57079 | — |
+| 69 | 668051 | 63019 | — |
+| 70 | 737627 | 69576 | — |
+| 71 | 814445 | 76818 | Mining · Temple Pickaxe<br>Woodcutting · Temple Hatchet |
+| 72 | 899257 | 84812 | — |
+| 73 | 992895 | 93638 | — |
+| 74 | 1096278 | 103383 | — |
+| 75 | 1210421 | 114143 | Firemaking · Burn Agarwood<br>Woodcutting · Cut Agarwood |
+| 76 | 1336443 | 126022 | — |
+| 77 | 1475581 | 139138 | — |
+| 78 | 1629200 | 153619 | — |
+| 79 | 1798808 | 169608 | — |
+| 80 | 1986068 | 187260 | — |
+| 81 | 2192818 | 206750 | — |
+| 82 | 2421087 | 228269 | — |
+| 83 | 2673114 | 252027 | — |
+| 84 | 2951373 | 278259 | — |
+| 85 | 3258594 | 307221 | — |
+| 86 | 3597792 | 339198 | — |
+| 87 | 3972294 | 374502 | — |
+| 88 | 4385776 | 413482 | — |
+| 89 | 4842295 | 456519 | — |
+| 90 | 5346332 | 504037 | Firemaking · Burn Spirit Fig<br>Woodcutting · Cut Spirit Fig |
+| 91 | 5902831 | 556499 | — |
+| 92 | 6517253 | 614422 | — |
+| 93 | 7195629 | 678376 | — |
+| 94 | 7944614 | 748985 | — |
+| 95 | 8771558 | 826944 | — |
+| 96 | 9684577 | 913019 | — |
+| 97 | 10692629 | 1008052 | — |
+| 98 | 11805606 | 1112977 | — |
+| 99 | 13034431 | 1228825 | — |
+
+## Direct rewards
+
+Each row is a single successful action. Times are base milliseconds for work and shared recovery. The guide applies [mastery and tool bonuses](skills.md#equipment-and-materials) to work time. Bouts use turns instead of a fixed duration. Style XP is distributed by the selected combat style. This table excludes conditional quest bonuses and scripted events.
+
+| Skill | Gate | Action | XP | Reusable | Consumes | Produces | Work / recovery |
+|---|---|---|---:|---|---|---|---|
+| Agility | 1 | Fly a star kite | 18 |  | 1 × Star Kite |  | 1800 / 18000 |
+| Agility | 1 | Practise footwork | 16 |  |  |  | 1800 / 0 |
+| Combat style | 1 | Challenge Kru Dao | 60 |  |  | 1 × Muay Thai Wraps | 1000 per turn / 2800 |
+| Combat style | 1 | Challenge tiger spirit | 45 |  |  | 1 × Tiger Seal | 900 per turn / 18000 |
+| Combat style | 1 | Spar with Somchai | 34 |  |  |  | 950 per turn / 2000 |
+| Combat style | 1 | Train on the heavy bag | 12 |  |  |  | 1800 / 0 |
+| Combat style | Attack 2 | Take the endurance test | 95 |  |  | 10 × Baht | 950 per turn / 3000 |
+| Cooking | 1 | Cook Pad Kra Pao | 25 |  | 1 × Holy Basil | 1 × Pad Kra Pao | 1500 / 0 |
+| Cooking | 1 | Roast khao lam | 24 |  | 1 × Sticky Rice, 1 × Bamboo Bundle | 1 × Khao Lam | 2600 / 0 |
+| Cooking | 1 | Simmer prawn curry | 36 |  | 1 × Coconut Milk, 1 × River Prawn | 1 × Prawn Curry | 2800 / 0 |
+| Cooking | 1 | Steep tea shoots | 18 |  | 1 × Tea Shoots | 2 × River Tea | 2400 / 0 |
+| Cooking | 1 | Toast rice cracker | 24 |  | 1 × Sticky Rice, 1 × Sea Salt | 1 × Rice Cracker | 2400 / 0 |
+| Cooking | Cooking 2 | Fry basil prawns | 48 |  | 1 × Holy Basil, 1 × River Prawn | 2 × Pad Kra Pao | 2200 / 0 |
+| Crafting | 1 | Carve teak elephant | 54 |  | 1 × Teak Log | 1 × Teak Elephant | 3600 / 0 |
+| Crafting | 1 | Display a parasol | 12 |  | 1 × Paper Parasol |  | 1600 / 45000 |
+| Crafting | 1 | Fold a boat lantern | 26 |  | 1 × Mulberry Paper, 1 × Bamboo Bundle | 1 × Boat Lantern | 2500 / 0 |
+| Crafting | 1 | Fold a krathong | 16 |  |  | 1 × Krathong | 2200 / 8000 |
+| Crafting | 1 | Lift mulberry paper | 10 |  |  | 1 × Mulberry Paper | 1800 / 8500 |
+| Crafting | 1 | Lift two skeins | 8 |  |  | 2 × Raw Silk | 1400 / 8500 |
+| Crafting | 1 | Paint a paper parasol | 32 |  | 1 × Mulberry Paper, 1 × Bamboo Bundle | 1 × Paper Parasol | 2900 / 0 |
+| Crafting | 1 | Press coconut milk | 16 |  | 1 × Coconut | 1 × Coconut Milk | 2100 / 0 |
+| Crafting | 1 | Press mulberry paper | 31 |  | 1 × Mulberry Wood | 2 × Mulberry Paper | 2700 / 0 |
+| Crafting | 1 | String a garland | 20 |  |  | 1 × Marigold Garland | 3200 / 18000 |
+| Crafting | 1 | Weave Tiger Sash | 32 |  | 1 × Tiger Seal, 1 × Mulberry Wood | 1 × Tiger Sash | 3200 / 0 |
+| Crafting | 1 | Weave a river sash | 35 |  | 1 × Blue Silk, 1 × Raw Silk | 1 × River Sash | 2900 / 0 |
+| Crafting | 1 | Weave basket | 24 |  | 1 × Bamboo Bundle | 1 × Woven Basket | 1800 / 0 |
+| Crafting | Crafting 2 | Weave a pair | 52 |  | 2 × Bamboo Bundle | 2 × Woven Basket | 2600 / 0 |
+| Defence | 1 | Practise guard | 16 |  |  |  | 1800 / 0 |
+| Firemaking | 1 | Fire a tablet | 18 |  | 1 × Red Clay | 1 × Clay Tablet | 2200 / 0 |
+| Firemaking | 1 | Light beacon | 16 |  |  |  | 1650 / 30000 |
+| Firemaking | 1 | Light grove hearth | 42 |  | 1 × Mulberry Wood |  | 1800 / 12000 |
+| Firemaking | 1 | Light the lotus lamp | 14 |  |  |  | 1850 / 40000 |
+| Firemaking | 1 | Light the summit lamp | 28 |  | 1 × Boat Lantern |  | 1800 / 30000 |
+| Firemaking | 1 | Tend the kiln | 14 |  |  |  | 1800 / 0 |
+| Firemaking | Firemaking 15 | Burn Tamarind | 60 |  | 1 × Tamarind Log |  | 2400 / 6000 |
+| Firemaking | Firemaking 30 | Burn Rain Tree | 90 |  | 1 × Rain Tree Log |  | 2400 / 6000 |
+| Firemaking | Firemaking 35 | Burn Teak | 105 |  | 1 × Teak Log |  | 2400 / 6000 |
+| Firemaking | Firemaking 45 | Burn Khasi Pine | 135 |  | 1 × Khasi Pine Log |  | 2400 / 6000 |
+| Firemaking | Firemaking 50 | Burn Padauk | 158 |  | 1 × Padauk Log |  | 2400 / 6000 |
+| Firemaking | Firemaking 60 | Burn Ironwood | 203 |  | 1 × Ironwood Log |  | 2400 / 6000 |
+| Firemaking | Firemaking 75 | Burn Agarwood | 304 |  | 1 × Agarwood Log |  | 2400 / 6000 |
+| Firemaking | Firemaking 90 | Burn Spirit Fig | 350 |  | 1 × Spirit Fig Log |  | 2400 / 6000 |
+| Fishing | 1 | Check prawn trap | 15 |  |  | 1 × River Prawn | 2400 / 7200 |
+| Fishing | 1 | Feed river carp | 12 |  | 1 × Sticky Rice |  | 1350 / 40000 |
+| Fishing | 1 | Raise lift net | 18 |  |  | 1 × River Prawn | 2500 / 10000 |
+| Fishing | 1 | Watch for gold | 24 |  |  |  | 1800 / 12000 |
+| Fishing | Fishing 2 | Haul with basket | 45 |  | 1 × Woven Basket | 4 × River Prawn | 3600 / 7200 |
+| Fletching | 1 | Bind a dance fan | 32 |  | 1 × Shed Plumes | 1 × Dance Fan | 2400 / 0 |
+| Fletching | 1 | Bind a star kite | 24 |  | 1 × Mulberry Paper, 1 × Bamboo Bundle | 1 × Star Kite | 2400 / 0 |
+| Fletching | 1 | Sort feather plumes | 13 |  |  |  | 1800 / 0 |
+| Herblore | 1 | Dye one skein | 21 |  | 1 × Raw Silk | 1 × Blue Silk | 2100 / 0 |
+| Herblore | 1 | Pick tea shoots | 14 |  |  | 1 × Tea Shoots | 1850 / 8000 |
+| Herblore | 1 | Prepare basil balm | 28 |  | 1 × Holy Basil | 1 × Basil Balm | 1800 / 0 |
+| Hitpoints | 1 | Challenge Kru Dao | 20 |  |  | 1 × Muay Thai Wraps | 1000 per turn / 2800 |
+| Hitpoints | 1 | Challenge tiger spirit | 15 |  |  | 1 × Tiger Seal | 900 per turn / 18000 |
+| Hitpoints | 1 | Spar with Somchai | 12 |  |  |  | 950 per turn / 2000 |
+| Hitpoints | 1 | Train on the heavy bag | 5 |  |  |  | 1800 / 0 |
+| Hitpoints | Attack 2 | Take the endurance test | 30 |  |  | 10 × Baht | 950 per turn / 3000 |
+| Hunter | 1 | Gather shed plumes | 24 |  |  | 1 × Shed Plumes | 2200 / 9500 |
+| Hunter | 1 | Look for otter tracks | 15 |  |  |  | 2100 / 3600 |
+| Hunter | 1 | Read bird tracks | 14 |  |  |  | 1700 / 4500 |
+| Hunter | 1 | Watch the herd | 18 |  |  |  | 2600 / 12000 |
+| Magic | 1 | Pacify river spirit | 15 |  |  | 8 × Baht | 3000 / 4800 |
+| Magic | 1 | Study a charm | 14 |  |  |  | 1800 / 0 |
+| Magic | Magic 1 | Lotus Dew | 9 |  | 2 × Holy Basil | 1 × Basil Balm | 1800 / 0 |
+| Magic | Magic 5 | Hearth Glow | 13 |  | 1 × Sticky Rice, 1 × Bamboo Bundle | 1 × Khao Lam | 2000 / 0 |
+| Magic | Magic 10 | Sun Smelt | 18 |  | 2 × Copper Ore | 1 × Copper Ingot | 2200 / 0 |
+| Magic | Magic 16 | Golden Leaf | 25 |  | 1 × Copper Ingot, 1 × Mulberry Paper | 12 × Baht | 2400 / 0 |
+| Magic | Magic 24 | River Dye | 31 |  | 1 × Raw Silk, 1 × Holy Basil | 1 × Blue Silk | 2600 / 0 |
+| Magic | Magic 32 | Moon Chime | 40 |  | 1 × Copper Bell, 1 × Mulberry Paper | 1 × Lotus Bell | 2800 / 0 |
+| Mining | 1 | Collect sea salt | 14 |  |  | 1 × Sea Salt | 1850 / 9000 |
+| Mining | 1 | Dig red clay | 16 |  |  | 1 × Red Clay | 1800 / 8000 |
+| Mining | 1 | Mine copper | 18 | Pickaxe |  | 1 × Copper Ore | 2400 / 5400 |
+| Mining | Mining 2 | Work the deep seam | 32 | Pickaxe |  | 2 × Copper Ore | 3400 / 5400 |
+| Prayer | 1 | Float a krathong | 22 |  | 1 × Krathong |  | 2000 / 24000 |
+| Prayer | 1 | Hang a lotus bell | 26 |  | 1 × Lotus Bell | 12 × Baht | 1800 / 0 |
+| Prayer | 1 | Light the summit lamp | 14 |  | 1 × Boat Lantern |  | 1800 / 30000 |
+| Prayer | 1 | Offer a garland | 36 |  | 1 × Marigold Garland |  | 2000 / 30000 |
+| Prayer | 1 | Offer teak elephant | 58 |  | 1 × Teak Elephant |  | 2100 / 16000 |
+| Prayer | 1 | Pray at the shrine | 18 |  |  |  | 2400 / 0 |
+| Prayer | 1 | Twin blessing | 46 |  |  |  | 2800 / 9000 |
+| Ranged | 1 | Practise archery | 22 |  |  |  | 2400 / 0 |
+| Runecraft | 1 | Engrave a lotus | 28 |  | 1 × Copper Bell | 1 × Lotus Bell | 2100 / 0 |
+| Runecraft | 1 | Fit a sun tile | 12 |  | 1 × Sun Tile |  | 1600 / 20000 |
+| Runecraft | 1 | Inscribe a seal | 16 |  |  |  | 1800 / 0 |
+| Runecraft | 1 | Inscribe a sun tile | 24 |  | 1 × Clay Tablet | 1 × Sun Tile | 2400 / 0 |
+| Runecraft | Runecraft 2 | Engrave two bells | 56 |  | 2 × Copper Bell | 2 × Lotus Bell | 3000 / 0 |
+| Slayer | 1 | Calm the Moon Moth | 36 |  |  |  | 2400 / 8500 |
+| Slayer | 1 | Challenge tiger spirit | 15 |  |  | 1 × Tiger Seal | 900 per turn / 18000 |
+| Slayer | 1 | Pacify river spirit | 35 |  |  | 8 × Baht | 3000 / 4800 |
+| Smithing | 1 | Cast a copper bell | 30 |  | 1 × Copper Ingot | 1 × Copper Bell | 2200 / 0 |
+| Smithing | 1 | Smelt copper | 23 |  | 1 × Copper Ore | 1 × Copper Ingot | 1800 / 0 |
+| Smithing | Smithing 2 | Smelt two ingots | 46 |  | 2 × Copper Ore | 2 × Copper Ingot | 2800 / 0 |
+| Strength | 1 | Strength drills | 16 |  |  |  | 1800 / 0 |
+| Thieving | 1 | Swipe a sprig of basil | 8 |  |  | 1 × Holy Basil | 900 / 3600 |
+| Thieving | Thieving 2 | Swipe a coconut | 14 |  |  | 1 × Coconut | 1300 / 5400 |
+| Thieving | Thieving 3 | Swipe mulberry paper | 20 |  |  | 1 × Mulberry Paper | 1600 / 7200 |
+| Thieving | Thieving 5 | Swipe raw silk | 28 |  |  | 1 × Raw Silk | 1950 / 8800 |
+| Thieving | Thieving 10 | Swipe blue silk | 42 |  |  | 1 × Blue Silk | 2400 / 12000 |
+| Woodcutting | 1 | Cut bamboo | 20 |  |  | 1 × Bamboo Bundle | 2400 / 9000 |
+| Woodcutting | 1 | Cut mulberry | 26 | Hatchet |  | 1 × Mulberry Wood | 2700 / 9200 |
+| Woodcutting | Woodcutting 2 | Cut mature culms | 36 |  |  | 2 × Bamboo Bundle | 3400 / 9000 |
+| Woodcutting | Woodcutting 5 | Cut golden teak | 37 | Hatchet |  | 1 × Teak Log | 3800 / 14000 |
+| Woodcutting | Woodcutting 15 | Cut Tamarind | 38 | Hatchet |  | 1 × Tamarind Log | 3000 / 9800 |
+| Woodcutting | Woodcutting 30 | Cut Rain Tree | 68 | Hatchet |  | 1 × Rain Tree Log | 3700 / 12100 |
+| Woodcutting | Woodcutting 35 | Cut Old Teak | 85 | Hatchet |  | 2 × Teak Log | 4400 / 15100 |
+| Woodcutting | Woodcutting 45 | Cut Khasi Pine | 100 | Hatchet |  | 1 × Khasi Pine Log | 4700 / 16400 |
+| Woodcutting | Woodcutting 50 | Cut Padauk | 125 | Hatchet |  | 1 × Padauk Log | 5300 / 18200 |
+| Woodcutting | Woodcutting 60 | Cut Ironwood | 175 | Hatchet |  | 1 × Ironwood Log | 6500 / 22000 |
+| Woodcutting | Woodcutting 75 | Cut Agarwood | 250 | Hatchet |  | 1 × Agarwood Log | 8200 / 27500 |
+| Woodcutting | Woodcutting 90 | Cut Spirit Fig | 380 | Hatchet |  | 1 × Spirit Fig Log | 11000 / 34500 |

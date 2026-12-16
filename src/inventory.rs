@@ -614,7 +614,8 @@ mod tests {
     fn insert_matches_preview_across_pages_and_rejects_stale_targets() {
         let mut s = PlayerGameState::default();
         let g = game();
-        for item in &g.items {
+        // Keep the destination on page two empty as the catalogue grows.
+        for item in g.items.iter().take(31) {
             s.inventory.insert(item.id.clone(), 3);
         }
         s.sync_pack(&g);

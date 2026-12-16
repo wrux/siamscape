@@ -80,7 +80,7 @@ pub(super) fn animate(
         }) {
             let working = job.owner.is_some();
             let ms = if working {
-                def.duration_ms
+                job.work_ms.unwrap_or(def.duration_ms)
             } else {
                 def.recovery_ms
             };

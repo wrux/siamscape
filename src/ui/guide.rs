@@ -385,22 +385,38 @@ fn activities(
                         if let Some(style) = style {
                             info.push_str(&format!("  /  {style}"));
                         }
-                        if station.is_some() {
+                        if station.is_some() || def.mastery.is_some() {
                             if let Some(gate) = &def.requires_active {
                                 info.push_str(&format!("\n{}", gate.message));
                             }
                             if def.duration_ms > 0 && def.bout.is_none() {
                                 info.push_str(&format!(
-                                    "\n{:.1}s per action",
-                                    def.duration_ms as f32 / 1000.
+                                    "\n{:.2}s work",
+                                    db.game.work_ms(&session.state, def) as f32 / 1000.
                                 ));
                                 if def.recovery_ms > 0 {
                                     info.push_str(&format!(
-                                        "    /    {:.1}s recovery",
+                                        "  /  {:.1}s recovery",
                                         def.recovery_ms as f32 / 1000.
                                     ));
                                 }
                             }
+                        }
+                        if let Some(id) = &def.tool
+                            && let Some(tool) = db.game.items.iter().find(|it| it.id == *id)
+                        {
+                            let packed = db.game.packed_tool(&session.state, id);
+                            let tool = packed.unwrap_or(tool);
+                            let status = if packed.is_some() {
+                                "packed"
+                            } else if session.state.storage.contains_key(id) {
+                                "in chest"
+                            } else if tool.loan {
+                                "right-click to borrow"
+                            } else {
+                                "required"
+                            };
+                            info.push_str(&format!("\n{} ({status})", tool.name));
                         }
                         append_materials(&mut info, db, session, actions);
                         let (title, source) = if let Some((i, q)) = db

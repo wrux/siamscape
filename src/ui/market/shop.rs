@@ -205,18 +205,21 @@ pub(super) fn draw(
                 },
                 lettering(assets, &goods.name, 18., CREAM, true),
             ));
+            let mut caption = format!("Pack  {}", balance(count(&line.item)));
+            let mut tint = CREAM;
+            if let Some(up) = &goods.upgrade {
+                let current = level_progress(state.skill_xp.get(&up.skill).copied().unwrap_or(0)).0;
+                caption.push_str(&format!("  /  Lv {}", up.level));
+                if current < up.level {
+                    tint = Color::srgb(1., 0.55, 0.38);
+                }
+            }
             p.spawn((
                 Node {
                     width: px(126),
                     ..default()
                 },
-                lettering(
-                    assets,
-                    &format!("Pack  {}", balance(count(&line.item))),
-                    16.,
-                    CREAM,
-                    false,
-                ),
+                lettering(assets, &caption, 16., tint, false),
             ));
             for (buy, price, verb) in [(true, line.buy, "Buy"), (false, line.sell, "Sell")] {
                 button(

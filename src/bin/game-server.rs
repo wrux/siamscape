@@ -53,6 +53,8 @@ mod protocol;
 #[cfg(test)]
 #[path = "../scroll.rs"]
 mod scroll;
+#[path = "../skill_book.rs"]
+mod skill_book;
 #[path = "../social.rs"]
 mod social;
 #[cfg(test)]
@@ -149,6 +151,12 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
     let content_dir = env::var_os("SIAMSCAPE_CONTENT_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets/definitions"));
+    let source = fs::read_to_string(content_dir.join("gameplay.ron"))?;
+    let game: GameDefinitions = ron::from_str(&source)?;
+    if env::args().nth(1).as_deref() == Some("--skill-book") {
+        print!("{}", skill_book::render(&game));
+        return Ok(ExitCode::SUCCESS);
+    }
     let source = fs::read_to_string(content_dir.join("world.ron"))?;
     let mut world: WorldDefinition = ron::from_str(&source)?;
     let prefabs: Vec<content::PrefabDefinition> =
@@ -158,8 +166,6 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
     world.validate_stations()?;
     let world = Arc::new(world);
     let planner = routes::Planner::new(world.clone())?;
-    let source = fs::read_to_string(content_dir.join("gameplay.ron"))?;
-    let game: GameDefinitions = ron::from_str(&source)?;
     let game = Arc::new(game);
     let save_path = env::var_os("SIAMSCAPE_SAVE_PATH")
         .map(PathBuf::from)

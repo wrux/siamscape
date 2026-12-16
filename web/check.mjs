@@ -116,6 +116,11 @@ async function checkTraining(observer,name) {
   await walk(student,observer,[-30,0,2],1.85);
   for (const id of ['magic','inscribe','quill']) await interact(student,'scriptorium',id);
   await walk(student,observer,[-21,0,10],1.85);
+  const unprepared=await interact(student,'ore-rock','mine');
+  assert.match(unprepared.journal.at(-1),/Pickaxe/);
+  assert.ok(!unprepared.inventory.copper);
+  const equipped=await interact(student,'ore-rock','borrow_pickaxe');
+  assert.equal(equipped.inventory.pickaxe,1);
   await interact(student,'ore-rock','mine');
   await walk(student,observer,[-21,0,5],1.85);
   await interact(student,'kiln','tend');
@@ -124,10 +129,10 @@ async function checkTraining(observer,name) {
   await interact(student,'stall_07','lift_basil');
   await walk(student,observer,[-20,0,-5],1.85);
   const trained=await interact(student,'medicine','brew');
-  assert.deepEqual(trained.inventory,{baht:8,ingot:1,balm:1});
+  assert.deepEqual(trained.inventory,{pickaxe:1,baht:8,ingot:1,balm:1});
   await walk(student,observer,[-8,0,10]);
   const purchase=await interact(student,'stall_07','buy_basil');
-  assert.deepEqual(purchase.inventory,{baht:6,ingot:1,balm:1,holy_basil:1});
+  assert.deepEqual(purchase.inventory,{pickaxe:1,baht:6,ingot:1,balm:1,holy_basil:1});
   await walk(student,observer,[8,0,10]);
   // A following valid conversation acts as a barrier for rejected packets.
   send(student,{type:'interact',object_id:'stall_08',interaction_id:'bring_balm'});
@@ -140,7 +145,7 @@ async function checkTraining(observer,name) {
   assert.equal(accepted.quests.silk_balm,'started');
   const done=await interact(student,'stall_08','bring_balm');
   assert.equal(done.quests.silk_balm,'completed');
-  assert.deepEqual(done.inventory,{baht:24,ingot:1,holy_basil:1});
+  assert.deepEqual(done.inventory,{pickaxe:1,baht:24,ingot:1,holy_basil:1});
   assert.equal(done.skill_xp.herblore,83);
   send(student,{type:'interact',object_id:'stall_08',interaction_id:'bring_balm'});
   send(student,{type:'interact',object_id:'stall_08',interaction_id:'take_order'});
@@ -175,7 +180,7 @@ async function checkBell(student,observer) {
   await walk(student,observer,pavilion,2.3);
   const hung=await interact(student,'bell_pavilion','hang_bell');
   assert.equal(hung.quests.evening_bell,'completed');
-  assert.deepEqual(hung.inventory,{baht:36,holy_basil:1});
+  assert.deepEqual(hung.inventory,{pickaxe:1,baht:36,holy_basil:1});
   assert.equal(hung.skill_xp.smithing,83);
   assert.equal(hung.skill_xp.runecraft,99);
   assert.equal(hung.skill_xp.prayer,101);

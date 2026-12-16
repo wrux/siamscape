@@ -183,11 +183,15 @@ The quest and supplies are defined in `gameplay.ron`. Use `energy_action: Drink`
 
 ### Carvers' Grove
 
+See [skill design](docs/skills.md) and the [live level and reward ledger](docs/skill-ledger.md). Try [Tamarind Fields](http://localhost:4174/?start=paddies), [Padauk Forest](http://localhost:4174/?start=rainforest) or [Khasi Pass](http://localhost:4174/?start=highlands). Right-click a harvestable tree to borrow a hatchet, or the Copper Outcrop to borrow a pickaxe. Tools stay in your pack between uses.
+
+Open Mining or Woodcutting → **Unlocks** to see tool tiers, prices and seller locations. The first upgrades cost 12 baht at [Forged Tools](http://localhost:4174/?start=temple) just north of the Bangkok kiln. The fastest eligible tool in your pack applies automatically. View your current gathering times in **Training**. On an isolated preview with demo login enabled, run `node web/check-tools.mjs` to check shopping, shared timers, reconnects and Firemaking.
+
 [Start in the grove](http://localhost:4174/?start=carvers) or follow the road west from Lamphun's chedi. The red-fruited paper mulberries grow on the grass beside the paving. Each harvest gives one Mulberry Wood and 26 Woodcutting XP. Walk between trees while the stumps regrow or right-click to queue up to four harvests.
 
 - Press one bundle at the **Paper Vat** for two sheets of Mulberry Paper and 31 Crafting XP. Use the paper for kites, parasols or boat lanterns.
 - Burn a bundle at the **Grove Hearth** for 42 Firemaking XP. The flames last 12 seconds for everyone nearby.
-- At Woodcutting 5, cut **Golden Teak** for 62 XP and a log. A new character needs 15 mulberry harvests to reach that level. Shape the log at the **Carving Table** for 54 Crafting XP. Trade the elephant or offer it at the shrine to the east for 58 Prayer XP. The carving stays on display for 16 seconds.
+- At Woodcutting 5, cut **Golden Teak** for 37 XP and a log. A new character needs 15 mulberry harvests to reach that level. Shape the log at the **Carving Table** for 54 Crafting XP. Trade the elephant or offer it at the shrine to the east for 58 Prayer XP. The carving stays on display for 16 seconds.
 
 The interactions and rewards live in `assets/definitions/gameplay.ron`. Run `python3 tools/region.py` to rebuild the models, icons and map from `tools/carvers.py`. With an isolated preview and the test database environment set, run `node web/check-carvers.mjs` for the two-player progression and persistence check.
 

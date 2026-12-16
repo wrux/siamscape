@@ -256,6 +256,19 @@ fn main() -> ExitCode {
         {
             return fail(format!("Invalid stock for {}", prefab.id));
         }
+        if prefab.recovery_parts.iter().any(|p| p.duelist)
+            || prefab.idle_parts.iter().any(|p| {
+                p.duelist
+                    && (p.spin_axis.is_some()
+                        || p.tether.is_some()
+                        || prefab.depleted_model.is_none())
+            })
+        {
+            return fail(format!(
+                "{} needs a free-moving idle duelist and a resting model",
+                prefab.id
+            ));
+        }
         if (!prefab.idle_parts.is_empty() || !prefab.recovery_parts.is_empty())
             && (prefab.model.is_none()
                 || prefab.character.is_some()
@@ -357,6 +370,15 @@ fn main() -> ExitCode {
         if let Err(error) = navigation::Patrol::new(&world, object) {
             return fail(error);
         }
+        if prefabs
+            .iter()
+            .any(|p| p.id == object.prefab && p.idle_parts.iter().any(|part| part.duelist))
+            && !game.interactions.iter().any(|i| {
+                object.interaction.as_ref() == Some(&i.id) && i.bout.is_some() && i.recovery_ms > 0
+            })
+        {
+            return fail(format!("{} needs a bout with a respawn time", object.id));
+        }
         if object.patrol.is_some()
             && !prefabs
                 .iter()
@@ -380,7 +402,21 @@ fn main() -> ExitCode {
         if has_duplicate(actions.clone().map(String::as_str)) {
             return fail(format!("{} repeats an action", object.id));
         }
-        for id in actions {
+        for id in actions.clone() {
+            if let Some(tool) = game
+                .interactions
+                .iter()
+                .find(|a| a.id == *id)
+                .and_then(|a| a.tool.as_ref())
+                && game.items.iter().any(|i| i.id == *tool && i.loan)
+                && !actions.clone().any(|other| {
+                    game.interactions
+                        .iter()
+                        .any(|d| d.id == *other && d.produces(tool))
+                })
+            {
+                return fail(format!("{} must offer a loan of {tool}", object.id));
+            }
             if !interaction_ids.contains(id.as_str()) {
                 return fail(format!(
                     "World object '{}' uses unknown interaction '{}'.",
@@ -390,6 +426,30 @@ fn main() -> ExitCode {
         }
     }
     for item in &game.items {
+        if let Some(up) = &item.upgrade
+            && (item.loan
+                || !(2..=99).contains(&up.level)
+                || !(1..100).contains(&up.work_percent)
+                || !skill_ids.contains(up.skill.as_str())
+                || !game
+                    .items
+                    .iter()
+                    .any(|i| i.id == up.base && i.upgrade.is_none())
+                || !game.interactions.iter().any(|a| {
+                    a.tool.as_ref() == Some(&up.base) && a.mastery.as_ref() == Some(&up.skill)
+                })
+                || game.interactions.iter().any(|a| {
+                    a.tool.as_ref() == Some(&up.base) && a.mastery.as_ref() != Some(&up.skill)
+                }))
+        {
+            return fail(format!("Invalid tool upgrade {}", item.id));
+        }
+        if item.loan && (item.market_price.is_some() || item.stackable) {
+            return fail(format!(
+                "Loan item {} must be unpriced and non-stackable",
+                item.id
+            ));
+        }
         if let Some(gear) = &item.equipment {
             if let Some(id) = &gear.combat
                 && (gear.slot != content::EquipmentSlot::Hands
@@ -519,6 +579,22 @@ fn main() -> ExitCode {
                     _ => {}
                 }
             }
+        }
+        if let Some(skill) = &interaction.mastery
+            && (interaction.duration_ms == 0 || interaction.duration_ms % 50 != 0
+                || interaction.resource.is_none() || interaction.bout.is_some()
+                || interaction.requirement.as_ref().is_some_and(|(id,_)|id!=skill)
+                || !interaction.actions.iter().any(|a|matches!(a,GameAction::GrantExperience{skill_id,amount:1..} if skill_id==skill)))
+        {
+            return fail(format!("Invalid gathering mastery for {}", interaction.id));
+        }
+        if let Some(id) = &interaction.tool
+            && (!item_ids.contains(id.as_str()) || interaction.item_cost(id) != 0)
+        {
+            return fail(format!(
+                "Invalid or consumed tool {id} for {}",
+                interaction.id
+            ));
         }
         if let Some((id, level)) = &interaction.requirement {
             let minimum = if interaction.spell_icon.is_some() {

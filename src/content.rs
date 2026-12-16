@@ -192,7 +192,19 @@ impl EnergyAction {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+pub struct ToolUpgrade {
+    pub base: String,
+    pub skill: String,
+    pub level: u8,
+    pub work_percent: u8,
+}
+
+#[derive(Clone, Debug, Deserialize)]
 pub struct ItemDefinition {
+    #[serde(default)]
+    pub upgrade: Option<ToolUpgrade>,
+    #[serde(default)]
+    pub loan: bool,
     #[serde(default)]
     pub energy_action: EnergyAction,
     #[serde(default)]
@@ -356,6 +368,7 @@ pub struct ShopItem {
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 pub enum Grip {
+    RightWrist,
     Left,
     Right,
     Both,
@@ -371,6 +384,10 @@ pub struct WorkProp {
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct InteractionDefinition {
+    #[serde(default)]
+    pub mastery: Option<String>,
+    #[serde(default)]
+    pub tool: Option<String>,
     #[serde(default)]
     pub shop: Vec<ShopItem>,
     #[serde(default)]
@@ -540,6 +557,7 @@ pub enum Reply {
 /// A level gate shared by the journal, XP drops and skill guides.
 #[derive(Clone, Copy)]
 pub enum Unlock<'a> {
+    Tool(&'a ItemDefinition, &'a ToolUpgrade),
     Activity(usize, &'a InteractionDefinition, u8),
     Prayer(&'a Prayer),
     Spell(&'a CombatSpell),
@@ -549,6 +567,7 @@ impl<'a> Unlock<'a> {
     // Saved markers must survive renamed labels and changes to guide ordering.
     pub fn key(self) -> String {
         match self {
+            Self::Tool(item, _) => format!("tool:{}", item.id),
             Self::Activity(_, def, _) => format!("activity:{}", def.id),
             Self::Prayer(p) => format!("prayer:{}", p.id),
             Self::Spell(s) => format!("spell:{}", s.id),
@@ -557,6 +576,7 @@ impl<'a> Unlock<'a> {
 
     pub fn level(self) -> u8 {
         match self {
+            Self::Tool(_, upgrade) => upgrade.level,
             Self::Activity(_, _, level) => level,
             Self::Prayer(p) => p.level,
             Self::Spell(s) => s.level,
@@ -565,6 +585,7 @@ impl<'a> Unlock<'a> {
 
     pub fn name(self) -> &'a str {
         match self {
+            Self::Tool(item, _) => &item.name,
             Self::Activity(_, d, _) => &d.prompt,
             Self::Prayer(p) => &p.name,
             Self::Spell(s) => &s.name,
@@ -607,6 +628,13 @@ impl GameDefinitions {
                 && id == skill
             {
                 entries.push(Unlock::Activity(i, def, *level));
+            }
+        }
+        for item in &self.items {
+            if let Some(upgrade) = &item.upgrade
+                && upgrade.skill == skill
+            {
+                entries.push(Unlock::Tool(item, upgrade));
             }
         }
         match skill {
@@ -978,6 +1006,9 @@ impl Tether {
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct IdlePart {
+    /// Face the current challenger and animate the server's bout turns.
+    #[serde(default)]
+    pub duelist: bool,
     #[serde(default)]
     pub lamps: Vec<LampDefinition>,
     #[serde(default)]

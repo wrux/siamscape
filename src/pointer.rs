@@ -313,10 +313,14 @@ pub(crate) fn refresh_actions(
             ActionStatus::Free if matches!(choice, Choice::Station(..)) => {
                 ("Free".into(), Color::srgb(0.60, 0.91, 0.69))
             }
-            ActionStatus::Missing(i) if matches!(choice, Choice::Station(..)) => (
-                format!("Need {}", content.game.items[i].name),
-                Color::srgb(1., 0.56, 0.45),
-            ),
+            ActionStatus::Missing(i)
+                if def.tool.is_some() || matches!(choice, Choice::Station(..)) =>
+            {
+                (
+                    format!("Need {}", content.game.items[i].name),
+                    Color::srgb(1., 0.56, 0.45),
+                )
+            }
             ActionStatus::Active(t) => (format!("Active {t}s"), GOLD),
             ActionStatus::Busy => ("In use".to_string(), GOLD),
             ActionStatus::Recovery(seconds) if matches!(choice, Choice::Station(..)) => {
@@ -2271,6 +2275,7 @@ mod tests {
             .resource_mut::<GameSession>()
             .work
             .push(crate::protocol::Work {
+                work_ms: None,
                 object_id: "stall_04".into(),
                 interaction_id: "lift_raw_silk_stall".into(),
                 owner: Some(42),
