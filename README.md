@@ -229,6 +229,18 @@ A completed circuit gives 70 Ranged XP. The journal keeps your fastest time and 
 
 The course uses timed quest steps in `assets/definitions/gameplay.ron`. The `Toss` motion allows an interaction from 4.5 units away and lands a hoop 1.51 units above the station. Regenerate the rack and posts with `python3 tools/region.py` through `tools/ring_court.py`.
 
+### Agility courses
+
+| Course | Agility | Start | Flags | Limit | XP |
+|---|---:|---|---:|---:|---:|
+| The Drum Run | 1 | [Chiang Rai plaza](http://localhost:4174/?start=chiang-rai) | 4 | 60s | 72 |
+| Khlong Dash | 10 | [Khlong Market](http://localhost:4174/?start=canal), west end of the teak bridge | 4 | 60s | 95 |
+| Lanna Wall Run | 25 | [Chiang Mai](http://localhost:4174/?start=chiang-mai), just inside the south gate on the west side | 5 | 90s | 180 |
+
+Strike a drum, then click the timer once per flag to travel and touch it. In Bangkok, cross to the east bank for Sun and Jade before returning to Indigo. In Chiang Mai, follow the inside of the walls clockwise from the southwest corner. The last red flag is beside the south gate. Each finish pays XP once. The journal saves separate records for each course.
+
+Run `node web/check-laps.mjs` on an isolated test preview with demo accounts enabled to check level gates, checkpoint order, completion XP and saved records for Bangkok and Chiang Mai.
+
 ### The Drum Run
 
 In [Chiang Rai](http://127.0.0.1:4173/?start=chiang-rai), strike the festival drum near the arrival point. You have 60 seconds to touch Ruby (west), Sun (north), Jade (east) and Indigo (south) in order. Click each standard directly or click the timer once per checkpoint to travel there on foot. Press **R** to toggle running.

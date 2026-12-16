@@ -413,6 +413,7 @@ fn activities(
                             info.push_str(&format!("\n{} ({status})", tool.name));
                         }
                         append_materials(&mut info, db, session, actions);
+                        let mut unlock = def.requirement.as_ref().map_or(1, |(_, level)| *level);
                         let (title, source) = if let Some((i, q)) = db
                             .game
                             .quests
@@ -420,12 +421,32 @@ fn activities(
                             .enumerate()
                             .find(|(_, q)| quest == Some(&q.id))
                         {
+                            // The finish pays XP, but the start controls admission.
+                            if let Some(limit) = q.time_limit_ms {
+                                if let Some((_, level)) =
+                                    db.game.interactions.iter().find_map(|start| {
+                                        let gate = start.requirement.as_ref()?;
+                                        (gate.0 == id && start.actions.iter().any(|a| matches!(a,
+                                        GameAction::StartQuest { quest_id } if quest_id == &q.id
+                                    ))).then_some(gate)
+                                    })
+                                {
+                                    unlock = unlock.max(*level);
+                                }
+                                if let Some(next) = Source::Quest(i).object(db, &session.state) {
+                                    info = format!(
+                                        "{}  /  {}  /  {}s limit",
+                                        db.world.objects[next].name,
+                                        area,
+                                        limit / 1000
+                                    );
+                                }
+                            }
                             let kind = if q.repeatable { "Repeat" } else { "Quest" };
                             (format!("{kind}  /  {}", q.name), Source::Quest(i))
                         } else {
                             (def.prompt.clone(), training)
                         };
-                        let unlock = def.requirement.as_ref().map_or(1, |(_, level)| *level);
                         entries.push(Activity {
                             title,
                             info,
@@ -1228,6 +1249,14 @@ mod tests {
         for skill in &db.game.skills {
             let entries = activities(&db, &skill.id, Vec2::ZERO, &default(), None);
             assert!(!entries.is_empty(), "{}", skill.name);
+        }
+        let laps = activities(&db, "agility", Vec2::ZERO, &default(), None);
+        for (name, level, xp) in [("Khlong Dash", 10, 95), ("Lanna Wall Run", 25, 180)] {
+            let lap = laps.iter().find(|a| a.title.contains(name)).unwrap();
+            assert_eq!((lap.level, lap.xp), (level, xp));
+            assert!(lap.info.contains("Drum"));
+            let target = lap.source.object(&db, &default()).unwrap();
+            assert!(db.world.objects[target].name.contains(name));
         }
         let crafting = activities(&db, "crafting", Vec2::ZERO, &default(), None);
         assert!(

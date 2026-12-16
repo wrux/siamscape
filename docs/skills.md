@@ -146,6 +146,10 @@ Da’s Provisions sells Empty Jars for four baht each. The Dome Kiln in Bagan fi
 
 Each planter supports three gathering rounds, with a shared recovery after each harvest. Mortars allow independent batches of up to ten. **Apply** uses a finished jar, except for Moon Cordial which uses **Drink**. Each percentage is a fraction of maximum run energy. At full energy you keep the item.
 
+## Agility courses
+
+The Drum Run in Chiang Rai starts at level 1 and awards 72 XP and 9 baht. Khlong Dash in Bangkok unlocks at 10 and awards 95 XP. Both require four flags within 60 seconds. The Lanna Wall Run in Chiang Mai unlocks at 25 and awards 180 XP for five flags within 90 seconds. Strike the drum to start. Only the final flag pays XP, after the earlier flags have been touched in order. Teleporting, leaving the world or missing the deadline cancels the lap. See [courses and starting points](../README.md#agility-courses).
+
 ## Remaining skills
 
 All rows below describe **proposed extensions** to the shipped activities. Lime plaster at Crafting 10 is live. A number before a name is the required skill level. A number in parentheses is XP for completing the named action once. Each production action spends its named material and produces one item. A listed workstation is reusable. Progression between milestones preserves the base rewards. At 99 offer a cosmetic guild mark for each skill with no further level gate.
@@ -154,7 +158,7 @@ All rows below describe **proposed extensions** to the shipped activities. Lime 
 |---|---|---|
 | Fletching | Frame, fibre and wood | 10 bamboo pins (18), 25 rain tree ribs (45), 40 teak fan frame (65), 55 pine festival kite (95), 70 padauk canopy (130), 85 ceremonial fan (175), 95 spirit glider (210) |
 | Runecraft | Inscription desk and blank tablet | 10 wind seal (25), 20 tide seal (36), 35 rain seal (48), 50 dawn seal (66), 65 mountain seal (85), 80 lunar seal (105), 95 eclipse seal (135) |
-| Agility | Courses with ordered checkpoints | 10 canal lap (95), 25 wall lap (180), 40 river stairs (275), 55 hill race (385), 70 ridge traverse (510), 85 summit circuit (680), 95 temple relay (810) |
+| Agility | Courses with ordered checkpoints | 40 river stairs (275), 55 hill race (385), 70 ridge traverse (510), 85 summit circuit (680), 95 temple relay (810) |
 | Thieving | Fictional festival challenges | 15 spice token (48), 25 silk token (60), 40 jade token (85), 55 gold token (115), 70 palace token (150), 85 masked festival (190), 95 moon festival (235) |
 | Hunter | Field journal and observation hides | 10 kingfisher (26), 20 gibbon (40), 35 hornbill (64), 50 tapir (90), 65 clouded leopard (125), 80 forest elephant (165), 95 white stag (225) |
 | Slayer | Guild assignment and matching spirit | 10 reed wisp (30), 20 clay sentinel (48), 35 rain dancer (82), 50 gate guardian (125), 65 cloud lion (180), 80 moon naga (240), 95 eclipse guardian (320) |

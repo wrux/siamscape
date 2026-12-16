@@ -4,7 +4,7 @@
         (id: "vitality", name: "Hitpoints", icon: Some("ui/vitality.png"), hint: "Each level adds one health point at the start of a bout.", color: "#7c8c5a"),
         (id: "mining", name: "Mining", icon: Some("ui/ore.png"), hint: "Borrow a pickaxe at a deposit. Start with copper in Bangkok, then try limestone near Ayutthaya.", color: "#ac864a"),
         (id: "strength", name: "Strength", icon: Some("ui/strength.png"), hint: "Strength and Attack count together towards your sparring damage.", color: "#b66c3b"),
-        (id: "agility", name: "Agility", icon: Some("ui/agility.png"), hint: "Try the festival drum circuit in Chiang Rai or practise at Bangkok's training bag.", color: "#7c8c5a"),
+        (id: "agility", name: "Agility", icon: Some("ui/agility.png"), hint: "Run Chiang Rai’s drum circuit, Bangkok’s canal or the walls of Chiang Mai.", color: "#7c8c5a"),
         (id: "smithing", name: "Smithing", icon: Some("ui/smithing.png"), hint: "Start at the copper kiln. Borrow a workshop hammer at regional kilns to shape finer metals.", color: "#ac864a"),
         (id: "defence", name: "Defence", icon: Some("ui/defence.png"), hint: "Defence reduces incoming damage by one at level 4 and every three levels after that.", color: "#b66c3b"),
         (id: "herblore", name: "Herblore", icon: Some("ui/herblore.png"), hint: "Grind basil at Wat Saphan. From level 8, pick temple herbs and fill clay jars.", color: "#7c8c5a"),
@@ -334,6 +334,27 @@
                 (id: "rose", at: Some("lotus_rose"), name: "Rose", description: "Toss the first ring at the pink post with one band, northwest of the rack."),
                 (id: "amber", at: Some("lotus_amber"), name: "Amber", description: "Cross the plaza to the orange post with two bands by the temple."),
                 (id: "jade", at: Some("lotus_jade"), name: "Jade", description: "Finish southeast at the green post with three bands."),
+            ],
+        ),
+        (id: "canal_lap", name: "Khlong Dash", repeatable: true, time_limit_ms: Some(60000),
+            summary: "Strike the drum on the west bank by the teak bridge in Khlong Market. Touch the standards in order within 60 seconds.",
+            start_at: Some("canal_drum"),
+            steps: [
+                (id: "ruby", at: Some("canal_ruby"), name: "Ruby Standard", description: "Run north along the west bank."),
+                (id: "sun", at: Some("canal_sun"), name: "Sun Standard", description: "Run across the bridge on the northeast quay."),
+                (id: "jade", at: Some("canal_jade"), name: "Jade Standard", description: "Run south along the east bank."),
+                (id: "finish", at: Some("canal_finish"), name: "Indigo Finish", description: "Run back across the bridge on the southwest quay."),
+            ],
+        ),
+        (id: "wall_lap", name: "Lanna Wall Run", repeatable: true, time_limit_ms: Some(90000),
+            summary: "Strike the drum inside the south gate in Chiang Mai. Touch the standards in order within 90 seconds.",
+            start_at: Some("wall_drum"),
+            steps: [
+                (id: "ruby", at: Some("wall_ruby"), name: "Ruby Standard", description: "Run west along the south wall."),
+                (id: "sun", at: Some("wall_sun"), name: "Sun Standard", description: "Run north to the northwest corner."),
+                (id: "jade", at: Some("wall_jade"), name: "Jade Standard", description: "Run east along the north wall."),
+                (id: "indigo", at: Some("wall_indigo"), name: "Indigo Standard", description: "Run south to the southeast corner."),
+                (id: "finish", at: Some("wall_finish"), name: "Ruby Finish", description: "Run west to the south gate."),
             ],
         ),
         (id: "drum_run", emote: Some(drum), name: "The Drum Run", repeatable: true, time_limit_ms: Some(60000),
@@ -912,6 +933,41 @@
             AdvanceQuest(quest_id: "lotus_rings", step_id: "jade", required_message: Some("Ring Rose and Amber first."), on_advance: [
                 GrantExperience(skill_id: "archery", amount: 70),
             ]),
+        ]),
+        (id: "start_canal_lap", prompt: "Start the Khlong Dash", requirement: Some(("agility", 10)), actions: [
+            StartQuest(quest_id: "canal_lap"),
+            ShowMessage(text: "60 seconds! Click the timer to run to each standard. Teleporting ends the lap."),
+        ]),
+        (id: "tag_canal_ruby", prompt: "Touch Ruby Standard", duration_ms: 300, actions: [
+            AdvanceQuest(quest_id: "canal_lap", step_id: "ruby", required_message: Some("Strike the starting drum first.")),
+        ]),
+        (id: "tag_canal_sun", prompt: "Touch Sun Standard", duration_ms: 300, actions: [
+            AdvanceQuest(quest_id: "canal_lap", step_id: "sun", required_message: Some("Touch standard 1 first.")),
+        ]),
+        (id: "tag_canal_jade", prompt: "Touch Jade Standard", duration_ms: 300, actions: [
+            AdvanceQuest(quest_id: "canal_lap", step_id: "jade", required_message: Some("Touch standard 2 first.")),
+        ]),
+        (id: "tag_canal_finish", prompt: "Touch Indigo Finish", duration_ms: 300, actions: [
+            AdvanceQuest(quest_id: "canal_lap", step_id: "finish", required_message: Some("Touch standard 3 first."), on_advance: [GrantExperience(skill_id: "agility", amount: 95)]),
+        ]),
+        (id: "start_wall_lap", prompt: "Start the Lanna Wall Run", requirement: Some(("agility", 25)), actions: [
+            StartQuest(quest_id: "wall_lap"),
+            ShowMessage(text: "90 seconds! Click the timer to run to each standard. Teleporting ends the lap."),
+        ]),
+        (id: "tag_wall_ruby", prompt: "Touch Ruby Standard", duration_ms: 300, actions: [
+            AdvanceQuest(quest_id: "wall_lap", step_id: "ruby", required_message: Some("Strike the starting drum first.")),
+        ]),
+        (id: "tag_wall_sun", prompt: "Touch Sun Standard", duration_ms: 300, actions: [
+            AdvanceQuest(quest_id: "wall_lap", step_id: "sun", required_message: Some("Touch standard 1 first.")),
+        ]),
+        (id: "tag_wall_jade", prompt: "Touch Jade Standard", duration_ms: 300, actions: [
+            AdvanceQuest(quest_id: "wall_lap", step_id: "jade", required_message: Some("Touch standard 2 first.")),
+        ]),
+        (id: "tag_wall_indigo", prompt: "Touch Indigo Standard", duration_ms: 300, actions: [
+            AdvanceQuest(quest_id: "wall_lap", step_id: "indigo", required_message: Some("Touch standard 3 first.")),
+        ]),
+        (id: "tag_wall_finish", prompt: "Touch Ruby Finish", duration_ms: 300, actions: [
+            AdvanceQuest(quest_id: "wall_lap", step_id: "finish", required_message: Some("Touch standard 4 first."), on_advance: [GrantExperience(skill_id: "agility", amount: 180)]),
         ]),
         (id: "start_circuit", prompt: "Start the Drum Run", actions: [
             StartQuest(quest_id: "drum_run"),

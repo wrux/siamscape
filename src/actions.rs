@@ -2634,6 +2634,44 @@ mod skill_tests {
     }
 
     #[test]
+    fn regional_laps_gate_the_start_and_pay_once_after_every_flag() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        for (course, threshold, reward) in [("canal", 1154, 95), ("wall", 7842, 180)] {
+            let mut state = PlayerGameState::default();
+            let act = |s: &mut PlayerGameState, id: &str| {
+                apply_interaction(
+                    s,
+                    &game,
+                    game.interactions.iter().find(|d| d.id == id).unwrap(),
+                )
+            };
+            let start = format!("start_{course}_lap");
+            let finish = format!("tag_{course}_finish");
+            state.skill_xp.insert("agility".into(), threshold - 1);
+            assert!(!act(&mut state, &start));
+            assert!(state.trial.is_none());
+            state.skill_xp.insert("agility".into(), threshold);
+            assert!(act(&mut state, &start));
+            assert!(!act(&mut state, &finish));
+            let quest = game
+                .quests
+                .iter()
+                .find(|q| q.id == format!("{course}_lap"))
+                .unwrap();
+            for step in &quest.steps {
+                assert_eq!(state.skill_xp["agility"], threshold);
+                assert!(!state.advance_trial(1500));
+                assert!(act(&mut state, &format!("tag_{course}_{}", step.id)));
+            }
+            assert!(state.trial.is_none());
+            assert!(!act(&mut state, &finish));
+            assert_eq!(state.skill_xp["agility"], threshold + reward);
+            assert_eq!(state.completions[&quest.id], 1);
+        }
+    }
+
+    #[test]
     fn timed_laps_expire_and_keep_only_the_fastest_finish() {
         let game: GameDefinitions =
             ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();

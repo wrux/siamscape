@@ -1,4 +1,4 @@
-"""Chiang Rai's festival footrace, with gilded standards and a barrel drum."""
+"""Regional footraces, with gilded standards and a barrel drum."""
 from math import pi, sin, cos
 from geometry import box, lathe, gold, dark, wood, save, lamp
 
@@ -59,9 +59,28 @@ def flag(key,colour,count):
         box(gold if i%2 else colour,.09*i,.894+.012*abs(i),.09,.043,.32-.028*abs(i),.045)
     save('race-'+key)
 
+def regional_laps(objects):
+    for key, title, level, seconds, xp, start, stops in [
+        ('canal', 'Khlong Dash', 10, 60, 95, (29,-0.5),
+         [(31.7,-10), (54.4,-7), (54.2,12), (31.9,3.8)]),
+        ('wall', 'Lanna Wall Run', 25, 90, 180, (-260,-486),
+         [(-282,-486), (-282,-538), (-230,-538), (-230,-486), (-252,-486)])
+    ]:
+        x,z = start
+        area = title.split()[0]
+        objects.append(f'(id: "{key}_drum", name: "{title} Drum", prefab: "festival-drum", position: ({x}.,0.,{float(z)}), yaw: 0.85, collision_radius: 1.04, interaction: Some("start_{key}_lap"), examine: Some("Agility {level}. Touch {len(stops)} standards in order within {seconds} seconds for {xp} XP.")),')
+        for i,(x,z) in enumerate(stops,1):
+            colour = ('ruby','sun','jade','indigo')[(i-1)%4]
+            last = i == len(stops)
+            obj = key+'_'+('finish' if last else colour)
+            label = colour.title()+(' Finish' if last else ' Standard')
+            objects.append(f'(id: "{obj}", name: "{area} {label}", prefab: "race-{colour}", position: ({float(x)},0.,{float(z)}), yaw: 0.2, collision_radius: 0.66, interaction: Some("tag_{obj}"), examine: Some("{title}, flag {i} of {len(stops)}.")),')
+
+
 def build(prefabs,objects,place,dot,tup):
     drum()
     prefabs.append('(id: "festival-drum", model: Some("models/festival-drum.glb"), pick_size: Some((2.12,2.68,1.54)), lamps: [(kind: Paper, position: (-0.905,2.32,-0.31), size: 0.7, lumens: 37000.), (kind: Paper, position: (0.905,2.32,-0.31), size: 0.7, lumens: 37000.)], parts: []),')
+    regional_laps(objects)
     objects.append('(id: "run_drum", name: "Festival Drum", prefab: "festival-drum", position: (-130.65,0.,-628.), yaw: 0.85, collision_radius: 1.04, interaction: Some("start_circuit"), examine: Some("Strike the drum and touch all four standards in order. Teleporting ends the lap.")),')
     dot(-130.65,-628,1.3,'efb83c')
     for i,(key,title,c,x,z,yaw) in enumerate([

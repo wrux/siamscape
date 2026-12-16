@@ -17,7 +17,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 7 | 650 | 138 | Prayer · River Blessing |
 | 8 | 801 | 151 | Herblore · Pick ginger root<br>Herblore · Make ginger paste<br>Cooking · Make grilled gourami |
 | 9 | 969 | 168 | — |
-| 10 | 1154 | 185 | Mining · Mine limestone<br>Fishing · Catch gourami<br>Thieving · Swipe blue silk<br>Cooking · Make dried anchovies<br>Crafting · Crush lime plaster<br>Magic · Sun Smelt<br>Magic · Naga Tide |
+| 10 | 1154 | 185 | Mining · Mine limestone<br>Agility · Start the Khlong Dash<br>Fishing · Catch gourami<br>Thieving · Swipe blue silk<br>Cooking · Make dried anchovies<br>Crafting · Crush lime plaster<br>Magic · Sun Smelt<br>Magic · Naga Tide |
 | 11 | 1358 | 204 | Mining · Tempered Pickaxe<br>Woodcutting · Tempered Hatchet |
 | 12 | 1584 | 226 | Prayer · Naga Shield |
 | 13 | 1833 | 249 | — |
@@ -32,7 +32,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 22 | 5624 | 606 | — |
 | 23 | 6291 | 667 | — |
 | 24 | 7028 | 737 | Magic · River Dye |
-| 25 | 7842 | 814 | Cooking · Make clay-pot fish<br>Magic · Lotus Flare |
+| 25 | 7842 | 814 | Agility · Start the Lanna Wall Run<br>Cooking · Make clay-pot fish<br>Magic · Lotus Flare |
 | 26 | 8740 | 898 | — |
 | 27 | 9730 | 990 | — |
 | 28 | 10824 | 1094 | — |
