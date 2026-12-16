@@ -54,7 +54,7 @@
         (id: "river-vats", model: Some("models/river-vats.glb"), pick_size: Some((2.12,1.42,1.12)), parts: []),
         (id: "dusk", model: Some("models/dusk.glb"), depleted_model: Some("models/dusk-roost.glb"), pick_size: Some((1.85,3.2,1.65)), parts: []),
         (id: "dawn", model: Some("models/dawn.glb"), depleted_model: Some("models/dawn-roost.glb"), pick_size: Some((1.85,3.2,1.65)), parts: []),
-        (id: "lotus-chest", model: Some("models/lotus-chest.glb"), pick_size: Some((2.02,2.27,1.14)), parts: []),
+        (id: "lotus-chest", model: Some("models/lotus-chest.glb"), pick_size: Some((2.12,1.43,1.26)), extra_pick_boxes: [(0.,1.43,-0.34,1.39,0.94,0.17)], sight_boxes: [(0.,0.72,0.,2.,0.71,1.14),(0.,1.43,-0.34,1.39,0.94,0.17)], cutaway_model: Some("models/lotus-chest-low.glb"), cutaway_pick_box: Some((0.,0.,0.,1.98,0.76,1.16)), parts: []),
         (id: "festival-drum", model: Some("models/festival-drum.glb"), pick_size: Some((2.12,2.68,1.54)), lamps: [(kind: Paper, position: (-0.905,2.32,-0.31), size: 0.7, lumens: 37000.), (kind: Paper, position: (0.905,2.32,-0.31), size: 0.7, lumens: 37000.)], parts: []),
         (id: "race-ruby", model: Some("models/race-ruby.glb"), pick_size: Some((1.4,3.65,0.84)), cutaway_model: Some("models/race-ruby-low.glb"), sight_boxes: [(0.,0.88,0.,1.35,2.68,0.46)], cutaway_pick_box: Some((0.,0.,0.,1.26,1.,1.26)), parts: []),
         (id: "race-sun", model: Some("models/race-sun.glb"), pick_size: Some((1.4,3.65,0.84)), cutaway_model: Some("models/race-sun-low.glb"), sight_boxes: [(0.,0.88,0.,1.35,2.68,0.46)], cutaway_pick_box: Some((0.,0.,0.,1.26,1.,1.26)), parts: []),
@@ -141,7 +141,11 @@
     (id: "river-spirit", lamps: [
         (kind: Spirit, position: (0.0000,1.4400,0.0000), size: 1.0, lumens: 43000.0),
     ], model: Some("models/river-spirit.glb"), pick_size: Some((1.6,2.7,1.6)), parts: []),
-    (id: "range-target", model: Some("models/range-target.glb"), pick_size: Some((2.0,2.65,0.6)), parts: []),
+    (id: "range-target", model: Some("models/range-target.glb"), pick_size: Some((0.92,0.18,0.36)),
+        extra_pick_boxes: [(-0.41,0.,0.,0.34,0.96,0.2),(0.41,0.,0.,0.34,0.96,0.2),
+            (0.,1.21,0.04,1.82,0.88,0.26),(0.,0.94,0.03,1.48,1.42,0.22),(0.,0.75,0.02,0.88,1.81,0.16)],
+        sight_boxes: [(0.,0.75,0.,1.82,1.81,0.24)],
+        cutaway_model: Some("models/range-target-low.glb"), cutaway_pick_box: Some((0.,0.,0.,1.62,0.26,1.62)), parts: []),
     (id: "kiln", lamps: [
         (kind: Flame, position: (0.0000,1.5700,0.0000), size: 1.45, lumens: 55000.0),
     ], model: Some("models/kiln.glb"), pick_size: Some((2.0,2.0,2.0)), parts: []),

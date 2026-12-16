@@ -1,14 +1,18 @@
 """Travelling merchants' red lacquer chests with brass lotus fittings."""
-from math import pi
-from geometry import box, lathe, gold, dark, wood, save
+from math import cos, pi, sin
+from geometry import box, face, lathe, gold, dark, wood, save
 
-def chest():
-    red, deep, jade = 'b02d21','6c1820','13726b'
+red, deep, jade = 'b02d21','6c1820','13726b'
+
+def base():
     for x in [-.79,.79]:
         for z in [-.396,.396]:
             box(dark,x,.16,z,.198,.32,.189)
             box(gold,x,.058,z,.202,.061,.206)
     box(dark,0,.296,0,1.98,.168,1.136)
+
+def chest():
+    base()
     box(red,0,.732,0,1.876,.742,1.07)
     for y in [.39,1.051,1.16]:
         box(gold,0,y,0,1.935,.044,1.105)
@@ -47,13 +51,41 @@ def chest():
         for i in range(6 if x==0 else 3):
             box('f9bf44',x,1.725+i*.068,-.34,.275,.054,.107)
     save('lotus-chest')
+    # Keep the feet and plinth fixed when the sign and domed lid cut away.
+    base()
+    box(red,0,.49,0,1.876,.26,1.07)
+    for y in [.39,.602]:
+        box(gold,0,y,0,1.935,.044,1.105)
+    box(deep,0,.653,0,1.956,.072,1.137)
+    for x in [-.831,.831]:
+        box(gold,x,.55,0,.089,.3,1.151)
+        for z in [-.43,0,.43]:
+            lathe('ffe099',x,.7,z,[(0,.046),(.018,.03)],8)
+    for side in [-1,1]:
+        box(gold,0,.545,side*.574,.206,.196,.061)
+        box(dark,0,.54,side*.608,.052,.091,.02)
+    # Inlaid lotus on the exposed lid. Two facets give each petal a central fold.
+    lathe(gold,0,.689,0,[(0,.471),(.017,.457)],32)
+    lathe(jade,0,.706,0,[(0,.411),(.009,.411)],32)
+    for i in range(8):
+        angle=i*pi/4
+        def point(r,t,h):
+            return (r*cos(angle)-t*sin(angle),h,r*sin(angle)+t*cos(angle))
+        root, tip = point(.04,0,.736), point(.386,0,.723)
+        face('ffdb7f',root,point(.216,.082,.721),tip)
+        face(gold,root,tip,point(.216,-.082,.721))
+    lathe('ffe099',0,.736,0,[(0,.094),(.023,.069)],12)
+    save('lotus-chest-low')
 
 def build(towns,prefabs,objects,dot,tup):
     chest()
-    prefabs.append('(id: "lotus-chest", model: Some("models/lotus-chest.glb"), pick_size: Some((2.02,2.27,1.14)), parts: []),')
+    prefabs.append('(id: "lotus-chest", model: Some("models/lotus-chest.glb"), pick_size: Some((2.12,1.43,1.26)), extra_pick_boxes: [(0.,1.43,-0.34,1.39,0.94,0.17)], sight_boxes: [(0.,0.72,0.,2.,0.71,1.14),(0.,1.43,-0.34,1.39,0.94,0.17)], cutaway_model: Some("models/lotus-chest-low.glb"), cutaway_pick_box: Some((0.,0.,0.,1.98,0.76,1.16)), parts: []),')
     for key,(name,cx,cz,ex,ez) in towns.items():
         dx,dz={'bangkok':(-3.55,1.65),'hatyai':(-3.4,-2.4),'ayutthaya':(3.6,-.35),'luang-prabang':(-3.9,0)}.get(key,(3.7,0))
         x,z=cx*128+ex+dx,cz*128+ez+dz
         yaw=.93 if dx<0 else -.93
         objects.append(f'(id: "chest_{key}", name: "Lotus Chest", prefab: "lotus-chest", position: {tup(x,0,z)}, yaw: {yaw}, collision_radius: 1.02, interaction: Some("store_goods"), examine: Some("Your private store. Retrieve supplies at a Lotus Chest in any city.")),')
         dot(x,z,1.06,'19e6cf')
+
+if __name__ == '__main__':
+    chest()

@@ -70,6 +70,7 @@ lathe('fa5e22',0,.1,0,[(0,.52),(1.16,.57)])
 for i in range(8):
     lathe(['ffb437','fe6c20'][i%2],.32*cos(i),1.26,.32*sin(i),[(0,.21),(.3+i%3*.14,0)],5)
 save('kiln')
+box(dark,0,.09,0,.92,.18,.36)
 for s in [-1,1]:box(wood,s*.51,.87,0,.14,1.88,.19,-s*.25)
 for i,c in enumerate([dark,white:='eee2be','a23528',white,'264661',gold]):
     r=.91-i*.15
@@ -80,6 +81,14 @@ for i,c in enumerate([dark,white:='eee2be','a23528',white,'264661',gold]):
         face(c,*v)
         face(c,*reversed(v))
 save('range-target')
+
+# Use a painted marker on the ground when the upright obscures the avatar.
+# Keep its centre at the training station, even in the reduced view.
+lathe(wood,0,0,0,[(0,.81),(.13,.81),(.18,.755)],20)
+for i,c in enumerate([dark,white,'a23528',white,'264661',gold]):
+    r=.75-i*.13
+    lathe(c,0,.18+i*.012,0,[(0,r),(.012,r-.012)],20)
+save('range-target-low')
 for j in range(4):
     lathe('273246',0,.21*j,0,[(0,.69-j*.09),(.21,.69-j*.09)],8)
     lathe(gold,0,.2+.21*j,0,[(0,.72-j*.09),(.04,.72-j*.09)],8)

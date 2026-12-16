@@ -251,7 +251,7 @@ Turn on **Keep slots** before taking the last item in a chest stack. Its faded i
 
 Choose **1**, **5**, **10** or **All**. For another amount, click **Set X**, type a positive whole number and press Enter. The number stays available beside the presets until you close the chest. Click a stack in your pack to store it or a stack in the chest to withdraw it. If a stack is smaller than the selected quantity, the entire stack moves. Depositing the last copy of a worn item takes it off. **Store spare items** moves everything including baht while keeping one copy of each worn item equipped. Only items in the pack are available for crafting, trading and quest deliveries. Escape or movement closes the window.
 
-Each chest uses the same `storage: true` interaction. The server checks the station and distance for every transfer. Pack and chest counts are saved together in the character record. Regenerate the model and placements with `python3 tools/region.py` through `tools/storehouse.py`.
+Each chest uses the same `storage: true` interaction. The server checks the station and distance for every transfer. Pack and chest counts are saved together in the character record. When a chest blocks the camera, the tall sign gives way to a low lid with a jade and brass lotus. Click the lotus to open storage. Regenerate both chest models with `python3 tools/storehouse.py` or rebuild regional placements with `python3 tools/region.py`.
 
 ### Wearing items
 
@@ -668,7 +668,7 @@ For a lantern, add `lamps: [(kind: Paper, position: (0., 2.4, 1.), size: 0.76, l
 
 For moving lights, put the same `lamps` list inside an individual `idle_parts` or `recovery_parts` entry. Set the lamp position relative to that moving model. The candle on Sukhothai’s krathong rocks with its basket while the ripple stays flat on the pond. The light and ripple disappear when the float finishes its crossing or its chunk unloads.
 
-For a tall prefab, define `sight_boxes` in local coordinates. Each box uses `(bottom_center_x, bottom_y, bottom_center_z, width, height, depth)`. When a box blocks the view of the player, the client shows the optional `cutaway_model` or hides the scenery until the camera clears it. An optional `cutaway_pick_box` uses the same coordinates for clicking the exposed counter. Collision and server state stay unchanged. Rebuild the model pairs with `python3 tools/ward.py` and `python3 tools/market.py`.
+For a tall prefab, define `sight_boxes` in local coordinates. Each box uses `(bottom_center_x, bottom_y, bottom_center_z, width, height, depth)`. When a box blocks the view of the player, the client shows the optional `cutaway_model` or hides the scenery until the camera clears it. For interactive scenery, use `cutaway_pick_box` in the same coordinates for the exposed counter. It replaces both the primary and extra click boxes while the model is lowered. The validator warns when an interactive cutaway still uses the full click area. Collision and server state stay unchanged. Rebuild the model pairs with `python3 tools/ward.py` and `python3 tools/market.py`.
 
 Set `duration_ms` on an interaction to reserve the object for that action until the player finishes. Set `working` to a progress label and `recovery_ms` to the delay before reuse. A prefab can supply a `depleted_model` GLB to display during recovery. Reservations and recovery are shared among connected players. They reset when the world server restarts.
 

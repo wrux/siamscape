@@ -321,6 +321,12 @@ fn main() -> ExitCode {
                 ));
             }
         }
+        if uses_full_pick_area_when_lowered(prefab, &world) {
+            eprintln!(
+                "Warning: interactive cutaway '{}' still uses the full model's click area. Check cutaway_pick_box for hidden geometry.",
+                prefab.id
+            );
+        }
         if prefab.cutaway_model.is_some()
             && (prefab.model.is_none()
                 || prefab.depleted_model.is_some()
@@ -782,6 +788,15 @@ fn main() -> ExitCode {
     ExitCode::SUCCESS
 }
 
+fn uses_full_pick_area_when_lowered(prefab: &PrefabDefinition, world: &WorldDefinition) -> bool {
+    prefab.cutaway_model.is_some()
+        && prefab.cutaway_pick_box.is_none()
+        && world
+            .objects
+            .iter()
+            .any(|o| o.prefab == prefab.id && o.interaction.is_some())
+}
+
 fn validate_workshops(game: &GameDefinitions, world: &WorldDefinition) -> Result<(), String> {
     for chain in &game.workshop_routes {
         if chain.last().is_none_or(|s| s.needs.is_empty()) {
@@ -872,6 +887,27 @@ mod tests {
     use super::*;
     use bevy_math::{Vec2, Vec3, Vec3Swizzles};
     use std::collections::HashMap;
+
+    #[test]
+    fn interactive_cutaways_account_for_the_visible_click_area() {
+        let world: WorldDefinition =
+            ron::from_str(include_str!("../../assets/definitions/world.ron")).unwrap();
+        let mut prefabs: Vec<PrefabDefinition> =
+            ron::from_str(include_str!("../../assets/definitions/prefabs.ron")).unwrap();
+        for model in &prefabs {
+            assert!(
+                !uses_full_pick_area_when_lowered(model, &world),
+                "{}",
+                model.id
+            );
+        }
+        let chest = prefabs.iter_mut().find(|p| p.id == "lotus-chest").unwrap();
+        let low = chest.cutaway_pick_box.take().unwrap();
+        assert!(low[1] + low[4] < chest.extra_pick_boxes[0][1]);
+        assert!(uses_full_pick_area_when_lowered(chest, &world));
+        chest.cutaway_model = None;
+        assert!(!uses_full_pick_area_when_lowered(chest, &world));
+    }
 
     #[test]
     fn workshop_routes_reject_incomplete_out_of_order_and_wrong_station_sources() {
