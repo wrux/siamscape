@@ -27,6 +27,9 @@ mod chat_history;
 mod chat_layout;
 #[path = "../content.rs"]
 mod content;
+#[cfg(test)]
+#[path = "../crowd.rs"]
+mod crowd;
 #[path = "../delivery.rs"]
 mod delivery;
 #[path = "../exchange.rs"]

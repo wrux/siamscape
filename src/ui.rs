@@ -1121,7 +1121,7 @@ fn mark_players(
     here: Single<&Transform, With<Player>>,
     orbit: Res<crate::game::OrbitCamera>,
     chat: Res<crate::chat::Chat>,
-    players: Query<(Entity, Ref<crate::network::RemotePlayer>, &Transform)>,
+    players: Query<(Entity, Ref<crate::network::RemotePlayer>)>,
     mut markers: Query<(Entity, &PlayerDot, &mut Node)>,
 ) {
     let centre = here.translation.xz();
@@ -1177,25 +1177,25 @@ fn mark_players(
             )],
         ));
     };
-    for (entity, player, transform) in &players {
+    for (entity, player) in &players {
         if player.is_added() {
             spawn(
                 entity,
                 player.id,
-                transform.translation,
+                player.position,
                 chat.player_role(player.id),
             );
         }
     }
     let mut remove = Vec::new();
     for (marker, dot, mut node) in &mut markers {
-        if let Ok((_, player, transform)) = players.get(dot.0) {
+        if let Ok((_, player)) = players.get(dot.0) {
             let role = chat.player_role(player.id);
             if dot.1 == role {
-                place(&mut node, transform.translation, role);
+                place(&mut node, player.position, role);
                 continue;
             }
-            spawn(dot.0, player.id, transform.translation, role);
+            spawn(dot.0, player.id, player.position, role);
         }
         remove.push(marker);
     }

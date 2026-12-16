@@ -46,6 +46,8 @@ impl Plugin for NetworkPlugin {
 
 #[derive(Component)]
 pub(crate) struct RemotePlayer {
+    /// Server position for social distances and walk targets. Transform is visual.
+    pub position: Vec3,
     pub id: u64,
     pub outfit: Option<String>,
     pub running: bool,
@@ -90,6 +92,7 @@ pub struct NetworkClient {
     inbound: Option<Mutex<Receiver<NetworkEvent>>>,
     local_player_id: Option<u64>,
     remote_players: HashMap<u64, Entity>,
+    crowd: crate::crowd::Crowd,
     last_destination: Option<Vec3>,
     last_input: [f32; 2],
     last_input_sent: Option<Instant>,
@@ -734,6 +737,7 @@ fn apply_server_messages(
                 client.connected = false;
                 client.position = None;
                 client.npcs.clear();
+                client.crowd = default();
                 client.gestures.clear();
                 client.local_player_id = None;
                 client.last_destination = None;
@@ -1056,6 +1060,14 @@ fn sync_players(
             }
             near
         });
+        client.crowd.update(
+            &content.world,
+            tick,
+            here,
+            remote_positions
+                .iter()
+                .map(|(&id, p)| (id, Vec3::from_array(p.position))),
+        );
     }
     for (mut remote, mut target, mut name) in remote_query.iter_mut() {
         if let Some(p) = remote_positions.get(&remote.id) {
@@ -1070,7 +1082,10 @@ fn sync_players(
             if name.as_str() != p.name {
                 *name = Name::new(p.name.clone());
             }
-            target.0.push(tick, Vec3::from_array(p.position));
+            remote.position = Vec3::from_array(p.position);
+            target
+                .0
+                .push(tick, client.crowd.display(p.id, remote.position));
         }
     }
     for (id, p) in &remote_positions {
@@ -1082,6 +1097,7 @@ fn sync_players(
                 Transform::from_translation(Vec3::from_array(p.position))
                     .with_rotation(Quat::from_rotation_y(f32::from(p.facing).to_radians())),
                 RemotePlayer {
+                    position: Vec3::from_array(p.position),
                     id: *id,
                     outfit: p.outfit.clone(),
                     running: p.run.enabled,

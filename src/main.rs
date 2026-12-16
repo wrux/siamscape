@@ -5,6 +5,7 @@ mod character;
 mod chart;
 mod chat;
 mod content;
+mod crowd;
 mod cursor;
 mod game;
 mod guidance;

@@ -1696,10 +1696,10 @@ pub fn point(
                 Friend => "Friend",
                 Visitor => continue,
             };
-            let Some((_, pose, name)) = others.iter().find(|(other, ..)| other.id == id) else {
+            let Some((other, _, name)) = others.iter().find(|(other, ..)| other.id == id) else {
                 continue;
             };
-            let position = pose.translation();
+            let position = other.position;
             let distance = position.xz().distance(here.translation.xz());
             let offset = cursor.normalized.unwrap_or_default().length_squared();
             hits.push((offset, id, role, position, distance, name.as_str()));
@@ -1785,14 +1785,11 @@ pub fn point(
             (speaker.0 != session.actor && *visible != Visibility::Hidden && cursor.cursor_over())
                 .then_some(speaker.0)
         })
-        && let Some((_, pose, name)) = others.iter().find(|(other, ..)| other.id == id)
-        && pose
-            .translation()
-            .xz()
-            .distance_squared(here.translation.xz())
+        && let Some((other, _, name)) = others.iter().find(|(other, ..)| other.id == id)
+        && other.position.xz().distance_squared(here.translation.xz())
             <= crate::protocol::FOLLOW_RANGE.powi(2)
     {
-        let position = pose.translation();
+        let position = other.position;
         let name = name.as_str();
         feedback.interactive = true;
         feedback.player = Some(id);
@@ -2056,10 +2053,7 @@ pub fn point(
     let other = others
         .iter()
         .filter_map(|(p, pose, name)| {
-            if pose
-                .translation()
-                .xz()
-                .distance_squared(here.translation.xz())
+            if p.position.xz().distance_squared(here.translation.xz())
                 > crate::protocol::FOLLOW_RANGE.powi(2)
             {
                 return None;

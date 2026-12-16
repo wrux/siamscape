@@ -384,6 +384,14 @@ Press **2** to open the pack. Hover for the quantity and description, right-clic
 
 ### Reading a crowd
 
+The wiki describes three separate cues for choosing a player.
+
+* **Hover and click.** The first entry in [Choose Option](https://oldschool.runescape.wiki/w/Choose_Option) normally predicts the default click. Right-click or long-press reveals additional actions in priority order.
+* **Menu preferences.** [Control options](https://oldschool.runescape.wiki/w/Settings#Control_Options) let players set separate attack priorities for players and NPCs. Trade and report visibility have their own switches. Two screenshots of the same scene can therefore show different actions.
+* **Location and identity.** The [minimap](https://oldschool.runescape.wiki/w/Minimap) uses colour to communicate relationships, including green for friends and blue for matching team capes. A marker alone cannot distinguish several people at the same point.
+
+In Siamscape, try standing with friends at the lotus mosaic. Hover a model over walkable ground to see **Walk here**, then hover its name to target the player's actual location. Right-click the name to check the recipient before choosing a social action. The client spreads stationary models around a shared position, so a single map point may correspond to several visible people. The spacing and overhead labels are Siamscape design choices.
+
 The client measures each overhead message and name in HUD units, then moves the pair up together to clear other labels. The local player's speech gets first choice. Among other players, speakers take priority, followed by the player you follow, group leaders, group members, friends and visitors. Ties use a stable player ID for the duration of the session.
 
 The stack stops after 116 units of vertical displacement to keep names near their owners. If a name disappears, right-click the crowd and use **Prev** or **Next** to reach that player. With normal logging enabled, **Nearby** retains the messages even after the bubbles disappear.
