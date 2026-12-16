@@ -18,6 +18,9 @@ struct Speaker {
     answer: Option<String>,
 }
 impl Conversation {
+    pub fn speaker(&self) -> Option<&str> {
+        self.active.as_ref().map(|s| s.target.object_id.as_str())
+    }
     pub fn open(&self) -> bool {
         self.active.is_some()
     }

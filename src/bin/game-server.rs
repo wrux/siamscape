@@ -96,6 +96,7 @@ struct SharedState {
 }
 
 struct ServerPlayer {
+    conversation: Option<(String, Instant)>,
     ground: ground::View,
     session: Option<String>,
     unsaved: bool,
@@ -270,6 +271,7 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
                 state.lock().unwrap().players.insert(
                     player_id,
                     ServerPlayer {
+                        conversation: None,
                         ground: Default::default(),
                         session: None,
                         unsaved: false,
@@ -728,6 +730,7 @@ fn read_client(
                                 })
                             });
                         let notice = if let Some(def) = shop {
+                            player.conversation = None;
                             player.gesture = None;
                             player.stop_following();
                             player.destination = None;
@@ -770,6 +773,7 @@ fn read_client(
                         let notice = if !near {
                             "Walk closer to the Lotus Chest.".into()
                         } else {
+                            player.conversation = None;
                             player.gesture = None;
                             player.stop_following();
                             player.destination = None;
@@ -807,6 +811,7 @@ fn read_client(
                                     <= 4.5
                         });
                         let (offers, notice, sale) = if near {
+                            player.conversation = None;
                             player.gesture = None;
                             player.stop_following();
                             player.destination = None;
@@ -982,6 +987,7 @@ fn read_client(
                         };
                         if let Some(point) = arrival {
                             actions::cancel(work, player_id);
+                            player.conversation = None;
                             player.gesture = None;
                             player.stop_following();
                             changed_state =
@@ -993,6 +999,7 @@ fn read_client(
                             player.position = point.to_array();
                         }
                     }
+                    ClientMessage::EndDialogue => player.conversation = None,
                     ClientMessage::StopWalking => {
                         player.destination = None;
                         player.route = navigation::Route::default();
@@ -1003,6 +1010,7 @@ fn read_client(
                                 == Vec3::from_array(destination).xz()
                         {
                             actions::cancel(work, player_id);
+                            player.conversation = None;
                             player.gesture = None;
                             player.stop_following();
                             let target = Some([destination[0], 0.0, destination[2]]);
@@ -1130,6 +1138,7 @@ fn read_client(
                         }
                         player.input = direction;
                         if length > 0.0 {
+                            player.conversation = None;
                             player.gesture = None;
                             player.stop_following();
                             actions::cancel(work, player_id);
@@ -1147,6 +1156,7 @@ fn read_client(
                                 repeat,
                             )
                         {
+                            player.conversation = None;
                             player.gesture = None;
                             player.stop_following();
                             player.destination = None;
@@ -1195,7 +1205,10 @@ fn read_client(
                                     player.stop_following();
                                     player.destination = None;
                                     player.input = [0., 0.];
-                                    if let Some(patrol) = patrols.get_mut(&object_id) {
+                                    player.conversation = None;
+                                    if definition.dialogue.is_none()
+                                        && let Some(patrol) = patrols.get_mut(&object_id)
+                                    {
                                         patrol.hold(2.0 + definition.duration_ms as f32 / 1000.);
                                     }
                                     match actions::begin_action(
@@ -1221,6 +1234,10 @@ fn read_client(
                                             continue;
                                         }
                                         actions::Start::Immediate => {
+                                            if definition.dialogue.is_some() {
+                                                player.conversation =
+                                                    Some((object_id.clone(), Instant::now()));
+                                            }
                                             actions::apply_interaction(
                                                 &mut player.state,
                                                 &game,
@@ -1441,6 +1458,22 @@ fn request_follow(
 
 fn step_world(state: &mut SharedState, world: &WorldDefinition, planner: &routes::Planner) {
     planner.collect(&mut state.players);
+    // Each visitor holds the patrol independently. Never leave a resident
+    // stuck indefinitely when a browser sleeps with the dialogue open.
+    for player in state.players.values_mut() {
+        if let Some((id, started)) = &player.conversation {
+            if started.elapsed() >= Duration::from_secs(60)
+                || player.input != [0.; 2]
+                || player.destination.is_some()
+                || player.following.is_some()
+                || player.gesture.is_some()
+            {
+                player.conversation = None;
+            } else if let Some(patrol) = state.patrols.get_mut(id) {
+                patrol.hold(TICK_RATE.as_secs_f32());
+            }
+        }
+    }
     for patrol in state.patrols.values_mut() {
         patrol.advance(TICK_RATE.as_secs_f32());
     }

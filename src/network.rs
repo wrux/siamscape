@@ -29,6 +29,7 @@ impl Plugin for NetworkPlugin {
         app.add_systems(Update, receive_browser.before(apply_server_messages))
             .add_systems(Last, flush_browser);
         app.init_resource::<NetworkClient>()
+            .add_systems(PostUpdate, end_dialogue)
             .add_systems(Startup, start_network)
             .add_systems(
                 Update,
@@ -110,6 +111,7 @@ pub struct NetworkClient {
     pub(crate) follow_motion: Option<crate::motion::Motion>,
     pub position: Option<Vec3>,
     pub npcs: HashMap<String, [f32; 2]>,
+    pub listeners: HashMap<String, (u64, Vec2)>,
 }
 
 impl NetworkClient {
@@ -589,6 +591,21 @@ fn send_movement(
     }
 }
 
+fn end_dialogue(
+    talk: Res<crate::ui::dialogue::Conversation>,
+    client: Res<NetworkClient>,
+    mut open: Local<bool>,
+) {
+    if *open
+        && !talk.open()
+        && client.connected
+        && let Some(tx) = &client.outbound
+    {
+        let _ = tx.send(ClientMessage::EndDialogue);
+    }
+    *open = talk.open() && client.connected;
+}
+
 fn send_interactions(
     content: Res<ContentDatabase>,
     mut market: ResMut<crate::ui::market::Market>,
@@ -760,6 +777,7 @@ fn apply_server_messages(
                 client.connected = false;
                 client.position = None;
                 client.npcs.clear();
+                client.listeners.clear();
                 client.ground.clear();
                 client.crowd = default();
                 client.gestures.clear();
@@ -1029,7 +1047,16 @@ fn sync_players(
     let mut remote_positions = HashMap::new();
     let mut present = HashSet::new();
     client.gestures.clear();
-    for snapshot in snapshots {
+    client.listeners.clear();
+    for mut snapshot in snapshots {
+        if let Some(npc) = snapshot.talking_to.take() {
+            // Stable even when packet order changes or multiple visitors stop.
+            let visitor = (snapshot.id, Vec3::from_array(snapshot.position).xz());
+            let current = client.listeners.entry(npc).or_insert(visitor);
+            if visitor.0 < current.0 {
+                *current = visitor;
+            }
+        }
         if let Some(g) = snapshot.gesture {
             client.gestures.insert(snapshot.id, g);
         }

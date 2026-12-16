@@ -259,6 +259,7 @@ pub enum ClientMessage {
     MoveInput {
         direction: [f32; 2],
     },
+    EndDialogue,
     StopWalking,
     StopGathering,
     Cast {
@@ -803,6 +804,9 @@ pub struct PlayerGameState {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PlayerSnapshot {
+    /// Transient attention only. Replies and quest state remain private.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub talking_to: Option<String>,
     /// Degrees about +Y, measured from +Z. Older saves and snapshots face south.
     #[serde(default)]
     pub facing: i16,

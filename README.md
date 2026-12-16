@@ -482,6 +482,7 @@ SIAMSCAPE_WEB_PORT=4174 node web/check-demo.mjs
 SIAMSCAPE_ACCOUNTS_DB="$PWD/target/accounts-test.sqlite" SIAMSCAPE_WEB_PORT=4174 node web/check-chat.mjs
 node --test web/check-world-link.mjs
 SIAMSCAPE_WEB_PORT=4174 node web/check-region.mjs
+SIAMSCAPE_ACCOUNTS_DB="$PWD/target/accounts-test.sqlite" SIAMSCAPE_WEB_PORT=4174 node web/check-dialogue.mjs --expiry
 SIAMSCAPE_WEB_PORT=4174 node web/check.mjs
 ```
 
@@ -722,7 +723,7 @@ In **Silk and Basil**, accept Bua’s request, prepare one jar of balm at the he
 
 ## Content architecture
 
-World objects with character rigs can specify `patrol: Some((speed: 1.5, pause: 2., points: [(32., 12.)]))`. Each resident follows the listed X/Z points in order and returns home, pausing in seconds at each stop. The checker tests every leg for collisions. The server streams live positions and pauses the resident for conversations.
+World objects with character rigs can specify `patrol: Some((speed: 1.5, pause: 2., points: [(32., 12.)]))`. Each resident follows the listed X/Z points in order and returns home, pausing in seconds at each stop. The checker tests every leg for collisions. The server streams live positions and pauses a walking resident during dialogue. Try [Malee in Chiang Mai](http://localhost:4174/?start=chiang-mai). Players turn to face their speaker. Nearby clients see the resident turn to the visitor with the lowest session ID when several people are talking. Only the resident ID is shared alongside the visitor, so dialogue choices and quest progress stay private. Goodbye, movement and disconnect release the visitor’s hold. Each hold expires after one minute so an idle browser cannot keep a resident in place indefinitely.
 
 Run `python3 tools/skills.py` and `python3 tools/pointers.py` to regenerate the icons with Pillow. Run `python3 tools/workshop.py` to regenerate the temple and training props.
 

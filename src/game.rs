@@ -253,6 +253,7 @@ pub fn handle_camera(
 }
 
 fn move_residents(
+    talk: Res<crate::ui::dialogue::Conversation>,
     time: Res<Time>,
     network: Res<NetworkClient>,
     mut residents: Query<(
@@ -274,7 +275,9 @@ fn move_residents(
                 here.lerp(latest, 1. - (-18. * time.delta_secs()).exp())
             }
         } else {
-            patrol.advance(time.delta_secs());
+            if talk.speaker() != Some(&npc.object_id) {
+                patrol.advance(time.delta_secs());
+            }
             patrol.position
         };
         transform.translation.x = pos.x;

@@ -9,6 +9,7 @@ use bevy::prelude::*;
 struct Gait {
     long_skirt: bool,
     previous: Option<Vec2>,
+    before_dialogue: Option<Quat>,
     motion: Motion,
     prop: Option<usize>,
     action_time: f32,
@@ -365,7 +366,38 @@ fn attach(
     ));
 }
 
+fn face_point(transform: &mut Transform, point: Vec2, dt: f32) {
+    let delta = point - transform.translation.xz();
+    if delta.length_squared() > 0.000004 {
+        let facing = Quat::from_rotation_y(delta.x.atan2(delta.y));
+        transform.rotation = transform.rotation.slerp(facing, 1. - (-14. * dt).exp());
+    }
+}
+
+fn turn_to_visitor(
+    gait: &mut Gait,
+    transform: &mut Transform,
+    visitor: Option<Vec2>,
+    distance: f32,
+    dt: f32,
+) {
+    if let Some(point) = visitor {
+        gait.before_dialogue.get_or_insert(transform.rotation);
+        face_point(transform, point, dt);
+    } else if distance > 0.002 {
+        // A resumed patrol owns its new heading.
+        gait.before_dialogue = None;
+    } else if let Some(rest) = gait.before_dialogue {
+        transform.rotation = transform.rotation.slerp(rest, 1. - (-8. * dt).exp());
+        if transform.rotation.dot(rest).abs() > 0.99999 {
+            transform.rotation = rest;
+            gait.before_dialogue = None;
+        }
+    }
+}
+
 fn track_motion(
+    talk: Res<crate::ui::dialogue::Conversation>,
     mut network: ResMut<crate::network::NetworkClient>,
     time: Res<Time>,
     session: Res<crate::game::GameSession>,
@@ -381,8 +413,14 @@ fn track_motion(
     let dt = time.delta_secs();
     network.gestures.retain(|_, gesture| gesture.advance(dt));
     let mut positions = std::collections::HashMap::new();
-    if session.work.iter().any(|job| job.bout.is_some()) {
-        for (_, transform, local, remote, _) in actors.iter() {
+    let mut speaker_position = None;
+    if talk.open() || session.work.iter().any(|job| job.bout.is_some()) {
+        for (_, transform, local, remote, resident) in actors.iter() {
+            if let Some(npc) = resident
+                && talk.speaker() == Some(&npc.object_id)
+            {
+                speaker_position = Some(transform.translation.xz());
+            }
             if local {
                 positions.insert(session.actor, transform.translation.xz());
             }
@@ -426,35 +464,54 @@ fn track_motion(
                     || (job.bout.is_some()
                         && resident.is_some_and(|npc| npc.object_id == job.object_id)))
         });
+        let object_position = |id: &str| {
+            network
+                .npcs
+                .get(id)
+                .copied()
+                .map(Vec2::from_array)
+                .or_else(|| {
+                    content
+                        .world
+                        .objects
+                        .iter()
+                        .find(|o| o.id == id)
+                        .map(|o| Vec3::from_array(o.position).xz())
+                })
+        };
         let target = job.and_then(|job| {
             if actor.is_some() {
-                network
-                    .npcs
-                    .get(&job.object_id)
-                    .copied()
-                    .map(Vec2::from_array)
-                    .or_else(|| {
-                        content
-                            .world
-                            .objects
-                            .iter()
-                            .find(|o| o.id == job.object_id)
-                            .map(|o| Vec3::from_array(o.position).xz())
-                    })
+                object_position(&job.object_id)
             } else {
-                positions.get(&job.owner?).copied()
+                job.owner.and_then(|id| positions.get(&id).copied())
             }
         });
-        if let Some(position) = target {
-            let toward = position - at;
-            let facing = Quat::from_rotation_y(toward.x.atan2(toward.y));
-            transform.rotation = transform.rotation.slerp(facing, 1. - (-14. * dt).exp());
+        let facing_target = if job.is_some() {
+            target
+        } else if local {
+            // Face the speaker immediately, even before the next server tick.
+            speaker_position.or_else(|| talk.speaker().and_then(object_position))
+        } else if let Some(npc) = resident {
+            let visitor = if network.connected {
+                network.listeners.get(&npc.object_id).map(|(_, p)| *p)
+            } else if talk.speaker() == Some(&npc.object_id) {
+                positions.get(&session.actor).copied()
+            } else {
+                None
+            };
+            turn_to_visitor(&mut gait, &mut transform, visitor, distance, dt);
+            None
+        } else {
+            None
+        };
+        if let Some(position) = facing_target {
+            face_point(&mut transform, position, dt);
         }
         // Let footsteps lead while walking. Once still, converge to the
         // heading seen by late arrivals without competing with emotes.
         if network.connected
             && gait.since_step >= 0.085
-            && target.is_none()
+            && facing_target.is_none()
             && let Some(id) = actor
             && !network.gestures.contains_key(&id)
         {
@@ -922,6 +979,87 @@ fn pose(actors: Query<&Gait>, mut joints: Query<(&Joint, &mut Transform)>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dialogue_turns_the_player_without_starting_work() {
+        let db = crate::content::ContentDatabase {
+            game: ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap(),
+            world: ron::from_str(include_str!("../assets/definitions/world.ron")).unwrap(),
+            ..default()
+        };
+        let dialogue = db
+            .game
+            .interactions
+            .iter()
+            .find(|i| i.id == "talk_kham")
+            .unwrap()
+            .dialogue
+            .clone()
+            .unwrap();
+        let mut talk = crate::ui::dialogue::Conversation::default();
+        talk.start(
+            crate::world::WorldInteractable {
+                object_id: "kham".into(),
+                interaction_id: "talk_kham".into(),
+                name: "Kham".into(),
+                pick_size: Vec3::ONE,
+                extra_pick_boxes: vec![],
+                radius: 0.,
+                repeat: false,
+                stock_resource: None,
+            },
+            dialogue,
+            &default(),
+        );
+        let mut app = App::new();
+        app.insert_resource(db)
+            .insert_resource(talk)
+            .init_resource::<Time>()
+            .init_resource::<crate::game::GameSession>()
+            .init_resource::<crate::network::NetworkClient>()
+            .add_systems(Update, track_motion);
+        let player = app
+            .world_mut()
+            .spawn((
+                crate::game::Player,
+                Gait::default(),
+                Transform::from_xyz(128., 0., -496.),
+            ))
+            .id();
+        app.world_mut()
+            .resource_mut::<Time>()
+            .advance_by(std::time::Duration::from_millis(200));
+        app.update();
+        let player = app.world().entity(player);
+        assert!((player.get::<Transform>().unwrap().rotation * Vec3::Z).x > 0.8);
+        assert_eq!(player.get::<Gait>().unwrap().work, 0.);
+    }
+
+    #[test]
+    fn speakers_turn_together_then_resume_their_own_heading() {
+        let mut gait = Gait::default();
+        let rest = Quat::from_rotation_y(-0.94);
+        let mut npc = Transform::from_xyz(131.25, 0., -497.45).with_rotation(rest);
+        let mut player = Transform::from_xyz(128., 0., -496.);
+        let here = player.translation.xz();
+        let there = npc.translation.xz();
+        for _ in 0..45 {
+            face_point(&mut player, there, 1. / 60.);
+            turn_to_visitor(&mut gait, &mut npc, Some(here), 0., 1. / 60.);
+        }
+        let axis = (there - here).normalize();
+        assert!((player.rotation * Vec3::Z).xz().dot(axis) > 0.999);
+        assert!((npc.rotation * Vec3::Z).xz().dot(axis) < -0.999);
+        for _ in 0..90 {
+            turn_to_visitor(&mut gait, &mut npc, None, 0., 1. / 60.);
+        }
+        assert_eq!(npc.rotation, rest);
+        turn_to_visitor(&mut gait, &mut npc, Some(here), 0., 0.2);
+        let walking = npc.rotation;
+        turn_to_visitor(&mut gait, &mut npc, None, 0.03, 0.1);
+        assert_eq!(npc.rotation, walking);
+        assert!(gait.before_dialogue.is_none());
+    }
 
     #[test]
     fn light_ring_reaches_the_trainer_and_fades_by_the_hit() {
