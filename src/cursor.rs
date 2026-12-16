@@ -190,10 +190,11 @@ fn render(
     content: Res<crate::content::ContentDatabase>,
     session: Res<crate::game::GameSession>,
     mut last_inventory: Local<std::collections::HashMap<String, u32>>,
-    targets: Query<Ref<crate::world::WorldInteractable>>,
+    targets: Query<(&GlobalTransform, Ref<crate::world::WorldInteractable>)>,
+    chat: Res<crate::chat::Chat>,
     guide: Res<crate::ui::guide::Guide>,
     hover: Single<(&mut Text, &mut Visibility, &mut Node), (With<HoverLabel>, Without<Cross>)>,
-    mut previous: Local<Option<Option<Entity>>>,
+    mut previous: Local<Option<(Option<Entity>, bool, usize)>>,
     cross: Single<(&mut Node, &mut ImageNode, &mut Visibility), With<Cross>>,
 ) {
     let (mut text, mut visibility, mut label) = hover.into_inner();
@@ -201,53 +202,43 @@ fn render(
     if label.left != left {
         label.left = left;
     }
+    let key = (
+        state.hovered,
+        !chat.members.is_empty(),
+        targets.iter().len(),
+    );
     if let Some(hint) = &state.hint {
         *previous = None;
         if text.0 != *hint {
             text.0.clone_from(hint);
         }
         visibility.set_if_neq(Visibility::Inherited);
-    } else if *previous != Some(state.hovered)
-        || state
-            .hovered
-            .is_some_and(|entity| targets.get(entity).is_ok_and(|target| target.is_changed()))
+    } else if *previous != Some(key)
+        || state.hovered.is_some_and(|entity| {
+            targets
+                .get(entity)
+                .is_ok_and(|(_, target)| target.is_changed())
+        })
         || (state.hovered.is_some() && *last_inventory != session.state.inventory)
     {
         if *last_inventory != session.state.inventory {
             last_inventory.clone_from(&session.state.inventory);
         }
-        *previous = Some(state.hovered);
+        *previous = Some(key);
         *visibility = Visibility::Hidden;
         if let Some(entity) = state.hovered
-            && let Ok(target) = targets.get(entity)
-            && let Some(def) = content
-                .game
-                .interactions
-                .iter()
-                .find(|d| d.id == target.interaction_id)
-            && let Some(obj) = content
-                .world
-                .objects
-                .iter()
-                .find(|o| o.id == target.object_id)
+            && let Ok((pose, target)) = targets.get(entity)
+            && let Some(description) = crate::pointer::object_hint(
+                &content,
+                &session,
+                &chat,
+                pose.translation(),
+                &target,
+                targets
+                    .iter()
+                    .map(|(pose, t)| (pose.translation(), t.into_inner())),
+            )
         {
-            let mut description = def.prompt.clone();
-            if !description
-                .to_lowercase()
-                .contains(&obj.name.to_lowercase())
-            {
-                description.push_str(&format!("\n{}", obj.name));
-            }
-            let extras = content
-                .game
-                .menu_actions(obj, &target.interaction_id)
-                .map(|option| 1 + usize::from(option.repeat_count(&session.state.inventory) > 1))
-                .sum::<usize>()
-                .saturating_sub(1)
-                + usize::from(obj.examine.is_some());
-            if extras > 0 {
-                description.push_str(&format!("   +{extras} more"));
-            }
             text.0 = description;
             *visibility = Visibility::Inherited;
         }

@@ -2568,6 +2568,31 @@ pub fn point(
     );
 }
 
+// Count only this object's options. Ground movement, other targets and
+// Cancel are appended later. Generate the page only when the hover changes.
+pub(crate) fn object_hint<'a>(
+    content: &ContentDatabase,
+    session: &GameSession,
+    chat: &crate::chat::Chat,
+    pos: Vec3,
+    action: &WorldInteractable,
+    loaded: impl Iterator<Item = (Vec3, &'a WorldInteractable)> + Clone,
+) -> Option<String> {
+    let page = object_page(content, session, chat, pos, action, loaded)?;
+    let mut description = page.choices.first()?.0.clone();
+    if !description
+        .to_lowercase()
+        .contains(&page.title.to_lowercase())
+    {
+        description.push_str(&format!("\n{}", page.title));
+    }
+    let extras = page.choices.len() - 1;
+    if extras > 0 {
+        description.push_str(&format!("   +{extras} more"));
+    }
+    Some(description)
+}
+
 fn object_page<'a>(
     content: &ContentDatabase,
     session: &GameSession,
@@ -2718,6 +2743,54 @@ fn sorted_pages(mut pages: Vec<(f32, TargetPage)>) -> Vec<TargetPage> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hearth_hint_counts_batch_submenu_guide_preferences_examine_and_group() {
+        let db = ContentDatabase {
+            game: ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap(),
+            world: ron::from_str(include_str!("../assets/definitions/world.ron")).unwrap(),
+            ..default()
+        };
+        let hearth = WorldInteractable {
+            object_id: "bend_fire".into(),
+            interaction_id: "roast_rice".into(),
+            name: "Bamboo Hearth".into(),
+            radius: 1.14,
+            stock_resource: None,
+            batch: default(),
+            pick_size: Vec3::ONE,
+            extra_pick_boxes: vec![],
+        };
+        let mut session = GameSession::default();
+        let mut chat = crate::chat::Chat::default();
+        for (amount, extras) in [(1, 3), (2, 4), (10, 5), (0, 3)] {
+            for item in ["sticky_rice", "bamboo"] {
+                session.state.inventory.insert(item.into(), amount);
+            }
+            for grouped in [false, true] {
+                chat.members.clear();
+                if grouped {
+                    chat.members.push((1, "Dao".into()));
+                }
+                let hint = object_hint(
+                    &db,
+                    &session,
+                    &chat,
+                    Vec3::ZERO,
+                    &hearth,
+                    std::iter::empty(),
+                )
+                .unwrap();
+                assert_eq!(
+                    hint,
+                    format!(
+                        "Roast khao lam\nBamboo Hearth   +{} more",
+                        extras + usize::from(grouped)
+                    )
+                );
+            }
+        }
+    }
 
     #[test]
     fn minimap_player_pages_respect_range_and_private_chat() {
