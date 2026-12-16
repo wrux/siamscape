@@ -520,6 +520,7 @@ fn draw(
 pub(crate) fn update(
     mut commands: Commands,
     mut market: ResMut<Market>,
+    tracking: Res<journal::Tracking>,
     client: Res<NetworkClient>,
     mut session: ResMut<GameSession>,
     db: Res<ContentDatabase>,
@@ -539,6 +540,13 @@ pub(crate) fn update(
         ])
     {
         m.close();
+    }
+    // The journal and the storage response can update on different frames.
+    if let Some(chest) = &mut m.chest
+        && chest.withdrawal != tracking.withdrawal
+    {
+        chest.withdrawal = tracking.withdrawal;
+        m.dirty = true;
     }
     if m.open() && !m.dirty {
         for (action, pos, mut bg) in &mut buttons {

@@ -73,6 +73,41 @@ impl Source {
         Some(stop.resolve(&db.world, &db.game, &session.work, session.actor))
     }
 
+    // A supplies pin remembers the recipe, even while its next stop is a chest.
+    // Keep direct training visits exact so a player can always inspect a station.
+    fn route(
+        self,
+        db: &ContentDatabase,
+        session: &GameSession,
+        previous: Option<Stop>,
+        nearest_bank: impl FnOnce() -> Option<usize>,
+    ) -> Option<(Stop, Option<usize>)> {
+        let stop = self.stop(db, session, previous)?;
+        let state = &session.state;
+        if (matches!(self, Self::Recipe(..)) || self.supply(db, session).is_some())
+            && let Some(tool) = &db.game.interactions[stop.action].tool
+            && state.storage.get(tool).copied().unwrap_or_default() > 0
+            && db.game.packed_tool(state, tool).is_none()
+            && let Some(item) = db.game.items.iter().position(|i| i.id == *tool)
+            && let Some(bank) = nearest_bank()
+            && let Some(obj) = db.world.objects.get(bank)
+            && let Some(action) = db.game.interactions.iter().position(|a| {
+                a.storage
+                    && (obj.interaction.as_ref() == Some(&a.id) || obj.alternatives.contains(&a.id))
+            })
+        {
+            return Some((
+                Stop {
+                    primary: bank,
+                    chosen: bank,
+                    action,
+                },
+                Some(item),
+            ));
+        }
+        Some((stop, None))
+    }
+
     pub(super) fn object(
         self,
         db: &ContentDatabase,
@@ -100,6 +135,7 @@ impl Source {
 #[derive(Resource, Default)]
 pub(crate) struct Tracking {
     pub station: Option<Stop>,
+    pub(super) withdrawal: Option<usize>,
     pub(super) source: Option<Source>,
     pub radius: f32,
     pub point: Option<Vec2>,
@@ -132,6 +168,7 @@ impl Tracking {
     pub(crate) fn pin_training(&mut self, stop: Stop) {
         self.source = Some(Source::Training(stop.primary, stop.action));
         self.station = Some(stop);
+        self.withdrawal = None;
     }
 
     pub(crate) fn resident<'a>(
@@ -139,6 +176,9 @@ impl Tracking {
         db: &'a ContentDatabase,
         state: &crate::protocol::PlayerGameState,
     ) -> Option<&'a str> {
+        if self.withdrawal.is_some() {
+            return None;
+        }
         let obj = db.world.objects.get(self.source?.object(db, state)?)?;
         obj.patrol.as_ref().map(|_| obj.id.as_str())
     }
@@ -479,7 +519,11 @@ pub(super) fn update(
     mouse: Res<ButtonInput<MouseButton>>,
     menu: Res<crate::pointer::Menu>,
     mut feedback: ResMut<crate::cursor::Feedback>,
-    (network, gains): (Res<NetworkClient>, Res<gains::Tracking>),
+    (network, gains, search): (
+        Res<NetworkClient>,
+        Res<gains::Tracking>,
+        Res<wayfinding::search::Search>,
+    ),
     (mut book, mut request): (Local<Book>, ResMut<quest_marks::OpenJournal>),
     assets: Res<AssetServer>,
     mut sections: Query<(&Section, &mut Node, Option<&mut ImageNode>), Without<Entry>>,
@@ -505,17 +549,22 @@ pub(super) fn update(
     let quests = &content.game.quests;
     let tracking_choice = tracking.station;
     let destination = |source: Source| {
-        let station = source.stop(&content, &session, tracking_choice)?;
+        let (station, withdrawal) = source.route(&content, &session, tracking_choice, || {
+            search
+                .nearest_bank(player.translation.xz())
+                .map(|(index, _)| index)
+        })?;
         let obj = &content.world.objects[station.chosen];
         let point = residents
             .iter()
             .find(|(npc, _)| npc.object_id == obj.id)
             .map_or(Vec3::from_array(obj.position), |(_, t)| t.translation);
-        Some((obj, point, station))
+        Some((obj, point, station, withdrawal))
     };
     if let Some(source) = tracking.source {
-        if let Some((obj, point, station)) = destination(source) {
+        if let Some((obj, point, station, withdrawal)) = destination(source) {
             tracking.station = Some(station);
+            tracking.withdrawal = withdrawal;
             tracking.point = Some(point.xz());
             tracking.radius = obj.collision_radius;
             if tracking.name != obj.name {
@@ -634,10 +683,12 @@ pub(super) fn update(
                         };
                         if matches!(entry, Entry::Track) && tracking.source == Some(source) {
                             *tracking = default();
-                        } else if let Some((obj, point, station)) = destination(source) {
+                        } else if let Some((obj, point, station, withdrawal)) = destination(source)
+                        {
                             *tracking = Tracking {
                                 source: Some(source),
                                 station: Some(station),
+                                withdrawal,
                                 radius: obj.collision_radius,
                                 point: Some(point.xz()),
                                 name: obj.name.clone(),
@@ -712,6 +763,10 @@ pub(super) fn update(
     }
     let source = book.selected_source(&content);
     let selected_target = source.and_then(destination);
+    let next_action = |stop: Stop, withdrawal: Option<usize>| match withdrawal {
+        Some(i) => format!("Withdraw {}", content.game.items[i].name),
+        None => content.game.interactions[stop.action].prompt.clone(),
+    };
     for (entry, mut text, mut color, mut node, button) in &mut entries {
         if matches!(entry, Entry::Title(_)) {
             let left = px(if book.view == View::Collection { 31 } else { 6 });
@@ -828,7 +883,7 @@ pub(super) fn update(
             continue;
         }
         if matches!(entry, Entry::Track | Entry::Walk) {
-            let Some((obj, _, _)) = selected_target else {
+            let Some((obj, _, _, _)) = selected_target else {
                 if node.display != Display::None {
                     node.display = Display::None;
                 }
@@ -895,10 +950,11 @@ pub(super) fn update(
                     if found { "Found" } else { "Missing" },
                     item.description
                 );
-                if let Some((obj, _, stop)) = selected_target {
+                if let Some((obj, _, stop, withdrawal)) = selected_target {
                     detail.push_str(&format!(
                         "\nNext  /  {}\n{}",
-                        obj.name, content.game.interactions[stop.action].prompt
+                        obj.name,
+                        next_action(stop, withdrawal)
                     ));
                 }
                 detail
@@ -946,18 +1002,18 @@ pub(super) fn update(
                 }
             } else {
                 let place =
-                    selected_target.map_or(task.at.as_str(), |(obj, _, _)| obj.name.as_str());
+                    selected_target.map_or(task.at.as_str(), |(obj, _, _, _)| obj.name.as_str());
                 let mut detail = format!(
                     "{}   /   {place}\n{}",
                     if earned { "Stamped" } else { "Open" },
                     task.hint
                 );
                 if let Some(Source::Recipe(workshop, _)) = source
-                    && let Some((_, _, stop)) = selected_target
+                    && let Some((_, _, stop, withdrawal)) = selected_target
                     && stop.primary != workshop
                 {
                     detail.push_str("\nNext  /  ");
-                    detail.push_str(&content.game.interactions[stop.action].prompt);
+                    detail.push_str(&next_action(stop, withdrawal));
                 }
                 for song in &content.game.music {
                     if song.stamp.as_ref() == Some(&task.action) {
@@ -1145,6 +1201,70 @@ mod diary_tests {
             world: ron::from_str(include_str!("../../assets/definitions/world.ron")).unwrap(),
             ..default()
         }
+    }
+
+    #[test]
+    fn stored_hammer_redirects_supplies_until_withdrawn_and_keeps_direct_travel() {
+        use crate::protocol::StorageOrder;
+        let db = definitions();
+        let index = |id: &str| db.world.objects.iter().position(|o| o.id == id).unwrap();
+        let workshop = index("kite_table");
+        let action = db
+            .game
+            .interactions
+            .iter()
+            .position(|a| a.id == "make_bamboo_pins")
+            .unwrap();
+        let direct = Source::Training(workshop, action);
+        let supply = direct.recipe(&db).unwrap();
+        let mut session = GameSession::default();
+        session.state.inventory.insert("bamboo".into(), 1);
+        let (loan, _) = supply.route(&db, &session, None, || None).unwrap();
+        assert_eq!(db.game.interactions[loan.action].id, "borrow_work_hammer");
+        assert!(apply_interaction(
+            &mut session.state,
+            &db.game,
+            &db.game.interactions[loan.action]
+        ));
+        let item = "work_hammer".to_owned();
+        session.state = session
+            .state
+            .transfer(
+                &db.game,
+                &StorageOrder::Deposit {
+                    item: item.clone(),
+                    quantity: 1,
+                },
+            )
+            .unwrap()
+            .0;
+        let bank = index("chest_bangkok");
+        let (chest, needed) = supply
+            .route(&db, &session, Some(loan), || Some(bank))
+            .unwrap();
+        assert_eq!(chest.chosen, bank);
+        assert!(db.game.interactions[chest.action].storage);
+        assert_eq!(db.game.items[needed.unwrap()].id, item);
+        assert_eq!(
+            direct
+                .route(&db, &session, None, || Some(bank))
+                .unwrap()
+                .0
+                .chosen,
+            workshop
+        );
+        session.state = session
+            .state
+            .transfer(&db.game, &StorageOrder::Withdraw { item, quantity: 1 })
+            .unwrap()
+            .0;
+        let (resumed, needed) = supply
+            .route(&db, &session, Some(chest), || Some(bank))
+            .unwrap();
+        assert_eq!(
+            (resumed.chosen, resumed.action, needed),
+            (workshop, action, None)
+        );
     }
 
     #[test]

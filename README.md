@@ -64,6 +64,8 @@ Choose **Quests** to return to the full list. Choose a quest and click **Track**
 
 Right-click a station that awards XP and choose **Training guide**. Try the Writing Desk east of the [Guardian Court entrance](http://127.0.0.1:4173/?start=guardians). Switch from Magic to Runecraft to see the copper bell recipes, their ingredients, timing and XP. **All methods** shows training options across the world. **Walk** and **Map** use the same routing as the Skills tab. Quest rewards that only trigger on a particular step appear in the full skill guide.
 
+When a **Supplies** route or a quest ingredient needs a borrowed tool stored in your Lotus Chest, the map pin points to the nearest chest and names the tool. Open any chest and click **Take Workshop Hammer** (or the named tool) to withdraw one. The route returns to the next ingredient or workshop automatically. A usable upgraded tool in your pack skips this trip. Direct training visits still take you to the selected station.
+
 Quest pins, training pins and guided walks can switch to a free station when another player is using the suggested one or it is recovering. The switch happens when the station enters the server’s nearby activity feed. If every station in the group is busy, the destination stays put. You still choose when to interact. Clicking a specific map dot or object always selects that exact target.
 
 To choose another location yourself, right-click a grouped station and select **Nearby stations...**. The first row marks the clicked object with **>**. Identical names use compass directions and distances measured from that object. The list uses the original station’s left-click action, including batch mode. Availability updates in place without a countdown. Choosing a row walks over and requests that action. Another player can still get there first.
@@ -72,7 +74,7 @@ For a shared resource, choose **Nearby stations... → Use any free spot** to tr
 
 A gathering batch leaves the spot open between harvests. If someone else takes it when it regrows, your batch stops and a private game message tells you how many rounds you finished. You keep the items and XP from those rounds.
 
-Right-click **Lantern Lookout** and select **Feed river carp...** to choose a pier. **Active** counts down how long that shoal will stay. When both are active, hover the lookout for the remaining time to start watching. The same controls link the Moon Moth to its beacons and the Lotus Shrine to its guardians.
+Right-click **Lantern Lookout** and select **Feed river carp...** to choose a pier. **Active** means the shoal is present. When both are active, hover the lookout for the remaining time to start watching. The same controls link the Moon Moth to its beacons and the Lotus Shrine to its guardians.
 
 The marker updates as you collect ingredients and complete steps. If you spend a required item, it points you back to its source. **Unpin** removes the marker. The pin lasts for this session or until completion. Your quest progress is saved separately.
 
@@ -198,7 +200,7 @@ Run `python3 tools/region.py` to rebuild the garden from `tools/moon_garden.py`.
 
 ### Guardian Court
 
-[Start at Wat Saphan](http://127.0.0.1:4173/?start=guardians). Click the Jade and Indigo Guardians to light their lotus lamps, alone or with another player. Each grants 14 Firemaking XP and burns for 40 seconds for everyone. Right-click the Lotus Shrine east of the steps to see how many lamps are lit. When both are burning, choose **Twin blessing** for 46 Prayer XP. The countdown shows how long you have to start the bow. The blessing recovers in nine seconds. Left-clicking still offers ordinary prayer for 18 XP.
+[Start at Wat Saphan](http://127.0.0.1:4173/?start=guardians). Click the Jade and Indigo Guardians to light their lotus lamps, alone or with another player. Each grants 14 Firemaking XP and burns for 40 seconds for everyone. Right-click the Lotus Shrine east of the steps to see how many lamps are lit. When both are burning, choose **Twin blessing** for 46 Prayer XP. The window shows **Open** while both lamps burn. The blessing recovers in nine seconds. Left-clicking still offers ordinary prayer for 18 XP.
 
 The optional `requires_active` field in `gameplay.ron` names an interaction and the objects that must all be in recovery when the action starts. Rebuild the court and both guardian variants with `python3 tools/guardians.py`.
 

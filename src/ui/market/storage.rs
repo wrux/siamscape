@@ -12,6 +12,7 @@ pub(super) struct Chest {
     pub amount: Option<String>,
     custom: Option<u32>,
     pub quantity: Option<u32>,
+    pub withdrawal: Option<usize>,
 }
 
 impl Chest {
@@ -255,12 +256,26 @@ pub(super) fn draw(
         } else if chest.filtering() {
             format!("Search   {}", chest.query)
         } else {
-            "Search items   [/]".into()
+            "Search   [/]".into()
         };
         button(bar, &title, Action::SearchItems, chest.searching);
         if chest.searching || chest.filtering() {
             button(bar, "Clear", Action::ClearSearch, false);
         } else {
+            if let Some(tool) = chest.withdrawal.and_then(|i| db.game.items.get(i))
+                && state.storage.get(&tool.id).copied().unwrap_or_default() > 0
+                && db.game.packed_tool(state, &tool.id).is_none()
+            {
+                button(
+                    bar,
+                    &format!("Take {}", tool.name),
+                    Action::Transfer(StorageOrder::Withdraw {
+                        item: tool.id.clone(),
+                        quantity: 1,
+                    }),
+                    true,
+                );
+            }
             button(
                 bar,
                 "Store spare items",

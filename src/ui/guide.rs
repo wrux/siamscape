@@ -935,6 +935,7 @@ pub(super) fn update(
                     Control::Map(source) => {
                         tracking.source = Some(source);
                         tracking.station = None;
+                        tracking.withdrawal = None;
                         nodes.get_mut(*atlas).unwrap().display = Display::Flex;
                         guide.selected = None;
                     }

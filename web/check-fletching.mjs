@@ -46,15 +46,40 @@ try {
     assert.deepEqual(equipped.worn,[item]);
     await read(visitor.socket,'snapshot',p=>p.players.some(a=>a.id===maker.id && a.worn?.[0]===item));
   }
+  const pin = {training:{object:bench,action:'make_bamboo_pins',supplies:true}};
+  const pinned = await apply({type:'set_pin',pin});
+  assert.deepEqual(pinned.map_pin,pin);
   const gone = once(maker.socket,'close');
   maker.socket.close();
   await gone;
-  const back = await join(name,cookie,'kite_meadow');
+  const transfer = async (player,kind) => {
+    await player.walk(-2,13.65);
+    const response = read(player.socket,'storage');
+    const changed = read(player.socket,'player_state');
+    player.send({type:'storage',object_id:'chest_bangkok',order:{kind,item:'work_hammer',quantity:1}});
+    assert.match((await response).notice,kind==='deposit' ? /Stored 1/ : /Withdrew 1/);
+    const {state} = await changed;
+    assert.deepEqual(state.map_pin,pin);
+    return state;
+  };
+  const bank = await join(name,cookie,'bangkok');
+  const stored = await transfer(bank,'deposit');
+  assert.equal(stored.storage.work_hammer,1);
+  assert.equal(stored.inventory.work_hammer,undefined);
+  const saved = once(bank.socket,'close');
+  bank.socket.close();
+  await saved;
+  const back = await join(name,cookie,'bangkok');
+  assert.deepEqual(back.state.map_pin,pin);
+  assert.equal(back.state.storage.work_hammer,1);
+  const retrieved = await transfer(back,'withdraw');
+  assert.equal(retrieved.inventory.work_hammer,1);
+  assert.equal(retrieved.storage?.work_hammer,undefined);
   assert.deepEqual(back.state.worn,['spirit_glider']);
   assert.equal(back.state.skill_xp.fletching,state.skill_xp.fletching);
   assert.equal(back.state.inventory.bamboo_pins,1);
   assert.equal(back.state.inventory.baht,loan.inventory.baht+4-64-75-85-138);
-  console.log('Hammer, level gate, batch, festival trade, shared gear and saved progress passed.');
+  console.log('Hammer, level gate, batch, festival trade, shared gear, saved supply pin and hammer withdrawal passed.');
 } finally {
   clearTimeout(timer);
   closePlayers();
