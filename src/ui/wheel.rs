@@ -37,6 +37,7 @@ pub(super) fn route(
         ),
         (
             Without<crate::chat::SpeakerTarget>,
+            Without<crate::chat::SignTarget>,
             Without<quest_marks::BookMark>,
         ),
     >,

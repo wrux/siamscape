@@ -18,7 +18,7 @@ pub(crate) enum OpenJournal {
 #[derive(Component)]
 pub(crate) struct BookMark(pub usize);
 #[derive(Component)]
-pub(super) struct Dot(usize);
+pub(crate) struct Dot(usize);
 
 pub(super) fn setup(
     commands: &mut Commands,
@@ -74,7 +74,7 @@ pub(super) fn setup(
     }
 }
 
-pub(super) fn update(
+pub(crate) fn update(
     db: Res<ContentDatabase>,
     session: Res<GameSession>,
     tracking: Res<Tracking>,

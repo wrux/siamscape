@@ -54,7 +54,7 @@ try {
   assert.deepEqual((await wear(first,'boxing_wraps')).state.worn,['boxing_wraps']);
   assert.deepEqual((await wear(first,'basket')).state.worn,['boxing_wraps','basket']);
   const slots=first.state.pack_slots;
-  const settings={digits:[1,2,3,4,5,6,7],bottom:false,insert_stacks:true};
+  const settings={digits:[1,2,3,4,5,6,7],bottom:false,insert_stacks:true,labels:'expanded'};
   const prefs=await first.request({type:'set_tab_hud',settings},'player_state');
   assert.deepEqual(prefs.state.tab_hud,settings);
   const insert={type:'move_item',from:3,to:0,item_id:slots[3],swap:slots[0],insert:true};
@@ -83,6 +83,7 @@ try {
   const resumed=await enter(first.browser);
   assert.equal(first.id,resumed.id);
   assert.deepEqual(resumed.state,state);
+  assert.equal(resumed.state.tab_hud.labels,'expanded');
   assert.equal(second.state.diary_stamps,undefined);
   console.log('City diary stamp persisted privately across sign-in.');
   console.log('Inventory insertion, saved mode and independent layouts passed.');

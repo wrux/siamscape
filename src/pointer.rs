@@ -562,6 +562,7 @@ pub fn point(
         chat_tabs,
         chat_lines,
         speakers,
+        signs,
         stop_batch,
         mut graphics,
         assets,
@@ -579,6 +580,11 @@ pub fn point(
         Query<(&crate::chat::Line, &RelativeCursorPosition)>,
         Query<(
             &crate::chat::SpeakerTarget,
+            &RelativeCursorPosition,
+            &Visibility,
+        )>,
+        Query<(
+            &crate::chat::SignTarget,
             &RelativeCursorPosition,
             &Visibility,
         )>,
@@ -611,6 +617,7 @@ pub fn point(
             (
                 Without<Choice>,
                 Without<crate::chat::SpeakerTarget>,
+                Without<crate::chat::SignTarget>,
                 Without<BookMark>,
             ),
         >,
@@ -785,6 +792,11 @@ pub fn point(
             atlas.display = Display::None;
         }
         return;
+    }
+    if keys.just_pressed(KeyCode::KeyN) && menu.root.is_none() {
+        let mut hud = session.state.tab_hud;
+        hud.labels = hud.labels.next();
+        network.set_tab_hud(&mut session.state, hud);
     }
     let over_stop = menu.root.is_none()
         && stop_batch.iter().any(|c| c.cursor_over())
@@ -1673,7 +1685,11 @@ pub fn point(
         return;
     }
     if let Some((MapControl::Compass, _)) = hover {
-        feedback.hint = Some("Face north  /  Right-click for directions".into());
+        let hud = session.state.tab_hud;
+        feedback.hint = Some(format!(
+            "Face north  /  Right-click for options\nWorld labels [N]  /  {:?}",
+            hud.labels
+        ));
         if left {
             orbit.yaw = 0.;
         } else if right {
@@ -1682,12 +1698,19 @@ pub fn point(
                 &mut commands,
                 window.size() / scale.0,
                 pointer / scale.0,
-                "Face direction",
+                "Compass and labels",
                 vec![
                     ("North".into(), Choice::Face(0.)),
                     ("East".into(), Choice::Face(-FRAC_PI_2)),
                     ("South".into(), Choice::Face(PI)),
                     ("West".into(), Choice::Face(FRAC_PI_2)),
+                    (
+                        format!("World labels [N]  /  {:?}", hud.labels.next()),
+                        Choice::Tabs(crate::protocol::TabHud {
+                            labels: hud.labels.next(),
+                            ..hud
+                        }),
+                    ),
                     ("Cancel".into(), Choice::Cancel),
                 ],
             );
@@ -1984,11 +2007,20 @@ pub fn point(
     // when opening a menu, where each overlapping target gets its own page.
     let mut objects = Vec::new();
     let mut players = Vec::new();
+    // A name belongs to its live entity. Never interact with geometry behind it.
+    let sign = signs.iter().find_map(|(s, c, v)| {
+        (c.cursor_over() && *v != Visibility::Hidden)
+            .then_some(s.0)
+            .flatten()
+    });
     let hit = targets
         .iter()
         .filter_map(|(entity, transform, action, sight, visibility)| {
             if visibility == Some(&Visibility::Hidden) {
                 return None;
+            }
+            if let Some(id) = sign {
+                return (entity == id).then_some((0., transform.translation(), action, entity));
             }
             let hit = if let Some(bounds) = sight.and_then(|s| s.active_pick_box()) {
                 box_hit(&ray, transform, bounds)
@@ -2132,6 +2164,9 @@ pub fn point(
     let other = others
         .iter()
         .filter_map(|(p, pose, name)| {
+            if sign.is_some() {
+                return None;
+            }
             if p.position.xz().distance_squared(here.translation.xz())
                 > crate::protocol::FOLLOW_RANGE.powi(2)
             {
@@ -2176,7 +2211,7 @@ pub fn point(
         return;
     }
     let mut ground_actions = Vec::new();
-    if let Some(pos) = ground {
+    if let Some(pos) = ground.filter(|_| sign.is_none()) {
         ground_actions.push(("Walk here".into(), Choice::Walk(pos)));
         if network.can_mark()
             && here.translation.xz().distance(pos.xz()) <= crate::protocol::CHAT_RANGE

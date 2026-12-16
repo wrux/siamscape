@@ -487,10 +487,35 @@ impl SpellKind {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WorldLabels {
+    #[default]
+    Nearby,
+    Expanded,
+    Off,
+}
+
+impl WorldLabels {
+    fn nearby(&self) -> bool {
+        *self == Self::Nearby
+    }
+    #[cfg(feature = "client")]
+    pub fn next(self) -> Self {
+        match self {
+            Self::Nearby => Self::Expanded,
+            Self::Expanded => Self::Off,
+            Self::Off => Self::Nearby,
+        }
+    }
+}
+
 /// Digits in Skills, Pack, Quests, Combat, Gear, Prayer, Spells order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct TabHud {
+    #[serde(skip_serializing_if = "WorldLabels::nearby")]
+    pub labels: WorldLabels,
     pub digits: [u8; 7],
     pub bottom: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -503,6 +528,7 @@ pub struct TabHud {
 impl Default for TabHud {
     fn default() -> Self {
         Self {
+            labels: WorldLabels::Nearby,
             digits: [1, 2, 3, 4, 5, 6, 7],
             bottom: false,
             insert_stacks: false,

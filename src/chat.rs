@@ -3,6 +3,7 @@ pub(crate) use gestures::gallery;
 mod history;
 mod layout;
 mod overhead;
+mod signs;
 use crate::{
     game::GameSession,
     network::NetworkClient,
@@ -18,10 +19,18 @@ pub use history::Channel;
 pub(crate) use history::{Destination, Link};
 use history::{Draft, History, Peer};
 pub(crate) use overhead::{SpeakerTarget, nameplate};
+pub(crate) use signs::{Sign, SignTarget};
 use std::collections::HashMap;
 
 pub fn install(app: &mut App) {
     app.init_resource::<Chat>()
+        .add_systems(Startup, signs::setup)
+        .add_systems(
+            PostUpdate,
+            signs::position
+                .after(overhead::position)
+                .after(crate::ui::quest_marks::update),
+        )
         .add_systems(Startup, configure.after(crate::content::load_definitions))
         .add_systems(PreUpdate, compose.after(InputSystems))
         .add_systems(Update, update_panel.after(crate::game::work_feedback))

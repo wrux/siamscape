@@ -328,6 +328,11 @@ fn stream(
                     commands.entity(root).insert(Floating(transform));
                 }
                 if let Some(interaction_id) = &object.interaction {
+                    commands.entity(root).insert(crate::chat::Sign::new(
+                        &content,
+                        prefab,
+                        interaction_id,
+                    ));
                     commands.entity(root).insert(WorldInteractable {
                         stock_resource: prefab.stock.as_ref().map(|s| s.resource.clone()),
                         repeat: false,
