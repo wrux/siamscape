@@ -8,14 +8,20 @@ use crate::{
     world::WorldInteractable,
 };
 
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum Marker {
+    Site(Entity),
+    Pile(u64),
+}
+
 #[derive(Component, Default, PartialEq)]
-pub(crate) struct Dot(Option<(Entity, Vec2)>);
+pub(crate) struct Dot(Option<(Marker, Vec2)>);
 
 impl Dot {
-    pub fn hit(&self, uv: Vec2) -> Option<(Entity, f32)> {
-        let (entity, centre) = self.0?;
+    pub fn hit(&self, uv: Vec2) -> Option<(Marker, f32)> {
+        let (marker, centre) = self.0?;
         let distance = centre.distance_squared((uv + Vec2::splat(0.5)) * DIAMETER);
-        (distance <= 6. * 6.).then_some((entity, distance))
+        (distance <= 6. * 6.).then_some((marker, distance))
     }
 }
 
@@ -26,6 +32,7 @@ pub(super) fn draw(
     orbit: Res<OrbitCamera>,
     session: Res<GameSession>,
     db: Res<ContentDatabase>,
+    client: Res<NetworkClient>,
     sites: Query<(
         Entity,
         &Transform,
@@ -33,10 +40,48 @@ pub(super) fn draw(
         &Sign,
         Option<&Visibility>,
     )>,
-    mut dots: Query<(&mut Dot, &mut Node, &mut BackgroundColor)>,
+    mut dots: Query<(&mut Dot, &mut Node, &mut BackgroundColor, &mut BorderColor)>,
 ) {
     let here = player.translation.xz();
     let mut pool = dots.iter_mut();
+    let mut plot = |marker, centre: Vec2, size: f32, color| {
+        let (border, stroke) = match marker {
+            Marker::Site(_) => (BorderColor::all(INK), 1.),
+            Marker::Pile(_) => (BorderColor::all(Color::srgb(1., 0.21, 0.15)), 2.),
+        };
+        let dot = Dot(Some((marker, centre)));
+        if let Some((mut old, mut node, mut bg, mut edge)) = pool.next() {
+            bg.set_if_neq(color);
+            edge.set_if_neq(border);
+            if old.set_if_neq(dot) || node.width != px(size) {
+                node.border = UiRect::all(px(stroke));
+                node.display = Display::Flex;
+                node.left = px(centre.x);
+                node.top = px(centre.y);
+                node.width = px(size);
+                node.height = px(size);
+            }
+        } else {
+            commands.spawn((
+                ChildOf(*map),
+                dot,
+                color,
+                Pickable::IGNORE,
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: px(centre.x),
+                    top: px(centre.y),
+                    width: px(size),
+                    height: px(size),
+                    border: UiRect::all(px(stroke)),
+                    border_radius: BorderRadius::all(percent(50)),
+                    ..default()
+                },
+                UiTransform::from_translation(Val2::percent(-50., -50.)),
+                border,
+            ));
+        }
+    };
     for (entity, pose, action, sign, visibility) in &sites {
         if visibility == Some(&Visibility::Hidden) {
             continue;
@@ -58,38 +103,21 @@ pub(super) fn draw(
         } else {
             tint
         });
-        let dot = Dot(Some((entity, centre)));
-        if let Some((mut old, mut node, mut bg)) = pool.next() {
-            bg.set_if_neq(color);
-            if old.set_if_neq(dot) || node.width != px(size) {
-                node.display = Display::Flex;
-                node.left = px(centre.x);
-                node.top = px(centre.y);
-                node.width = px(size);
-                node.height = px(size);
-            }
-        } else {
-            commands.spawn((
-                ChildOf(*map),
-                dot,
-                color,
-                Pickable::IGNORE,
-                Node {
-                    position_type: PositionType::Absolute,
-                    left: px(centre.x),
-                    top: px(centre.y),
-                    width: px(size),
-                    height: px(size),
-                    border: UiRect::all(px(1)),
-                    border_radius: BorderRadius::all(percent(50)),
-                    ..default()
-                },
-                UiTransform::from_translation(Val2::percent(-50., -50.)),
-                BorderColor::all(INK),
-            ));
+        plot(Marker::Site(entity), centre, size, color);
+    }
+    // The server sends only piles visible to this character. A hollow
+    // marker keeps the local player and any site beneath it readable.
+    for pile in &client.ground {
+        if let Some(centre) = project(pile.position.into(), here, orbit.yaw) {
+            plot(
+                Marker::Pile(pile.id),
+                centre,
+                13.,
+                BackgroundColor(Color::NONE),
+            );
         }
     }
-    for (mut slot, mut node, _) in pool {
+    for (mut slot, mut node, ..) in pool {
         if slot.0.is_some() {
             slot.0 = None;
             node.display = Display::None;
@@ -194,6 +222,25 @@ pub(super) fn highlight(
         place(&mut arrow, None);
         return;
     }
+    let pile = if menu.root.is_some() {
+        rows.iter()
+            .find_map(|(choice, cursor)| match choice {
+                Choice::Take(id) if cursor.cursor_over() => Some(*id),
+                _ => None,
+            })
+            .or_else(|| menu.pile())
+    } else {
+        feedback.map_pile
+    };
+    if let Some(id) = pile {
+        let centre = dots
+            .iter()
+            .filter_map(|d| d.0)
+            .find_map(|(marker, pos)| (marker == Marker::Pile(id)).then_some(pos));
+        place(&mut ring, centre);
+        place(&mut arrow, None);
+        return;
+    }
     let selected = if menu.root.is_some() {
         let station = rows
             .iter()
@@ -215,7 +262,7 @@ pub(super) fn highlight(
     let position = selected.and_then(|(id, ..)| {
         dots.iter()
             .filter_map(|d| d.0)
-            .find_map(|(entity, position)| (id == entity).then_some(position))
+            .find_map(|(entity, position)| (Marker::Site(id) == entity).then_some(position))
     });
     place(&mut ring, position);
     let at = selected.and_then(|(_, action, pose, _)| {
@@ -252,10 +299,54 @@ fn place(node: &mut Node, at: Option<Vec2>) {
 mod tests {
     use super::*;
     #[test]
+    fn drop_markers_follow_the_visible_snapshot_and_camera() {
+        let mut app = App::new();
+        app.init_resource::<OrbitCamera>()
+            .init_resource::<GameSession>()
+            .init_resource::<ContentDatabase>()
+            .init_resource::<NetworkClient>()
+            .add_systems(Update, draw);
+        app.world_mut().spawn(WardMap);
+        app.world_mut().spawn((Player, Transform::default()));
+        app.world_mut().resource_mut::<OrbitCamera>().yaw = 0.;
+        let hit = |app: &mut App, uv| {
+            app.update();
+            let world = app.world_mut();
+            world
+                .query::<&Dot>()
+                .iter(world)
+                .find_map(|d| d.hit(uv).map(|h| h.0))
+        };
+        let east = Vec2::X * 0.1;
+        assert_eq!(hit(&mut app, east), None);
+        app.world_mut()
+            .resource_mut::<NetworkClient>()
+            .ground
+            .push(crate::protocol::GroundItem {
+                id: 8,
+                item: "rice".into(),
+                quantity: 2,
+                position: [10., 0.],
+                public: false,
+            });
+        assert_eq!(hit(&mut app, east), Some(Marker::Pile(8)));
+        app.world_mut().resource_mut::<OrbitCamera>().yaw = std::f32::consts::FRAC_PI_2;
+        assert_eq!(hit(&mut app, east), None);
+        let rotated = Vec2::Y * 0.1;
+        assert_eq!(hit(&mut app, rotated), Some(Marker::Pile(8)));
+        app.world_mut()
+            .resource_mut::<NetworkClient>()
+            .ground
+            .clear();
+        assert_eq!(hit(&mut app, rotated), None);
+    }
+
+    #[test]
     fn map_pool_tracks_turns_movement_depletion_and_chunk_removal() {
         let mut app = App::new();
         app.init_resource::<OrbitCamera>()
             .init_resource::<GameSession>()
+            .init_resource::<NetworkClient>()
             .insert_resource(ContentDatabase {
                 game: ron::from_str(include_str!("../../assets/definitions/gameplay.ron")).unwrap(),
                 ..default()
@@ -296,7 +387,7 @@ mod tests {
         };
         let first = hits(&mut app, Vec2::new(0.15, 0.));
         assert_eq!(first.len(), 2);
-        assert_eq!((first[0].0, first[1].0), (a, b));
+        assert_eq!((first[0].0, first[1].0), (Marker::Site(a), Marker::Site(b)));
         app.world_mut().resource_mut::<OrbitCamera>().yaw = std::f32::consts::FRAC_PI_2;
         assert!(hits(&mut app, Vec2::new(0.15, 0.)).is_empty());
         app.world_mut()
@@ -312,7 +403,7 @@ mod tests {
                 bout: None,
             });
         let rotated = hits(&mut app, Vec2::new(0., 0.15));
-        assert_eq!(rotated[0].0, a);
+        assert_eq!(rotated[0].0, Marker::Site(a));
         assert_ne!(rotated[0].2, first[0].2);
         assert_eq!(rotated[1].2, first[1].2);
         app.world_mut().entity_mut(a).insert(Visibility::Hidden);
@@ -325,7 +416,7 @@ mod tests {
             .x = 10.;
         let moved = hits(&mut app, Vec2::new(0., 0.07));
         assert_eq!(moved.len(), 1);
-        assert_eq!(moved[0].0, b);
+        assert_eq!(moved[0].0, Marker::Site(b));
         app.world_mut()
             .get_mut::<Transform>(b)
             .unwrap()
@@ -333,7 +424,7 @@ mod tests {
             .x = 65.;
         assert!(hits(&mut app, Vec2::new(0., 0.07)).is_empty());
         let c = app.world_mut().spawn(site("new", 17.)).id();
-        assert_eq!(hits(&mut app, Vec2::new(0., 0.07))[0].0, c);
+        assert_eq!(hits(&mut app, Vec2::new(0., 0.07))[0].0, Marker::Site(c));
         let world = app.world_mut();
         assert_eq!(world.query::<&Dot>().iter(world).count(), 2);
     }

@@ -98,6 +98,13 @@ impl Menu {
         }
     }
 
+    pub(crate) fn pile(&self) -> Option<u64> {
+        match self.pages.get(self.page)?.choices.first()?.1 {
+            Choice::Take(id) => Some(id),
+            _ => None,
+        }
+    }
+
     pub(crate) fn site(&self) -> Option<&str> {
         let (_, choice) = self.pages.get(self.page)?.choices.first()?;
         match choice {
@@ -843,6 +850,7 @@ pub fn point(
     feedback.interactive = false;
     feedback.hovered = None;
     feedback.map_site = None;
+    feedback.map_pile = None;
     feedback.player = None;
     feedback.hint = None;
     if keys.any_just_pressed([
@@ -2049,24 +2057,32 @@ pub fn point(
             people.push((d, id, role, other.position, delta.length(), name.as_str()));
         }
         people.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-        let mut hits: Vec<_> = dots
-            .iter()
-            .filter_map(|dot| {
-                let (entity, d) = dot.hit(uv)?;
-                let (_, pose, action, _, visible) = targets.get(entity).ok()?;
-                (visible != Some(&Visibility::Hidden)).then_some((
-                    d,
-                    pose.translation(),
-                    action,
-                    entity,
-                ))
-            })
-            .collect();
+        use crate::ui::local_sites::Marker;
+        let mut piles = Vec::new();
+        let mut hits = Vec::new();
+        for (marker, d) in dots.iter().filter_map(|dot| dot.hit(uv)) {
+            match marker {
+                Marker::Site(entity) => {
+                    if let Ok((_, pose, action, _, visible)) = targets.get(entity)
+                        && visible != Some(&Visibility::Hidden)
+                    {
+                        hits.push((d, pose.translation(), action, entity));
+                    }
+                }
+                Marker::Pile(id) => {
+                    if let Some(item) = network.pile(id) {
+                        piles.push((d, item));
+                    }
+                }
+            }
+        }
+        // Closest dot first, then newest drop, just like the ground overlay.
+        piles.sort_by(|a, b| a.0.total_cmp(&b.0).then(b.1.id.cmp(&a.1.id)));
         hits.sort_by(|a, b| {
             a.0.total_cmp(&b.0)
                 .then_with(|| a.2.object_id.cmp(&b.2.object_id))
         });
-        let count = hits.len() + people.len();
+        let count = hits.len() + people.len() + piles.len();
         if count == 0 {
             return;
         }
@@ -2081,6 +2097,14 @@ pub fn point(
             feedback.hint = Some(format!(
                 "{}  /  {name}{more}  /  {distance:.0} units\nRight-click for options",
                 role.label()
+            ));
+        } else if let Some(&(_, item)) = piles.first() {
+            feedback.map_pile = Some(item.id);
+            let distance = Vec2::from(item.position).distance(here.translation.xz());
+            let access = if item.public { "Public" } else { "Private" };
+            feedback.hint = Some(format!(
+                "{}{more}  /  {distance:.0} units\n{access}  /  Right-click for options",
+                pickup_label(&content, item, false)
             ));
         } else if let Some(&(_, pos, action, entity)) = hits.first() {
             feedback.map_site = Some(entity);
@@ -2101,6 +2125,7 @@ pub fn point(
                     map_player_page(id, name, role, pos, distance, &chat, &network, &session)
                 })
                 .collect();
+            pages.extend(map_pile_pages(&content, here.translation.xz(), &piles));
             pages.extend(hits.into_iter().filter_map(|(_, pos, action, _)| {
                 let mut page = object_page(&content, &session, &chat, pos, action, loaded())?;
                 if crowded {
@@ -2637,6 +2662,32 @@ fn pickup_label(db: &ContentDatabase, item: &crate::protocol::GroundItem, compac
     format!("Take {name} {quantity}")
 }
 
+fn map_pile_pages(
+    db: &ContentDatabase,
+    here: Vec2,
+    piles: &[(f32, &crate::protocol::GroundItem)],
+) -> Vec<TargetPage> {
+    // Keep each Walk here and compass offset tied to one exact drop location.
+    let mut spots: Vec<([f32; 2], Vec<_>)> = Vec::new();
+    for &(_, pile) in piles {
+        if let Some((_, stack)) = spots.iter_mut().find(|(pos, _)| *pos == pile.position) {
+            stack.push(pile);
+        } else {
+            spots.push((pile.position, vec![pile]));
+        }
+    }
+    let mut pages = Vec::new();
+    for (pos, stack) in spots {
+        let offset = stations::offset(Vec2::from(pos) - here);
+        for (_, mut page) in ground_pages(&stack, |item| pickup_label(db, item, true)) {
+            page.title = format!("On the ground  /  {offset}");
+            page.choices.push(("Cancel".into(), Choice::Cancel));
+            pages.push(page);
+        }
+    }
+    pages
+}
+
 fn ground_pages(
     items: &[&crate::protocol::GroundItem],
     label: impl Fn(&crate::protocol::GroundItem) -> String,
@@ -2809,6 +2860,32 @@ mod tests {
         assert_eq!(stations::offset(Vec2::new(9.7, 2.34)), "10E 2S");
         assert_eq!(stations::offset(Vec2::new(-1., 0.)), "1W");
         assert_eq!(stations::offset(Vec2::ZERO), "Here");
+    }
+
+    #[test]
+    fn minimap_pickup_pages_keep_each_walk_and_pile_at_its_own_location() {
+        let items: Vec<_> = (0..8)
+            .map(|id| crate::protocol::GroundItem {
+                id,
+                public: id % 2 == 0,
+                quantity: 1,
+                item: "rice".into(),
+                position: if id == 5 { [4., -2.] } else { [3., -2.] },
+            })
+            .collect();
+        let hits: Vec<_> = items.iter().rev().map(|item| (1., item)).collect();
+        let pages = map_pile_pages(&ContentDatabase::default(), Vec2::ZERO, &hits);
+        assert_eq!(pages.len(), 3);
+        let mut menu = Menu { pages, ..default() };
+        for (page, id, x) in [(0, 7, 3.), (1, 0, 3.), (2, 5, 4.)] {
+            menu.page = page;
+            assert_eq!(menu.pile(), Some(id));
+            let section = &menu.pages[page];
+            assert!(section.title.ends_with(&format!("{x}E 2N")));
+            assert!(
+                matches!(section.choices.as_slice(), [.., (_, Choice::Walk(pos)), (_, Choice::Cancel)] if pos.x == x && pos.z == -2.)
+            );
+        }
     }
 
     #[test]
