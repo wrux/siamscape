@@ -388,7 +388,29 @@ pub fn move_player(
     transform.translation.y = content.world.height(next);
     transform.translation.x = next.x;
     transform.translation.z = next.y;
-    if route.finished() {
+    // Prediction can arrive before the server. Keep the destination until
+    // an authoritative sample is close enough, or abandon an unreachable pile.
+    if let Some((id, mut wait)) = target.pickup {
+        if route.finished() {
+            wait += time.delta_secs();
+        }
+        if let Some(item) = network.ground.iter().find(|item| item.id == id)
+            && wait < 2.
+        {
+            let goal = Vec2::from_array(item.position);
+            if network.position.is_some_and(|p| {
+                p.xz().distance(goal) < crate::protocol::PICKUP_REACH - 0.25
+                    && crate::navigation::clear(&content.world, p.xz(), goal)
+            }) {
+                network.ground_action(crate::protocol::GroundAction::Take { id });
+                target.set(None);
+            } else {
+                target.pickup = Some((id, wait));
+            }
+        } else {
+            target.set(None);
+        }
+    } else if route.finished() {
         target.set(None);
     }
 

@@ -371,6 +371,8 @@ Siamscape keeps a single stack per item type, including duplicates of gear. A tu
 
 Press **2** to open the pack. Hover for the quantity and description, right-click for item actions or drag to rearrange. A gold selection means the next click will target another item or a world object. Green highlights mark recipe partners. Escape cancels the selection. During a bout, clicking food eats it directly.
 
+**Drop…** opens a second menu with the public pickup and expiry times. A gold ring marks a private drop and a jade ring marks a public one. The number on a single pile is its quantity. A plus sign counts additional piles behind the icon. Left-click takes the most recent pile, while right-click lists six per page. Moving elsewhere cancels an approach. The server checks visibility, distance and an unobstructed path again before awarding the stack.
+
 ### How controls share the screen
 
 - [Mouse and keyboard](https://oldschool.runescape.wiki/w/Game_controls) · Left-click performs the default action. Right-click exposes alternatives. Shift-click can drop an item when enabled. [Settings](https://oldschool.runescape.wiki/w/Settings) can bind function keys to panels and let a second press close an open panel in the modern layout.

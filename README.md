@@ -341,6 +341,14 @@ Prices are per item. **Buy** and **Sell** open a preview showing your pack count
 
 To author a shop, give a stationary object's primary interaction a `shop` list in `gameplay.ron`. For example, `(item: "river_prawn", buy: 5, sell: 3)` lets a player pay 5 baht or receive 3. The server checks range, catalogue, price, quantity and available stacks on each order. Player listings at the exchange remain separate.
 
+### Dropping and picking up supplies
+
+Press **2**, right-click a tradable item or baht and choose **Drop…**. Confirm one item or the available stack. Borrowed tools and the last copy of worn gear stay in your pack. Click the ground icon to walk over and recover it. Right-click overlapping piles to choose one.
+
+**Drops disappear after two minutes or when the world restarts.** A gold rim means only you can take the item. After 20 seconds it turns jade and nearby players can take it. Test accounts and local preview characters have private drops only and cannot collect other players’ items. For a guaranteed handoff, use direct trade.
+
+Run `node web/check-ground.mjs` with the isolated preview’s `SIAMSCAPE_WEB_PORT` and `SIAMSCAPE_ACCOUNTS_DB` (a test database). It checks privacy, range, reconnects and two players racing for one pile.
+
 ### Trading at Chatuchak
 
 For a direct trade, use two regular accounts in separate browser profiles. Meet within six world units and right-click the other player to choose **Trade with**. Click the request at the bottom of All or Game chat to review it. Right-click the request, the **Trade!** tab or the sender to accept or decline. Private chat settings and ignores apply. Test accounts cannot trade.

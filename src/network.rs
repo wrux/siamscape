@@ -83,6 +83,7 @@ pub struct Rally {
 #[derive(Resource, Default)]
 pub struct NetworkClient {
     pub character_name: String,
+    pub ground: Vec<crate::protocol::GroundItem>,
     pub facing: i16,
     pub rally: Option<Rally>,
     last_mark: Option<Instant>,
@@ -329,6 +330,11 @@ impl NetworkClient {
                 Some(player_id) => ClientMessage::Whisper { player_id, text },
                 None => ClientMessage::Say { text },
             });
+        }
+    }
+    pub fn ground_action(&self, action: crate::protocol::GroundAction) {
+        if let Some(tx) = &self.outbound {
+            let _ = tx.send(ClientMessage::Ground { action });
         }
     }
     pub fn move_item(&self, request: crate::protocol::SlotMove) {
@@ -642,6 +648,7 @@ fn apply_server_messages(
     };
     for event in messages {
         match event {
+            NetworkEvent::Message(ServerMessage::Ground { items }) => client.ground = items,
             NetworkEvent::Message(ServerMessage::Shop { object_id, notice }) => {
                 market.shop_response(object_id, notice)
             }
@@ -737,6 +744,7 @@ fn apply_server_messages(
                 client.connected = false;
                 client.position = None;
                 client.npcs.clear();
+                client.ground.clear();
                 client.crowd = default();
                 client.gestures.clear();
                 client.local_player_id = None;
@@ -754,6 +762,7 @@ fn apply_server_messages(
                 }
             }
             NetworkEvent::Message(ServerMessage::Welcome { player_id, state }) => {
+                client.ground.clear();
                 client.reset_controls = true;
                 client.swap = None;
                 client.comparison = None;

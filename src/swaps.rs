@@ -42,7 +42,7 @@ fn eligible(players: &Players, [a, b]: [u64; 2]) -> bool {
             <= 6.
 }
 
-fn can_trade(store: &Store, p: &ServerPlayer) -> bool {
+pub(crate) fn can_trade(store: &Store, p: &ServerPlayer) -> bool {
     let Store::Accounts(db) = store else {
         return false;
     };

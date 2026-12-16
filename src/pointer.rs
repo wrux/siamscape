@@ -29,6 +29,8 @@ struct TargetPage {
 
 #[derive(Component, Clone)]
 pub enum Choice {
+    Drop(crate::protocol::GroundAction),
+    Take(u64),
     TargetPage(usize),
     Use(Vec3, WorldInteractable),
     StationList(String, Vec<(String, Choice)>),
@@ -1105,6 +1107,18 @@ pub fn point(
                     network.mark_ground(*point);
                     feedback.mark(menu.origin, Intent::Use);
                 }
+                Choice::Drop(action) => {
+                    selection.0 = None;
+                    network.ground_action(action.clone());
+                }
+                Choice::Take(id) => {
+                    if let Some(item) = network.ground.iter().find(|i| i.id == *id) {
+                        feedback.mark(menu.origin, Intent::Use);
+                        target.take(item);
+                        pending.0 = None;
+                        selection.0 = None;
+                    }
+                }
                 Choice::Walk(pos) => {
                     feedback.mark(menu.origin, Intent::Walk);
                     target.set(Some(*pos));
@@ -1129,17 +1143,20 @@ pub fn point(
                     atlas.display = Display::Flex;
                 }
                 Choice::StationList(title, links) => {
-                    let origin = menu.origin;
                     let Ok(window) = windows.single() else { return };
                     let mut options = links.clone();
                     options.push(("Cancel".into(), Choice::Cancel));
-                    menu.open(
-                        &mut commands,
-                        window.size() / scale.0,
-                        origin / scale.0,
-                        title,
-                        options,
-                    );
+                    let bounds = window.size() / scale.0;
+                    let mut anchor = menu.origin / scale.0;
+                    if links.iter().any(|(_, c)| matches!(c, Choice::Drop(_))) {
+                        // A double click should land on the heading or Cancel.
+                        anchor = window.cursor_position().unwrap_or(menu.origin) / scale.0;
+                        let height = ROW * (options.len() + 1) as f32 + 10.;
+                        if anchor.y + height > bounds.y {
+                            anchor.y -= height - ROW;
+                        }
+                    }
+                    menu.open(&mut commands, bounds, anchor, title, options);
                     menu.consumed = true;
                     return;
                 }
@@ -1884,6 +1901,64 @@ pub fn point(
     let Ok((camera, view)) = cameras.single() else {
         return;
     };
+    if selection.0.is_none()
+        && let Some(stack) = crate::ground_ui::project(&network, &content, camera, view, scale.0)
+            .into_iter()
+            .find(|s| (s.center - pointer / scale.0).abs().max_element() <= 16.)
+    {
+        let item = stack.items[0];
+        let label = |i: &crate::protocol::GroundItem| {
+            let name = content
+                .game
+                .items
+                .iter()
+                .find(|def| def.id == i.item)
+                .map_or(i.item.as_str(), |d| d.name.as_str());
+            format!("Take {name} x{}", i.quantity)
+        };
+        feedback.interactive = true;
+        let status = if item.public { "Public" } else { "Private" };
+        let hint = if stack.items.len() > 1 {
+            format!("Right-click to choose from {} piles", stack.items.len())
+        } else {
+            "Click to pick up".into()
+        };
+        feedback.hint = Some(format!("{} / {status}\n{hint}", label(item)));
+        if left {
+            feedback.mark(pointer, Intent::Use);
+            target.take(item);
+            pending.0 = None;
+        } else if right {
+            menu.origin = pointer;
+            let pages = stack
+                .items
+                .chunks(6)
+                .map(|items| {
+                    let mut choices: Vec<_> = items
+                        .iter()
+                        .map(|i| (label(i), Choice::Take(i.id)))
+                        .collect();
+                    choices.push((
+                        "Walk here".into(),
+                        Choice::Walk(Vec3::new(item.position[0], 0., item.position[1])),
+                    ));
+                    choices.push(("Cancel".into(), Choice::Cancel));
+                    TargetPage {
+                        title: "On the ground".into(),
+                        choices,
+                    }
+                })
+                .collect();
+            menu.open_targets(
+                &mut commands,
+                window.size() / scale.0,
+                pointer / scale.0,
+                pages,
+            );
+        }
+        menu.consumed = left || right;
+        return;
+    }
     let Ok(ray) = camera.viewport_to_world(view, pointer) else {
         return;
     };

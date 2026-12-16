@@ -36,6 +36,8 @@ mod delivery;
 mod exchange;
 #[path = "../follow.rs"]
 mod follow;
+#[path = "../ground.rs"]
+mod ground;
 #[path = "../groups.rs"]
 mod groups;
 #[cfg(test)]
@@ -85,6 +87,7 @@ use bevy_math::{Vec2, Vec3, Vec3Swizzles};
 #[derive(Default)]
 struct SharedState {
     swaps: swaps::Book,
+    ground: ground::Field,
     pending_saves: HashMap<String, (PlayerGameState, accounts::Checkpoint)>,
     patrols: HashMap<String, navigation::Patrol>,
     work: Vec<protocol::Work>,
@@ -93,6 +96,7 @@ struct SharedState {
 }
 
 struct ServerPlayer {
+    ground: ground::View,
     session: Option<String>,
     unsaved: bool,
     gesture: Option<protocol::Gesture>,
@@ -266,6 +270,7 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
                 state.lock().unwrap().players.insert(
                     player_id,
                     ServerPlayer {
+                        ground: Default::default(),
                         session: None,
                         unsaved: false,
                         gesture: None,
@@ -326,6 +331,7 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
             next_tick = next_deadline(next_tick, Instant::now());
             step_world(&mut shared, &world, &planner);
             swaps::expire(&mut shared);
+            ground::publish(&mut shared, Instant::now());
             let SharedState {
                 players,
                 work,
@@ -477,6 +483,7 @@ fn read_client(
                 };
                 let mut shared = state.lock().unwrap();
                 let SharedState {
+                    ground,
                     work,
                     players,
                     patrols,
@@ -544,6 +551,7 @@ fn read_client(
                     player.position = [x, world.height(Vec2::new(x, z)), z];
                     player.session = character.session;
                     player.account_id = character.id;
+                    player.ground.sharing = swaps::can_trade(&store.lock().unwrap(), player);
                     player.name = character.name;
                     player.run = character.run;
                     player.state = character.state;
@@ -1015,6 +1023,9 @@ fn read_client(
                             &game,
                             &item_id,
                         );
+                    }
+                    ClientMessage::Ground { action } => {
+                        ground.handle(player, player_id, action, &world, &game, &store);
                     }
                     ClientMessage::MoveItem(request) => {
                         changed_state = player.state.move_item(&request);

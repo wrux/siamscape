@@ -222,6 +222,7 @@ pub struct Stop {
 #[cfg_attr(feature = "client", derive(bevy::prelude::Resource))]
 #[derive(Default)]
 pub struct MoveTarget {
+    pub pickup: Option<(u64, f32)>,
     pub station: Option<Stop>,
     point: Option<Vec3>,
     // Walking to a resident stops nearby without invoking their interaction.
@@ -234,9 +235,16 @@ impl MoveTarget {
     }
 
     pub fn set(&mut self, point: Option<Vec3>) {
+        self.pickup = None;
         self.station = None;
         self.point = point;
         self.resident = None;
+    }
+
+    #[cfg(feature = "client")]
+    pub fn take(&mut self, item: &crate::protocol::GroundItem) {
+        self.set(Some(Vec3::new(item.position[0], 0., item.position[1])));
+        self.pickup = Some((item.id, 0.));
     }
 
     pub fn visit(

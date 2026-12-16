@@ -9,6 +9,32 @@ pub const CHAT_DELAY_MS: u64 = 900;
 pub const RALLY_DELAY_MS: u64 = 3000;
 pub const RALLY_DURATION_MS: u64 = 12000;
 pub const CHAT_RANGE: f32 = 18.;
+pub const PICKUP_REACH: f32 = 1.6;
+pub const PRIVATE_SECONDS: u64 = 20;
+pub const DROP_SECONDS: u64 = 120;
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct GroundItem {
+    pub id: u64,
+    pub item: String,
+    pub quantity: u32,
+    pub position: [f32; 2],
+    pub public: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum GroundAction {
+    Drop {
+        slot: usize,
+        item: String,
+        expected: u32,
+        quantity: u32,
+    },
+    Take {
+        id: u64,
+    },
+}
 
 pub use crate::content::Emote;
 
@@ -103,6 +129,9 @@ pub struct SwapView {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ClientMessage {
+    Ground {
+        action: GroundAction,
+    },
     Swap {
         action: SwapAction,
     },
@@ -244,6 +273,9 @@ pub enum ClientMessage {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ServerMessage {
+    Ground {
+        items: Vec<GroundItem>,
+    },
     Swap {
         view: Option<SwapView>,
         notice: String,

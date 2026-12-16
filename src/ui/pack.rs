@@ -405,6 +405,42 @@ pub(super) fn update(
                     ));
                 }
             }
+            let count = session.state.inventory[&item.id];
+            let free = count.saturating_sub(u32::from(session.state.worn.contains(&item.id)));
+            if let Some(slot) = over
+                && client.connected
+                && free > 0
+                && !item.loan
+                && (item.market_price.is_some() || item.id == "baht")
+            {
+                use crate::protocol::{DROP_SECONDS, GroundAction, PRIVATE_SECONDS};
+                let drop_item = |quantity| {
+                    Choice::Drop(GroundAction::Drop {
+                        slot,
+                        item: item.id.clone(),
+                        expected: count,
+                        quantity,
+                    })
+                };
+                let mut list = vec![
+                    (
+                        format!("Public in {PRIVATE_SECONDS}s (demo private)"),
+                        Choice::Cancel,
+                    ),
+                    (
+                        format!("Lost in {DROP_SECONDS}s or on restart"),
+                        Choice::Cancel,
+                    ),
+                    ("Drop one".into(), drop_item(1)),
+                ];
+                if free > 1 {
+                    list.push((format!("Drop {free}"), drop_item(free)));
+                }
+                choices.push((
+                    "Drop...".into(),
+                    Choice::StationList(format!("Drop {}?", item.name), list),
+                ));
+            }
             choices.push(("Collection log".into(), Choice::Collection(item.id.clone())));
             choices.push(("Examine".into(), Choice::Examine(item.description.clone())));
             choices.push(("Cancel".into(), Choice::Cancel));

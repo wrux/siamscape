@@ -8,6 +8,7 @@ mod content;
 mod crowd;
 mod cursor;
 mod game;
+mod ground_ui;
 mod guidance;
 mod inventory;
 mod lighting;
@@ -61,6 +62,7 @@ fn main() {
         )
         .add_plugins(character::install)
         .add_plugins(cursor::install)
+        .add_systems(Update, ground_ui::draw)
         .add_plugins(chat::install)
         .add_plugins(music::install)
         .add_plugins(lighting::install)
