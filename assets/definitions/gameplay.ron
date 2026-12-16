@@ -286,6 +286,15 @@
                 (id: "present", at: Some("sai"), needs: ["river_sash"], name: "Weave a river sash", description: "Take two skeins from the rack. Dye one at the vats. Weave both at the loom and return to Sai."),
             ],
         ),
+        (id: "morning_call", name: "The Morning Call", repeatable: true,
+            summary: "Find Dao just inside Chiang Mai's north gate.",
+            start_at: Some("dao_court"),
+            steps: [
+                (id: "rain", at: Some("gong_rain"), name: "Rain", description: "Ring the blue gong west of the mosaic. Look for one diamond."),
+                (id: "leaf", at: Some("gong_leaf"), name: "Leaf", description: "Ring the green gong beside the gate. Look for two diamonds."),
+                (id: "sun", at: Some("gong_sun"), name: "Sun", description: "Finish on the red gong east of the mosaic. Look for three diamonds."),
+            ],
+        ),
         (id: "pond_watch", name: "The Owl Watch", repeatable: true, summary: "Meet Lin between the south ponds in Sukhothai.",
             start_at: Some("lin_warden"),
             steps: [
@@ -837,6 +846,30 @@
             ]),
         ]),
         (id: "store_goods", prompt: "Open Lotus Chest", storage: true),
+        (id: "talk_gongs", prompt: "Talk to Dao", dialogue: Some((speaker: "Dao", text: "Before the gate opens, I wake the street with three notes. Rain on the roof, a leaf unfurling, then the sun. Will you take a turn?", choices: [
+            (label: "Teach me the morning call.", reply: Act("learn_call"), when: Some(("morning_call","new"))),
+            (label: "Let me play it again.", reply: Act("learn_call"), when: Some(("morning_call","completed"))),
+            (label: "Which note comes first?", reply: Ask("Count the diamonds on the frames. One for Rain, two for Leaf, three for Sun. If the bronze still glows, let it settle before you play.")),
+        ]))),
+        (id: "learn_call", prompt: "Learn the morning call", actions: [
+            StartQuest(quest_id: "morning_call"),
+            ShowMessage(text: "Dao: Rain, Leaf, Sun. Start at the blue frame on the west side."),
+        ]),
+        (id: "strike_rain", prompt: "Ring Rain", duration_ms: 950, working: Some("Striking Rain"), recovery_ms: 3000, recovery_sound: Some("music/rain.ogg"), resource: Some("gong"), actions: [
+            ShowMessage(text: "Rain sounds a deep, rolling note."),
+            AdvanceQuest(quest_id: "morning_call", step_id: "rain", on_advance: [ShowMessage(text: "Dao points north to Leaf.")]),
+        ]),
+        (id: "strike_leaf", prompt: "Ring Leaf", duration_ms: 950, working: Some("Striking Leaf"), recovery_ms: 3000, recovery_sound: Some("music/leaf.ogg"), resource: Some("gong"), actions: [
+            ShowMessage(text: "Leaf rings clear above the courtyard."),
+            AdvanceQuest(quest_id: "morning_call", step_id: "leaf", on_advance: [ShowMessage(text: "Dao turns east to Sun.")]),
+        ]),
+        (id: "strike_sun", prompt: "Ring Sun", duration_ms: 950, working: Some("Striking Sun"), recovery_ms: 3000, recovery_sound: Some("music/sun.ogg"), resource: Some("gong"), actions: [
+            ShowMessage(text: "A bright, high note carries over the moat."),
+            AdvanceQuest(quest_id: "morning_call", step_id: "sun", on_advance: [
+                GrantExperience(skill_id: "prayer", amount: 48),
+                ShowMessage(text: "Dao: There goes the first shutter! Come back whenever you like."),
+            ]),
+        ]),
         (id: "talk_lin", prompt: "Talk to Lin", dialogue: Some((speaker: "Lin", text: "The owls take turns watching the water. Dusk keeps the night and Dawn brings the sun. Will you wake them?", choices: [
             (label: "I will take the watch.", reply: Act("take_watch"), when: Some(("pond_watch","new"))),
             (label: "Report on the owls.", reply: Act("finish_watch"), when: Some(("pond_watch","started"))),

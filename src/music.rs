@@ -8,6 +8,7 @@ use bevy::{audio::Volume, prelude::*};
 
 pub fn install(app: &mut App) {
     app.init_resource::<Music>()
+        .add_systems(PostUpdate, station_sounds)
         .add_systems(Update, (play, refresh).chain().after(crate::pointer::point));
 }
 
@@ -37,7 +38,70 @@ enum Caption {
     Volume,
 }
 
-const VOLUMES: [u8; 3] = [30, 60, 10];
+const VOLUMES: [u8; 4] = [30, 60, 10, 0];
+
+#[derive(Component)]
+struct Chime(f64);
+
+fn station_sounds(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    db: Res<ContentDatabase>,
+    session: Res<GameSession>,
+    music: Res<Music>,
+    time: Res<Time>,
+    listener: Single<&Transform, With<crate::game::Player>>,
+    playing: Query<(Entity, &Chime)>,
+    mut heard: Local<std::collections::HashSet<String>>,
+) {
+    // Despawn manually if loading failed or the machine has no output device.
+    for (entity, chime) in &playing {
+        if time.elapsed_secs_f64() >= chime.0 || VOLUMES[music.volume] == 0 {
+            commands.entity(entity).despawn();
+        }
+    }
+    heard.retain(|id| {
+        session
+            .work
+            .iter()
+            .any(|w| w.owner.is_none() && &w.object_id == id)
+    });
+    for w in session.work.iter().filter(|w| w.owner.is_none()) {
+        if heard.contains(&w.object_id) {
+            continue;
+        }
+        let Some(def) = db
+            .game
+            .interactions
+            .iter()
+            .find(|d| d.id == w.interaction_id)
+        else {
+            continue;
+        };
+        let Some(file) = &def.recovery_sound else {
+            continue;
+        };
+        heard.insert(w.object_id.clone());
+        // Loading into an already ringing courtyard shouldn't replay old notes.
+        if w.remaining < def.recovery_ms as f32 / 1000. - 0.45 {
+            continue;
+        }
+        let Some(obj) = db.world.objects.iter().find(|o| o.id == w.object_id) else {
+            continue;
+        };
+        let distance = listener
+            .translation
+            .distance(Vec3::from_array(obj.position));
+        let gain = (1. - distance / 20.).max(0.) * f32::from(VOLUMES[music.volume]) / 100.;
+        if gain > 0. {
+            commands.spawn((
+                Chime(time.elapsed_secs_f64() + 6.),
+                AudioPlayer::new(assets.load(file.clone())),
+                PlaybackSettings::ONCE.with_volume(Volume::Linear(gain)),
+            ));
+        }
+    }
+}
 
 fn available(game: &GameDefinitions, state: &PlayerGameState, i: usize) -> bool {
     game.music.get(i).is_some_and(|song| {
@@ -94,7 +158,7 @@ impl Music {
             Control::Shuffle => "Play unlocked tracks in random order".into(),
             Control::Stop => "Stop music".into(),
             Control::Volume => format!(
-                "Change music volume to {}%",
+                "Change music and effects to {}%",
                 VOLUMES[(self.volume + 1) % VOLUMES.len()]
             ),
         }

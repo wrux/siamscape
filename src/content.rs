@@ -384,6 +384,9 @@ pub struct WorkProp {
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct InteractionDefinition {
+    /// One local sound when the server puts the station into recovery.
+    #[serde(default)]
+    pub recovery_sound: Option<String>,
     /// Cycle through these lines after successful dialogue actions, keeping choices open.
     #[serde(default)]
     pub follow_up: Vec<String>,

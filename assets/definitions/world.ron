@@ -106,6 +106,7 @@
         (id: "temple", name: "Wat Saphan", bounds: (-58., -58., -18., 58.), entry: (-24.,0.)),
         (id: "market", name: "Chatuchak Market", bounds: (-18., -58., 28., 58.), entry: (0.,12.)),
         (id: "carp_landing", name: "Carp Landing", bounds: (-148.,-670.,-135.,-657.), entry: (-141.5,-658.)),
+        (id: "gongs", name: "North Gate Gongs", bounds: (-263.,-541.,-249.,-530.), entry: (-256.,-532.)),
     // BEGIN REGION districts
         (id: "jetty_moonfin", name: "Moonfin Landing", bounds: (-108.0,-672.0,-94.0,-658.0), entry: (-101.0,-662.5)),
         (id: "jetty_golden_pomfret", name: "Golden Pomfret Landing", bounds: (-92.0,535.0,-78.0,549.0), entry: (-87.5,542.0)),
@@ -468,6 +469,11 @@
         (id: "counter_blue", name: "Blue Steel Tools", prefab: "tool-blue", position: (-259.7,0.,-466.0), yaw: 1.57, collision_radius: 0.94, interaction: Some("tools_blue"), examine: Some("Hatchets and pickaxes for level 41 gatherers. The counter buys back used tools.")),
         (id: "counter_meteor", name: "Meteor Tools", prefab: "tool-meteor", position: (-131.7,0.,-622.0), yaw: 1.57, collision_radius: 0.94, interaction: Some("tools_meteor"), examine: Some("Hatchets and pickaxes for level 61 gatherers. The counter buys back used tools.")),
         (id: "counter_temple", name: "Temple Tools", prefab: "tool-temple", position: (124.3,0.,-492.0), yaw: 1.57, collision_radius: 0.94, interaction: Some("tools_temple"), examine: Some("Hatchets and pickaxes for level 71 gatherers. The counter buys back used tools.")),
+        (id: "court_inlay", name: "Lotus Mosaic", prefab: "lanna-rosette", position: (-256.,0.066,-534.)),
+        (id: "dao_court", name: "Dao", prefab: "outfit-lotus", position: (-258.,0.,-531.5), yaw: 1.65, interaction: Some("talk_gongs"), examine: Some("She taps a slow rhythm on her knee.")),
+        (id: "gong_rain", name: "Rain Gong", prefab: "lanna-rain", position: (-260.6,0.,-534.), yaw: 1.26, collision_radius: 1.19, interaction: Some("strike_rain"), examine: Some("One diamond on blue lacquer. The deepest voice.")),
+        (id: "gong_leaf", name: "Leaf Gong", prefab: "lanna-leaf", position: (-259.5,0.,-538.), yaw: 0.39, collision_radius: 1.19, interaction: Some("strike_leaf"), examine: Some("Two diamonds on green lacquer. The middle voice.")),
+        (id: "gong_sun", name: "Sun Gong", prefab: "lanna-sun", position: (-251.5,0.,-535.), yaw: -1.05, collision_radius: 1.19, interaction: Some("strike_sun"), examine: Some("Three diamonds on red lacquer. The highest voice.")),
     // BEGIN REGION objects
         (id: "region_0", name: "Country 3", prefab: "country-3", position: (-512.0,0.0,-768.0), yaw: 0.0, collision_radius: 0.0),
         (id: "region_1", name: "Small Palm", prefab: "small_palm", position: (-559.84,0.0,-743.869), yaw: 1.672, collision_radius: 0.87),

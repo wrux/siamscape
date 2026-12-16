@@ -484,6 +484,13 @@ fn main() -> ExitCode {
         return fail("Empty object IDs are reserved for player spells.".into());
     }
     for interaction in &game.interactions {
+        if let Some(file) = &interaction.recovery_sound
+            && (interaction.recovery_ms == 0
+                || !file.ends_with(".ogg")
+                || !base.parent().unwrap().join(file).is_file())
+        {
+            return fail(format!("Invalid recovery sound for {}", interaction.id));
+        }
         if let Some(prop) = &interaction.prop {
             let model = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
                 .join("assets")

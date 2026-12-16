@@ -1,4 +1,8 @@
 [
+    (id: "lanna-rosette", model: Some("models/lanna-rosette.glb"), parts: []),
+    (id: "lanna-rain", model: Some("models/lanna-rain.glb"), depleted_model: Some("models/lanna-rain-lit.glb"), pick_size: Some((2.62,2.58,0.68)), parts: []),
+    (id: "lanna-leaf", model: Some("models/lanna-leaf.glb"), depleted_model: Some("models/lanna-leaf-lit.glb"), pick_size: Some((2.62,2.58,0.68)), parts: []),
+    (id: "lanna-sun", model: Some("models/lanna-sun.glb"), depleted_model: Some("models/lanna-sun-lit.glb"), pick_size: Some((2.62,2.58,0.68)), parts: []),
     // BEGIN REGION prefabs
         (id: "country-0", model: Some("models/country-0.glb"), parts: []),
         (id: "country-1", model: Some("models/country-1.glb"), parts: []),

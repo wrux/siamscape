@@ -236,6 +236,14 @@ Making your own sash and completing the quest awards 83 Crafting XP and 21 Herbl
 
 Run `python3 tools/region.py` to regenerate the workshop models, map markers, silk icons, and river outfit from `tools/silk_landing.py` and `tools/characters.py`.
 
+### The Morning Call
+
+[Visit North Gate Gongs](http://localhost:4174/?start=gongs) just inside Chiang Mai’s north wall. Talk to Dao beside the mosaic to learn the call. Play Rain, Leaf and Sun in order for 48 Prayer XP. Count the gold diamonds on the stands or press **N** for expanded names. You can return to Dao to repeat it.
+
+Every gong is also playable outside the quest. A struck gong glows for three seconds while the bronze settles. Nearby players hear the note and share that cooldown. Each character keeps their own progress. **Music → Volume** controls both the soundtrack and the gongs.
+
+Run `python3 tools/gong_court.py` to regenerate the painted models and the three notes with FFmpeg. Other timed stations can use `recovery_sound: Some("music/rain.ogg")` with a positive `recovery_ms`. The client plays a fresh recovery once within 20 world units. Run `node web/check-gongs.mjs` against a disposable preview with its test database and port set to check two characters, shared cooldowns and saved progress.
+
 ### Marigold garlands
 
 [Visit Parasol Lane](http://localhost:4174/?start=parasol) in Chiang Mai. Click the yellow flowers in a blue-green pot to string a **Marigold Garland** for 20 Crafting XP. Four pots line the north and south approaches. Each blooms again after 18 seconds.
@@ -497,7 +505,7 @@ To test with two characters, open [the south gate](http://127.0.0.1:4173/?start=
 
 ## Music player
 
-Click **Music** under chat. Choose **Canal at Dawn** to repeat it, or **Shuffle** to play from your unlocked tracks. Hover a locked song for a hint. Click its **Diary** row to open the matching task without changing your current pin or interrupting playback. Use **Track** or **Walk there** in the diary to follow the task. Earning the stamp unlocks the song on that character, including stamps from older saves. Playback starts off each session. **Volume** cycles through 30%, 60% and 10%. **Stop** ends playback. Click the current track to pause or resume at the displayed time. The clock follows playback from the audio device. **Retry** appears if the file fails to load or the audio player cannot start. Use **Esc** to close the panel and keep listening.
+Click **Music** under chat. Choose **Canal at Dawn** to repeat it, or **Shuffle** to play from your unlocked tracks. Hover a locked song for a hint. Click its **Diary** row to open the matching task without changing your current pin or interrupting playback. Use **Track** or **Walk there** in the diary to follow the task. Earning the stamp unlocks the song on that character, including stamps from older saves. Playback starts off each session. **Volume** cycles through 30%, 60%, 10% and mute. **Stop** ends playback. Click the current track to pause or resume at the displayed time. The clock follows playback from the audio device. **Retry** appears if the file fails to load or the audio player cannot start. Use **Esc** to close the panel and keep listening.
 
 | Track | Diary task |
 | --- | --- |
