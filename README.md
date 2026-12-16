@@ -66,6 +66,8 @@ To choose another location yourself, right-click a grouped station and select **
 
 For a shared resource, choose **Nearby stations... → Use any free spot** to try the clicked spot first and switch within its group if someone takes it on the way. For example, a rice harvest can move to another plot in the same field. If every spot is occupied or depleted, the walk stops. The server checks the chosen spot on arrival. This option preserves the selected method and batch size setting.
 
+A gathering batch leaves the spot open between harvests. If someone else takes it when it regrows, your batch stops and a private game message tells you how many rounds you finished. You keep the items and XP from those rounds.
+
 Right-click **Lantern Lookout** and select **Feed river carp...** to choose a pier. **Active** counts down how long that shoal will stay. When both are active, hover the lookout for the remaining time to start watching. The same controls link the Moon Moth to its beacons and the Lotus Shrine to its guardians.
 
 The marker updates as you collect ingredients and complete steps. If you spend a required item, it points you back to its source. **Unpin** removes the marker. The pin lasts for this session or until completion. Your quest progress is saved separately.

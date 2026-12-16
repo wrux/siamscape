@@ -1008,6 +1008,7 @@ pub enum Start {
     Immediate,
     // The new bout took the queued opener. Clear it on the saved character.
     OpeningSpecial,
+    TookOver(crate::protocol::Gathering),
     Waiting,
     Unavailable(String),
 }
@@ -1197,7 +1198,12 @@ pub fn begin_action(
         return Start::Immediate;
     }
     // An explicit click takes priority over a queued round during the open window.
-    work.retain(|j| !(j.yielding() && j.object_id == object && occupies(game, j, def, player)));
+    // Only one gathering series can occupy a resource. cancel() above already
+    // removed our own series, so a displaced worker is always another player.
+    let displaced = work
+        .iter()
+        .position(|j| j.yielding() && j.object_id == object && occupies(game, j, def, player))
+        .and_then(|index| work.remove(index).gathering);
     let mut bout = def.bout.as_ref().map(|b| Bout::new(state, game, b.health));
     let result = if let Some(b) = &mut bout
         && state.opening_special
@@ -1205,6 +1211,8 @@ pub fn begin_action(
     {
         b.charged = true;
         Start::OpeningSpecial
+    } else if let Some(series) = displaced {
+        Start::TookOver(series)
     } else {
         Start::Waiting
     };
@@ -2214,7 +2222,15 @@ mod tests {
         let mut stopped = jobs.clone();
         cancel(&mut stopped, 1);
         assert!(stopped.is_empty());
-        begin(&game, &mut jobs, 2, "trap", trap, &state);
+        let mut own = jobs.clone();
+        assert!(matches!(
+            begin(&game, &mut own, 1, "trap", trap, &state),
+            Start::Waiting
+        ));
+        let Start::TookOver(series) = begin(&game, &mut jobs, 2, "trap", trap, &state) else {
+            panic!("missing interrupted worker");
+        };
+        assert_eq!((series.player, series.completed, series.total), (1, 1, 3));
         assert_eq!(jobs.len(), 1);
         assert_eq!(jobs[0].owner, Some(2));
         assert!(jobs[0].gathering.is_none());

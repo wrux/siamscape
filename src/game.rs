@@ -683,6 +683,7 @@ pub fn interact(
         crate::actions::Start::Unavailable(reason) => session.state.journal.push(reason),
         crate::actions::Start::OpeningSpecial => state.opening_special = false,
         crate::actions::Start::Waiting => {}
+        crate::actions::Start::TookOver(series) => debug_assert_ne!(series.player, 0),
     }
 }
 

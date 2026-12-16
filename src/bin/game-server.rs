@@ -1272,16 +1272,23 @@ fn read_client(
                                         rounds.map_or_else(|| repeat.into(), actions::Batch::Exact),
                                     ) {
                                         actions::Start::Waiting => continue,
+                                        actions::Start::TookOver(series) => {
+                                            if let Some(previous) = players.get_mut(&series.player)
+                                            {
+                                                previous.work_notice(series.player, format!(
+                                                    "Another player took the spot. {}/{} rounds done.",
+                                                    series.completed, series.total
+                                                ));
+                                                previous.persist(&mut store.lock().unwrap());
+                                            }
+                                            continue;
+                                        }
                                         actions::Start::OpeningSpecial => {
                                             player.state.opening_special = false
                                         }
                                         actions::Start::Unavailable(reason) => {
-                                            player.state.journal.push(reason);
-                                            let excess =
-                                                player.state.journal.len().saturating_sub(32);
-                                            player.state.journal.drain(..excess);
+                                            player.work_notice(player_id, reason);
                                             player.persist(&mut store.lock().unwrap());
-                                            player.queue_state(player_id);
                                             continue;
                                         }
                                         actions::Start::Immediate => {
@@ -1630,6 +1637,13 @@ impl ServerPlayer {
         if self.following.take().is_some() {
             self.follow_update = Some(ServerMessage::Following { leader: None });
         }
+    }
+
+    fn work_notice(&mut self, player_id: u64, message: String) {
+        let journal = &mut self.state.journal;
+        journal.push(message);
+        journal.drain(..journal.len().saturating_sub(32));
+        self.queue_state(player_id);
     }
 
     fn queue_state(&mut self, player_id: u64) {
