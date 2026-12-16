@@ -20,6 +20,7 @@ extern "C" {
     fn siamBegin();
     fn siamLoading(loaded: u32, total: u32, waiting_for_server: bool);
     fn siamReady();
+    fn siamChartOpen(open: bool);
     fn siamLoadError(path: &str);
 }
 
@@ -33,9 +34,21 @@ pub fn install(app: &mut App) {
     app.init_resource::<Boot>()
         .add_systems(PostStartup, || siamBegin())
         .add_systems(PreUpdate, scene_resolution)
+        .add_systems(Last, chart_controls)
         .add_systems(Last, check_scene.run_if(resource_exists::<Boot>));
     app.sub_app_mut(RenderApp)
         .add_systems(ExtractSchedule, check_renderer);
+}
+
+fn chart_controls(
+    chart: Single<&Node, With<crate::ui::wayfinding::Atlas>>,
+    mut was_open: Local<bool>,
+) {
+    let open = chart.display != Display::None;
+    if *was_open != open {
+        siamChartOpen(open);
+        *was_open = open;
+    }
 }
 
 fn check_renderer(mut world: ResMut<MainWorld>, cache: Res<PipelineCache>) {

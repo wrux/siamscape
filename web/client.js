@@ -97,6 +97,7 @@ window.siamLoading = (loaded,total,waiting) => {
   if (status.textContent !== message) status.textContent = message;
 };
 window.siamLoadError = path => fail('Could not load ' + path);
+window.siamChartOpen = open => document.querySelector('#leave').classList.toggle('beside-chart',open);
 window.siamReady = () => {
   if (failed) return;
   window.siamBegin();

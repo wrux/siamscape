@@ -71,6 +71,10 @@
     padding:8px;background:#231927;border:1px solid #e4b469;border-radius:5px;font:13px/1.4 system-ui}
   #screen-notice:empty {display:none}
   #leave div:not([hidden]) {margin-top:6px;display:grid;gap:6px}
+  /* Clear the centred 640-unit chart by sitting below the district seal. */
+  @media(max-width:1410px){
+    #leave.beside-chart {left:1vw;top:clamp(36px,min(6.7vw,10.3vh),80px)}
+  }
   @media(max-width:680px){
     #leave {padding:3px}
     #leave button {padding:4px;font-size:12px}

@@ -143,6 +143,9 @@ pub enum ClientMessage {
         object: String,
         choice: Option<LeftClick>,
     },
+    Bookmark {
+        edit: BookmarkEdit,
+    },
     SetCompactGame {
         enabled: bool,
     },
@@ -573,7 +576,59 @@ impl LeftClick {
     }
 }
 
+pub const BOOKMARK_SLOTS: usize = 6;
+pub const BOOKMARK_LENGTH: usize = 20;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Bookmark {
+    pub slot: usize,
+    pub name: String,
+    pub point: [f32; 2],
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum BookmarkEdit {
+    Save { slot: usize, name: String },
+    Remove { expected: Bookmark },
+}
+
 impl PlayerGameState {
+    pub fn bookmark(&self, slot: usize) -> Option<&Bookmark> {
+        self.bookmarks.iter().find(|b| b.slot == slot)
+    }
+
+    // Capture the host's position, never a coordinate supplied by a client.
+    // Removing an old row must not erase a later replacement in that slot.
+    pub fn edit_bookmark(&mut self, edit: BookmarkEdit, point: [f32; 2]) -> bool {
+        match edit {
+            BookmarkEdit::Save { slot, name } => {
+                let name = name.trim();
+                if slot >= BOOKMARK_SLOTS
+                    || self.bookmark(slot).is_some()
+                    || name.is_empty()
+                    || name.chars().count() > BOOKMARK_LENGTH
+                    || name.chars().any(char::is_control)
+                    || !point.iter().all(|n| n.is_finite())
+                {
+                    return false;
+                }
+                self.bookmarks.push(Bookmark {
+                    slot,
+                    name: name.into(),
+                    point,
+                });
+            }
+            BookmarkEdit::Remove { expected } => {
+                let Some(i) = self.bookmarks.iter().position(|b| b == &expected) else {
+                    return false;
+                };
+                self.bookmarks.remove(i);
+            }
+        }
+        true
+    }
+
     pub fn read_unlocks(&mut self, keys: &[String]) -> bool {
         if keys.len() > 4 {
             return false;
@@ -642,6 +697,8 @@ pub struct SocialEntry {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct PlayerGameState {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bookmarks: Vec<Bookmark>,
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub dialogue_steps: HashMap<String, u32>,
     /// Degrees about +Y, measured from +Z. Older saves and snapshots face south.

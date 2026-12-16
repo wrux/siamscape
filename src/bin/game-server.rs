@@ -1068,6 +1068,11 @@ fn read_client(
                         }
                         changed_state = player.state.set_left_click(object, choice);
                     }
+                    ClientMessage::Bookmark { edit } => {
+                        changed_state = player
+                            .state
+                            .edit_bookmark(edit, [player.position[0], player.position[2]]);
+                    }
                     ClientMessage::SetCompactGame { enabled } => {
                         changed_state = player.state.compact_game != enabled;
                         player.state.compact_game = enabled;
@@ -1564,6 +1569,36 @@ fn next_deadline(deadline: Instant, started: Instant) -> Instant {
 #[cfg(test)]
 mod spawn_tests {
     use super::*;
+    #[test]
+    fn private_locations_are_bounded_and_old_saves_need_no_migration() {
+        use protocol::{BOOKMARK_LENGTH, BOOKMARK_SLOTS, BookmarkEdit};
+        let original = serde_json::to_string(&PlayerGameState::default()).unwrap();
+        assert!(!original.contains("bookmarks"));
+        let mut state: PlayerGameState = serde_json::from_str(&original).unwrap();
+        let save = |slot, name: &str| BookmarkEdit::Save {
+            slot,
+            name: name.into(),
+        };
+        let point = [-128., -320.];
+        for invalid in ["  ", "two\nlines", &"x".repeat(BOOKMARK_LENGTH + 1)] {
+            assert!(!state.edit_bookmark(save(0, invalid), point));
+        }
+        assert!(!state.edit_bookmark(save(0, "rice"), [f32::NAN, 1.]));
+        for slot in 0..BOOKMARK_SLOTS {
+            assert!(state.edit_bookmark(save(slot, "  Baan  "), point));
+            assert_eq!(state.bookmark(slot).unwrap().name, "Baan");
+        }
+        assert!(!state.edit_bookmark(save(BOOKMARK_SLOTS, "seven"), point));
+        let old = state.bookmark(0).unwrap().clone();
+        let remove = BookmarkEdit::Remove { expected: old };
+        assert!(state.edit_bookmark(remove.clone(), point));
+        assert!(state.edit_bookmark(save(0, "Baan"), [10., 20.]));
+        assert!(!state.edit_bookmark(remove, point));
+        let restored: PlayerGameState =
+            serde_json::from_str(&serde_json::to_string(&state).unwrap()).unwrap();
+        assert_eq!(restored.bookmarks, state.bookmarks);
+    }
+
     #[test]
     fn district_overrides_only_apply_to_known_safe_entries() {
         let mut world: WorldDefinition =

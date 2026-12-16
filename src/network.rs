@@ -150,6 +150,22 @@ impl NetworkClient {
         }
     }
 
+    pub fn bookmark(
+        &self,
+        state: &mut PlayerGameState,
+        edit: crate::protocol::BookmarkEdit,
+        here: Vec2,
+    ) {
+        if self.paused() {
+            return;
+        }
+        if !self.connected {
+            state.edit_bookmark(edit, here.to_array());
+        } else if let Some(tx) = &self.outbound {
+            let _ = tx.send(ClientMessage::Bookmark { edit });
+        }
+    }
+
     pub fn compact_game(&self, state: &mut PlayerGameState, enabled: bool) {
         if !self.connected {
             state.compact_game = enabled;

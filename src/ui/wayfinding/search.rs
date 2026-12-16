@@ -1,8 +1,9 @@
+mod saved;
 use super::*;
 use crate::chart::search::{KEY, Place, Service, index, matches, nearby};
 use bevy::input::keyboard::KeyboardInput;
 
-const ROWS: usize = 6;
+const ROWS: usize = crate::protocol::BOOKMARK_SLOTS;
 #[derive(Component)]
 pub(crate) struct SearchPanel;
 #[derive(Component)]
@@ -10,6 +11,7 @@ pub(crate) struct SearchRing;
 #[derive(Component)]
 pub(crate) enum Part {
     Open,
+    Saved,
     Input,
     Result(usize),
     Footer,
@@ -17,6 +19,7 @@ pub(crate) enum Part {
 
 pub(super) enum Focus {
     Index(usize),
+    Saved(usize, Place),
     Meeting { revision: u64, place: Place },
 }
 
@@ -25,6 +28,7 @@ pub(crate) struct Search {
     pub(super) places: Vec<Place>,
     icons: Vec<(Service, Handle<Image>)>,
     counters: Vec<Option<usize>>,
+    saved: Option<saved::Saved>,
     query: String,
     results: Vec<usize>,
     selected: usize,
@@ -137,6 +141,7 @@ impl Search {
             return;
         };
         let verb = if buy { "Buy" } else { "Sell" };
+        self.saved = None;
         self.query = format!("{verb} {}", quote.name);
         self.open = true;
         self.refresh(here);
@@ -153,7 +158,7 @@ impl Search {
     pub(super) fn focused(&self) -> Option<&Place> {
         match self.focus.as_ref()? {
             Focus::Index(i) => self.places.get(*i),
-            Focus::Meeting { place, .. } => Some(place),
+            Focus::Meeting { place, .. } | Focus::Saved(_, place) => Some(place),
         }
     }
 
@@ -192,7 +197,13 @@ impl Search {
         self.results = matches(&self.places, &self.query, here);
         self.selected = 0;
     }
+    fn begin_saved(&mut self) {
+        self.saved = Some(default());
+        self.open = true;
+        self.consumed = true;
+    }
     fn begin(&mut self, here: Vec2) {
+        self.saved = None;
         self.open = true;
         self.query.clear();
         self.refresh(here);
@@ -374,6 +385,7 @@ pub(super) fn panel(root: &mut ChildSpawnerCommands, assets: &AssetServer) {
 }
 
 pub(crate) fn keyboard(
+    session: Res<GameSession>,
     mut search: ResMut<Search>,
     atlas: Single<&Node, With<Atlas>>,
     player: Single<&Transform, With<Player>>,
@@ -393,9 +405,17 @@ pub(crate) fn keyboard(
     search.consumed = search.open;
     for event in input.read().filter(|e| e.state.is_pressed()) {
         if !search.open {
-            if event.key_code == KeyCode::Slash && !event.repeat {
+            if event.key_code == KeyCode::KeyB && !event.repeat {
+                search.begin_saved();
+            } else if event.key_code == KeyCode::Slash && !event.repeat {
                 search.begin(here);
                 search.consumed = true;
+            }
+            continue;
+        }
+        if let Some(saved) = &mut search.saved {
+            if saved.key(event, &session.state) {
+                search.open = false;
             }
             continue;
         }
@@ -429,6 +449,9 @@ pub(crate) fn keyboard(
 }
 
 pub(crate) fn display(
+    db: Res<ContentDatabase>,
+    network: Res<NetworkClient>,
+    mut session: ResMut<GameSession>,
     mut search: ResMut<Search>,
     atlas: Single<&Node, With<Atlas>>,
     mut panel: Single<&mut Node, (With<SearchPanel>, Without<Atlas>, Without<Part>)>,
@@ -448,26 +471,54 @@ pub(crate) fn display(
     if atlas.display == Display::None {
         return;
     }
+    if let Some(Focus::Saved(slot, place)) = &search.focus
+        && !session
+            .state
+            .bookmark(*slot)
+            .is_some_and(|b| b.name == place.name && b.point == place.point.to_array())
+    {
+        search.focus = None;
+        search.pending = false;
+    }
     let here = player.translation.xz();
     let left = buttons.just_pressed(MouseButton::Left);
-    if left || buttons.just_pressed(MouseButton::Right) {
-        let over = rows
-            .iter()
-            .find(|(_, c, ..)| c.is_some_and(|c| c.cursor_over()))
-            .map(|(part, ..)| part);
-        if search.open {
-            search.consumed = true;
-            if let Some(Part::Result(i)) = over
-                && left
+    let right = buttons.just_pressed(MouseButton::Right);
+    let over = (left || right)
+        .then(|| {
+            rows.iter()
+                .find(|(_, c, ..)| c.is_some_and(|c| c.cursor_over()))
+                .map(|(p, ..)| p)
+        })
+        .flatten();
+    if matches!(over, Some(Part::Saved)) && left {
+        search.begin_saved();
+    } else if matches!(over, Some(Part::Open)) && left {
+        search.begin(here);
+        search.consumed = true;
+    } else if search.open {
+        search.consumed = true;
+        let click = match over {
+            Some(Part::Result(i)) => Some(*i),
+            _ => None,
+        };
+        if (left || right) && click.is_none() {
+            search.open = false;
+        } else if let Some(saved) = &mut search.saved {
+            if let Some((slot, place)) =
+                saved.activate(click, right, &mut session, &network, &db, here)
             {
+                search.clear_key();
+                search.focus = Some(Focus::Saved(slot, place));
+                search.pending = true;
+                search.open = false;
+            }
+        } else if let Some(i) = click {
+            if left {
                 let row = search.selected / ROWS * ROWS + i;
                 search.choose(row);
             } else {
                 search.open = false;
             }
-        } else if matches!(over, Some(Part::Open)) {
-            search.begin(here);
-            search.consumed = true;
         }
     }
     let show = if search.open {
@@ -483,7 +534,27 @@ pub(crate) fn display(
     }
     for (part, cursor, mut text, mut node, bg) in &mut rows {
         let value = match part {
-            Part::Open => continue,
+            Part::Open | Part::Saved => continue,
+            _ if search.saved.is_some() => {
+                let saved = search.saved.as_ref().unwrap();
+                if let Part::Result(i) = part {
+                    if *i > session.state.bookmarks.len() {
+                        if node.display != Display::None {
+                            node.display = Display::None;
+                        }
+                        continue;
+                    }
+                    if node.display != Display::Flex {
+                        node.display = Display::Flex;
+                    }
+                    if let Some(mut bg) = bg {
+                        bg.set_if_neq(BackgroundColor(
+                            saved.tint(*i, cursor.is_some_and(|c| c.cursor_over())),
+                        ));
+                    }
+                }
+                saved.row(part, &session.state, &db, here)
+            }
             Part::Input if search.query.is_empty() => {
                 "Find a place or quest, or type “buy tea” or “sell basket”…".into()
             }

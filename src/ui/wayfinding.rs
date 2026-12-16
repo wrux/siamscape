@@ -467,6 +467,11 @@ pub(super) fn setup(
                         lettering(assets, "Search [/]", 18., GOLD, true)
                     ),
                     (
+                        search::Part::Saved,
+                        RelativeCursorPosition::default(),
+                        lettering(assets, "Saved [B]", 18., GOLD, true)
+                    ),
+                    (
                         Mark::PinButtons,
                         Node {
                             display: Display::None,
