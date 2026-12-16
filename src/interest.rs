@@ -1,4 +1,4 @@
-//! Build one full snapshot per occupied viewing cell each tick. Clients can drop
+//! Build one full snapshot per distinct view each tick. Clients can drop
 //! absent actors immediately, even after a reconnect or a long-distance spawn.
 use crate::{
     SharedState, delivery, navigation,
@@ -24,43 +24,81 @@ enum Update<'a> {
 }
 
 #[derive(Default)]
-struct Grid<'a>(HashMap<IVec2, Vec<(Vec2, Update<'a>)>>);
+struct Grid<'a> {
+    chunks: HashMap<IVec2, Vec<usize>>,
+    entries: Vec<(Vec2, Update<'a>)>,
+}
 
 impl<'a> Grid<'a> {
     fn insert(&mut self, point: Vec2, update: Update<'a>) {
-        self.0
+        self.chunks
             .entry(navigation::chunk(point))
             .or_default()
-            .push((point, update));
+            .push(self.entries.len());
+        self.entries.push((point, update));
     }
 
-    fn snapshot(&self, tick: u64, viewer: IVec2) -> ServerMessage {
+    fn visible(&self, viewer: IVec2, indices: &mut Vec<usize>) {
+        indices.clear();
         let min = viewer.as_vec2() * CELL;
         let max = min + Vec2::splat(CELL);
         let first = navigation::chunk(min - Vec2::splat(RANGE));
         let last = navigation::chunk(max + Vec2::splat(RANGE));
+        for z in first.y..=last.y {
+            for x in first.x..=last.x {
+                let Some(entries) = self.chunks.get(&IVec2::new(x, z)) else {
+                    continue;
+                };
+                for &index in entries {
+                    let point = self.entries[index].0;
+                    if point.distance_squared(point.clamp(min, max)) <= RANGE * RANGE {
+                        indices.push(index);
+                    }
+                }
+            }
+        }
+    }
+
+    fn encode(
+        &self,
+        tick: u64,
+        viewers: std::collections::HashSet<IVec2>,
+    ) -> io::Result<HashMap<IVec2, Arc<Vec<u8>>>> {
+        let mut packets = HashMap::with_capacity(viewers.len());
+        let mut indices = Vec::new();
+        // Ordered chunk traversal gives identical views identical index sequences.
+        // Entries and their indices live for one tick only.
+        let mut shared = HashMap::<Vec<usize>, Arc<Vec<u8>>>::new();
+        let multiple = viewers.len() > 1;
+        for viewer in viewers {
+            self.visible(viewer, &mut indices);
+            if let Some(bytes) = shared.get(&indices) {
+                packets.insert(viewer, Arc::clone(bytes));
+                continue;
+            }
+            let bytes = delivery::snapshot(&self.snapshot(tick, &indices))?;
+            if multiple {
+                shared.insert(std::mem::take(&mut indices), Arc::clone(&bytes));
+            }
+            packets.insert(viewer, bytes);
+        }
+        Ok(packets)
+    }
+
+    fn snapshot(&self, tick: u64, indices: &[usize]) -> ServerMessage {
         let mut players = Vec::new();
         let mut npcs = HashMap::new();
         let mut work = Vec::new();
         let mut hits = Vec::new();
-        for z in first.y..=last.y {
-            for x in first.x..=last.x {
-                let Some(entries) = self.0.get(&IVec2::new(x, z)) else {
-                    continue;
-                };
-                for (point, update) in entries {
-                    if point.distance_squared(point.clamp(min, max)) > RANGE * RANGE {
-                        continue;
-                    }
-                    match update {
-                        Update::Player(p) => players.push(p.clone()),
-                        Update::Patrol(id) => {
-                            npcs.insert((*id).to_owned(), point.to_array());
-                        }
-                        Update::Activity(job) => work.push((*job).clone()),
-                        Update::Hit(hit) => hits.push((*hit).clone()),
-                    }
+        for &index in indices {
+            let (point, update) = &self.entries[index];
+            match update {
+                Update::Player(p) => players.push(p.clone()),
+                Update::Patrol(id) => {
+                    npcs.insert((*id).to_owned(), point.to_array());
                 }
+                Update::Activity(job) => work.push((*job).clone()),
+                Update::Hit(hit) => hits.push((*hit).clone()),
             }
         }
         ServerMessage::Snapshot {
@@ -143,15 +181,61 @@ pub fn packets(
             grid.insert(point, Update::Activity(job));
         }
     }
-    viewers
-        .into_iter()
-        .map(|viewer| Ok((viewer, delivery::snapshot(&grid.snapshot(tick, viewer))?)))
-        .collect()
+    grid.encode(tick, viewers)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn crowded_cells_share_exact_views_only_within_the_tick() {
+        let mut grid = Grid::default();
+        let mut viewers = std::collections::HashSet::new();
+        for id in 0..256 {
+            let point = Vec2::new((id % 4) as f32, ((id / 4) % 4) as f32) * CELL + Vec2::splat(8.);
+            let position = [point.x, 0., point.y];
+            viewers.insert(cell(position));
+            grid.insert(
+                point,
+                Update::Player(PlayerSnapshot {
+                    id,
+                    position,
+                    name: format!("Visitor{id}"),
+                    can_trade: false,
+                    talking_to: None,
+                    facing: 0,
+                    worn: vec![],
+                    gesture: None,
+                    run: Default::default(),
+                    outfit: None,
+                }),
+            );
+        }
+        let packets = grid.encode(1, viewers.clone()).unwrap();
+        assert_eq!(packets.len(), 16);
+        let first = &packets[&IVec2::ZERO];
+        assert!(packets.values().all(|bytes| Arc::ptr_eq(bytes, first)));
+        let ServerMessage::Snapshot { players, .. } = serde_json::from_slice(first).unwrap() else {
+            unreachable!()
+        };
+        assert_eq!(players.len(), 256);
+
+        // Equal counts with different identities at opposite range boundaries.
+        grid.insert(Vec2::new(-96., 8.), Update::Patrol("west"));
+        grid.insert(Vec2::new(160., 8.), Update::Patrol("east"));
+        let next = grid.encode(2, viewers).unwrap();
+        for (x, expected) in [(0, "west"), (3, "east")] {
+            let bytes = &next[&IVec2::new(x, 0)];
+            let ServerMessage::Snapshot { tick, npcs, .. } = serde_json::from_slice(bytes).unwrap()
+            else {
+                unreachable!()
+            };
+            assert_eq!(tick, 2);
+            assert_eq!(npcs.len(), 1);
+            assert!(npcs.contains_key(expected));
+        }
+    }
 
     #[test]
     fn view_crosses_negative_chunk_seams_and_culls_distant_activity() {
@@ -178,9 +262,11 @@ mod tests {
         grid.insert(near, Update::Hit(&hit));
         grid.insert(Vec2::new(-176., -16.), Update::Patrol("edge"));
         grid.insert(Vec2::new(32., 80.), Update::Patrol("outside"));
+        let mut indices = Vec::new();
+        grid.visible(viewer, &mut indices);
         let ServerMessage::Snapshot {
             npcs, work, hits, ..
-        } = grid.snapshot(1, viewer)
+        } = grid.snapshot(1, &indices)
         else {
             unreachable!()
         };
@@ -188,9 +274,10 @@ mod tests {
         assert!(npcs.contains_key("edge") && npcs.contains_key("ferryman"));
         assert_eq!(work.len(), 1);
         assert_eq!(hits[0].target, Fighter::Player(9));
+        grid.visible(cell([-512., 0., -640.]), &mut indices);
         let ServerMessage::Snapshot {
             npcs, work, hits, ..
-        } = grid.snapshot(2, cell([-512., 0., -640.]))
+        } = grid.snapshot(2, &indices)
         else {
             unreachable!()
         };
