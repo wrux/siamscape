@@ -1172,9 +1172,13 @@ fn read_client(
                     }
                     ClientMessage::Interact {
                         repeat,
+                        rounds,
                         object_id,
                         interaction_id,
                     } => {
+                        if rounds.is_some() && !repeat {
+                            continue;
+                        }
                         if let Some(object) = world.objects.iter().find(|object| {
                             object.id == object_id
                                 && game.permits(object, &interaction_id, &player.state.quests)
@@ -1218,7 +1222,7 @@ fn read_client(
                                         &object_id,
                                         definition,
                                         &player.state,
-                                        repeat,
+                                        rounds.map_or_else(|| repeat.into(), actions::Batch::Exact),
                                     ) {
                                         actions::Start::Waiting => continue,
                                         actions::Start::OpeningSpecial => {

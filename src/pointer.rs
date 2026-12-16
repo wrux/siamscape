@@ -434,6 +434,79 @@ fn station_hit(
         .min_by(f32::total_cmp)
 }
 
+/// Both station menus and inventory recipes use the same quantity choices.
+pub(crate) fn batch_choices(
+    choices: &mut Vec<(String, Choice)>,
+    pos: Vec3,
+    mut target: WorldInteractable,
+    def: &crate::content::InteractionDefinition,
+    session: &GameSession,
+) {
+    let count = def.repeat_count(&session.state.inventory);
+    if count < 2 {
+        return;
+    }
+    target.batch = crate::actions::Batch::Maximum;
+    choices.push((
+        format!("{} x{count}", def.prompt),
+        Choice::Use(pos, target.clone()),
+    ));
+    if count > 2 {
+        let links = (2..=count)
+            .map(|n| {
+                let mut action = target.clone();
+                action.batch = crate::actions::Batch::Exact(n);
+                (format!("{} x{n}", def.prompt), Choice::Use(pos, action))
+            })
+            .collect();
+        choices.push((
+            format!("{}  /  Amount...", def.prompt),
+            Choice::StationList("How many rounds?".into(), links),
+        ));
+    }
+}
+
+pub(crate) fn batch_hint(db: &ContentDatabase, target: &WorldInteractable) -> Option<String> {
+    use crate::content::GameAction;
+    let crate::actions::Batch::Exact(n) = target.batch else {
+        return None;
+    };
+    let def = db
+        .game
+        .interactions
+        .iter()
+        .find(|d| d.id == target.interaction_id)?;
+    let mut lines = vec![format!("{} x{n}  /  {}", def.prompt, target.name)];
+    for action in &def.actions {
+        match action {
+            GameAction::ConsumeItem { item_id, amount }
+            | GameAction::GiveItem { item_id, amount } => {
+                let item = db.game.items.iter().find(|i| i.id == *item_id)?;
+                let sign = if matches!(action, GameAction::ConsumeItem { .. }) {
+                    "-"
+                } else {
+                    "+"
+                };
+                lines.push(format!(
+                    "{sign}{} {}",
+                    u64::from(*amount) * u64::from(n),
+                    item.name
+                ));
+            }
+            GameAction::GrantExperience { skill_id, amount } => {
+                let skill = db.game.skills.iter().find(|s| s.id == *skill_id)?;
+                lines.push(format!(
+                    "+{} {} XP",
+                    amount.saturating_mul(n.into()),
+                    skill.name
+                ));
+            }
+            _ => {}
+        }
+    }
+    Some(lines.join("\n"))
+}
+
 fn left_click_options(
     content: &ContentDatabase,
     session: &GameSession,
@@ -496,7 +569,7 @@ fn left_click(
     Some((
         WorldInteractable {
             interaction_id: def.id.clone(),
-            repeat,
+            batch: repeat.into(),
             ..target.clone()
         },
         prompt,
@@ -901,6 +974,11 @@ pub fn point(
             }));
             if cursor.cursor_over() {
                 feedback.interactive = true;
+                if let Choice::Use(_, target) = choice
+                    && let Some(hint) = batch_hint(&content, target)
+                {
+                    feedback.hint = Some(hint);
+                }
                 if let Choice::TargetPage(index) = choice
                     && let Some(page) = menu.pages.get(*index)
                 {
@@ -2199,7 +2277,7 @@ pub fn point(
             let Some(first) = first else { return };
             let chosen = |id: &str| WorldInteractable {
                 interaction_id: id.to_owned(),
-                repeat: false,
+                batch: default(),
                 ..action.clone()
             };
             if usable.peek().is_some() || item.confirm_use {
@@ -2308,18 +2386,14 @@ pub fn point(
             selected.interaction_id.clone_from(&def.id);
             let title = &def.prompt;
             choices.push((title.clone(), Choice::Use(pos, selected.clone())));
-            let count = def.repeat_count(&session.state.inventory);
-            if count > 1 {
-                selected.repeat = true;
-                choices.push((format!("{title} x{count}"), Choice::Use(pos, selected)));
-            }
+            batch_choices(&mut choices, pos, selected, def, &session);
         }
         if let Some((def, count)) =
             session
                 .state
                 .preferred_action(&content.game, object, &action.interaction_id)
             && let Some(i) = choices.iter().position(|(_, choice)| match choice {
-                Choice::Use(_, a) => a.interaction_id == def.id && a.repeat == (count > 1),
+                Choice::Use(_, a) => a.interaction_id == def.id && a.batch == (count > 1).into(),
                 _ => false,
             })
         {
@@ -2568,7 +2642,7 @@ mod tests {
                     pick_size: Vec3::ONE,
                     extra_pick_boxes: vec![],
                     radius: 0.,
-                    repeat: false,
+                    batch: default(),
                     stock_resource: Some("stall_stock".into()),
                 },
             ))

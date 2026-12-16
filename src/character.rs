@@ -1005,7 +1005,7 @@ mod tests {
                 pick_size: Vec3::ONE,
                 extra_pick_boxes: vec![],
                 radius: 0.,
-                repeat: false,
+                batch: default(),
                 stock_resource: None,
             },
             dialogue,

@@ -675,7 +675,7 @@ pub fn interact(
         &target.object_id,
         definition,
         state,
-        target.repeat,
+        target.batch,
     ) {
         crate::actions::Start::Immediate => {
             crate::actions::apply_interaction(&mut session.state, &content.game, definition);
@@ -768,7 +768,7 @@ mod tests {
             Vec3::from_array(db.world.objects[db.world.alternatives_for(primary)[0]].position);
         let request = WorldInteractable {
             stock_resource: None,
-            repeat: true,
+            batch: crate::actions::Batch::Maximum,
             radius: 0.79,
             object_id: "bend_bamboo".into(),
             interaction_id: "cut_bamboo".into(),
@@ -825,7 +825,7 @@ mod tests {
             .unwrap();
         assert_eq!(sent.object_id, "bend_culms");
         assert_eq!(sent.interaction_id, "cut_bamboo");
-        assert!(sent.repeat);
+        assert_eq!(sent.batch, crate::actions::Batch::Maximum);
         app.update();
         assert!(app.world().resource::<InteractionCommand>().0.is_none());
         let world = app.world_mut();
@@ -858,7 +858,7 @@ mod tests {
         let destination = Vec3::X * 12.;
         let mut action = WorldInteractable {
             stock_resource: None,
-            repeat: false,
+            batch: default(),
             radius: 0.,
             object_id: "vendor".into(),
             interaction_id: "talk".into(),

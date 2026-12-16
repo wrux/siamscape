@@ -210,26 +210,22 @@ fn recipe_choices(
         if let Some(reason) = recipe.missing {
             options.push((reason.clone(), Choice::Examine(reason)));
         } else {
-            let make = |repeat| {
-                Choice::Use(
-                    Vec3::from_array(obj.position),
-                    WorldInteractable {
-                        stock_resource: None,
-                        repeat,
-                        object_id: obj.id.clone(),
-                        interaction_id: def.id.clone(),
-                        name: obj.name.clone(),
-                        radius: obj.collision_radius,
-                        pick_size: Vec3::ONE,
-                        extra_pick_boxes: vec![],
-                    },
-                )
+            let pos = Vec3::from_array(obj.position);
+            let target = WorldInteractable {
+                stock_resource: None,
+                batch: default(),
+                object_id: obj.id.clone(),
+                interaction_id: def.id.clone(),
+                name: obj.name.clone(),
+                radius: obj.collision_radius,
+                pick_size: Vec3::ONE,
+                extra_pick_boxes: vec![],
             };
-            options.push((format!("Walk & {}", def.prompt), make(false)));
-            let count = def.repeat_count(&session.state.inventory);
-            if count > 1 {
-                options.push((format!("{} x{count}", def.prompt), make(true)));
-            }
+            options.push((
+                format!("Walk & {}", def.prompt),
+                Choice::Use(pos, target.clone()),
+            ));
+            crate::pointer::batch_choices(&mut options, pos, target, def, session);
         }
         options.push((format!("Map  /  {}", obj.name), Choice::MapRecipe(stop)));
     }
@@ -703,6 +699,40 @@ mod tests {
             ..default()
         }
     }
+    #[test]
+    fn combining_rice_with_bamboo_offers_exact_rounds_at_the_local_hearth() {
+        use crate::pointer::Choice;
+        let db = content();
+        let mut session = GameSession::default();
+        session.state.inventory.insert("sticky_rice".into(), 4);
+        session.state.inventory.insert("bamboo".into(), 6);
+        for (a, b) in [("sticky_rice", "bamboo"), ("bamboo", "sticky_rice")] {
+            let options = recipe_choices(&db, &session, Vec2::new(-125.7, -315.), a, b);
+            let rows = options
+                .iter()
+                .find_map(|(_, c)| match c {
+                    Choice::StationList(_, links) => Some(links),
+                    _ => None,
+                })
+                .unwrap();
+            assert_eq!(rows.len(), 3);
+            let Choice::Use(_, target) = &rows[1].1 else {
+                panic!()
+            };
+            assert_eq!(target.object_id, "bend_fire");
+            assert_eq!(target.batch, crate::actions::Batch::Exact(3));
+            let hint = crate::pointer::batch_hint(&db, target).unwrap();
+            for expected in [
+                "-3 Sticky Rice",
+                "-3 Bamboo Bundle",
+                "+3 Khao Lam",
+                "+72 Cooking XP",
+            ] {
+                assert!(hint.contains(expected), "{hint}");
+            }
+        }
+    }
+
     #[test]
     fn uses_respect_alternate_recipes_and_costs() {
         let db = content();

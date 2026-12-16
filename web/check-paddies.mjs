@@ -99,6 +99,33 @@ try {
   assert.equal(saved.dialogue_steps.feed_baht,1);
   assert.equal(saved.skill_xp.street_wok,24);
   console.log('Fresh character cooked, sold khao lam, paid Boon and rejoined with 3 baht.');
+
+  await again.walk(-125.7,-315);
+  const order = rounds => again.send({type:'interact',object_id:'bend_fire',
+    interaction_id:'roast_rice',repeat:true,rounds});
+  order(11);
+  const initial=(await read(again.socket,'player_state',p=>
+    p.state.journal.at(-1)?.includes('batch size'))).state;
+  assert.ok(initial.inventory.sticky_rice>3 && initial.inventory.bamboo>3);
+  const total = s => s.inventory.khao_lam??0;
+  const target = total(initial)+3;
+  const complete=read(again.socket,'player_state',p=>total(p.state)===target);
+  order(3);
+  await read(again.socket,'snapshot',p=>p.work.some(w=>
+    w.object_id==='bend_fire' && w.owner===again.id && w.gathering?.total===3));
+  const checkBatch = state => {
+    assert.equal(total(state),target);
+    assert.equal(state.inventory.sticky_rice,initial.inventory.sticky_rice-3);
+    assert.equal(state.inventory.bamboo,initial.inventory.bamboo-3);
+    assert.equal(state.skill_xp.street_wok,initial.skill_xp.street_wok+72);
+  };
+  checkBatch((await complete).state);
+  await read(again.socket,'snapshot',p=>!p.work.some(w=>w.owner===again.id));
+  const left=once(again.socket,'close');
+  again.socket.close();
+  await left;
+  checkBatch((await join(name,cookie,'buffalo')).state);
+  console.log('Rejected 11 rounds, cooked exactly three servings and saved the remaining ingredients.');
 } finally {
   clearTimeout(timer);
   closePlayers();

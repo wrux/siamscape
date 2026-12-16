@@ -199,7 +199,7 @@ mod tests {
                 GlobalTransform::IDENTITY,
                 WorldInteractable {
                     stock_resource: None,
-                    repeat: false,
+                    batch: default(),
                     radius: 2.,
                     pick_size: Vec3::ZERO,
                     extra_pick_boxes: vec![],

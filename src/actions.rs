@@ -1128,6 +1128,20 @@ impl crate::content::ActiveRequirement {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Batch {
+    #[default]
+    Once,
+    Maximum,
+    Exact(u8),
+}
+
+impl From<bool> for Batch {
+    fn from(repeat: bool) -> Self {
+        if repeat { Self::Maximum } else { Self::Once }
+    }
+}
+
 pub fn begin_action(
     game: &GameDefinitions,
     work: &mut Vec<Work>,
@@ -1135,9 +1149,10 @@ pub fn begin_action(
     object: &str,
     def: &InteractionDefinition,
     state: &PlayerGameState,
-    repeat: bool,
+    batch: impl Into<Batch>,
 ) -> Start {
-    if repeat && !def.repeatable() {
+    let batch = batch.into();
+    if batch != Batch::Once && !def.repeatable() {
         return Start::Unavailable("That action cannot be repeated.".into());
     }
     if let Err(reason) = check_requirements(state, game, def) {
@@ -1149,10 +1164,20 @@ pub fn begin_action(
     {
         return Start::Unavailable(condition.message.clone());
     }
-    let total = if repeat {
-        def.repeat_count(&state.inventory)
-    } else {
-        1
+    let total = match batch {
+        Batch::Once => 1,
+        Batch::Maximum => def.repeat_count(&state.inventory),
+        Batch::Exact(n) => {
+            if !(2..=def.rounds).contains(&n) {
+                return Start::Unavailable("That batch size isn't available.".into());
+            }
+            if n > def.repeat_count(&state.inventory) {
+                return Start::Unavailable(
+                    "You no longer have enough supplies for that batch.".into(),
+                );
+            }
+            n
+        }
     };
     if total == 0 {
         return Start::Unavailable("You need more ingredients for this recipe.".into());
@@ -1963,6 +1988,58 @@ mod tests {
         assert!(run.enabled);
         run.update(60., false, &state);
         assert_eq!(run.energy, 100.);
+    }
+
+    #[test]
+    fn exact_batches_respect_stock_and_the_authored_limit() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let def = game
+            .interactions
+            .iter()
+            .find(|i| i.id == "roast_rice")
+            .unwrap();
+        let mut state = PlayerGameState::default();
+        let mut jobs = vec![];
+        state.inventory.insert("bamboo".into(), 14);
+        for (stock, count) in [(14, 0), (14, 1), (14, 11), (14, 255), (4, 5)] {
+            state.inventory.insert("sticky_rice".into(), stock);
+            assert!(matches!(
+                begin_action(
+                    &game,
+                    &mut jobs,
+                    1,
+                    "bend_fire",
+                    def,
+                    &state,
+                    Batch::Exact(count)
+                ),
+                Start::Unavailable(_)
+            ));
+            assert!(jobs.is_empty());
+        }
+        assert!(matches!(
+            begin_action(
+                &game,
+                &mut jobs,
+                1,
+                "bend_fire",
+                def,
+                &state,
+                Batch::Exact(3)
+            ),
+            Start::Waiting
+        ));
+        for _ in 0..4 {
+            advance(&mut jobs, 2.7, &game, |_, _, def, outcome| {
+                finish(&mut state, &game, def, outcome)
+            });
+        }
+        assert!(jobs.is_empty());
+        assert_eq!(state.inventory["bamboo"], 11);
+        assert_eq!(state.inventory["sticky_rice"], 1);
+        assert_eq!(state.inventory["khao_lam"], 3);
+        assert_eq!(state.skill_xp["street_wok"], 72);
     }
 
     #[test]

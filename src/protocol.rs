@@ -270,6 +270,8 @@ pub enum ClientMessage {
     Interact {
         #[serde(default)]
         repeat: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rounds: Option<u8>,
         object_id: String,
         interaction_id: String,
     },

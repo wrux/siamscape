@@ -35,7 +35,7 @@ pub(super) fn append<'a>(
             };
             let mut action = target.clone();
             action.interaction_id.clone_from(&request.interaction_id);
-            action.repeat = request.repeat;
+            action.batch = request.batch;
             links.push((label, Choice::Station(pos, action, None)));
         }
         if links.len() > 1 {

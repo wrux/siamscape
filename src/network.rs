@@ -654,7 +654,11 @@ fn send_interactions(
             return;
         }
         let _ = outbound.send(ClientMessage::Interact {
-            repeat: target.repeat,
+            repeat: target.batch != crate::actions::Batch::Once,
+            rounds: match target.batch {
+                crate::actions::Batch::Exact(n) => Some(n),
+                _ => None,
+            },
             object_id: target.object_id.clone(),
             interaction_id: target.interaction_id.clone(),
         });

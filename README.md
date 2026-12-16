@@ -299,6 +299,8 @@ The bins and bamboo regrow for everyone. You can also pick sticky rice by hand f
 
 To earn your first coins, pick rice east of the road and cut bamboo on the same side. Take one of each to the **Bamboo Hearth** just south of Boon. Roasting one khao lam gives 24 Cooking XP. Keep it for a bout or sell it for four baht at the striped **Harvest Cart** opposite. Boon will happily take one coin at a time.
 
+Right-click the hearth and choose **Roast khao lam / Amount...** to cook a specific number. You can also click sticky rice and bamboo in your pack in either order. Hover a quantity to see the ingredient cost, output and XP for the full batch. The server checks your supplies when you arrive and refuses a batch you can no longer afford. Each completed round pays separately. **Stop** keeps completed servings and leaves unused ingredients in your pack. The same controls work for other repeatable stations with at least three rounds available.
+
 Run `node web/check-paddies.mjs` against a fresh isolated preview with demo login enabled and the matching test database and port. This checks shared crops, cooking, shop payouts and Boon’s memory after reconnecting.
 
 The village layout and models come from `tools/rice_lane.py` and `tools/paddy_farms.py`, called by `python3 tools/region.py`. The quest, recipe and rewards live in `assets/definitions/gameplay.ron`.

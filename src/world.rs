@@ -45,7 +45,7 @@ impl Plugin for WorldPlugin {
 #[derive(Component, Clone)]
 pub struct WorldInteractable {
     pub stock_resource: Option<String>,
-    pub repeat: bool,
+    pub batch: crate::actions::Batch,
     pub radius: f32,
     pub pick_size: Vec3,
     pub extra_pick_boxes: Vec<[f32; 6]>,
@@ -341,7 +341,7 @@ fn stream(
                     ));
                     commands.entity(root).insert(WorldInteractable {
                         stock_resource: prefab.stock.as_ref().map(|s| s.resource.clone()),
-                        repeat: false,
+                        batch: default(),
                         extra_pick_boxes: prefab.extra_pick_boxes.clone(),
                         pick_size: Vec3::from_array(prefab.pick_size.unwrap_or_else(|| {
                             prefab
@@ -866,7 +866,7 @@ mod sight_tests {
         };
         let target = WorldInteractable {
             stock_resource: Some("stall_stock".into()),
-            repeat: false,
+            batch: default(),
             radius: 0.,
             pick_size: Vec3::ONE,
             extra_pick_boxes: vec![],
