@@ -226,6 +226,14 @@ Making your own sash and completing the quest awards 83 Crafting XP and 21 Herbl
 
 Run `python3 tools/region.py` to regenerate the workshop models, map markers, silk icons, and river outfit from `tools/silk_landing.py` and `tools/characters.py`.
 
+### Marigold garlands
+
+[Visit Parasol Lane](http://localhost:4174/?start=parasol) in Chiang Mai. Click the yellow flowers in a blue-green pot to string a **Marigold Garland** for 20 Crafting XP. Four pots line the north and south approaches. Each blooms again after 18 seconds.
+
+Right-click the garland in your pack and choose **Wear**, or take it to an empty red and gold tray beside the east or west road. An offering uses one garland and grants 36 Prayer XP. If you offer your last garland, it comes off your waist. Everyone nearby sees the candle for 30 seconds. Try another tray while it burns. Malee walks around the centre mosaic and gives directions.
+
+Run `python3 tools/garlands.py` for the five models and inventory icon. Run `node web/check-garlands.mjs` against a separate preview with `SIAMSCAPE_WEB_PORT` and `SIAMSCAPE_ACCOUNTS_DB` set to its port and test database. The test covers two players, worn items, shared timers, saving and reuse.
+
 ### A Patch of Sky
 
 Enter [Parasol Lane](http://127.0.0.1:4173/?start=parasol&name=Painter) or cross Chiang Mai’s southern bridge and walk north beneath the coloured parasols. Speak to Dara in marigold on the west side of the lane.
@@ -278,6 +286,7 @@ Press **2**, right-click an item and choose **Wear** or **Remove**. A teal slot 
 | Back | Woven Basket | Weave bamboo at the canal. The basket is cosmetic. |
 | Back | Dance Fan | Bind shed plumes at the Fan Bench in Hatyai. Wear the fan or give it to Naree. |
 | Back | Paper Parasol | Paint bamboo and mulberry paper at the Parasol Bench in Chiang Mai. Wear it folded or place it on a stand. |
+| Waist | Marigold Garland | String fresh flowers in Chiang Mai. Wear the garland or offer it for Prayer XP. |
 | Waist | River Sash | Weave blue and raw silk at Silk Landing. The sash is cosmetic. |
 
 Open **Gear** and right-click any slot to switch items or find missing gear. **Find** opens its collection entry with a route to the ingredients. A chest count means you already have a stored copy. Equipping a back item turns the portrait to show it. Click the portrait to inspect it from another angle. All three back items are cosmetic. Using the last copy for a quest clears the slot.

@@ -6,6 +6,7 @@ import re
 from chart_terrain import TerrainChart
 import terrain
 import crossings
+import garlands
 from geometry import lamp, save_with_cutaway, box, lathe, face, save, gold, wood, dark
 
 assets=Path(__file__).resolve().parents[1]/'assets'
@@ -429,6 +430,7 @@ register('wild-verge')
 terrain.banana()
 save_with_cutaway('banana-clump',1.2)
 prefabs.append('(id: "banana-clump", model: Some("models/banana-clump.glb"), sight_boxes: [(0.,1.2,0.,2.8,2.4,2.8)], cutaway_model: Some("models/banana-clump-low.glb"), parts: []),')
+garlands.build()
 for extra in landscape:
     place(*extra)
 for side in [-1,1]:
@@ -437,8 +439,7 @@ for side in [-1,1]:
             px,pz=-256+side*dx,-512+s*dz
             place('banana-clump',px,pz,.57,side*s*1.31)
             dot(px,pz,2,'466637')
-        for u,v in [(4.5,19),(16,4)]:
-            place('wild-verge',-256+side*u,-512+s*v,0,pi/2 if u>v else 0)
+        garlands.stations(objects,side,s,dot,tup)
 from lantern_lane import build as lantern_lane
 lantern_lane(prefabs, objects, place, dot, rect, blocked_rect, tup)
 from peacock import build as peacock_market

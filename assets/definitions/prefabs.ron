@@ -95,6 +95,8 @@
         (id: "moon-beacon", model: Some("models/moon-beacon.glb"), depleted_model: Some("models/moon-beacon-lit.glb"), pick_size: Some((1.56,2.65,1.56)), recovery_lamps: [(kind: Flame, position: (0.,2.56,0.), size: 1.21, lumens: 125000.)], parts: []),
         (id: "moon-moth", model: Some("models/moon-moth.glb"), depleted_model: Some("models/moon-lotus.glb"), pick_size: Some((4.1,3.94,1.68)), idle_parts: [(model: "models/moon-wing-west.glb", pivot: (-0.08,2.74,0.), radians: (0.,0.57,0.), period: 1.65), (model: "models/moon-wing-east.glb", pivot: (0.08,2.74,0.), radians: (0.,-0.57,0.), period: 1.65)], parts: []),
     // END REGION
+    (id: "marigold-pot", model: Some("models/marigold-pot.glb"), depleted_model: Some("models/marigold-leaves.glb"), pick_size: Some((2.,1.8,2.)), parts: []),
+    (id: "garland-tray", model: Some("models/garland-tray.glb"), depleted_model: Some("models/garland-lit.glb"), recovery_lamps: [(kind: Flame, position: (0.,1.84,0.), size: 0.56, lumens: 19000.)], pick_size: Some((1.9,1.52,1.9)), parts: []),
     (id: "ploy", character: Some((
         long_skirt: true,
         head: Some("models/ploy-head.glb"), forearm: Some("models/gold-cuff.glb"), foot: Some("models/sandals.glb"),

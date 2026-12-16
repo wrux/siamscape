@@ -833,11 +833,15 @@ mod region_tests {
             path.advance(5.);
             target.refresh(&w, here, |_| None);
             assert_eq!(target.point(), initial);
-            for _ in 0..600 {
+            // Budget for the actual walk from Bangkok plus time to intercept
+            // a moving resident once their district enters the snapshot.
+            route.plan(&w, here, initial.unwrap().xz());
+            let travel_ticks = (route.remaining_distance(here) / (SPEED * 0.05)).ceil() as usize;
+            for _ in 0..travel_ticks + 600 {
                 path.advance(0.05);
                 target.refresh(&w, here, |id| {
                     assert_eq!(id, npc.id);
-                    Some(path.position)
+                    (here.distance(path.position) <= 96.).then_some(path.position)
                 });
                 here = route.advance(&w, here, Vec2::ZERO, target.point().map(|p| p.xz()), 0.05);
                 if route.finished() {

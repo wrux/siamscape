@@ -72,6 +72,7 @@
         (id: "basket", equipment: Some((slot: Back, model: "models/woven-pack.glb", guard: 0)), market_price: Some(8), icon: Some("ui/basket.png"), name: "Woven Basket", description: "Canal fishers buy these for 6 baht.", color: "#c08a44", stackable: true),
         (id: "river_prawn", market_price: Some(4), icon: Some("ui/river_prawn.png"), name: "River Prawn", description: "Cook it with basil or coconut milk.", color: "#e57138", stackable: true),
         (id: "pad_kra_pao", healing: Some(6), market_price: Some(5), icon: Some("ui/pad_kra_pao.png"), name: "Pad Kra Pao", description: "Restores 6 HP in a bout.", color: "#d27e3e", stackable: false),
+        (id: "garland", equipment: Some((slot: Waist, model: "models/marigold-sash.glb")), market_price: Some(5), icon: Some("ui/garland.png"), name: "Marigold Garland", description: "Wear it at your waist or offer it on a tray in Chiang Mai.", color: "#ffb32a", stackable: true),
         (id: "holy_basil", market_price: Some(2), icon: Some("ui/holy_basil.png"), name: "Holy Basil", description: "Fresh bai krapow from the market.", color: "#648b4d", stackable: true),
         (id: "baht", confirm_use: true, icon: Some("ui/baht.png"), name: "Baht", description: "A small handful of old Siamese coins.", color: "#d6ac4a", stackable: true),
         (id: "boxing_wraps", equipment: Some((slot: Hands, combat: Some("wraps"), model: "models/crimson-wraps.glb", guard: 1)), icon: Some("ui/boxing_wraps.png"), name: "Muay Thai Wraps", description: "Crimson cotton wraps. Wear for +1 Guard in practice bouts.", color: "#dfd4bd", stackable: false),
@@ -709,6 +710,20 @@
             ]),
         ]),
         (id: "wear_river", prompt: "Wear the river silks", actions: [WearOutfit(prefab: Some("outfit-river"))]),
+        (id: "talk_malee", prompt: "Talk to Malee", dialogue: Some((speaker: "Malee", text: "My mother used to send me across the square with a garland on each wrist. By the time I came home, both arms smelled of marigolds.", choices: [
+            (label: "Where do I find the flowers?", reply: Ask("Look for the blue-green pots beside the north and south roads. There's thread under the leaves. Pick the open flowers and string them into a loop.")),
+            (label: "What do I do with a garland?", reply: Ask("Set it on an empty gold tray beside the east or west road. You'll earn Prayer experience. A burning candle means someone has just been there.")),
+        ]))),
+        (id: "string_garland", prompt: "String a garland", motion: Weave, duration_ms: 3200, working: Some("Threading marigolds"), resource: Some("marigolds"), recovery_ms: 18000, actions: [
+            GiveItem(item_id: "garland", amount: 1),
+            GrantExperience(skill_id: "crafting", amount: 20),
+            ShowMessage(text: "You tie off the garland. Look for a gold tray near the centre of the square."),
+        ]),
+        (id: "lay_garland", prompt: "Offer a garland", motion: Bow, duration_ms: 2000, working: Some("Laying a garland"), resource: Some("garland_offering"), recovery_ms: 30000, actions: [
+            ConsumeItem(item_id: "garland", amount: 1),
+            GrantExperience(skill_id: "prayer", amount: 36),
+            ShowMessage(text: "You light a candle inside the ring of marigolds."),
+        ]),
         (id: "talk_dara", prompt: "Talk to Dara", dialogue: Some((speaker: "Dara", text: "Every family paints a different pattern for the square. My grandmother painted rice flowers. I can still draw them with my eyes shut.", choices: [
             (label: "Teach me the rice flower pattern.", reply: Act("accept_shade"), when: Some(("patch_of_sky","new"))),
             (label: "I've put up the parasol.", reply: Act("report_shade"), when: Some(("patch_of_sky","started"))),
