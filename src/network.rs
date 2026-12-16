@@ -880,6 +880,13 @@ fn apply_server_messages(
             }) => {
                 chat.group_state(revision, members, invitation, text);
             }
+            NetworkEvent::Message(ServerMessage::GroupLive {
+                revision,
+                player_id,
+                position,
+            }) => {
+                chat.group_live(revision, player_id, position, player_id == session.actor);
+            }
             NetworkEvent::Message(ServerMessage::GroupSpot {
                 revision,
                 player_id,

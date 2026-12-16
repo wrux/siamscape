@@ -26,7 +26,7 @@ async function join(prefix,start='bangkok',previous,displayName){
   });
   socket.on('message',raw=>{
     const packet=JSON.parse(raw);
-    if(['friend_presence','group_state','group_chat','group_place','group_spot','whisper','whisper_unavailable','speech','rally','following','ignore_notice'].includes(packet.type))events.push(packet);
+    if(['friend_presence','group_state','group_chat','group_place','group_live','group_spot','whisper','whisper_unavailable','speech','rally','following','ignore_notice'].includes(packet.type))events.push(packet);
     else assert.ok(!raw.toString().includes('ChatTestSecret'));
   });
   await once(socket,'open');
@@ -215,6 +215,29 @@ try{
   for(const packet of await meeting){
     assert.deepEqual(packet,{type:'group_spot',revision:three.revision,player_id:guest.id,position:[x,z]});
   }
+  const live=(revision,enabled)=>group({kind:'live_map',revision,enabled,position:[17,29],player_id:witness.id});
+  const updates=()=>Promise.all([host,guest,third].map(p=>p.wait('group_live')));
+  const liveEvents=p=>p.events.filter(e=>e.type==='group_live');
+  guest.send(live(one.revision,true));
+  witness.send(live(three.revision,true));
+  const startLive=updates();
+  guest.send(live(three.revision,true));
+  for(const packet of await startLive){
+    assert.deepEqual(packet,{type:'group_live',revision:three.revision,player_id:guest.id,position:[x,z]});
+  }
+  const moved=updates();
+  guest.send({type:'teleport',city:'bangkok'});
+  const movedPackets=await moved;
+  const [mx,,mz]=(await guest.wait('snapshot')).players.find(p=>p.id===guest.id).position;
+  assert.notDeepEqual([mx,mz],[x,z]);
+  for(const packet of movedPackets)assert.deepEqual(packet.position,[mx,mz]);
+  const liveStopped=updates();
+  guest.send(live(three.revision,false));
+  for(const packet of await liveStopped)assert.equal(packet.position,null);
+  guest.send({type:'teleport',city:'hatyai'});
+  const thirdLive=updates();
+  third.send(live(three.revision,true));
+  for(const packet of await thirdLive)assert.equal(packet.player_id,third.id);
   const afterTravel=Promise.all([host,guest,third].map(p=>p.wait('group_chat')));
   guest.send(send(three.revision,'across cities'));
   for(const line of await afterTravel)assert.equal(line.text,'across cities');
@@ -225,6 +248,11 @@ try{
   await leave(host);
   const [remaining]=await reduced;
   assert.deepEqual(remaining.members,[[guest.id,guest.name],[third.id,third.name]]);
+  third.send({type:'teleport',city:'hatyai'});
+  await delay(900);
+  for(const p of [host,guest,third])assert.equal(liveEvents(p).length,4);
+  for(const p of [witness,far])assert.equal(liveEvents(p).length,0);
+  console.log('Live map authority, privacy, travel, stop and roster reset passed.');
   const split=Promise.all([state(guest),state(third)]);
   third.send({type:'ignore',player_id:guest.id});
   for(const packet of await split)assert.deepEqual(packet.members,[]);
@@ -242,6 +270,8 @@ try{
   }
   console.log('Group invitations, identity, channel isolation, stale drafts, travel, leadership and ignore checks passed.');
 
+  third.send({type:"teleport",city:"bangkok"});
+  while(!(await third.wait("snapshot")).players.some(p=>p.id===witness.id)){}
   const lead=await join('Wan'), visitor=await join('Kit');
   const ask=async who=>{
     const pending=state(who);

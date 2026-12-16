@@ -587,6 +587,10 @@ Select **Group** and press **Enter** to write. Switching tabs keeps the draft ad
 
 On the minimap, a gold diamond marks the group leader and green dots mark other teammates. Hover to see a name and distance. Right-click to walk to their current spot, message them or follow within 24 units. Teammates outside the circle stay on its edge while their characters are still loaded nearby. Group chat continues across cities even when markers disappear.
 
+For a moving meeting point, right-click **Group** and choose **Share live for 5 min**. Only current group members can see your in-game position. Click the **[Map]** message or right-click **Group** and choose **Live map** beside a name. The pink ring follows that player across cities. Click to teleport or right-click to walk to the current location. Travel targets a single spot, so use **Follow** once you meet up.
+
+Sharing starts off. During sharing your Group tab reads **Live**. Right-click it and choose **Stop live sharing** to end early. A change in membership or leadership ends all live links. The server sends movement updates up to twice per second and discards sharing status on disconnect.
+
 To meet in another city, right-click an interactive station or resident and choose **Share place with group**. You can also right-click **Group** and choose **Share my map pin** to share the current stop of a quest or training route. The server accepts one place per player every three seconds.
 
 To meet away from a landmark, right-click **Group** and select **Share my spot**. The server sends your current in-game position once to the current roster. The marker stays there when you move. It shares the three-second cooldown with landmark links. Click a **[Map]** line to preview the route, then left-click the pink ring to teleport or right-click it to walk. The map uses the nearest safe landing. A new roster or leader retires these links and clears the spot marker.

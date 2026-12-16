@@ -83,6 +83,7 @@ pub enum GroupAction {
     Remove { revision: u64, player_id: u64 },
     SharePlace { revision: u64, object_id: String },
     ShareSpot { revision: u64 },
+    LiveMap { revision: u64, enabled: bool },
     Send { revision: u64, text: String },
 }
 
@@ -292,6 +293,11 @@ pub enum ServerMessage {
         members: Vec<(u64, String)>,
         invitation: Option<(u64, String)>,
         text: String,
+    },
+    GroupLive {
+        revision: u64,
+        player_id: u64,
+        position: Option<[f32; 2]>,
     },
     GroupSpot {
         revision: u64,

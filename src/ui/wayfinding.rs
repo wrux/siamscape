@@ -196,6 +196,17 @@ pub(super) fn navigate(
             state.scroll = 0.;
             wheels.clear();
         }
+        // Follow a city jump without resetting zoom on each movement sample.
+        if let Some(search::Focus::Meeting {
+            live: Some(_),
+            place,
+            ..
+        }) = &search.focus
+            && !state.view.rect(bounds).contains(place.point)
+        {
+            let level = state.view.level;
+            state.view.focus(bounds, place.point, level);
+        }
         state.cursor = surface.0.normalized.filter(|_| surface.0.cursor_over());
         let cursor = state.cursor;
         let mut delta = keys.any_just_pressed([KeyCode::Equal, KeyCode::NumpadAdd]) as i8

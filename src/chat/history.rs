@@ -7,6 +7,7 @@ type Message = (Channel, String, Option<Peer>);
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Destination {
     Object(usize),
+    Live(u64),
     Spot { sender: u64, point: [f32; 2] },
 }
 
@@ -289,8 +290,13 @@ impl History {
     }
 
     pub fn expire_places(&mut self) {
+        self.retire_links(None);
+    }
+
+    pub fn retire_links(&mut self, only: Option<Destination>) {
         for entry in &mut self.messages {
-            if matches!(entry.link, Some(Link::Place { .. })) {
+            if matches!(entry.link, Some(Link::Place { destination, .. }) if only.is_none_or(|d| destination == d))
+            {
                 entry.link = None;
                 entry.lines[0].1 = entry.lines[0].1.replacen("[Map]  ", "", 1);
             }
@@ -428,6 +434,36 @@ impl History {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn stopping_one_live_link_preserves_other_members_and_snapshot_links() {
+        let mut h = History::default();
+        let links = [
+            Destination::Live(12),
+            Destination::Live(4),
+            Destination::Spot {
+                sender: 12,
+                point: [3., 4.],
+            },
+        ];
+        for link in links {
+            h.share_place(5, link, "Group map".into(), false);
+        }
+        h.retire_links(Some(links[0]));
+        let active = h.rows().filter_map(|(_, link)| link).collect::<Vec<_>>();
+        assert_eq!(
+            active,
+            links[1..]
+                .iter()
+                .map(|&destination| Link::Place {
+                    revision: 5,
+                    destination
+                })
+                .collect::<Vec<_>>()
+        );
+        h.expire_places();
+        assert!(h.rows().all(|(_, link)| link.is_none()));
+    }
+
     #[test]
     fn shared_spots_are_distinct_snapshots_and_expire_together() {
         let mut h = History::default();

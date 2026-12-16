@@ -850,6 +850,13 @@ pub fn point(
                 {
                     feedback.hint = Some(format!("{}  /  {}", def.prompt, station.name));
                 }
+                if let Choice::Group(GroupAction::LiveMap { enabled, .. }) = choice {
+                    feedback.hint = Some(if *enabled {
+                        "Share your moving map marker with this group for 5 minutes.\nStops when membership or leadership changes."
+                    } else {
+                        "Remove your live marker for everyone now."
+                    }.into());
+                }
                 if matches!(choice, Choice::Group(GroupAction::ShareSpot { .. })) {
                     feedback.hint = Some("Send this group a map link to your current spot.\nThe marker stays here when you move.".into());
                 }
@@ -1058,9 +1065,10 @@ pub fn point(
                 }
                 Choice::ShowPlace(revision, index) => {
                     if *revision == chat.revision
-                        && chat.shared_place == Some(*index)
+                        && (chat.shared_place == Some(*index)
+                            || matches!(index, crate::chat::Destination::Live(_)))
                         && let Some(name) = chat.destination_name(*index, &content)
-                        && search.focus_destination(*index, *revision, name)
+                        && search.focus_destination(*index, *revision, name, &chat)
                     {
                         atlas.display = Display::Flex;
                     }
@@ -1353,7 +1361,7 @@ pub fn point(
                 };
                 feedback.interactive = true;
                 feedback.hint = Some(format!("Show on map  /  {name}"));
-                if left && search.focus_destination(destination, revision, name) {
+                if left && search.focus_destination(destination, revision, name, &chat) {
                     atlas.display = Display::Flex;
                 }
             }
@@ -1563,6 +1571,27 @@ pub fn point(
                         format!("Map: {name}"),
                         Choice::ShowPlace(chat.revision, destination),
                     ));
+                }
+                let sharing = chat.live.contains_key(&session.actor);
+                options.push((
+                    if sharing {
+                        "Stop live sharing"
+                    } else {
+                        "Share live for 5 min"
+                    }
+                    .into(),
+                    Choice::Group(GroupAction::LiveMap {
+                        revision: chat.revision,
+                        enabled: !sharing,
+                    }),
+                ));
+                for (id, name) in &chat.members {
+                    if *id != session.actor && chat.live.contains_key(id) {
+                        options.push((
+                            format!("Live map: {name}"),
+                            Choice::ShowPlace(chat.revision, crate::chat::Destination::Live(*id)),
+                        ));
+                    }
                 }
                 options.push((
                     "Share my spot".into(),

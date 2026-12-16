@@ -33,6 +33,8 @@ pub(crate) struct Group {
     invitation: Option<Invitation>,
     last_invite: Option<Instant>,
     last_share: Option<Instant>,
+    live: Option<Beacon>,
+    last_start: Option<Instant>,
 }
 
 impl Group {
@@ -68,6 +70,7 @@ fn roster(players: &mut Players, members: Vec<u64>, text: String) {
             g.joined = token();
         }
         g.revision = revision;
+        g.live = None;
         g.members = if members.len() > 1 {
             members.clone()
         } else {
@@ -110,7 +113,57 @@ fn eligible(players: &Players, leader: u64, guest: u64) -> bool {
         })
 }
 
+struct Beacon {
+    started: Instant,
+    sent: Instant,
+    point: [f32; 2],
+}
+
+impl Beacon {
+    // Outer None suppresses unchanged samples. Inner None retires the marker.
+    fn sample(&mut self, now: Instant, point: [f32; 2]) -> Option<Option<[f32; 2]>> {
+        if now.duration_since(self.started) >= Duration::from_secs(300) {
+            return Some(None);
+        }
+        if self.point == point || now.duration_since(self.sent) < Duration::from_millis(500) {
+            return None;
+        }
+        self.sent = now;
+        self.point = point;
+        Some(Some(point))
+    }
+}
+
+fn broadcast_live(players: &mut Players, id: u64, position: Option<[f32; 2]>) {
+    let group = &players[&id].group;
+    let packet = ServerMessage::GroupLive {
+        revision: group.revision,
+        player_id: id,
+        position,
+    };
+    for peer in group.members.clone() {
+        players.get_mut(&peer).unwrap().updates.push(packet.clone());
+    }
+}
+
 pub(crate) fn expire(players: &mut Players) {
+    let now = Instant::now();
+    let mut changes = Vec::new();
+    for (&id, p) in players.iter_mut() {
+        let Some(beacon) = &mut p.group.live else {
+            continue;
+        };
+        let [x, _, z] = p.position;
+        if let Some(point) = beacon.sample(now, [x, z]) {
+            if point.is_none() {
+                p.group.live = None;
+            }
+            changes.push((id, point));
+        }
+    }
+    for (id, point) in changes {
+        broadcast_live(players, id, point);
+    }
     let expired: Vec<_> = players
         .iter()
         .filter_map(|(&id, p)| {
@@ -261,6 +314,34 @@ pub(crate) fn handle(
                 roster(players, members, text);
             }
         }
+        GroupAction::LiveMap { revision, enabled } => {
+            let g = &mut actor.group;
+            if revision != g.revision || g.members.is_empty() || g.live.is_some() == enabled {
+                return;
+            }
+            if enabled {
+                let now = Instant::now();
+                if g.last_start
+                    .is_some_and(|t| now.duration_since(t) < Duration::from_secs(3))
+                {
+                    update(players, id, "Wait a moment before sharing again.".into());
+                    return;
+                }
+                let [x, _, z] = actor.position;
+                let point = [x, z];
+                g.last_start = Some(now);
+                g.live = Some(Beacon {
+                    started: now,
+                    sent: now,
+                    point,
+                });
+                broadcast_live(players, id, Some(point));
+            } else {
+                // A stop never waits behind a rate limit.
+                g.live = None;
+                broadcast_live(players, id, None);
+            }
+        }
         GroupAction::SharePlace { revision, .. } | GroupAction::ShareSpot { revision } => {
             if actor
                 .group
@@ -313,4 +394,19 @@ pub(crate) fn handle(
             crate::social::group_line(players, id, members, text);
         }
     }
+}
+
+#[test]
+fn live_map_coalesces_movement_and_expires_even_at_rest() {
+    let start = Instant::now();
+    let mut beacon = Beacon {
+        started: start,
+        sent: start,
+        point: [1., 2.],
+    };
+    let at = |ms| start + Duration::from_millis(ms);
+    assert_eq!(beacon.sample(at(499), [3., 4.]), None);
+    assert_eq!(beacon.sample(at(500), [5., 6.]), Some(Some([5., 6.])));
+    assert_eq!(beacon.sample(at(299999), [5., 6.]), None);
+    assert_eq!(beacon.sample(at(300000), [5., 6.]), Some(None));
 }

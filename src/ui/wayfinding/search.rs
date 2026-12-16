@@ -20,7 +20,11 @@ pub(crate) enum Part {
 pub(super) enum Focus {
     Index(usize),
     Saved(usize, Place),
-    Meeting { revision: u64, place: Place },
+    Meeting {
+        revision: u64,
+        place: Place,
+        live: Option<u64>,
+    },
 }
 
 #[derive(Default, Resource)]
@@ -167,20 +171,28 @@ impl Search {
         destination: crate::chat::Destination,
         revision: u64,
         name: String,
+        chat: &crate::chat::Chat,
     ) -> bool {
-        match destination {
-            crate::chat::Destination::Object(index) => self.focus_object(index),
-            crate::chat::Destination::Spot { point, .. } => {
-                self.clear_key();
-                self.focus = Some(Focus::Meeting {
-                    revision,
-                    place: Place::meeting(name, Vec2::from_array(point)),
-                });
-                self.pending = true;
-                self.open = false;
-                true
+        use crate::chat::Destination;
+        let (point, live) = match destination {
+            Destination::Object(index) => return self.focus_object(index),
+            Destination::Spot { point, .. } => (Vec2::from_array(point), None),
+            Destination::Live(id) => {
+                let Some(&point) = chat.live.get(&id) else {
+                    return false;
+                };
+                (point, Some(id))
             }
-        }
+        };
+        self.clear_key();
+        self.focus = Some(Focus::Meeting {
+            revision,
+            place: Place::meeting(name, point),
+            live,
+        });
+        self.pending = true;
+        self.open = false;
+        true
     }
 
     fn focus_object(&mut self, object: usize) -> bool {
@@ -308,10 +320,22 @@ pub(crate) fn key_input(
     if atlas.display == Display::None {
         return;
     }
-    if matches!(&search.focus,Some(Focus::Meeting {revision,..}) if *revision != chat.revision || chat.members.is_empty())
+    if let Some(Focus::Meeting {
+        revision,
+        place,
+        live,
+    }) = &mut search.focus
     {
-        search.focus = None;
-        search.pending = false;
+        let point = live.and_then(|id| chat.live.get(&id));
+        if *revision != chat.revision
+            || chat.members.is_empty()
+            || (live.is_some() && point.is_none())
+        {
+            search.focus = None;
+            search.pending = false;
+        } else if let Some(&next) = point {
+            place.point = next;
+        }
     }
     let right = buttons.just_pressed(MouseButton::Right);
     if !search.consumed

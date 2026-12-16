@@ -57,6 +57,7 @@ pub struct Chat {
     pub(crate) invitation: Option<(u64, String)>,
     pub(crate) revision: u64,
     pub(crate) shared_place: Option<Destination>,
+    pub(crate) live: HashMap<u64, Vec2>,
 }
 
 #[derive(Component)]
@@ -98,6 +99,7 @@ impl Chat {
     ) {
         if revision != self.revision {
             self.shared_place = None;
+            self.live.clear();
             self.history.expire_places();
         }
         self.revision = revision;
@@ -121,11 +123,45 @@ impl Chat {
         db: &crate::content::ContentDatabase,
     ) -> Option<String> {
         match destination {
+            Destination::Live(id) => {
+                self.live.get(&id)?;
+                let (_, name) = self.members.iter().find(|m| m.0 == id)?;
+                Some(format!("{name} (live)"))
+            }
             Destination::Object(i) => Some(db.world.objects.get(i)?.name.clone()),
             Destination::Spot { sender, .. } => {
                 let (_, name) = self.members.iter().find(|m| m.0 == sender)?;
                 Some(format!("{name}'s spot"))
             }
+        }
+    }
+    pub(crate) fn group_live(
+        &mut self,
+        revision: u64,
+        id: u64,
+        position: Option<[f32; 2]>,
+        outgoing: bool,
+    ) {
+        if revision != self.revision {
+            return;
+        }
+        let Some((_, name)) = self.members.iter().find(|m| m.0 == id) else {
+            return;
+        };
+        let link = Destination::Live(id);
+        if let Some(point) = position {
+            if self.live.insert(id, Vec2::from_array(point)).is_none() {
+                self.history.share_place(
+                    revision,
+                    link,
+                    format!("{name} shared a live location for 5 min."),
+                    outgoing,
+                );
+            }
+        } else if self.live.remove(&id).is_some() {
+            self.history.retire_links(Some(link));
+            self.history
+                .push(Channel::Group, format!("{name} stopped sharing."));
         }
     }
     pub(crate) fn group_place(
@@ -698,6 +734,7 @@ fn update_panel(
     let drafting = chat.draft.is_some();
     let invited = chat.invitation.is_some();
     let grouped = !chat.members.is_empty();
+    let sharing_live = chat.live.contains_key(&session.actor);
     let h = &mut chat.history;
     let request = network.swap.as_ref().filter(|v| v.incoming);
     // A live action has its own row. Never infer an invitation from chat text
@@ -752,7 +789,7 @@ fn update_panel(
                 if invited {
                     ("Invite!", 0)
                 } else {
-                    ("Group", h.group_unread)
+                    (if sharing_live { "Live" } else { "Group" }, h.group_unread)
                 }
             } else {
                 (
