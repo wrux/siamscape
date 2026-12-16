@@ -283,14 +283,36 @@ fn move_residents(
 }
 
 fn refresh_visit(
-    session: Res<GameSession>,
-    network: Res<NetworkClient>,
+    mut session: ResMut<GameSession>,
+    mut network: ResMut<NetworkClient>,
     content: Res<ContentDatabase>,
     player: Query<&Transform, With<Player>>,
-    pending: Res<PendingInteraction>,
+    mut pending: ResMut<PendingInteraction>,
     mut destination: ResMut<MoveTarget>,
     residents: Query<(&WorldInteractable, &Transform), With<crate::navigation::Patrol>>,
 ) {
+    // A station plus a pending action only occurs for "Use any free spot".
+    // Recheck before movement and before interact() can submit the command.
+    if let (Some(stop), Some(request)) = (destination.station, pending.0.as_mut()) {
+        let Some(next) =
+            stop.free_spot(&content.world, &content.game, &session.work, session.actor)
+        else {
+            pending.0 = None;
+            destination.set(None);
+            network.stop_walking();
+            session.state.journal.push("No free spots nearby.".into());
+            return;
+        };
+        if next.chosen != stop.chosen {
+            let obj = &content.world.objects[next.chosen];
+            request.object_id.clone_from(&obj.id);
+            request.name.clone_from(&obj.name);
+            request.radius = obj.collision_radius;
+            destination.set(Some(Vec3::from_array(obj.position)));
+            destination.station = Some(next);
+        }
+        return;
+    }
     let position = |id: &str| {
         network
             .npcs
@@ -410,7 +432,9 @@ pub fn move_player(
         } else {
             target.set(None);
         }
-    } else if route.finished() {
+    } else if route.finished() && !(target.station.is_some() && pending.0.is_some()) {
+        // Flexible actions keep checking for contention while waiting for
+        // the server position to catch up to the predicted arrival.
         target.set(None);
     }
 
@@ -538,10 +562,17 @@ pub fn interact(
         let d = position.distance(network.position.unwrap_or(player.translation).xz());
         (d <= range).then_some(d)
     };
+    // Only offer E for the closest station. If it is occupied, do not
+    // display its status over other actions or silently use a different one.
     let nearest = targets
         .iter()
         .filter_map(|(transform, target)| distance(transform, target).map(|d| (d, target)))
-        .min_by(|a, b| a.0.total_cmp(&b.0));
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .filter(|(_, target)| {
+            session
+                .busy(&content, &target.object_id, &target.interaction_id)
+                .is_none()
+        });
     session.nearby = nearest.and_then(|(_, target)| {
         content
             .game
@@ -549,15 +580,7 @@ pub fn interact(
             .iter()
             .find(|action| action.id == target.interaction_id)
             .map(|action| {
-                if let Some(job) = crate::actions::blocking_job(
-                    &content.game,
-                    &session.work,
-                    session.actor,
-                    &target.object_id,
-                    action,
-                ) {
-                    format!("{}   {}", target.name, job.availability())
-                } else if let Some(gate) = &action.requires_active {
+                if let Some(gate) = &action.requires_active {
                     format!(
                         "[E]  {}   {}",
                         action.prompt,
@@ -695,8 +718,7 @@ mod tests {
         assert!(missed.is_empty(), "Unreachable stations: {missed:?}");
     }
 
-    #[test]
-    fn selected_action_waits_for_server_position_and_fires_once() {
+    fn interaction_app() -> App {
         let mut app = App::new();
         app.init_resource::<ButtonInput<KeyCode>>()
             .init_resource::<crate::ui::guide::Guide>()
@@ -706,7 +728,127 @@ mod tests {
             .init_resource::<NetworkClient>()
             .init_resource::<InteractionCommand>()
             .init_resource::<GameSession>()
-            .add_systems(Update, interact);
+            .add_systems(Update, (refresh_visit, interact).chain());
+        app
+    }
+
+    #[test]
+    fn flexible_harvest_retargets_on_the_way_and_sends_only_once() {
+        let mut app = interaction_app();
+        let db = ContentDatabase {
+            world: ron::from_str(include_str!("../assets/definitions/world.ron")).unwrap(),
+            game: ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap(),
+            ..default()
+        };
+        let primary = db
+            .world
+            .objects
+            .iter()
+            .position(|o| o.id == "bend_bamboo")
+            .unwrap();
+        let stop = crate::navigation::Stop {
+            primary,
+            chosen: primary,
+            action: db
+                .game
+                .interactions
+                .iter()
+                .position(|d| d.id == "cut_bamboo")
+                .unwrap(),
+        };
+        let mut goal = MoveTarget::default();
+        let first = Vec3::from_array(db.world.objects[primary].position);
+        let other =
+            Vec3::from_array(db.world.objects[db.world.alternatives_for(primary)[0]].position);
+        let request = WorldInteractable {
+            stock_resource: None,
+            repeat: true,
+            radius: 0.79,
+            object_id: "bend_bamboo".into(),
+            interaction_id: "cut_bamboo".into(),
+            name: "Bamboo".into(),
+            pick_size: Vec3::ONE,
+            extra_pick_boxes: vec![],
+        };
+        let world = app.world_mut();
+        world.spawn((Player, Transform::from_translation(first)));
+        for (pos, id) in [(first, "bend_bamboo"), (other, "bend_culms")] {
+            world.spawn((
+                Transform::from_translation(pos),
+                WorldInteractable {
+                    object_id: id.into(),
+                    ..request.clone()
+                },
+            ));
+        }
+        world.insert_resource(db);
+        goal.set(Some(first));
+        goal.station = Some(stop);
+        world.insert_resource(goal);
+        world.insert_resource(PendingInteraction(Some(request.clone())));
+        let mut client = world.resource_mut::<NetworkClient>();
+        client.connected = true;
+        client.position = Some((first + other) * 0.5);
+        app.update();
+        let taken = |id: &str| crate::protocol::Work {
+            object_id: id.into(),
+            interaction_id: "cut_bamboo".into(),
+            owner: Some(42),
+            remaining: 1.,
+            work_ms: None,
+            gathering: None,
+            bout: None,
+        };
+        app.world_mut()
+            .resource_mut::<GameSession>()
+            .work
+            .push(taken("bend_bamboo"));
+        app.world_mut().resource_mut::<NetworkClient>().position = Some(first);
+        app.update();
+        assert!(app.world().resource::<GameSession>().nearby.is_none());
+        assert_eq!(app.world().resource::<MoveTarget>().point(), Some(other));
+        assert!(app.world().resource::<InteractionCommand>().0.is_none());
+        app.world_mut().resource_mut::<GameSession>().work.clear();
+        app.world_mut().resource_mut::<NetworkClient>().position = Some(other);
+        app.update();
+        let sent = app
+            .world_mut()
+            .resource_mut::<InteractionCommand>()
+            .0
+            .take()
+            .unwrap();
+        assert_eq!(sent.object_id, "bend_culms");
+        assert_eq!(sent.interaction_id, "cut_bamboo");
+        assert!(sent.repeat);
+        app.update();
+        assert!(app.world().resource::<InteractionCommand>().0.is_none());
+        let world = app.world_mut();
+        world.resource_mut::<PendingInteraction>().0 = Some(request.clone());
+        world.resource_mut::<MoveTarget>().set(Some(first));
+        world.resource_mut::<MoveTarget>().station = Some(stop);
+        world.resource_mut::<GameSession>().work = vec![taken("bend_bamboo"), taken("bend_culms")];
+        app.update();
+        assert!(app.world().resource::<PendingInteraction>().0.is_none());
+        assert!(app.world().resource::<MoveTarget>().point().is_none());
+        assert!(app.world().resource::<InteractionCommand>().0.is_none());
+        // An exact click still goes to the requested spot, even if busy.
+        app.world_mut().resource_mut::<PendingInteraction>().0 = Some(request);
+        app.world_mut().resource_mut::<NetworkClient>().position = Some(first);
+        app.update();
+        assert_eq!(
+            app.world()
+                .resource::<InteractionCommand>()
+                .0
+                .as_ref()
+                .unwrap()
+                .object_id,
+            "bend_bamboo"
+        );
+    }
+
+    #[test]
+    fn selected_action_waits_for_server_position_and_fires_once() {
+        let mut app = interaction_app();
         let destination = Vec3::X * 12.;
         let mut action = WorldInteractable {
             stock_resource: None,

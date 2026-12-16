@@ -34,6 +34,7 @@ pub enum Choice {
     TargetPage(usize),
     Use(Vec3, WorldInteractable),
     StationList(String, Vec<(String, Choice)>),
+    AnyFree(crate::navigation::Stop, WorldInteractable),
     Station(Vec3, WorldInteractable, Option<usize>),
     EditLeftClick(usize),
     SetLeftClick(String, Option<crate::protocol::LeftClick>),
@@ -844,6 +845,9 @@ pub fn point(
             }));
             if cursor.cursor_over() {
                 feedback.interactive = true;
+                if matches!(choice, Choice::AnyFree(..)) {
+                    feedback.hint = Some("Use this spot if free. Switch to a nearby one if taken.\nStop if all spots are busy.".into());
+                }
                 if let Choice::Station(_, station, _) = choice
                     && let Some(def) = content
                         .game
@@ -1199,6 +1203,14 @@ pub fn point(
                 }
                 Choice::SetLeftClick(object, choice) => {
                     network.set_left_click(&mut session.state, object.clone(), choice.clone());
+                }
+                Choice::AnyFree(stop, action) => {
+                    feedback.mark(menu.origin, Intent::Use);
+                    target.set(Some(Vec3::from_array(
+                        content.world.objects[stop.primary].position,
+                    )));
+                    target.station = Some(*stop);
+                    pending.0 = Some(action.clone());
                 }
                 Choice::Use(pos, action) | Choice::Station(pos, action, _) => {
                     feedback.mark(menu.origin, Intent::Use);

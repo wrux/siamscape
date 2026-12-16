@@ -53,6 +53,21 @@ try {
   await other.walk(-118.3,-322.34);
   assert.equal((await other.act(plot,'pick_rice')).inventory.sticky_rice,1);
   console.log('Shared harvest, independent plots, feeding and regrowth passed.');
+  // Another player claims the east plot during the incoming walk. Replace
+  // that destination with the free plot in the same field before requesting XP.
+  const east='paddy_-231_-640_1';
+  const south='paddy_-231_-640_3';
+  await other.walk(-112.7,-322.34);
+  again.send({type:'move_to',destination:[-112.7,0,-322.34]});
+  await read(again.socket,'snapshot',p=>p.players.some(v=>v.id===again.id && v.position[0]>-118));
+  const occupied=read(again.socket,'snapshot',p=>p.work.some(w=>w.object_id===east && w.owner===other.id));
+  const eastPick=other.act(east,'pick_rice');
+  await occupied;
+  await again.walk(-112.7,-317.66);
+  const southPick=again.act(south,'pick_rice');
+  assert.equal((await eastPick).inventory.sticky_rice,2);
+  assert.equal((await southPick).inventory.sticky_rice,before+2);
+  console.log('Two players split the east plots after a mid-walk reservation.');
   // A new player can earn the first coin entirely within the district.
   await other.walk(-124.4,-306);
   const cut=await other.act('bend_bamboo','cut_bamboo');
@@ -65,7 +80,7 @@ try {
   assert.equal(cooked.inventory.khao_lam,1);
   assert.equal(cooked.skill_xp.street_wok,24);
   assert.equal(cooked.inventory.bamboo??0,0);
-  assert.equal(cooked.inventory.sticky_rice??0,0);
+  assert.equal(cooked.inventory.sticky_rice,1);
   await other.walk(-130,-315);
   const receipt=read(other.socket,'shop');
   const updated=read(other.socket,'player_state');

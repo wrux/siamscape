@@ -39,6 +39,25 @@ pub(super) fn append<'a>(
             links.push((label, Choice::Station(pos, action, None)));
         }
         if links.len() > 1 {
+            // Only offer switching for shared methods allowed on every member.
+            if (object.interaction.as_ref() == Some(&request.interaction_id)
+                || object.alternatives.contains(&request.interaction_id))
+                && let Some(action) = db
+                    .game
+                    .interactions
+                    .iter()
+                    .position(|d| d.id == request.interaction_id && d.recovery_ms > 0)
+            {
+                let stop = crate::navigation::Stop {
+                    primary: station,
+                    chosen: station,
+                    action,
+                };
+                links.push((
+                    "Use any free spot".into(),
+                    Choice::AnyFree(stop, request.clone()),
+                ));
+            }
             menus.push((
                 "Nearby stations...".into(),
                 Choice::StationList(title.clone(), links),

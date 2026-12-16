@@ -1,4 +1,4 @@
-// Only guided journeys opt in. Direct object clicks keep the original target.
+// Guided journeys and explicit flexible actions opt in. Direct clicks stay exact.
 use crate::{
     actions::blocking_job,
     content::{GameDefinitions, WorldDefinition},
@@ -177,6 +177,23 @@ impl GameDefinitions {
 }
 
 impl Stop {
+    // An explicit request to work needs a genuinely free spot, including
+    // when the player already has a batch reserved on the original one.
+    pub fn free_spot(
+        mut self,
+        world: &WorldDefinition,
+        game: &GameDefinitions,
+        work: &[Work],
+        actor: u64,
+    ) -> Option<Self> {
+        let action = &game.interactions[self.action];
+        self.chosen = [self.chosen, self.primary]
+            .into_iter()
+            .chain(world.alternatives_for(self.primary).iter().copied())
+            .find(|&i| blocking_job(game, work, actor, &world.objects[i].id, action).is_none())?;
+        Some(self)
+    }
+
     pub fn resolve(
         mut self,
         world: &WorldDefinition,
