@@ -97,6 +97,138 @@ pub(super) fn draw(
     }
 }
 
+#[derive(Component)]
+pub(super) struct Ring;
+#[derive(Component)]
+pub(super) struct Arrow;
+
+pub(super) fn setup(commands: &mut Commands, map: Entity) {
+    commands.spawn((
+        ChildOf(map),
+        Ring,
+        Pickable::IGNORE,
+        ZIndex(5),
+        Node {
+            position_type: PositionType::Absolute,
+            display: Display::None,
+            width: px(15),
+            height: px(15),
+            border: UiRect::all(px(2)),
+            border_radius: BorderRadius::all(percent(50)),
+            ..default()
+        },
+        BorderColor::all(Color::WHITE),
+        UiTransform::from_translation(Val2::percent(-50., -50.)),
+    ));
+    let chevron = |width, stroke, color| {
+        (
+            Pickable::IGNORE,
+            Node {
+                position_type: PositionType::Absolute,
+                width: px(width),
+                height: px(width),
+                border: UiRect {
+                    bottom: px(stroke),
+                    right: px(stroke),
+                    ..default()
+                },
+                ..default()
+            },
+            BorderColor::all(color),
+            UiTransform::from_rotation(Rot2::degrees(45.)),
+        )
+    };
+    commands.spawn((
+        Arrow,
+        Pickable::IGNORE,
+        GlobalZIndex(-5),
+        Node {
+            position_type: PositionType::Absolute,
+            display: Display::None,
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::Center,
+            width: px(32),
+            height: px(32),
+            ..default()
+        },
+        UiTransform::from_translation(Val2::percent(-50., -100.)),
+        children![chevron(22., 8., INK), chevron(19., 5., GOLD)],
+    ));
+}
+
+pub(super) fn highlight(
+    menu: Res<crate::pointer::Menu>,
+    feedback: Res<crate::cursor::Feedback>,
+    rows: Query<(&crate::pointer::Choice, &RelativeCursorPosition)>,
+    objects: Query<(
+        Entity,
+        &WorldInteractable,
+        &GlobalTransform,
+        Option<&Visibility>,
+    )>,
+    dots: Query<&Dot>,
+    camera: Single<(&Camera, &GlobalTransform), With<crate::game::FollowCamera>>,
+    scale: Res<UiScale>,
+    db: Res<ContentDatabase>,
+    time: Res<Time>,
+    mut ring: Single<&mut Node, With<Ring>>,
+    mut arrow: Single<&mut Node, (With<Arrow>, Without<Ring>)>,
+) {
+    use crate::pointer::Choice;
+    let selected = if menu.root.is_some() {
+        let station = rows
+            .iter()
+            .find_map(|(choice, cursor)| match choice {
+                Choice::Station(_, action, _) | Choice::Use(_, action) if cursor.cursor_over() => {
+                    Some(action.object_id.as_str())
+                }
+                _ => None,
+            })
+            .or_else(|| menu.site());
+        station.and_then(|id| objects.iter().find(|(_, a, ..)| a.object_id == id))
+    } else {
+        feedback
+            .map_site
+            .or(feedback.hovered)
+            .and_then(|id| objects.get(id).ok())
+    }
+    .filter(|(_, _, _, v)| *v != Some(&Visibility::Hidden));
+    let position = selected.and_then(|(id, ..)| {
+        dots.iter()
+            .filter_map(|d| d.0)
+            .find_map(|(entity, position)| (id == entity).then_some(position))
+    });
+    place(&mut ring, position);
+    let at = selected.and_then(|(_, action, pose, _)| {
+        if menu.root.is_none() && feedback.map_site.is_none() {
+            return None;
+        }
+        let (cam, view) = *camera;
+        let top = pose.translation() + Vec3::Y * (action.pick_size.y + 0.12);
+        if db.world.terrain_blocks(view.translation(), top) {
+            return None;
+        }
+        let point = cam.world_to_viewport(view, top).ok()? / scale.0;
+        let viewport = cam.logical_viewport_size()? / scale.0;
+        let at = point - Vec2::Y * (4. + 3. * (time.elapsed_secs() * 4.).sin());
+        (at.x >= 16. && at.x <= viewport.x - 16. && at.y >= 32. && at.y <= viewport.y)
+            .then_some(at.round())
+    });
+    place(&mut arrow, at);
+}
+
+fn place(node: &mut Node, at: Option<Vec2>) {
+    if let Some(p) = at {
+        if node.display != Display::Flex || node.left != px(p.x) || node.top != px(p.y) {
+            node.display = Display::Flex;
+            node.left = px(p.x);
+            node.top = px(p.y);
+        }
+    } else if node.display != Display::None {
+        node.display = Display::None;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

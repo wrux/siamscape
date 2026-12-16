@@ -89,6 +89,14 @@ const GOLD: Color = Color::srgb(1., 0.81, 0.43);
 const HOVER: Color = Color::srgb(0.47, 0.19, 0.09);
 
 impl Menu {
+    pub(crate) fn site(&self) -> Option<&str> {
+        let (_, choice) = self.pages.get(self.page)?.choices.first()?;
+        match choice {
+            Choice::Use(_, action) | Choice::Station(_, action, _) => Some(&action.object_id),
+            _ => None,
+        }
+    }
+
     pub(crate) fn chat_controls_open(&self) -> bool {
         self.pages.iter().any(|page| {
             page.choices.iter().any(|(_, choice)| {
@@ -126,6 +134,16 @@ impl Menu {
         );
     }
 
+    fn height(pages: &[TargetPage]) -> f32 {
+        // Reserve room for the longest list so the arrows never jump between clicks.
+        let longest = pages
+            .iter()
+            .map(|p| p.choices.len())
+            .max()
+            .unwrap_or_default();
+        ROW * (longest + 1 + usize::from(pages.len() > 1)) as f32 + 10.
+    }
+
     fn open_targets(
         &mut self,
         commands: &mut Commands,
@@ -133,13 +151,7 @@ impl Menu {
         cursor: Vec2,
         pages: Vec<TargetPage>,
     ) {
-        // Reserve room for the longest list so the arrows never jump between clicks.
-        let longest = pages
-            .iter()
-            .map(|p| p.choices.len())
-            .max()
-            .unwrap_or_default();
-        let height = ROW * (longest + 1 + usize::from(pages.len() > 1)) as f32 + 10.;
+        let height = Self::height(&pages);
         let left = (cursor.x - WIDTH * 0.5).clamp(0., (bounds.x - WIDTH).max(0.));
         let top = (cursor.y - 10.).clamp(0., (bounds.y - height).max(0.));
         self.anchor = Vec2::new(left, top);
@@ -761,6 +773,7 @@ pub fn point(
     let had_selection = selection.0.is_some();
     feedback.interactive = false;
     feedback.hovered = None;
+    feedback.map_site = None;
     feedback.player = None;
     feedback.hint = None;
     if keys.any_just_pressed([
@@ -1319,6 +1332,12 @@ pub fn point(
                     options.push(("Cancel".into(), Choice::Cancel));
                     let bounds = window.size() / scale.0;
                     let mut anchor = menu.origin / scale.0;
+                    if links
+                        .iter()
+                        .any(|(_, c)| matches!(c, Choice::Station(..) | Choice::Use(..)))
+                    {
+                        anchor = menu.anchor + Vec2::new(WIDTH * 0.5, 10.);
+                    }
                     if links.iter().any(|(_, c)| matches!(c, Choice::Drop(_))) {
                         // A double click should land on the heading or Cancel.
                         anchor = window.cursor_position().unwrap_or(menu.origin) / scale.0;
@@ -2026,14 +2045,20 @@ pub fn point(
             .filter_map(|dot| {
                 let (entity, d) = dot.hit(uv)?;
                 let (_, pose, action, _, visible) = targets.get(entity).ok()?;
-                (visible != Some(&Visibility::Hidden)).then_some((d, pose.translation(), action))
+                (visible != Some(&Visibility::Hidden)).then_some((
+                    d,
+                    pose.translation(),
+                    action,
+                    entity,
+                ))
             })
             .collect();
         hits.sort_by(|a, b| {
             a.0.total_cmp(&b.0)
                 .then_with(|| a.2.object_id.cmp(&b.2.object_id))
         });
-        if let Some(&(_, pos, action)) = hits.first() {
+        if let Some(&(_, pos, action, entity)) = hits.first() {
+            feedback.map_site = Some(entity);
             let distance = pos.xz().distance(here.translation.xz());
             let more = if hits.len() > 1 {
                 format!(" +{}", hits.len() - 1)
@@ -2049,11 +2074,17 @@ pub fn point(
                 action.name
             ));
             if right {
-                let pages = hits
+                let crowded = hits.len() > 1;
+                let pages: Vec<_> = hits
                     .into_iter()
-                    .filter_map(|(_, pos, action)| {
+                    .filter_map(|(_, pos, action, _)| {
                         let mut page =
                             object_page(&content, &session, &chat, pos, action, loaded())?;
+                        if crowded {
+                            let offset = pos.xz() - here.translation.xz();
+                            page.title =
+                                format!("{}  /  {}", action.name, stations::offset(offset));
+                        }
                         page.choices.push(("Walk here".into(), Choice::Walk(walk)));
                         page.choices.push(("Cancel".into(), Choice::Cancel));
                         Some(page)
@@ -2061,12 +2092,14 @@ pub fn point(
                     .collect();
                 selection.0 = None;
                 menu.origin = pointer;
-                menu.open_targets(
-                    &mut commands,
-                    window.size() / scale.0,
-                    pointer / scale.0,
-                    pages,
-                );
+                let bounds = window.size() / scale.0;
+                // Keep the centre and edges of the dial visible when paging.
+                let anchor = if Menu::height(&pages) + 244. <= bounds.y {
+                    Vec2::new(bounds.x - WIDTH * 0.5 - 12., 254.)
+                } else {
+                    Vec2::new(bounds.x - 244. - WIDTH * 0.5, pointer.y / scale.0)
+                };
+                menu.open_targets(&mut commands, bounds, anchor, pages);
                 menu.consumed = true;
             }
         }
@@ -2600,6 +2633,51 @@ fn sorted_pages(mut pages: Vec<(f32, TargetPage)>) -> Vec<TargetPage> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn identical_plot_names_preview_the_active_object_and_clear_on_close() {
+        let mut app = App::new();
+        let mut menu = Menu::default();
+        let plots = ["paddy_-231_-640_0", "paddy_-231_-640_2"];
+        let pages = plots
+            .iter()
+            .map(|id| TargetPage {
+                title: "Ripe Rice".into(),
+                choices: vec![(
+                    "Pick rice".into(),
+                    Choice::Use(
+                        Vec3::ZERO,
+                        WorldInteractable {
+                            object_id: (*id).into(),
+                            interaction_id: "pick_rice".into(),
+                            name: "Ripe Rice".into(),
+                            radius: 0.,
+                            stock_resource: None,
+                            pick_size: Vec3::ONE,
+                            extra_pick_boxes: vec![],
+                            batch: default(),
+                        },
+                    ),
+                )],
+            })
+            .collect();
+        let mut commands = app.world_mut().commands();
+        menu.open_targets(
+            &mut commands,
+            Vec2::new(1280., 720.),
+            Vec2::new(800., 120.),
+            pages,
+        );
+        assert_eq!(menu.site(), Some(plots[0]));
+        menu.show_page(&mut commands, menu.turn(1).unwrap());
+        assert_eq!(menu.site(), Some(plots[1]));
+        menu.close(&mut commands);
+        assert_eq!(menu.site(), None);
+        assert_eq!(stations::offset(Vec2::new(9.7, -2.34)), "10E 2N");
+        assert_eq!(stations::offset(Vec2::new(9.7, 2.34)), "10E 2S");
+        assert_eq!(stations::offset(Vec2::new(-1., 0.)), "1W");
+        assert_eq!(stations::offset(Vec2::ZERO), "Here");
+    }
 
     #[test]
     fn piles_leave_underlying_targets_reachable_in_both_directions() {

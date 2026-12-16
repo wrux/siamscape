@@ -37,7 +37,7 @@ impl Plugin for UiPlugin {
         app.add_systems(Update, swap::update.after(crate::pointer::point));
         app.init_resource::<quest_marks::OpenJournal>().add_systems(
             PostUpdate,
-            quest_marks::update.after(TransformSystems::Propagate),
+            (quest_marks::update, local_sites::highlight).after(TransformSystems::Propagate),
         );
         app.add_systems(Startup, batch::setup)
             .add_systems(Update, batch::update.after(crate::game::work_feedback));
@@ -529,6 +529,7 @@ fn setup_ui(
     });
     wayfinding::setup(&mut commands, map_area, &assets, &content);
     quest_marks::setup(&mut commands, map_area, &assets, &content);
+    local_sites::setup(&mut commands, map_area);
     let panel = commands
         .spawn((
             RelativeCursorPosition::default(),

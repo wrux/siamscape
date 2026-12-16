@@ -14,6 +14,7 @@ pub enum Intent {
 pub struct Feedback {
     pub interactive: bool,
     pub hovered: Option<Entity>,
+    pub map_site: Option<Entity>,
     pub player: Option<u64>,
     pub hint: Option<String>,
     click: Option<(Vec2, Intent, f32)>,

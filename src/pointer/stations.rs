@@ -1,6 +1,26 @@
 //! Explicit station shortcuts. Keep menu order fixed even as other players act.
 use super::*;
 
+// Show both axes so plots equally far east on opposite sides of a
+// player are still distinct. World +Z points south regardless of camera yaw.
+pub(super) fn offset(delta: Vec2) -> String {
+    let mut parts = Vec::new();
+    for (n, positive, negative) in [(delta.x, "E", "W"), (delta.y, "S", "N")] {
+        if n.abs() >= 0.5 {
+            parts.push(format!(
+                "{:.0}{}",
+                n.abs(),
+                if n > 0. { positive } else { negative }
+            ));
+        }
+    }
+    if parts.is_empty() {
+        "Here".into()
+    } else {
+        parts.join(" ")
+    }
+}
+
 // Snapshot the loaded targets and the requested method, never their timers.
 // The server checks range, inventory and availability again on arrival.
 pub(super) fn append<'a>(
@@ -26,10 +46,7 @@ pub(super) fn append<'a>(
                 format!("> {}", object.name)
             } else if other.name == object.name {
                 let d = pos.xz() - origin.xz();
-                let direction = (d.x.atan2(-d.y) / std::f32::consts::FRAC_PI_4).round() as i32;
-                let bearing =
-                    ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][direction.rem_euclid(8) as usize];
-                format!("{:.0} {bearing} of here", d.length())
+                format!("{} from here", offset(d))
             } else {
                 other.name.clone()
             };
