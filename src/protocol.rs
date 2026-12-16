@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap};
 
 pub const TICK_MS: u32 = 50;
+pub const TRADE_RANGE: f32 = 6.;
 pub const FOLLOW_RANGE: f32 = 24.;
 pub const GROUP_LIMIT: usize = 5;
 pub const CHAT_LIMIT: usize = 80;

@@ -145,6 +145,19 @@ pub mod local {
     }
 
     impl PlayerRole {
+        pub fn diameter(self) -> f32 {
+            if self == Self::Visitor { 8. } else { 14. }
+        }
+
+        pub fn label(self) -> &'static str {
+            match self {
+                Self::Leader => "Leader",
+                Self::Member => "Group",
+                Self::Friend => "Friend",
+                Self::Visitor => "Player",
+            }
+        }
+
         pub fn resolve(
             id: u64,
             group: &[(u64, String)],

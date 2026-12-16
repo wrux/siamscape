@@ -51,6 +51,7 @@ pub enum Choice {
     Examine(String),
     Collection(String),
     Walk(Vec3),
+    WalkToPlayer(u64, Vec3),
     Rally(Vec2),
     Follow(Option<u64>),
     Compare(u64),
@@ -89,6 +90,13 @@ const GOLD: Color = Color::srgb(1., 0.81, 0.43);
 const HOVER: Color = Color::srgb(0.47, 0.19, 0.09);
 
 impl Menu {
+    pub(crate) fn player(&self) -> Option<u64> {
+        match self.pages.get(self.page)?.choices.first()?.1 {
+            Choice::WalkToPlayer(id, _) => Some(id),
+            _ => None,
+        }
+    }
+
     pub(crate) fn site(&self) -> Option<&str> {
         let (_, choice) = self.pages.get(self.page)?.choices.first()?;
         match choice {
@@ -607,6 +615,7 @@ fn player_actions(
     choices: &mut Vec<(String, Choice)>,
     id: u64,
     name: &str,
+    distance: f32,
     chat: &crate::chat::Chat,
     network: &crate::network::NetworkClient,
     session: &GameSession,
@@ -616,7 +625,7 @@ fn player_actions(
             if v.incoming && v.peer == id {
                 trade_choices(choices, v);
             }
-        } else {
+        } else if distance <= crate::protocol::TRADE_RANGE {
             choices.push((
                 format!("Trade with {name}"),
                 Choice::Swap(SwapAction::Invite { player_id: id }),
@@ -650,8 +659,45 @@ fn player_actions(
     } else {
         choices.push((format!("Follow {name}"), Choice::Follow(Some(id))));
     }
-    choices.push((format!("Add friend  {name}"), Choice::AddFriend(id)));
+    if !chat.online_friends.values().any(|peer| *peer == id) {
+        choices.push((format!("Add friend  {name}"), Choice::AddFriend(id)));
+    }
     choices.push((format!("Ignore {name}"), Choice::Ignore(id)));
+}
+
+fn map_player_page(
+    id: u64,
+    name: &str,
+    role: crate::chart::local::PlayerRole,
+    position: Vec3,
+    distance: f32,
+    chat: &crate::chat::Chat,
+    network: &crate::network::NetworkClient,
+    session: &GameSession,
+) -> TargetPage {
+    let mut choices = vec![(
+        format!("Walk to {name}"),
+        Choice::WalkToPlayer(id, position),
+    )];
+    if distance <= crate::protocol::FOLLOW_RANGE {
+        player_actions(&mut choices, id, name, distance, chat, network, session);
+    } else {
+        if network
+            .following
+            .as_ref()
+            .is_some_and(|(leader, _)| *leader == id)
+        {
+            choices.push(("Stop following".into(), Choice::Follow(None)));
+        }
+        if !session.state.private_chat_off && role != crate::chart::local::PlayerRole::Visitor {
+            choices.push((format!("Message {name}"), Choice::Message(id, name.into())));
+        }
+    }
+    choices.push(("Cancel".into(), Choice::Cancel));
+    TargetPage {
+        title: format!("{}  /  {name}", role.label()),
+        choices,
+    }
 }
 
 pub fn point(
@@ -1303,7 +1349,7 @@ pub fn point(
                         selection.0 = None;
                     }
                 }
-                Choice::Walk(pos) => {
+                Choice::Walk(pos) | Choice::WalkToPlayer(_, pos) => {
                     feedback.mark(menu.origin, Intent::Walk);
                     target.set(Some(*pos));
                     pending.0 = None;
@@ -1929,83 +1975,6 @@ pub fn point(
         feedback.hint = Some("Open region map [M]".into());
         return;
     }
-    if matches!(hover, Some((MapControl::SocialPlayer(_), _))) {
-        use crate::chart::local::PlayerRole::*;
-        // Sort overlapping dots by distance to the cursor, then by session ID.
-        // Recheck the current role since presence can change between frames.
-        let mut hits = Vec::new();
-        for (control, cursor) in &controls {
-            let MapControl::SocialPlayer(id) = *control else {
-                continue;
-            };
-            if !cursor.cursor_over() {
-                continue;
-            }
-            let role = match chat.player_role(id) {
-                Leader => "Leader",
-                Member => "Group",
-                Friend => "Friend",
-                Visitor => continue,
-            };
-            let Some((other, _, name)) = others.iter().find(|(other, ..)| other.id == id) else {
-                continue;
-            };
-            let position = other.position;
-            let distance = position.xz().distance(here.translation.xz());
-            let offset = cursor.normalized.unwrap_or_default().length_squared();
-            hits.push((offset, id, role, position, distance, name.as_str()));
-        }
-        hits.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-        if let Some((_, _, role, _, distance, name)) = hits.first() {
-            let more = if hits.len() > 1 {
-                format!(" +{}", hits.len() - 1)
-            } else {
-                String::new()
-            };
-            feedback.hint = Some(format!(
-                "{role}  /  {name}{more}  /  {distance:.0} units  /  Right-click for options"
-            ));
-        }
-        if right && !hits.is_empty() {
-            let mut pages = Vec::new();
-            for (_, id, role, position, distance, name) in hits {
-                let mut choices = vec![(format!("Walk to {name}"), Choice::Walk(position))];
-                if network
-                    .following
-                    .as_ref()
-                    .is_some_and(|(other, _)| *other == id)
-                {
-                    choices.push(("Stop following".into(), Choice::Follow(None)));
-                } else if distance <= crate::protocol::FOLLOW_RANGE {
-                    choices.push((format!("Follow {name}"), Choice::Follow(Some(id))));
-                }
-                if !session.state.private_chat_off {
-                    choices.push((format!("Message {name}"), Choice::Message(id, name.into())));
-                    if distance <= crate::protocol::FOLLOW_RANGE
-                        && chat.can_invite(session.actor, id)
-                    {
-                        choices.push((
-                            "Invite to group".into(),
-                            Choice::Group(GroupAction::Invite { player_id: id }),
-                        ));
-                    }
-                }
-                choices.push(("Cancel".into(), Choice::Cancel));
-                pages.push(TargetPage {
-                    title: format!("{role}  /  {name}"),
-                    choices,
-                });
-            }
-            menu.open_targets(
-                &mut commands,
-                window.size() / scale.0,
-                pointer / scale.0,
-                pages,
-            );
-            menu.consumed = true;
-            return;
-        }
-    }
     let loaded = || {
         targets
             .iter()
@@ -2036,10 +2005,27 @@ pub fn point(
             target.set(Some(walk));
             return;
         }
-        // Pins, party and friend interactions take precedence over site markers.
-        if hover.is_some() {
+        // A person standing on a resource must not hide its actions.
+        if hover.is_some() && !matches!(hover, Some((MapControl::SocialPlayer(_), _))) {
             continue;
         }
+        let mut people = Vec::new();
+        for (control, cursor) in &controls {
+            let MapControl::SocialPlayer(id) = *control else {
+                continue;
+            };
+            if !cursor.cursor_over() {
+                continue;
+            }
+            let Some((other, _, name)) = others.iter().find(|(other, ..)| other.id == id) else {
+                continue;
+            };
+            let role = chat.player_role(id);
+            let delta = other.position.xz() - here.translation.xz();
+            let d = (cursor.normalized.unwrap_or_default() * role.diameter()).length_squared();
+            people.push((d, id, role, other.position, delta.length(), name.as_str()));
+        }
+        people.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         let mut hits: Vec<_> = dots
             .iter()
             .filter_map(|dot| {
@@ -2057,51 +2043,62 @@ pub fn point(
             a.0.total_cmp(&b.0)
                 .then_with(|| a.2.object_id.cmp(&b.2.object_id))
         });
-        if let Some(&(_, pos, action, entity)) = hits.first() {
+        let count = hits.len() + people.len();
+        if count == 0 {
+            return;
+        }
+        feedback.interactive = true;
+        let more = if count > 1 {
+            format!(" +{}", count - 1)
+        } else {
+            String::new()
+        };
+        if let Some(&(.., id, role, _, distance, name)) = people.first() {
+            feedback.player = Some(id);
+            feedback.hint = Some(format!(
+                "{}  /  {name}{more}  /  {distance:.0} units\nRight-click for options",
+                role.label()
+            ));
+        } else if let Some(&(_, pos, action, entity)) = hits.first() {
             feedback.map_site = Some(entity);
             let distance = pos.xz().distance(here.translation.xz());
-            let more = if hits.len() > 1 {
-                format!(" +{}", hits.len() - 1)
-            } else {
-                String::new()
-            };
             let availability = session
                 .busy(&content, &action.object_id, &action.interaction_id)
                 .map_or_else(String::new, |w| format!("  /  {}", w.availability()));
-            feedback.interactive = true;
             feedback.hint = Some(format!(
                 "{}{more}  /  {distance:.0} units{availability}\nRight-click for options",
                 action.name
             ));
-            if right {
-                let crowded = hits.len() > 1;
-                let pages: Vec<_> = hits
-                    .into_iter()
-                    .filter_map(|(_, pos, action, _)| {
-                        let mut page =
-                            object_page(&content, &session, &chat, pos, action, loaded())?;
-                        if crowded {
-                            let offset = pos.xz() - here.translation.xz();
-                            page.title =
-                                format!("{}  /  {}", action.name, stations::offset(offset));
-                        }
-                        page.choices.push(("Walk here".into(), Choice::Walk(walk)));
-                        page.choices.push(("Cancel".into(), Choice::Cancel));
-                        Some(page)
-                    })
-                    .collect();
-                selection.0 = None;
-                menu.origin = pointer;
-                let bounds = window.size() / scale.0;
-                // Keep the centre and edges of the dial visible when paging.
-                let anchor = if Menu::height(&pages) + 244. <= bounds.y {
-                    Vec2::new(bounds.x - WIDTH * 0.5 - 12., 254.)
-                } else {
-                    Vec2::new(bounds.x - 244. - WIDTH * 0.5, pointer.y / scale.0)
-                };
-                menu.open_targets(&mut commands, bounds, anchor, pages);
-                menu.consumed = true;
-            }
+        }
+        if right {
+            let crowded = count > 1;
+            let mut pages: Vec<_> = people
+                .into_iter()
+                .map(|(_, id, role, pos, distance, name)| {
+                    map_player_page(id, name, role, pos, distance, &chat, &network, &session)
+                })
+                .collect();
+            pages.extend(hits.into_iter().filter_map(|(_, pos, action, _)| {
+                let mut page = object_page(&content, &session, &chat, pos, action, loaded())?;
+                if crowded {
+                    let offset = pos.xz() - here.translation.xz();
+                    page.title = format!("{}  /  {}", action.name, stations::offset(offset));
+                }
+                page.choices.push(("Walk here".into(), Choice::Walk(walk)));
+                page.choices.push(("Cancel".into(), Choice::Cancel));
+                Some(page)
+            }));
+            selection.0 = None;
+            menu.origin = pointer;
+            let bounds = window.size() / scale.0;
+            // Keep the centre and edges of the dial visible when paging.
+            let anchor = if Menu::height(&pages) + 244. <= bounds.y {
+                Vec2::new(bounds.x - WIDTH * 0.5 - 12., 254.)
+            } else {
+                Vec2::new(bounds.x - 244. - WIDTH * 0.5, pointer.y / scale.0)
+            };
+            menu.open_targets(&mut commands, bounds, anchor, pages);
+            menu.consumed = true;
         }
         return;
     }
@@ -2125,8 +2122,19 @@ pub fn point(
         feedback.player = Some(id);
         feedback.hint = Some(format!("Walk to {name}\nRight-click for options"));
         if right {
-            let mut choices = vec![(format!("Walk to {name}"), Choice::Walk(position))];
-            player_actions(&mut choices, id, name, &chat, &network, &session);
+            let mut choices = vec![(
+                format!("Walk to {name}"),
+                Choice::WalkToPlayer(id, position),
+            )];
+            player_actions(
+                &mut choices,
+                id,
+                name,
+                position.xz().distance(here.translation.xz()),
+                &chat,
+                &network,
+                &session,
+            );
             choices.push(("Cancel".into(), Choice::Cancel));
             menu.origin = pointer;
             menu.open(
@@ -2479,9 +2487,20 @@ pub fn point(
         }
     }
     for (depth, id, name, position) in players {
-        let mut choices = vec![(format!("Walk to {name}"), Choice::Walk(position))];
+        let mut choices = vec![(
+            format!("Walk to {name}"),
+            Choice::WalkToPlayer(id, position),
+        )];
         choices.extend(ground_actions.iter().cloned());
-        player_actions(&mut choices, id, name, &chat, &network, &session);
+        player_actions(
+            &mut choices,
+            id,
+            name,
+            position.xz().distance(here.translation.xz()),
+            &chat,
+            &network,
+            &session,
+        );
         pages.push((
             depth,
             TargetPage {
@@ -2635,11 +2654,64 @@ mod tests {
     use super::*;
 
     #[test]
+    fn minimap_player_pages_respect_range_and_private_chat() {
+        use crate::chart::local::PlayerRole::*;
+        let chat = crate::chat::Chat::default();
+        let network = crate::network::NetworkClient::default();
+        let mut session = GameSession::default();
+        let make = |distance, role, session: &GameSession| {
+            map_player_page(
+                17,
+                "Dao",
+                role,
+                Vec3::X * distance,
+                distance,
+                &chat,
+                &network,
+                session,
+            )
+            .choices
+        };
+        let near = make(6., Visitor, &session);
+        assert!(
+            near.iter()
+                .any(|(_, c)| matches!(c, Choice::Swap(SwapAction::Invite { player_id: 17 })))
+        );
+        let mid = make(24., Visitor, &session);
+        assert!(!mid.iter().any(|(_, c)| matches!(c, Choice::Swap(_))));
+        assert!(
+            mid.iter()
+                .any(|(_, c)| matches!(c, Choice::Follow(Some(17))))
+        );
+        let far = make(25., Visitor, &session);
+        assert!(matches!(
+            &far[..],
+            [(_, Choice::WalkToPlayer(17, _)), (_, Choice::Cancel)]
+        ));
+        assert!(
+            make(25., Friend, &session)
+                .iter()
+                .any(|(_, c)| matches!(c, Choice::Message(17, _)))
+        );
+        session.state.private_chat_off = true;
+        for distance in [3., 25.] {
+            assert!(
+                !make(distance, Friend, &session)
+                    .iter()
+                    .any(|(_, c)| matches!(
+                        c,
+                        Choice::Message(..) | Choice::Swap(_) | Choice::Group(_)
+                    ))
+            );
+        }
+    }
+
+    #[test]
     fn identical_plot_names_preview_the_active_object_and_clear_on_close() {
         let mut app = App::new();
         let mut menu = Menu::default();
         let plots = ["paddy_-231_-640_0", "paddy_-231_-640_2"];
-        let pages = plots
+        let mut pages: Vec<_> = plots
             .iter()
             .map(|id| TargetPage {
                 title: "Ripe Rice".into(),
@@ -2661,6 +2733,16 @@ mod tests {
                 )],
             })
             .collect();
+        pages.push(map_player_page(
+            17,
+            "Dao",
+            crate::chart::local::PlayerRole::Visitor,
+            Vec3::X,
+            1.,
+            &default(),
+            &default(),
+            &default(),
+        ));
         let mut commands = app.world_mut().commands();
         menu.open_targets(
             &mut commands,
@@ -2671,8 +2753,13 @@ mod tests {
         assert_eq!(menu.site(), Some(plots[0]));
         menu.show_page(&mut commands, menu.turn(1).unwrap());
         assert_eq!(menu.site(), Some(plots[1]));
+        assert_eq!(menu.player(), None);
+        menu.show_page(&mut commands, menu.turn(1).unwrap());
+        assert_eq!(menu.site(), None);
+        assert_eq!(menu.player(), Some(17));
         menu.close(&mut commands);
         assert_eq!(menu.site(), None);
+        assert_eq!(menu.player(), None);
         assert_eq!(stations::offset(Vec2::new(9.7, -2.34)), "10E 2N");
         assert_eq!(stations::offset(Vec2::new(9.7, 2.34)), "10E 2S");
         assert_eq!(stations::offset(Vec2::new(-1., 0.)), "1W");

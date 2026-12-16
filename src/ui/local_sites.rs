@@ -167,6 +167,10 @@ pub(super) fn highlight(
         Option<&Visibility>,
     )>,
     dots: Query<&Dot>,
+    players: Query<
+        (&wayfinding::MapControl, &Node),
+        (With<PlayerDot>, Without<Ring>, Without<Arrow>),
+    >,
     camera: Single<(&Camera, &GlobalTransform), With<crate::game::FollowCamera>>,
     scale: Res<UiScale>,
     db: Res<ContentDatabase>,
@@ -175,6 +179,21 @@ pub(super) fn highlight(
     mut arrow: Single<&mut Node, (With<Arrow>, Without<Ring>)>,
 ) {
     use crate::pointer::Choice;
+    if let Some(id) = menu.player().or(feedback.player) {
+        let centre = players.iter().find_map(|(control, node)| {
+            if matches!(control, wayfinding::MapControl::SocialPlayer(peer) if *peer == id)
+                && node.display != Display::None
+                && let (Val::Px(x), Val::Px(y)) = (node.left, node.top)
+            {
+                Some(Vec2::new(x, y))
+            } else {
+                None
+            }
+        });
+        place(&mut ring, centre);
+        place(&mut arrow, None);
+        return;
+    }
     let selected = if menu.root.is_some() {
         let station = rows
             .iter()

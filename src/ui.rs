@@ -1097,7 +1097,7 @@ fn mark_players(
         wayfinding::place(node, role.point(position.xz(), centre), centre, orbit.yaw);
     };
     let mut spawn = |entity, id, position, role: PlayerRole| {
-        let size = if role == Visitor { 8 } else { 14 };
+        let size = role.diameter();
         let mut node = Node {
             position_type: PositionType::Absolute,
             width: px(size),
@@ -1112,6 +1112,8 @@ fn mark_players(
         let mut marker = commands.spawn((
             ChildOf(*map),
             PlayerDot(entity, role),
+            wayfinding::MapControl::SocialPlayer(id),
+            RelativeCursorPosition::default(),
             node,
             UiTransform::from_translation(Val2::percent(-50., -50.)),
             BorderColor::all(INK),
@@ -1129,8 +1131,6 @@ fn mark_players(
             Leader => (GOLD, px(1), 45.),
         };
         marker.insert((
-            wayfinding::MapControl::SocialPlayer(id),
-            RelativeCursorPosition::default(),
             BorderColor::all(tint),
             children![(
                 Node {

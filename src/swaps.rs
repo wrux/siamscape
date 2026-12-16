@@ -39,7 +39,7 @@ fn eligible(players: &Players, [a, b]: [u64; 2]) -> bool {
         && Vec3::from_array(x.position)
             .xz()
             .distance(Vec3::from_array(y.position).xz())
-            <= 6.
+            <= crate::protocol::TRADE_RANGE
 }
 
 pub(crate) fn can_trade(store: &Store, p: &ServerPlayer) -> bool {

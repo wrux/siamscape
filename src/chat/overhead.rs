@@ -60,7 +60,7 @@ pub(super) fn position(
     camera: Single<(&Camera, &GlobalTransform), With<FollowCamera>>,
     local: Single<&GlobalTransform, With<Player>>,
     players: Query<(&GlobalTransform, &Name, &RemotePlayer)>,
-    feedback: Res<crate::cursor::Feedback>,
+    (feedback, menu): (Res<crate::cursor::Feedback>, Res<crate::pointer::Menu>),
     mut labels: Query<(
         Entity,
         &Nameplate,
@@ -138,7 +138,7 @@ pub(super) fn position(
                 PlayerRole::Visitor => (0, Color::srgb(1., 0.89, 0.52)),
             }
         };
-        let selected = feedback.player == Some(id);
+        let selected = menu.player().or(feedback.player) == Some(id);
         background.set_if_neq(BackgroundColor(if selected {
             Color::srgb(0.49, 0.19, 0.07)
         } else {
@@ -162,7 +162,17 @@ pub(super) fn position(
         });
     }
     // Use stable server ids for ties so movement does not swap lanes every frame.
-    groups.sort_unstable_by_key(|g| (g.speech.is_none(), Reverse(g.rank), g.id));
+    // Keep the chosen name visible through a burst of chat. Only a locked
+    // menu selection may displace a speaker, so hovering cannot shuffle hits.
+    let locked = menu.player();
+    groups.sort_unstable_by_key(|g| {
+        (
+            locked != Some(g.id),
+            g.speech.is_none(),
+            Reverse(g.rank),
+            g.id,
+        )
+    });
     for group in groups.iter() {
         let size = |entity: Option<Entity>| {
             entity
