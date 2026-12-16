@@ -2,7 +2,7 @@
 
 The reference screenshots show a compact side panel and a fixed set of controls around the world view. These notes distinguish reference behaviour from features available in the prototype.
 
-Start with the [fourteen desktop controls](#desktop-hud-reading-guide), then follow [a click](#how-a-click-becomes-an-action), [a private reply](#chat-and-privacy), [a training reward](#what-happens-when-the-player-is-busy) or [a keyboard shortcut](#which-control-receives-the-input). The examples below distinguish the standard desktop interface from optional client features.
+Start with the [fourteen desktop controls](#desktop-hud-reading-guide) or [how to get help without losing your place](#getting-help-without-losing-your-place). Follow [a click](#how-a-click-becomes-an-action), [a private reply](#chat-and-privacy), [a training reward](#what-happens-when-the-player-is-busy) or [a keyboard shortcut](#which-control-receives-the-input). The examples below distinguish the standard desktop interface from optional client features.
 
 | Area | Reference behaviour | Siamscape implementation |
 | --- | --- | --- |
@@ -62,9 +62,24 @@ The [interface overview](https://oldschool.runescape.wiki/w/Interface) groups fo
 | Use or inspect possessions | Inventory, Worn Equipment | [Pack slots](#what-counts-as-a-slot) and equipment preview |
 | Find or contact another player | Chat-channel, Friends List | [Chat and privacy](#chat-and-privacy), group roster, ignore list and minimap markers. Right-click Private for the saved friends list. |
 | Manage the session | Account Management, Logout, Settings | Browser account controls and [tab preferences](#tab-shortcuts). No world switcher. |
-| Perform or listen | Emotes, Music Player | Gestures below chat. No track browser. |
+| Perform or listen | Emotes, Music Player | Open **More** for the gesture gallery or **Music** for the track list under chat. |
 
 The world remains a separate input surface. See [minimap and orbs](#reading-the-corner-of-the-screen), [world actions](#world-actions-and-recovery) and [destination flag](#walking-and-the-destination-flag). The [layout notes](#how-controls-share-the-screen) cover temporary interfaces and keyboard focus.
+
+### Getting help without losing your place
+
+A player sees a prawn trap across the canal. They may want to learn what it produces, find another trap, or actually check it. These intentions can start on the same object. The desktop HUD distinguishes them by what the player selected **before** clicking.
+
+| What the player knows | OSRS Wiki behaviour | Siamscape today |
+| --- | --- | --- |
+| “I can see it.” | Enable [Wiki lookup](https://oldschool.runescape.wiki/w/Wiki_lookup) in interface settings. Select **Lookup-entity** below the world map. The highlighted control lets the next target open a browser article, even for an unreachable NPC or object. Inventory and worn items work too. | **Examine** prints a description where available. A station’s **Training guide** shows its rewards. There is no general lookup mode. |
+| “I know the name.” | **Search** uses the chatbox for a query. The [chat command](https://oldschool.runescape.wiki/w/Wiki_lookup#Other_wiki_lookup_features) `::wiki <term>` also works. | Map search finds places. Chat history search finds earlier messages. Neither searches a general knowledge base. |
+| “I know which quest I’m doing.” | The quest context menu links to both a short walkthrough and a full guide. Diary entries link to the relevant diary. [Wiki lookup shortcuts](https://oldschool.runescape.wiki/w/Wiki_lookup#Other_wiki_lookup_features) | The [journal](../src/ui/journal.rs) tracks the next objective. A diary task tied to a quest can reuse its route. |
+| “I want to see what’s left.” | [Character Summary](https://oldschool.runescape.wiki/w/Character_Summary) links quest, diary, combat task and collection totals to their detailed records. Clicking time played offers a visibility choice. | **Quests completed** opens all quests. **City diary** shows earned stamps and opens the diary. Collection and filtered quest lists have their own buttons. |
+
+**Character shortcuts.** Press **3** and choose **Character**. Click **Session XP** to see gains by skill. Return with **3**, then click **Total XP** to restore the level grid. Hover a skill for exact XP. **Combat level** opens the current combat options. To check the quest counter, choose a populated filter, return to Character and click **Quests completed**. Check that the full list returns, including quests outside the previous filter. The total also works at zero completions.
+
+**Suggested lookup check.** Start walking, then inspect a trap across the water. The destination should stay put and the trap should remain available to another player. Inspect a worn item and verify it stays equipped. Cancel lookup and click the trap normally. Only the last click should request work. Use local item and interaction definitions for these answers so the information describes Siamscape’s own world.
 
 ### How a click becomes an action
 
@@ -108,7 +123,7 @@ When zoomed in, a station uses the icon from the map key. A bank has priority, f
 | --- | --- | --- |
 | [Mobile side panels and hotkeys](https://oldschool.runescape.wiki/w/Old_School_RuneScape_Mobile#Hotkeys) | Assign five shortcuts, choose which side opens a panel and long-press for secondary actions. Collapsed chat keeps filters available through the speech bubble. | The current number bindings work on desktop. A touch layout would need a visible route to secondary actions, including batches and private chat controls. |
 | [Emotes](https://oldschool.runescape.wiki/w/Emotes) | Perform a gesture from a visual list. Some are available immediately and others come from quests or events. | Choose **More** beside the three quick gestures for a six-tile gallery. Hover a locked tile for its quest name or click to open the journal. |
-| [Music Player](https://oldschool.runescape.wiki/w/Music_Player) | See the playing track, select an unlocked title or shuffle unlocked tracks. Exploring places unlocks music. Looping lives in audio settings. | A regional music library would need a saved discovery record and a separate playback preference. Loading a neighbouring terrain chunk should never count as visiting it. |
+| [Music Player](https://oldschool.runescape.wiki/w/Music_Player) | See the playing track, select an unlocked title or shuffle unlocked tracks. Exploring places unlocks music. Looping lives in audio settings. | The [music player](../src/music.rs) checks saved city diary stamps. Click a locked track for its task. Playback, shuffle and volume are local to the session. |
 | [Account Management](https://oldschool.runescape.wiki/w/Account_Management) | Switch between Account, Community and Links. Looking up an available display name and confirming a change are separate steps. | Keep account actions separate from the character’s progression journal. If renaming is added, friends and private delivery should continue to use character identity. |
 
 These observations come from the wiki pages linked above. The mobile controls describe a different layout from the desktop screenshots. The proposed changes and test cases are design notes.
@@ -412,6 +427,15 @@ The wiki’s [game controls](https://oldschool.runescape.wiki/w/Game_controls) d
 | Look around while walking | Arrow keys or a middle drag adjust the view. Alt with a primary drag is another option. | Use left and right to rotate, up and down to tilt, or drag with the middle button. The compass turns with the view. Open the atlas and check that zooming the map leaves the camera distance alone. |
 | Reply quickly | Tab targets the latest private contact. | Press Shift+Enter and check the recipient before typing. Switch the visible chat filter and confirm the draft still names the same person. |
 | Select a response | Digits choose dialogue entries from the top down and enter amounts in quantity prompts. Function keys can select panels. | Press 2 in a dialogue with two choices. The second response should run. Type 2 in **Set X** and check the amount. With both prompts closed, 2 opens Inventory. |
+
+The [desktop shortcut table](https://oldschool.runescape.wiki/w/Shortcut_keys) gives the same key different jobs depending on focus. These are useful regression checks when changing the browser HUD.
+
+| Key | OSRS default | Siamscape check |
+| --- | --- | --- |
+| Space | Continue dialogue or accept the defaults in a Make-X prompt. | Choose a question with a text reply. Space returns from the [answer to the choices](../src/ui/dialogue.rs). Press it again and verify no response is chosen. Batches start from an action menu. |
+| Escape | Select Inventory, with an optional setting to close interfaces such as the bank. | With the action menu closed, press Escape during a [gathering batch](../src/pointer.rs). Check that completed rounds remain credited and future rounds stop. |
+| F1–F6 | Combat, Skills, Quests/Diary, Equipment, Prayer and Spellbook respectively. | With default number bindings and no text field active, the same sequence is **4, 1, 3, 5, 6, 7**. Inventory is **2**. |
+| F7–F12 | Clan chat, Friends, Account, Settings, Emotes and Music respectively. | These are outside the seven numbered tabs. Check the [social and session controls](#controls-beyond-the-seven-tabs) separately. |
 
 The [minimap change history](https://oldschool.runescape.wiki/w/Minimap) also records that orbs become unavailable when a scene disables the side panels. In Siamscape, try hovering the fist with a context menu open. Selecting a menu entry over the orb should leave the special unchanged. Close the menu and check that the orb hint returns.
 

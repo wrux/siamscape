@@ -68,13 +68,17 @@ pub(super) fn cell(assets: &AssetServer, i: usize) -> impl Bundle + use<> {
     )
 }
 
+#[derive(Resource, Default)]
+pub(super) struct SessionView(pub bool);
+
 pub(super) fn install(app: &mut App) {
-    app.add_systems(Update, update.after(guide::update));
+    app.init_resource::<SessionView>()
+        .add_systems(Update, update.after(journal::update));
 }
 
 fn update(
     mut previous: Local<Option<(bool, u64, u64, u64)>>,
-    mut showing: Local<bool>,
+    mut view: ResMut<SessionView>,
     page: Res<Page>,
     guide: Res<guide::Guide>,
     menu: Res<crate::pointer::Menu>,
@@ -94,7 +98,7 @@ fn update(
     if hovered {
         feedback.interactive = true;
         if mouse.just_pressed(MouseButton::Left) {
-            *showing = !*showing;
+            view.0 = !view.0;
         }
     }
     footer.1.set_if_neq(BackgroundColor(if hovered {
@@ -105,24 +109,20 @@ fn update(
     let tracker = &gains.0;
     // Refresh the timer once a second and the tiles immediately on rewards or reset.
     let key = (
-        *showing,
+        view.0,
         total_xp(&session, &db),
         tracker.earned,
-        if *showing { tracker.session(None).1 } else { 0 },
+        if view.0 { tracker.session(None).1 } else { 0 },
     );
     if previous.replace(key) == Some(key) {
         return;
     }
     for (cell, mut node, mut bg) in &mut cells {
-        let display = if *showing {
-            Display::Flex
-        } else {
-            Display::None
-        };
+        let display = if view.0 { Display::Flex } else { Display::None };
         if node.display != display {
             node.display = display;
         }
-        if *showing {
+        if view.0 {
             bg.set_if_neq(BackgroundColor(if tracker.session(Some(cell.0)).0 > 0 {
                 Color::srgb(0.075, 0.19, 0.15)
             } else {
@@ -132,15 +132,15 @@ fn update(
     }
     for (caption, mut text, mut colour) in &mut captions {
         let value = match caption {
-            Caption::Toggle => if *showing { "< Levels" } else { "Session >" }.into(),
-            Caption::Left if *showing => {
+            Caption::Toggle => if view.0 { "< Levels" } else { "Session >" }.into(),
+            Caption::Left if view.0 => {
                 let seconds = tracker.session(None).1;
                 format!("Session  {}:{:02}", seconds / 60, seconds % 60)
             }
-            Caption::Right if *showing => format!("+{} XP", guide::number(tracker.earned)),
+            Caption::Right if view.0 => format!("+{} XP", guide::number(tracker.earned)),
             Caption::Left => format!("Total level  {}", total_level(&session, &db)),
             Caption::Right => format!("{} XP", guide::number(key.1)),
-            Caption::Gain(i) if *showing => {
+            Caption::Gain(i) if view.0 => {
                 let amount = tracker.session(Some(*i)).0;
                 colour.set_if_neq(TextColor(if amount == 0 {
                     Color::srgb(0.68, 0.61, 0.51)
@@ -149,7 +149,7 @@ fn update(
                 }));
                 crate::xp::short_gain(amount)
             }
-            Caption::Level(i) if *showing => {
+            Caption::Level(i) if view.0 => {
                 let xp = session
                     .state
                     .skill_xp

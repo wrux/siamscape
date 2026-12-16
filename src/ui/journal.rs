@@ -163,6 +163,7 @@ pub(super) enum Entry {
     Level,
     Experience,
     Session,
+    Stamps,
     Progress,
     Previous,
     Next,
@@ -235,6 +236,11 @@ pub(super) enum Section {
     Profile,
     Progress,
 }
+#[derive(Component)]
+pub(super) struct SummaryRow(Entry, &'static str);
+
+const ROW: Color = Color::srgba(0.08, 0.045, 0.025, 0.55);
+
 fn profile(p: &mut ChildSpawnerCommands, assets: &AssetServer) {
     p.spawn((
         Node {
@@ -258,22 +264,45 @@ fn profile(p: &mut ChildSpawnerCommands, assets: &AssetServer) {
             )
         ],
     ));
-    for (icon, title, entry) in [
-        ("hud-fist", "Combat level", Entry::Combat),
-        ("skills", "Total level", Entry::Level),
-        ("inscription", "Total XP", Entry::Experience),
-        ("boat-lantern", "Session XP", Entry::Session),
-        ("quests", "Quests completed", Entry::Progress),
+    for (icon, title, entry, hint) in [
+        (
+            "hud-fist",
+            "Combat level",
+            Entry::Combat,
+            "Open combat options",
+        ),
+        ("skills", "Total level", Entry::Level, "Show skill levels"),
+        (
+            "inscription",
+            "Total XP",
+            Entry::Experience,
+            "Show skill levels and XP",
+        ),
+        (
+            "boat-lantern",
+            "Session XP",
+            Entry::Session,
+            "Show session gains by skill",
+        ),
+        (
+            "quests",
+            "Quests completed",
+            Entry::Progress,
+            "Show all quests",
+        ),
+        ("hud-globe", "City diary", Entry::Stamps, "Show city diary"),
     ] {
         p.spawn((
+            SummaryRow(entry, hint),
+            RelativeCursorPosition::default(),
             Node {
                 align_items: AlignItems::Center,
-                column_gap: px(7),
+                column_gap: px(5),
                 height: px(22),
                 padding: UiRect::horizontal(px(6)),
                 ..default()
             },
-            BackgroundColor(Color::srgba(0.08, 0.045, 0.025, 0.55)),
+            BackgroundColor(ROW),
             children![
                 (
                     ImageNode::new(assets.load(format!("ui/{icon}.png"))),
@@ -291,7 +320,8 @@ fn profile(p: &mut ChildSpawnerCommands, assets: &AssetServer) {
                         margin: UiRect::left(Val::Auto),
                         ..default()
                     }
-                )
+                ),
+                lettering(assets, ">", 15., CREAM, true)
             ],
         ));
     }
@@ -429,7 +459,7 @@ impl Book {
 }
 
 pub(super) fn update(
-    page: Res<Page>,
+    (mut page, mut grid): (ResMut<Page>, ResMut<training_grid::SessionView>),
     content: Res<ContentDatabase>,
     session: Res<GameSession>,
     mouse: Res<ButtonInput<MouseButton>>,
@@ -447,13 +477,16 @@ pub(super) fn update(
         (&crate::world::WorldInteractable, &Transform),
         With<crate::navigation::Patrol>,
     >,
-    mut entries: Query<(
-        &Entry,
-        &mut Text,
-        &mut TextColor,
-        &mut Node,
-        Option<(&RelativeCursorPosition, &mut BackgroundColor)>,
-    )>,
+    (mut rows, mut entries): (
+        Query<(&SummaryRow, &RelativeCursorPosition, &mut BackgroundColor), Without<Entry>>,
+        Query<(
+            &Entry,
+            &mut Text,
+            &mut TextColor,
+            &mut Node,
+            Option<(&RelativeCursorPosition, &mut BackgroundColor)>,
+        )>,
+    ),
 ) {
     let quests = &content.game.quests;
     let tracking_choice = tracking.station;
@@ -488,6 +521,12 @@ pub(super) fn update(
     book.refresh(state, quests);
     let diary = &content.game.diary;
     let items = &content.game.items;
+    let stamps = || {
+        diary
+            .iter()
+            .filter(|task| state.diary_stamps.contains(&task.action))
+            .count()
+    };
     let collected = || {
         items
             .iter()
@@ -495,7 +534,37 @@ pub(super) fn update(
             .count()
     };
     let (current, pages) = book.pagination(diary.len(), items.len());
-    if !menu.consumed && menu.root.is_none() {
+    let available = !menu.consumed && menu.root.is_none();
+    let mut navigated = false;
+    if book.view == View::Character {
+        for (row, cursor, mut bg) in &mut rows {
+            let hovered = available && cursor.cursor_over();
+            bg.set_if_neq(BackgroundColor(if hovered { SELECTED } else { ROW }));
+            if !hovered {
+                continue;
+            }
+            feedback.interactive = true;
+            feedback.hint = Some(row.1.into());
+            if mouse.just_pressed(MouseButton::Left) {
+                match row.0 {
+                    Entry::Combat => *page = Page::Combat,
+                    Entry::Level | Entry::Experience | Entry::Session => {
+                        grid.0 = matches!(row.0, Entry::Session);
+                        *page = Page::Skills;
+                    }
+                    Entry::Progress => {
+                        book.filter = Filter::All;
+                        book.view = View::Quests;
+                        book.refresh(state, quests);
+                    }
+                    Entry::Stamps => book.view = View::Diary,
+                    _ => continue,
+                }
+                navigated = true;
+            }
+        }
+    }
+    if available && !navigated {
         for (entry, _, _, _, button) in &entries {
             if !button.is_some_and(|(cursor, _)| cursor.cursor_over()) {
                 continue;
@@ -672,6 +741,7 @@ pub(super) fn update(
                 Entry::Combat => state.combat_level().to_string(),
                 Entry::Experience => guide::number(total_xp(&session, &content)),
                 Entry::Session => format!("+{}", guide::number(gains.0.earned)),
+                Entry::Stamps => format!("{} / {}", stamps(), diary.len()),
                 Entry::Progress => format!("{completed} / {}", quests.len()),
                 Entry::Browse(filter) => {
                     let count = filter.count(state, quests);
@@ -714,10 +784,7 @@ pub(super) fn update(
                     pages
                 )
             } else if book.view == View::Diary {
-                let earned = diary
-                    .iter()
-                    .filter(|task| state.diary_stamps.contains(&task.action))
-                    .count();
+                let earned = stamps();
                 format!(
                     "Stamps {earned}/{}    {}/{}",
                     diary.len(),
