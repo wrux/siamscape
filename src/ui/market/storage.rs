@@ -50,6 +50,25 @@ impl Chest {
     }
 }
 
+fn edit_field(field: &mut String, key: KeyCode, text: Option<&str>, numeric: bool) {
+    if key == KeyCode::Backspace {
+        field.pop();
+    } else if let Some(text) = text {
+        let limit: usize = if numeric { 10 } else { 20 };
+        field.extend(
+            text.chars()
+                .filter(|c| {
+                    if numeric {
+                        c.is_ascii_digit()
+                    } else {
+                        !c.is_control()
+                    }
+                })
+                .take(limit.saturating_sub(field.chars().count())),
+        );
+    }
+}
+
 // Capture text before movement, tab shortcuts and world input run.
 pub(crate) fn keyboard(
     mut market: ResMut<Market>,
@@ -57,8 +76,42 @@ pub(crate) fn keyboard(
     mut keys: ResMut<ButtonInput<KeyCode>>,
 ) {
     let m = &mut *market;
-    let Some(chest) = m.chest.as_mut().filter(|_| m.counter.is_some()) else {
+    if !m.open() || m.shop.is_some() {
         events.clear();
+        return;
+    }
+    let Some(chest) = m.chest.as_mut() else {
+        if m.pending || !matches!(m.view, View::Browse) {
+            events.clear();
+            return;
+        }
+        let mut consumed = m.searching;
+        for event in events.read().filter(|e| e.state.is_pressed()) {
+            if !m.searching {
+                if event.key_code == KeyCode::Slash && !event.repeat {
+                    consumed = true;
+                    m.searching = true;
+                    m.dirty = true;
+                }
+                continue;
+            }
+            m.dirty = true;
+            match event.key_code {
+                KeyCode::Escape => {
+                    m.query.clear();
+                    m.searching = false;
+                    m.page = 0;
+                }
+                KeyCode::Enter | KeyCode::NumpadEnter => m.searching = false,
+                key => {
+                    edit_field(&mut m.query, key, event.text.as_deref(), false);
+                    m.page = 0;
+                }
+            }
+        }
+        if consumed {
+            keys.reset_all();
+        }
         return;
     };
     let mut consumed = chest.searching || chest.amount.is_some();
@@ -87,22 +140,7 @@ pub(crate) fn keyboard(
             key => {
                 let numeric = chest.amount.is_some();
                 let field = chest.amount.as_mut().unwrap_or(&mut chest.query);
-                if key == KeyCode::Backspace {
-                    field.pop();
-                } else if let Some(text) = &event.text {
-                    let limit: usize = if numeric { 10 } else { 20 };
-                    field.extend(
-                        text.chars()
-                            .filter(|c| {
-                                if numeric {
-                                    c.is_ascii_digit()
-                                } else {
-                                    !c.is_control()
-                                }
-                            })
-                            .take(limit.saturating_sub(field.chars().count())),
-                    );
-                }
+                edit_field(field, key, event.text.as_deref(), numeric);
                 if !numeric {
                     chest.filtered_pages = [0; 2];
                 }

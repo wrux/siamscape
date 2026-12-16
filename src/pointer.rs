@@ -625,7 +625,10 @@ fn player_actions(
             if v.incoming && v.peer == id {
                 trade_choices(choices, v);
             }
-        } else if distance <= crate::protocol::TRADE_RANGE {
+        } else if distance <= crate::protocol::TRADE_RANGE
+            && network.traders.contains(&session.actor)
+            && network.traders.contains(&id)
+        {
             choices.push((
                 format!("Trade with {name}"),
                 Choice::Swap(SwapAction::Invite { player_id: id }),
@@ -2657,8 +2660,25 @@ mod tests {
     fn minimap_player_pages_respect_range_and_private_chat() {
         use crate::chart::local::PlayerRole::*;
         let chat = crate::chat::Chat::default();
-        let network = crate::network::NetworkClient::default();
+        let mut network = crate::network::NetworkClient::default();
         let mut session = GameSession::default();
+        session.actor = 8;
+        for available in [vec![], vec![8], vec![17]] {
+            network.traders = available.into_iter().collect();
+            let page = map_player_page(17, "Dao", Visitor, Vec3::X, 1., &chat, &network, &session);
+            assert!(
+                !page
+                    .choices
+                    .iter()
+                    .any(|(_, c)| matches!(c, Choice::Swap(_)))
+            );
+            assert!(
+                page.choices
+                    .iter()
+                    .any(|(_, c)| matches!(c, Choice::Follow(Some(17))))
+            );
+        }
+        network.traders = [8, 17].into_iter().collect();
         let make = |distance, role, session: &GameSession| {
             map_player_page(
                 17,

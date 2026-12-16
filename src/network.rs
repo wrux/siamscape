@@ -93,6 +93,7 @@ pub struct NetworkClient {
     outbound: Option<Sender<ClientMessage>>,
     inbound: Option<Mutex<Receiver<NetworkEvent>>>,
     local_player_id: Option<u64>,
+    pub(crate) traders: HashSet<u64>,
     remote_players: HashMap<u64, Entity>,
     crowd: crate::crowd::Crowd,
     last_destination: Option<Vec3>,
@@ -787,6 +788,7 @@ fn apply_server_messages(
                 client.npcs.clear();
                 client.listeners.clear();
                 client.ground.clear();
+                client.traders.clear();
                 client.crowd = default();
                 client.gestures.clear();
                 client.local_player_id = None;
@@ -805,6 +807,7 @@ fn apply_server_messages(
             }
             NetworkEvent::Message(ServerMessage::Welcome { player_id, state }) => {
                 client.ground.clear();
+                client.traders.clear();
                 client.reset_controls = true;
                 client.swap = None;
                 client.comparison = None;
@@ -1056,7 +1059,11 @@ fn sync_players(
     let mut present = HashSet::new();
     client.gestures.clear();
     client.listeners.clear();
+    client.traders.clear();
     for mut snapshot in snapshots {
+        if snapshot.can_trade {
+            client.traders.insert(snapshot.id);
+        }
         if let Some(npc) = snapshot.talking_to.take() {
             // Stable even when packet order changes or multiple visitors stop.
             let visitor = (snapshot.id, Vec3::from_array(snapshot.position).xz());

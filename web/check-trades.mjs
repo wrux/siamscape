@@ -24,7 +24,11 @@ async function connect(name, cookie='', start='exchange') {
   };
   ws.on('message', data => {
     const msg=JSON.parse(data);
-    if (msg.type==='snapshot') return;
+    if (msg.type==='snapshot') {
+      p.counterFree=!(msg.work??[]).some(job=>job.object_id==='exchange_counter');
+      p.traders=msg.players.filter(actor=>actor.can_trade).map(actor=>actor.id);
+      return;
+    }
     if (msg.type==='welcome') p.id=msg.player_id;
     if (msg.state) {
       p.pack=msg.state.inventory;
@@ -46,13 +50,14 @@ async function open(a,b) {
 }
 try {
   let a=await connect('Orchid'), b=await connect('Jasmine');
+  await a.wait(p=>p.traders?.includes(a.id) && p.traders.includes(b.id));
   const far=await connect('Bamboo','','canal');
   far.swap('invite',{player_id:a.id});
   await far.wait(p=>p.packets.some(m=>m.notice?.includes('unavailable')));
   for (const p of [a,b]){
+    await p.wait(p=>p.counterFree);
     p.send({type:'interact',object_id:'exchange_counter',interaction_id:'sort_goods'});
     await p.wait(p=>p.pack.holy_basil===1);
-    if (p===a) await sleep(2300);
   }
   await open(a,b);
   a.swap('set',{item:'holy_basil',quantity:2});

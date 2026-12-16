@@ -95,6 +95,8 @@ try {
       if(!actor || (actor.worn??[]).length!==expected.length)continue;
       assert.deepEqual(actor.worn??[],expected);
       assert.equal(actor.inventory,undefined);
+      assert.equal(actor.can_trade ?? false,false);
+      assert.equal(packet.players.find(p=>p.id===second.player_id).can_trade ?? false,false);
       return;
     }
     assert.fail('Nearby player did not see equipment change');

@@ -807,6 +807,9 @@ pub struct PlayerGameState {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PlayerSnapshot {
+    /// Trading capability only. Never include account IDs or privacy settings.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub can_trade: bool,
     /// Transient attention only. Replies and quest state remain private.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub talking_to: Option<String>,

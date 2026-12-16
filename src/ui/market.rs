@@ -25,6 +25,7 @@ pub(crate) enum Action {
     Quantity(Option<u32>),
     ChestPage(usize, usize),
     SearchItems,
+    SortLots,
     ClearSearch,
     SetAmount,
     ApplyAmount,
@@ -42,9 +43,36 @@ pub(crate) struct Market {
     view: View,
     page: usize,
     offers: Vec<Offer>,
+    query: String,
+    searching: bool,
+    per_item: bool,
     notice: String,
 }
 impl Market {
+    fn browse(&self, name: impl Fn(&str) -> String) -> Vec<&Offer> {
+        let query = self.query.trim().to_lowercase();
+        let mut lots: Vec<_> = self
+            .offers
+            .iter()
+            .filter(|o| {
+                !o.mine
+                    && !o.sold
+                    && (query.is_empty() || name(&o.item).to_lowercase().contains(&query))
+            })
+            .collect();
+        if self.per_item {
+            // Compare fractions before rounding display prices. Break ties by
+            // the cheaper total, then the earliest listing.
+            lots.sort_by(|a, b| {
+                (u64::from(a.price) * u64::from(b.quantity))
+                    .cmp(&(u64::from(b.price) * u64::from(a.quantity)))
+                    .then(a.price.cmp(&b.price))
+                    .then(a.id.cmp(&b.id))
+            });
+        }
+        lots
+    }
+
     pub fn open(&self) -> bool {
         self.counter.is_some()
     }
@@ -153,6 +181,7 @@ fn draw(
     db: &ContentDatabase,
     session: &GameSession,
     assets: &AssetServer,
+    can_trade: bool,
 ) {
     if let Some(shop) = &m.shop {
         shop::draw(p, m, shop, db, session, assets);
@@ -189,18 +218,47 @@ fn draw(
     let slots = m.offers.iter().filter(|o| o.mine).count();
     p.spawn(row()).with_children(|p| {
         button(p, "Browse", Show(Browse), matches!(m.view, Browse | Buy(_)));
-        button(p, "Sell", Show(Sell), matches!(m.view, Sell | List(..)));
-        button(
-            p,
-            &format!("My offers  {slots}/{MAX_OFFERS}"),
-            Show(Mine),
-            matches!(m.view, Mine),
-        );
+        if can_trade {
+            button(p, "Sell", Show(Sell), matches!(m.view, Sell | List(..)));
+            button(
+                p,
+                &format!("My offers  {slots}/{MAX_OFFERS}"),
+                Show(Mine),
+                matches!(m.view, Mine),
+            );
+        } else {
+            p.spawn(label("Test account   /   Browse only", 15., CREAM));
+        }
         button(p, "Refresh", Request(Order::Browse), false);
     });
     if m.pending {
         p.spawn(label("Checking the ledger...", 17., GOLD));
         return;
+    }
+    if matches!(m.view, Browse) {
+        p.spawn(row()).with_children(|p| {
+            let title = if m.searching {
+                format!("{}_", m.query)
+            } else if m.query.is_empty() {
+                "Search items   [/]".into()
+            } else {
+                m.query.clone()
+            };
+            button(p, &title, SearchItems, m.searching);
+            if !m.query.is_empty() || m.searching {
+                button(p, "Clear", ClearSearch, false);
+            }
+            button(
+                p,
+                if m.per_item {
+                    "Lowest per item"
+                } else {
+                    "Lowest total"
+                },
+                SortLots,
+                m.per_item,
+            );
+        });
     }
     if !m.notice.is_empty() {
         p.spawn(label(&m.notice, 16., GOLD));
@@ -292,7 +350,7 @@ fn draw(
             });
             p.spawn(row()).with_children(|p| {
                 p.spawn(label(&unit_quote(o.price, o.quantity), 17., GOLD));
-                if let Some(left) = count("baht").checked_sub(o.price) {
+                if can_trade && let Some(left) = count("baht").checked_sub(o.price) {
                     p.spawn(label(
                         &format!("After purchase   {} baht", guide::number(left.into())),
                         17.,
@@ -300,7 +358,13 @@ fn draw(
                     ));
                 }
             });
-            if count("baht") >= o.price {
+            if !can_trade {
+                p.spawn(label(
+                    "This lot is sold as a whole. A regular account is required to buy it.",
+                    17.,
+                    CREAM,
+                ));
+            } else if count("baht") >= o.price {
                 button(
                     p,
                     "Confirm purchase",
@@ -344,9 +408,20 @@ fn draw(
                     }
                 }
             } else {
-                for o in m.offers.iter().filter(|o| o.mine == matches!(m.view, Mine)) {
+                let lots = if matches!(m.view, Mine) {
+                    m.offers.iter().filter(|o| o.mine).collect()
+                } else {
+                    m.browse(|id| {
+                        db.game
+                            .items
+                            .iter()
+                            .find(|i| i.id == id)
+                            .map_or_else(|| id.into(), |i| i.name.clone())
+                    })
+                };
+                for o in lots {
                     let (text, action) = if !o.mine {
-                        ("Buy", Show(Buy(o.clone())))
+                        (if can_trade { "Buy" } else { "View" }, Show(Buy(o.clone())))
                     } else if o.sold {
                         ("Collect", Request(Order::Collect { id: o.id }))
                     } else {
@@ -355,7 +430,15 @@ fn draw(
                     entries.push((
                         &o.item,
                         o.quantity,
-                        format!("{} baht total", o.price),
+                        if matches!(m.view, Browse) && m.per_item {
+                            format!(
+                                "{}\n{} baht total",
+                                unit_quote(o.price, o.quantity),
+                                o.price
+                            )
+                        } else {
+                            format!("{} baht total", o.price)
+                        },
                         text,
                         action,
                     ));
@@ -366,13 +449,18 @@ fn draw(
                     match m.view {
                         Sell => "Your pack has no goods to sell.",
                         Mine => "You have no offers. Choose Sell to list goods.",
+                        Browse if !m.query.trim().is_empty() => "No listings match your search.",
                         _ => "No other players have goods for sale yet.",
                     },
                     18.,
                     CREAM,
                 ));
                 p.spawn(label(
-                    "Right-click the counter to earn basil and 2 baht.",
+                    if matches!(m.view, Browse) && !m.query.trim().is_empty() {
+                        "Clear the search or refresh the listings."
+                    } else {
+                        "Right-click the counter to earn basil and 2 baht."
+                    },
                     16.,
                     GOLD,
                 ));
@@ -482,6 +570,7 @@ pub(crate) fn update(
                 }
                 chest.searching = false;
             }
+            m.searching = false;
             m.dirty = true;
             m.notice.clear();
             match action.clone() {
@@ -523,8 +612,25 @@ pub(crate) fn update(
                         chest.pages_mut()[side] = page;
                     }
                 }
-                Action::SearchItems => m.chest.as_mut().unwrap().searching = true,
-                Action::ClearSearch => m.chest.as_mut().unwrap().query.clear(),
+                Action::SearchItems => {
+                    if let Some(chest) = &mut m.chest {
+                        chest.searching = true;
+                    } else {
+                        m.searching = true;
+                    }
+                }
+                Action::ClearSearch => {
+                    if let Some(chest) = &mut m.chest {
+                        chest.query.clear();
+                    } else {
+                        m.query.clear();
+                        m.page = 0;
+                    }
+                }
+                Action::SortLots => {
+                    m.per_item = !m.per_item;
+                    m.page = 0;
+                }
                 Action::SetAmount => m.chest.as_mut().unwrap().amount = Some(String::new()),
                 Action::ApplyAmount => m.chest.as_mut().unwrap().apply_amount(),
                 Action::CancelAmount => m.chest.as_mut().unwrap().amount = None,
@@ -544,8 +650,13 @@ pub(crate) fn update(
                     }
                 }
                 Action::Show(view) => {
+                    if !matches!(
+                        (&m.view, &view),
+                        (View::Browse, View::Buy(_)) | (View::Buy(_), View::Browse)
+                    ) {
+                        m.page = 0;
+                    }
                     m.view = view;
-                    m.page = 0;
                 }
                 Action::Page(page) => m.page = page,
                 Action::Request(order) => {
@@ -605,7 +716,16 @@ pub(crate) fn update(
                     BorderColor::all(EDGE),
                     BackgroundColor(DARK),
                 ))
-                .with_children(|p| draw(p, m, &db, &session, &assets));
+                .with_children(|p| {
+                    draw(
+                        p,
+                        m,
+                        &db,
+                        &session,
+                        &assets,
+                        client.traders.contains(&session.actor),
+                    )
+                });
             })
             .id(),
     );
@@ -614,6 +734,54 @@ pub(crate) fn update(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn search_compares_exact_unit_prices_and_excludes_private_rows() {
+        let lot = |id, quantity, price| Offer {
+            id,
+            quantity,
+            price,
+            item: "holy_basil".into(),
+            mine: false,
+            sold: false,
+        };
+        let mut m = Market {
+            offers: vec![
+                lot(1, 98, 1),
+                lot(2, 99, 1),
+                lot(3, 1, 5),
+                lot(4, 2, 6),
+                Offer {
+                    mine: true,
+                    ..lot(5, 1, 7)
+                },
+                Offer {
+                    sold: true,
+                    ..lot(6, 1, 8)
+                },
+                Offer {
+                    item: "rice".into(),
+                    ..lot(7, 1, 9)
+                },
+            ],
+            query: "  HOLY b ".into(),
+            ..default()
+        };
+        let ids = |m: &Market| {
+            m.browse(|id| id.replace('_', " "))
+                .iter()
+                .map(|o| o.id)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ids(&m), [1, 2, 3, 4]);
+        m.per_item = true;
+        assert_eq!(unit_quote(1, 98), unit_quote(1, 99));
+        assert_eq!(ids(&m), [2, 1, 4, 3]);
+        m.query.clear();
+        assert_eq!(ids(&m), [2, 1, 4, 3, 7]);
+        m.start("exchange_counter".into());
+        assert!(!m.per_item && m.query.is_empty() && m.offers.is_empty());
+    }
 
     #[test]
     fn unit_prices_distinguish_exact_and_rounded_lots() {

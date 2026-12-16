@@ -88,6 +88,7 @@ pub fn packets(
         grid.insert(
             Vec3::from_array(player.position).xz(),
             Update::Player(PlayerSnapshot {
+                can_trade: player.ground.sharing,
                 talking_to: player.conversation.as_ref().map(|(id, _)| id.clone()),
                 facing: player.state.facing,
                 gesture: player.gesture,
