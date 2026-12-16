@@ -351,7 +351,7 @@ pub(super) fn update(
                 let d = &db.game.interactions[i];
                 let count = d.repeat_count(&state.inventory);
                 if mouse.just_pressed(MouseButton::Right)
-                    && let Some(point) = window.cursor_position()
+                    && let Some(point) = feedback.position(&window)
                 {
                     let mut choices = vec![("Cast once".into(), Choice::Cast(d.id.clone(), false))];
                     if count > 1 {

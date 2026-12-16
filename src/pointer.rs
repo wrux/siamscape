@@ -1154,7 +1154,7 @@ pub fn point(
                 Choice::RemoveFriend(slot) => network.remove_friend(*slot),
                 Choice::Friends { manage } => {
                     let Ok(window) = windows.single() else { return };
-                    let Some(pointer) = window.cursor_position() else {
+                    let Some(pointer) = feedback.position(window) else {
                         return;
                     };
                     let friends = &session.state.friends;
@@ -1223,7 +1223,7 @@ pub fn point(
                         && chat.members.first().is_some_and(|m| m.0 == session.actor)
                     {
                         let Ok(window) = windows.single() else { return };
-                        let Some(pointer) = window.cursor_position() else {
+                        let Some(pointer) = feedback.position(window) else {
                             return;
                         };
                         let pages = chat
@@ -1269,7 +1269,7 @@ pub fn point(
                 }
                 Choice::ConfirmGroup(name, action) => {
                     let Ok(window) = windows.single() else { return };
-                    let Some(pointer) = window.cursor_position() else {
+                    let Some(pointer) = feedback.position(window) else {
                         return;
                     };
                     let label = match action {
@@ -1418,7 +1418,7 @@ pub fn point(
                     }
                     if links.iter().any(|(_, c)| matches!(c, Choice::Drop(_))) {
                         // A double click should land on the heading or Cancel.
-                        anchor = window.cursor_position().unwrap_or(menu.origin) / scale.0;
+                        anchor = feedback.position(window).unwrap_or(menu.origin) / scale.0;
                         let height = ROW * (options.len() + 1) as f32 + 10.;
                         if anchor.y + height > bounds.y {
                             anchor.y -= height - ROW;
@@ -1536,7 +1536,7 @@ pub fn point(
         }
     }
     let Ok(window) = windows.single() else { return };
-    let Some(pointer) = window.cursor_position() else {
+    let Some(pointer) = feedback.position(window) else {
         return;
     };
     if let Some((MapControl::Rally(point), _)) = hover {

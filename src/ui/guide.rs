@@ -879,7 +879,7 @@ pub(super) fn update(
             guide.goal = saved;
         }
     }
-    let pos = window.cursor_position().map(|v| v / scale.0);
+    let pos = feedback.position(&window).map(|v| v / scale.0);
     let over = (*page == Page::Skills && !menu.consumed && menu.root.is_none() && pos.is_some())
         .then(|| {
             tiles

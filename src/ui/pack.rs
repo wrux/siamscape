@@ -267,12 +267,10 @@ pub(super) fn update(
     mut commands: Commands,
     window: Single<&Window>,
     scale: Res<UiScale>,
-    (mouse, keys, time, mut events, mut last_cursor, bounds): (
+    (mouse, keys, time, bounds): (
         Res<ButtonInput<MouseButton>>,
         Res<ButtonInput<KeyCode>>,
         Res<Time>,
-        MessageReader<bevy::window::WindowEvent>,
-        Local<Option<Vec2>>,
         Query<(&Slot, &ComputedNode, &bevy::ui::UiGlobalTransform)>,
     ),
     mut feedback: ResMut<crate::cursor::Feedback>,
@@ -290,23 +288,8 @@ pub(super) fn update(
 ) {
     let pages = session.state.pack_pages();
     view.page = view.page.min(pages - 1);
-    let pointer = window.cursor_position();
-    // A quick drag can cross several slots between rendered frames. Preserve
-    // the pointer position at button-down instead of picking the last slot.
-    use bevy::window::WindowEvent;
-    let mut press = None;
-    for event in events.read() {
-        match event {
-            WindowEvent::CursorMoved(e) => *last_cursor = Some(e.position),
-            WindowEvent::CursorLeft(_) => *last_cursor = None,
-            WindowEvent::MouseButtonInput(e)
-                if e.button == MouseButton::Left && e.state.is_pressed() =>
-            {
-                press = *last_cursor
-            }
-            _ => {}
-        }
-    }
+    let press = feedback.position(&window);
+    let pointer = feedback.release.or_else(|| window.cursor_position());
     let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
     let right = mouse.just_pressed(MouseButton::Right);
     let active = *page == Page::Pack && !menu.consumed && menu.root.is_none();
@@ -370,14 +353,28 @@ pub(super) fn update(
             number.0 = title;
         }
     }
-    let over = slots
-        .iter()
-        .find(|(_, cursor, ..)| active && cursor.cursor_over())
-        .map(|(slot, ..)| view.index(slot.0));
+    // A drag can start and finish in one frame. HUD focus is at the
+    // press, but the destination must use the release point.
+    let slot_at = |point: Vec2| {
+        bounds
+            .iter()
+            .find(|(_, node, transform)| {
+                node.contains_point(**transform, point * window.scale_factor())
+            })
+            .map(|(slot, ..)| slot.0)
+    };
+    let over = if active && mouse.just_released(MouseButton::Left) {
+        pointer.and_then(slot_at).map(|slot| view.index(slot))
+    } else {
+        slots
+            .iter()
+            .find(|(_, cursor, ..)| active && cursor.cursor_over())
+            .map(|(slot, ..)| view.index(slot.0))
+    };
     let hovered = over
         .and_then(|slot| session.state.pack_id(slot))
         .and_then(|id| db.game.items.iter().find(|item| item.id == id));
-    if let (Some(item), Some(point)) = (hovered, pointer) {
+    if let (Some(item), Some(point)) = (hovered, press) {
         feedback.interactive = true;
         if let Some(first) = selected.0.as_ref()
             && view.ingredient.as_ref() == Some(first)
@@ -504,12 +501,10 @@ pub(super) fn update(
         && window.focused
         && !right
         && mouse.just_pressed(MouseButton::Left)
-        && let Some(point) = press.or(pointer)
-        && let Some((slot, ..)) = bounds.iter().find(|(_, node, transform)| {
-            node.contains_point(**transform, point * window.scale_factor())
-        })
+        && let Some(point) = press
+        && let Some(slot) = slot_at(point)
     {
-        let from = view.index(slot.0);
+        let from = view.index(slot);
         if let Some(id) = session.state.pack_id(from) {
             // Capture the intended action on press. Releasing Shift or receiving
             // an equipment update mid-click must never turn selection into use.

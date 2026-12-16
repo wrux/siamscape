@@ -373,7 +373,7 @@ pub(super) fn update(
         feedback.interactive = true;
         if let Control::Style(n) = *control
             && mouse.just_pressed(MouseButton::Right)
-            && let Some(point) = window.cursor_position()
+            && let Some(point) = feedback.position(&window)
         {
             use crate::pointer::Choice;
             let entry = &kit.styles[n];
@@ -503,7 +503,7 @@ pub(super) fn update(
                 if (action.is_some() || can_find)
                     && (mouse.just_pressed(MouseButton::Right)
                         || click && (picking || action.is_none()))
-                    && let Some(point) = window.cursor_position()
+                    && let Some(point) = feedback.position(&window)
                 {
                     let mut choices = vec![];
                     if let Some(item) = current {

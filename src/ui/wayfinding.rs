@@ -145,6 +145,7 @@ impl ChartState {
 
 pub(super) fn navigate(
     mut state: ResMut<ChartState>,
+    (feedback, scale): (Res<crate::cursor::Feedback>, Res<UiScale>),
     mut search: ResMut<search::Search>,
     atlas: Single<&Node, With<Atlas>>,
     mut surface: Single<(&RelativeCursorPosition, &mut ImageNode, &Surface), Without<Site>>,
@@ -255,11 +256,22 @@ pub(super) fn navigate(
             state.drag = default();
         } else {
             let state = &mut *state;
+            let pressed = buttons.just_pressed(MouseButton::Left);
+            // Even a short pan can begin and end between two rendered frames.
+            let (cursor, pressed) =
+                if let (Some(start), Some(delta)) = (cursor, feedback.same_frame_drag()) {
+                    state
+                        .drag
+                        .step(&mut state.view, bounds, cursor, true, false);
+                    (Some(start + delta / scale.0 / crate::chart::PANEL), false)
+                } else {
+                    (cursor, pressed)
+                };
             state.click = state.drag.step(
                 &mut state.view,
                 bounds,
                 cursor,
-                buttons.just_pressed(MouseButton::Left),
+                pressed,
                 buttons.just_released(MouseButton::Left),
             );
         }
