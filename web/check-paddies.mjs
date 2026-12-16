@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { join, read, closePlayers } from './test-players.mjs';
 
-const timer=setTimeout(()=>{throw Error('Paddy check timed out');},55000);
+const timer=setTimeout(()=>{throw Error('Paddy check timed out');},85000);
 const origin='http://127.0.0.1:'+(process.env.SIAMSCAPE_WEB_PORT||4174);
 try {
   const response=await fetch(origin+'/api/demo',{method:'POST',headers:{origin,'content-type':'application/json'},body:'{}'});
@@ -12,7 +12,8 @@ try {
   assert.ok(cookie);
   const {name}=await response.json();
   const player=await join(name,cookie,'buffalo');
-  const other=await join('Rice'+Date.now(),undefined,'buffalo');
+  const fresh='Rice'+Date.now();
+  const other=await join(fresh,undefined,'buffalo');
   await Promise.all([player,other].map(p=>p.walk(-125.5,-322)));
   const refused=await other.act('buffalo_boon','feed_baht');
   assert.equal(refused.dialogue_steps,undefined);
@@ -52,6 +53,37 @@ try {
   await other.walk(-118.3,-322.34);
   assert.equal((await other.act(plot,'pick_rice')).inventory.sticky_rice,1);
   console.log('Shared harvest, independent plots, feeding and regrowth passed.');
+  // A new player can earn the first coin entirely within the district.
+  await other.walk(-124.4,-306);
+  const cut=await other.act('bend_bamboo','cut_bamboo');
+  assert.equal(cut.inventory.bamboo,1);
+  assert.equal(cut.skill_xp.woodcraft,20);
+  await other.walk(-125.7,-315);
+  const roast=other.act('bend_fire','roast_rice');
+  await read(again.socket,'snapshot',p=>p.work.some(w=>w.object_id==='bend_fire' && w.owner===other.id));
+  const cooked=await roast;
+  assert.equal(cooked.inventory.khao_lam,1);
+  assert.equal(cooked.skill_xp.street_wok,24);
+  assert.equal(cooked.inventory.bamboo??0,0);
+  assert.equal(cooked.inventory.sticky_rice??0,0);
+  await other.walk(-130,-315);
+  const receipt=read(other.socket,'shop');
+  const updated=read(other.socket,'player_state');
+  other.send({type:'shop',object_id:'bend_cart',order:{item:'khao_lam',quantity:1,buy:false,unit_price:4}});
+  assert.match((await receipt).notice,/Sold 1/);
+  assert.equal((await updated).state.inventory.baht,4);
+  await other.walk(-125.5,-322);
+  const paid=await other.act('buffalo_boon','feed_baht');
+  assert.equal(paid.inventory.baht,3);
+  const done=once(other.socket,'close');
+  other.socket.close();
+  await done;
+  const saved=(await join(fresh,other.cookie,'buffalo')).state;
+  assert.equal(saved.inventory.baht,3);
+  assert.equal(saved.inventory.khao_lam??0,0);
+  assert.equal(saved.dialogue_steps.feed_baht,1);
+  assert.equal(saved.skill_xp.street_wok,24);
+  console.log('Fresh character cooked, sold khao lam, paid Boon and rejoined with 3 baht.');
 } finally {
   clearTimeout(timer);
   closePlayers();

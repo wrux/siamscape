@@ -1,7 +1,7 @@
 """Harvestable rice and the buffalo herds of the lowlands."""
 import re
 from bagan import loft, oval
-from geometry import box, save, verts
+from geometry import box, face, save, verts
 
 
 def buffalo(prefabs, sick):
@@ -61,6 +61,7 @@ def buffalo(prefabs, sick):
 
 
 def build(prefabs, objects, districts, place, rect, dot, tup):
+    groups = []
     districts.insert(0,'(id: "buffalo", name: "Buffalo Bend", bounds: (-163.,-341.,-95.,-300.), entry: (-128.,-320.)),')
     for x,rows in [(-115.5,'grrrg'),(-102.5,'rrg'),(-140.5,'g'),(-153.5,'r')]:
         for i,stage in enumerate(rows):
@@ -69,15 +70,18 @@ def build(prefabs, objects, districts, place, rect, dot, tup):
             place('golden-paddy' if ripe else 'green-paddy',x,z)
             rect(x-6,z-5,x+6,z+5,'d5b344' if ripe else '95af47')
 
-    prefabs.append('(id: "rice-patch", model: Some("models/rice-patch.glb"), depleted_model: Some("models/rice-stubble.glb"), pick_size: Some((5.5,1.1,4.5)), parts: []),')
+    prefabs.append('(id: "rice-patch", model: Some("models/rice-patch.glb"), depleted_model: Some("models/rice-stubble.glb"), recovery_parts: [(model: "models/rice-shoots.glb", pivot: (0.,-0.66,0.), travel: Some((0.,0.66,0.)), period: 14.)], pick_size: Some((5.5,1.1,4.5)), parts: []),')
     for obj in list(objects):
         match=re.search(r'prefab: "golden-paddy", position: \(([^,]+),[^,]+,([^)]+)\)',obj)
         if not match:
             continue
         x,z=map(float,match.groups())
+        plots = []
         for i,(dx,dz) in enumerate([(-2.8,-2.34),(2.8,-2.34),(-2.8,2.34),(2.8,2.34)]):
             key=f'paddy_{int(x*2)}_{int(z*2)}_{i}'
+            plots.append(f'"{key}"')
             objects.append(f'(id: "{key}", name: "Ripe Rice", prefab: "rice-patch", position: {tup(x+dx,0,z+dz)}, interaction: Some("pick_rice"), examine: Some("The grain has turned gold. Pick a handful by hand.")),')
+        groups.append('['+', '.join(plots)+'],')
     for sick in (False,True):
         buffalo(prefabs,sick)
     for key,x,z,yaw in [('boon',-124,-322,-1.12),('bend',-132,-323,1.15),
@@ -89,3 +93,55 @@ def build(prefabs, objects, districts, place, rect, dot, tup):
             spec='name: "Water Buffalo", prefab: "kwai", interaction: Some("pat_buffalo"), alternatives: ["feed_buffalo"], examine: Some("A gentle giant with a taste for sticky rice.")'
         objects.append(f'(id: "buffalo_{key}", {spec}, position: {tup(x,0,z)}, yaw: {yaw}, collision_radius: 0.83),')
         dot(x,z,1,'ffdc57')
+    return groups
+
+
+def egret():
+    # A stationary pair of legs and folded wings. Rotate the neck from the breast.
+    for s in (-1,1):
+        x=s*.079
+        z=s*.085
+        loft('4e4834', [(x,.015,z,.023,.023),(x,.27,z-.07,.029,.03),
+                        (x,.31,z-.07,.026,.026),(x,.59,z,.035,.035)],6)
+        oval('c7a442',x,.036,z+.04,.038,.024,.119,6)
+    oval('d8decf',0,.6,0,.184,.196,.35)
+    for s in (-1,1):
+        oval('fffbea',s*.11,.64,-.095,.103,.151,.32)
+        for i in range(3):
+            oval(['e1e6df','e7ece4','f7f5e7'][i],s*.16,.587+.044*i,-.21,.049,.052,.237)
+    save('field-egret')
+    loft('fff9e5',[(0,-.12,0,.106,.099),(0,.014,.024,.123,.127),
+                   (0,.16,.065,.093,.088),(0,.34,-.054,.066,.067),
+                   (0,.46,-.065,.067,.068),(0,.56,0,.082,.085),(0,.59,.066,.07,.074)],9)
+    oval('fff9ef',0,.58,.092,.105,.102,.145)
+    oval('f7cd85',0,.633,.052,.096,.064,.12)
+    for s in (-1,1):
+        oval('f5ad37',s*.09,.586,.131,.023,.033,.041,7)
+        oval('211c27',s*.107,.589,.132,.013,.021,.021,7)
+    for shade,y in [('f4ab23',.591),('cc7728',.56)]:
+        for s in (-1,1):
+            a,b,c,d=(0,y+.024,.19),(s*.053,y,.188),(0,y-.02,.19),(0,.532,.482)
+            face(shade,a,b,d)
+            face(shade,b,c,d)
+            face(shade,d,b,a)
+            face(shade,d,c,b)
+    save('field-egret-neck')
+
+
+def wayside(prefabs, objects):
+    from rice_lane import cart
+    cart(covered=True)
+    egret()
+    prefabs.extend([
+        '(id: "harvest-cart", model: Some("models/harvest-cart.glb"), pick_size: Some((2.3,3.48,3.1)), parts: []),',
+        '(id: "field-egret", model: Some("models/field-egret.glb"), idle_parts: [(model: "models/field-egret-neck.glb", pivot: (0.,0.64,0.19), radians: (0.37,0.66,0.06), period: 5.7)], parts: []),',
+    ])
+    objects.extend([
+        '(id: "bend_cart", name: "Harvest Cart", prefab: "harvest-cart", position: (-132.,0.,-315.), yaw: 0.15, collision_radius: 1.46, interaction: Some("road_supplies"), examine: Some("Bamboo and rice for sale. The cart pays four baht for fresh khao lam.")),',
+        '(id: "bend_fire", name: "Bamboo Hearth", prefab: "rice-hearth", position: (-124.,0.,-315.), yaw: -1.57, collision_radius: 1.14, interaction: Some("roast_rice"), examine: Some("Roast a handful of sticky rice in a bamboo stem. The cart opposite buys the cooked tubes.")),',
+        '(id: "bend_bamboo", name: "Bamboo", prefab: "bamboo", position: (-123.,0.,-306.), yaw: 0.34, collision_radius: 0.79, interaction: Some("cut_bamboo"), examine: Some("The road cook likes these hollow green stems for roasting sticky rice.")),',
+        '(id: "bend_culms", name: "Bamboo", prefab: "bamboo", position: (-123.4,0.,-328.), yaw: 2.1, collision_radius: 0.79, interaction: Some("cut_bamboo"), examine: Some("Fresh bamboo for the cooking fire down the road.")),',
+    ])
+    for i,(x,z,yaw) in enumerate([(-122,-323.8,-1.12),(-133.7,-321.9,1.27),(-122.3,-317.8,2.18),
+                                  (-134,-310,1.2),(-262.9,-449.1,1.4),(-5.1,-236,1.1),(6.5,-217,-1.3)]):
+        objects.append(f'(id: "field_egret_{i}", name: "Cattle Egret", prefab: "field-egret", position: ({x:.2f},0.,{z:.2f}), yaw: {yaw}),')

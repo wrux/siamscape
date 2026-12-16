@@ -104,7 +104,7 @@
         (id: "wood-spirit", model: Some("models/wood-spirit.glb"), depleted_model: Some("models/grove-teak-stump.glb"), pick_size: Some((1.7,7.0,1.7)), parts: []),
         (id: "hillside-16", model: Some("models/hillside-16.glb"), parts: []),
         (id: "hillside-11", model: Some("models/hillside-11.glb"), parts: []),
-        (id: "rice-patch", model: Some("models/rice-patch.glb"), depleted_model: Some("models/rice-stubble.glb"), pick_size: Some((5.5,1.1,4.5)), parts: []),
+        (id: "rice-patch", model: Some("models/rice-patch.glb"), depleted_model: Some("models/rice-stubble.glb"), recovery_parts: [(model: "models/rice-shoots.glb", pivot: (0.,-0.66,0.), travel: Some((0.,0.66,0.)), period: 14.)], pick_size: Some((5.5,1.1,4.5)), parts: []),
         (id: "kwai", model: Some("models/kwai.glb"), idle_parts: [(model: "models/kwai-head.glb", pivot: (0.,1.48,0.88), radians: (0.24,0.13,0.03), period: 4.7), (model: "models/kwai-tail.glb", pivot: (0.,1.51,-1.14), radians: (0.03,0.,0.39), period: 3.1)], pick_size: Some((1.54,1.85,3.12)), extra_pick_boxes: [(0.,1.29,1.5,2.1,1.35,1.)], parts: []),
         (id: "boon", model: Some("models/boon.glb"), idle_parts: [(model: "models/boon-head.glb", pivot: (0.,1.48,0.88), radians: (0.24,0.13,0.03), period: 4.7), (model: "models/boon-tail.glb", pivot: (0.,1.51,-1.14), radians: (0.03,0.,0.39), period: 3.1)], pick_size: Some((1.54,1.85,3.12)), extra_pick_boxes: [(0.,1.29,1.5,2.1,1.35,1.)], parts: []),
         (id: "mineral-yard", model: Some("models/mineral-yard.glb"), cutaway_model: Some("models/mineral-yard-low.glb"), sight_boxes: [(0.,2.29,-4.2,3.8,0.94,2.)], parts: []),
@@ -127,6 +127,8 @@
         (id: "jetty-giant_prawn", model: Some("models/jetty-giant_prawn.glb"), depleted_model: Some("models/jetty-empty.glb"), pick_size: Some((1.,0.7,1.52)), extra_pick_boxes: [(1.27,0.,0.,1.65,1.94,1.5),(2.58,0.,0.,1.16,0.45,1.92)], parts: []),
         (id: "jetty-golden_pomfret", model: Some("models/jetty-golden_pomfret.glb"), depleted_model: Some("models/jetty-empty.glb"), pick_size: Some((1.,0.7,1.52)), extra_pick_boxes: [(1.27,0.,0.,1.65,1.94,1.5),(2.58,0.,0.,1.16,0.45,1.92)], parts: []),
         (id: "jetty-moonfin", model: Some("models/jetty-moonfin.glb"), depleted_model: Some("models/jetty-empty.glb"), pick_size: Some((1.,0.7,1.52)), extra_pick_boxes: [(1.27,0.,0.,1.65,1.94,1.5),(2.58,0.,0.,1.16,0.45,1.92)], parts: []),
+        (id: "harvest-cart", model: Some("models/harvest-cart.glb"), pick_size: Some((2.3,3.48,3.1)), parts: []),
+        (id: "field-egret", model: Some("models/field-egret.glb"), idle_parts: [(model: "models/field-egret-neck.glb", pivot: (0.,0.64,0.19), radians: (0.37,0.66,0.06), period: 5.7)], parts: []),
     // END REGION
     (id: "tiger-spirit", model: Some("models/tiger-plinth.glb"), depleted_model: Some("models/tiger-plinth.glb"), pick_size: Some((2.05,2.55,1.86)), idle_parts: [(model: "models/tiger-mask.glb", duelist: true, pivot: (0.,1.63,0.), radians: (0.058,0.18,0.043), period: 3.4)], parts: []),
     (id: "marigold-pot", model: Some("models/marigold-pot.glb"), depleted_model: Some("models/marigold-leaves.glb"), pick_size: Some((2.,1.8,2.)), parts: []),

@@ -485,11 +485,15 @@ from hinterland import build as hinterland
 hinterland(objects, districts, hills, place, register, rect, dot, tup)
 
 from paddy_farms import build as farms
-farms(prefabs, objects, districts, place, rect, dot, tup)
+paddy_groups=farms(prefabs, objects, districts, place, rect, dot, tup)
 from quarries import build as quarries
 seam_groups=quarries(prefabs,objects,districts,dot,tup)
 from fisheries import build as fisheries
 seam_groups.extend(fisheries(prefabs,objects,districts,place,blocked_rect,rect,dot,tup))
+
+from paddy_farms import wayside
+wayside(prefabs, objects)
+seam_groups.extend(paddy_groups)
 
 # A north-up route chart. City names are live UI controls in the game.
 from atlas import draw_atlas

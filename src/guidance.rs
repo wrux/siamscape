@@ -457,6 +457,28 @@ mod tests {
     }
 
     #[test]
+    fn kitchen_guidance_redirects_to_ripe_rice_in_the_same_field() {
+        let (world, game) = definitions();
+        let kitchen = stop(&world, &game, "bend_fire", "roast_rice");
+        let (primary, action) = game
+            .ingredient(&world, &Default::default(), kitchen.primary, kitchen.action)
+            .unwrap();
+        let rice = Stop {
+            primary,
+            chosen: primary,
+            action,
+        };
+        assert_eq!(game.interactions[action].id, "pick_rice");
+        let work = [
+            job("paddy_-231_-640_2", "pick_rice", None),
+            job("paddy_-231_-640_0", "pick_rice", Some(2)),
+            job("paddy_-231_-640_1", "pick_rice", None),
+        ];
+        let last = rice.resolve(&world, &game, &work, 1);
+        assert_eq!(world.objects[last.chosen].id, "paddy_-231_-640_3");
+    }
+
+    #[test]
     fn guided_visit_stays_on_an_open_stand_until_it_is_occupied() {
         let (world, game) = definitions();
         let west = stop(&world, &game, "west_post", "open_parasol");

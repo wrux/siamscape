@@ -2,49 +2,117 @@
 from math import cos, sin, pi
 from random import Random
 from PIL import Image, ImageDraw
-from geometry import OUT, lathe, box, face, lamp, save, save_with_cutaway, gold, wood, dark, rim
+from geometry import OUT, lathe, box, face, painted_face, lamp, save, save_with_cutaway, gold, wood, dark, rim
 
 
 def paddy(ripe):
-    rng = Random(42+ripe)
-    # The border is a low earthen bund. Open lanes between plots remain walkable.
-    box('916637',0,0,0,12,.18,10)
-    box('729693' if not ripe else '908d48',0,.09,0,11.6,.04,9.6)
-    for s in [-1,1]:
-        box('979647',s*5.87,.155,0,.28,.19,10)
-        box('999847',0,.155,s*4.88,11.6,.19,.26)
+    # Shared across plots. Keep the same 12 x 10 footprint and clear the paths.
+    rng = Random(912 + ripe)
+    def water(x,z):
+        f=.5+.22*sin(1.7*z+.4*x)+.19*cos(x+z)+.09*cos(3*z)
+        deep, shallow=((94,115,77),(161,159,84)) if ripe else ((49,115,116),(115,176,152))
+        return [round(a+(b-a)*f) for a,b in zip(deep,shallow)]
+    for i in range(8):
+        for j in range(8):
+            # End under the crest so the water never sticks through the bank.
+            x,z=(i-4)*1.45,(j-4)*1.2
+            painted_face(water,(x,.114,z),(x,.114,z+1.2),(x+1.45,.114,z+1.2),(x+1.45,.114,z))
+    # Broken glints in the shallows. A few gaps in the rows expose open water.
+    for i in range(76):
+        x,z=rng.uniform(-5.1,5.1),rng.uniform(-4.45,4.45)
+        w=rng.uniform(.1,.45)
+        y=.118+i*.00007
+        c=rng.choice(['d0c174','b2ae63'] if ripe else ['a7d5b4','82c5ae','c0e2c9'])
+        face(c,(x-w,y,z),(x+.08,y,z+.029),(x+w,y,z),(x,y,z-.035))
+    # Continuous sloping earth banks, capped with clumps of grass and small flowers.
+    for side in range(4):
+        span=6 if side%2==0 else 5
+        def bank(t,y,d):
+            u=t*(span-d)
+            v=11-span-d
+            return [(u,y,v),(v,y,-u),(-u,y,-v),(-v,y,u)][side]
+        last=None
+        count=span*4
+        for i in range(count+1):
+            t=i*2/count-1
+            h=.21 if i in (0,count) else rng.uniform(.19,.26)
+            row=[bank(t,-.065,0),bank(t,h-.04,.09),bank(t,h,.26),bank(t,.082,.41)]
+            if last:
+                for k,c in enumerate([rng.choice(['996436','895632','905e36']),
+                                      rng.choice(['94a342','aec057','a6ac4a','95ab45'] if not ripe else ['b3aa48','bbab56','c4a957']),
+                                      '826639']):
+                    face(c,last[k],row[k],row[k+1],last[k+1])
+            last=row
+            if rng.random()<.48:
+                x,y,z=bank(t,h-.03,.17)
+                for k in range(5):
+                    a=rng.uniform(0,2*pi)
+                    u,v=.15*sin(a),.15*cos(a)
+                    blade(rng.choice(['87a838','7f9c34','ccd65b']), (x-.45*v,y,z+.45*u),
+                          (x+.45*v,y,z-.45*u),(x+u,y+rng.uniform(.11,.34),z+v))
+                if i%5==0:
+                    for k in range(3):
+                        a=k*2*pi/3
+                        x1,z1=x+.05*cos(a),z+.05*sin(a)
+                        y1=y+.19+.023*k
+                        face('ffe082' if k==0 else 'fff0c5',(x1-.06,y1,z1),(x1,y1+.06,z1+.06),
+                             (x1+.06,y1,z1),(x1,y1+.02,z1-.06))
     if ripe:
         save('golden-paddy')
-        for cut in (False, True):
-            stalks(rng, True, cut)
-            save('rice-stubble' if cut else 'rice-patch')
+        for stage in ('rice-patch','rice-stubble','rice-shoots'):
+            stalks(stage)
+            save(stage)
     else:
-        stalks(rng, False, False)
+        stalks('green-paddy')
         save('green-paddy')
 
 
-def stalks(rng, ripe, cut):
-    for i in range(10 if ripe else 20):
-        for j in range(8 if ripe else 15):
-            x=(i-(4.5 if ripe else 9.5))*.55+rng.uniform(-.09,.09)
-            z=(j-(3.5 if ripe else 7))*(.57 if ripe else .61)+rng.uniform(-.1,.1)
-            h=rng.uniform(.79,1.17) if ripe else rng.uniform(.36,.68)
-            if cut:
-                h=rng.uniform(.2,.33)
-            for k in range(4):
-                a=k*pi/2+rng.uniform(-.42,.42)
-                u,v=cos(a),sin(a)
-                color=rng.choice(['a99533','ceaa33','c3b840'] if ripe else ['649932','97ba3d','7ea933'])
-                blade=[(x-.097*v,.11,z+.097*u),(x+.097*v,.11,z-.097*u),(x+.28*u,h,z+.28*v)]
-                face(color,*blade)
-                face(color,*reversed(blade))
-            if ripe and not cut:
-                # A drooping head of grain catches the light above each clump.
-                # A horizontal flag leaf keeps the stalk visible from overhead.
-                face('ebc24b',(x-.17,h-.14,z+.04),(x+.24,h+.08,z+.15),(x+.09,h+.04,z-.12))
-                face('ffdc6a',(x-.08,h-.2,z),(x+.26,h+.1,z+.09),(x+.14,h+.18,z))
-                face('e7b345',(x+.14,h+.18,z),(x+.26,h+.1,z+.09),(x-.08,h-.2,z))
+def blade(c,*points):
+    face(c,*points)
+    face(c,*reversed(points))
 
+
+def stalks(stage):
+    green=stage=='green-paddy'
+    ripe=stage=='rice-patch'
+    cut=stage=='rice-stubble'
+    nx,nz=(18,14) if green else (10,8)
+    for i in range(nx):
+        for j in range(nz):
+            # Same planting points in each harvest state. Broad rows bend together.
+            rng=Random(700+i*31+j)
+            x=(i-(nx-1)*.5)*(.58 if green else .54)+rng.uniform(-.08,.08)
+            z=(j-(nz-1)*.5)*(.64 if green else .55)+rng.uniform(-.07,.07)
+            if green and (i in (5,12) or (i+j*3)%19==0):
+                continue
+            lean=.32*sin(x+z*.6)+.45
+            h=rng.uniform(.81,1.02)+.10*sin(1.6*x+z)
+            if not ripe:
+                h*=.32 if cut else .69
+            for k in range(3 if cut else 4):
+                a=k*2*pi/(3 if cut else 4)+rng.uniform(-.45,.45)
+                u,v=cos(a),sin(a)
+                color=rng.choice(['bf9b39','b7a935','d8b53b','8f9a30'] if ripe else
+                                 ['a78038','c8a853'] if cut else ['65a22e','9abf35','aaca42','68a743'])
+                r=.056 if cut else .08
+                bend=.09 if cut else rng.uniform(.18,.35)
+                blade(color,(x-r*v,.078,z+r*u),(x+r*v,.078,z-r*u),
+                      (x+bend*u+.13*lean,h*rng.uniform(.75,1.05),z+bend*v))
+            if ripe:
+                # Arched seed panicles, with a sunlit ridge and darker underside.
+                u,v=cos(lean),sin(lean)
+                def seed(t,w,y):
+                    return (x+t*u-w*v,h+y,z+t*v+w*u)
+                root=seed(.04,0,-.39)
+                neck=seed(.17,0,.06)
+                blade('eac045',root,seed(.1,.052,-.17),neck)
+                end=seed(.41,0,-.075)
+                top=seed(.28,0,.102)
+                left,right=seed(.27,.071,.048),seed(.27,-.071,.048)
+                for a,b,c in [(neck,left,top),(top,left,end),(top,right,neck),(end,right,top)]:
+                    face('ffdf68' if b==left else 'ffd150',a,b,c)
+                face('d18f2d',neck,end,left)
+                face('e8ac38',neck,right,end)
 
 
 def granary():
@@ -191,7 +259,7 @@ def lane_edges():
     save('rice-path')
 
 
-def cart():
+def cart(covered=False):
     for i in range(8):
         box(wood if i%2 else rim,(i-3.5)*.19,1,0,.186,.14,2.78)
     for s in [-1,1]:
@@ -209,7 +277,25 @@ def cart():
     for z in [-.88,0,.88]:
         lathe('d1a863',0,1.05,z,[(0,.37),(.47,.48),(.73,.36),(.84,.11),(.96,.16)],10)
         lathe('8e3b20',0,1.86,z,[(0,.13),(.045,.14)],10)
-    save('rice-cart')
+    if covered:
+        # Bamboo hoops carry a two-tone indigo cloth. Leave both ends open.
+        for z in (-1.25,1.25):
+            for side in (-1,1):
+                box(wood,.79*side,2.02,z,.07,1.46,.07)
+            box(rim,0,2.74,z,2.35,.08,.09)
+        for i in range(11):
+            c=['266a79','31828b','ffdb8b','c66039','fae1a3','31828b'][i%6]
+            z=(i-5)*.28
+            for k in range(8):
+                a=(k-3.5)*.28
+                box(c,1.24*sin(a),2.31+1.24*cos(a),z,.356,.048,.282,-a)
+            for side in (-1,1):
+                x=side*1.12
+                box(c,x,2.71,z,.05,.31,.282)
+                blade(c,(x,2.56,z-.14),(x,2.56,z+.14),(x,2.44,z))
+        save('harvest-cart')
+    else:
+        save('rice-cart')
 
 
 def build(prefabs, objects, districts, place, blocked_rect, rect, dot, tup):

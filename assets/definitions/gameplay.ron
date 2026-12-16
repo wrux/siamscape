@@ -435,6 +435,11 @@
             (item: "khao_lam", at: "hearth_1", needs: ["sticky_rice", "bamboo"]),
         ],
         [
+            (item: "sticky_rice", at: "paddy_-231_-640_2"),
+            (item: "bamboo", at: "bend_bamboo"),
+            (item: "khao_lam", at: "bend_fire", needs: ["sticky_rice", "bamboo"]),
+        ],
+        [
             (item: "limestone", at: "seam_limestone_0"),
             (item: "plaster", at: "forge_limestone", needs: ["limestone"]),
         ],
