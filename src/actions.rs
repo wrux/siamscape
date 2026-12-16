@@ -1638,7 +1638,13 @@ mod tests {
                 "Haul with basket"
             ]
         );
-        assert!(game.unlocked_between("sak_yant", 32, 99).next().is_none());
+        assert_eq!(
+            game.unlocked_between("sak_yant", 32, 99)
+                .map(|u| u.level())
+                .collect::<Vec<_>>(),
+            [40, 52, 65, 78, 96]
+        );
+        assert!(game.unlocked_between("sak_yant", 96, 99).next().is_none());
         assert_eq!(state.unread_unlocks.len(), 6);
         let seen = vec!["activity:haul_prawns".into(), "prayer:tiger".into()];
         assert!(!state.read_unlocks(&vec!["prayer:tiger".into(); 5]));
@@ -1752,6 +1758,73 @@ mod tests {
             choose("lotus")
         ));
         assert_eq!(state.quick_prayer.as_deref(), Some("river"));
+    }
+
+    #[test]
+    fn seal_levels_gate_inscription_and_casting_independently() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        for (key, rc, rx, magic, mx, input, output, count) in [
+            ("wind", 10, 25, 20, 29, "saa_paper", "paper_kite", 1),
+            ("tide", 20, 36, 26, 35, "river_prawn", "prawn_curry", 2),
+            ("rain", 35, 48, 40, 50, "sticky_rice", "sweet_rice", 3),
+            ("dawn", 50, 66, 52, 66, "gold", "gold_leaf", 2),
+            ("mountain", 65, 85, 65, 85, "blue_ore", "blue_ingot", 2),
+            ("lunar", 80, 105, 78, 106, "silver_wire", "silver_thread", 3),
+            (
+                "eclipse",
+                95,
+                135,
+                96,
+                145,
+                "temple_crystal",
+                "shrine_chime",
+                2,
+            ),
+        ] {
+            let inscribe = game
+                .interactions
+                .iter()
+                .find(|d| d.id == format!("inscribe_{key}"))
+                .unwrap();
+            let seal = format!("{key}_seal");
+            let spell = format!("cast_{key}");
+            let mut s = PlayerGameState::default();
+            let mut work = vec![];
+            let threshold = LEVEL_XP[rc - 1];
+            s.skill_xp.insert("runecraft".into(), threshold - 1);
+            s.inventory.insert("seal_stylus".into(), 1);
+            s.inventory.insert("blank_tablet".into(), 1);
+            assert!(!apply_interaction(&mut s, &game, inscribe));
+            s.skill_xp.insert("runecraft".into(), threshold);
+            s.inventory.remove("seal_stylus");
+            assert!(!apply_interaction(&mut s, &game, inscribe));
+            s.inventory.insert("seal_stylus".into(), 1);
+            assert!(apply_interaction(&mut s, &game, inscribe));
+            assert_eq!(s.skill_xp["runecraft"], threshold + rx);
+            assert_eq!(s.inventory[&seal], 1);
+            assert_eq!(s.inventory["seal_stylus"], 1);
+            assert!(!s.inventory.contains_key("blank_tablet"));
+            let level = LEVEL_XP[magic - 1];
+            s.skill_xp.insert("sak_yant".into(), level - 1);
+            s.inventory.insert(input.into(), count);
+            assert!(!begin_spell(&game, &mut work, 1, &s, &spell, false));
+            s.skill_xp.insert("sak_yant".into(), level);
+            assert!(begin_spell(&game, &mut work, 1, &s, &spell, false));
+            advance(&mut work, 1., &game, |_, _, _, _| panic!("early cast"));
+            cancel(&mut work, 1);
+            assert_eq!(s.inventory[&seal], 1);
+            assert!(begin_spell(&game, &mut work, 1, &s, &spell, false));
+            advance(&mut work, 5., &game, |_, _, d, outcome| {
+                finish(&mut s, &game, d, outcome)
+            });
+            assert_eq!(s.inventory[output], count);
+            assert_eq!(s.skill_xp["sak_yant"], level + mx);
+            assert!(!s.inventory.contains_key(&seal));
+            assert!(!s.inventory.contains_key(input));
+            s.inventory.insert(input.into(), count);
+            assert!(!begin_spell(&game, &mut work, 1, &s, &spell, false));
+        }
     }
 
     #[test]

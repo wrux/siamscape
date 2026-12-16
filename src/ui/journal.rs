@@ -101,6 +101,13 @@ impl Tracking {
         }
     }
 
+    pub(crate) fn pin_supplies(&mut self, station: usize, action: usize) {
+        *self = Self {
+            source: Some(Source::Recipe(station, action)),
+            ..default()
+        };
+    }
+
     pub(crate) fn pin_training(&mut self, stop: Stop) {
         self.source = Some(Source::Training(stop.primary, stop.action));
         self.station = Some(stop);

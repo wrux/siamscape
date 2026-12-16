@@ -166,13 +166,28 @@ Chom trades all seven goods beside the road in Kite Meadow. The last four are co
 
 The Drum Run in Chiang Rai starts at level 1 and awards 72 XP and 9 baht. Khlong Dash in Bangkok unlocks at 10 and awards 95 XP. Both require four flags within 60 seconds. The Lanna Wall Run in Chiang Mai unlocks at 25 and awards 180 XP for five flags within 90 seconds. Strike the drum to start. Only the final flag pays XP, after the earlier flags have been touched in order. Teleporting, leaving the world or missing the deadline cancels the lap. See [courses and starting points](../README.md#agility-courses).
 
+## Runecraft in Bagan
+
+Dig Red Clay on the west side of the square and fire it at the Dome Kiln. Each seal consumes one Clay Tablet. Borrow a reusable Bamboo Stylus from either desk. The Sun Desk still makes Sun Tiles at level 1 without a stylus. Right-click for its seal recipes. The Moon Desk is on the north side of the square. Thiri trades Clay Tablets and all seven seals.
+
+| Runecraft | Seal | Desk | Runecraft XP | Magic | Spell |
+|---:|---|---|---:|---:|---|
+| 10 | Wind | Sun | 25 | 20 | Wind Fold |
+| 20 | Tide | Sun | 36 | 26 | Tide Pot |
+| 35 | Rain | Sun | 48 | 40 | Rain Charm |
+| 50 | Dawn | Sun | 66 | 52 | Dawn Gilt |
+| 65 | Mountain | Moon | 85 | 65 | Crag Fire |
+| 80 | Lunar | Moon | 105 | 78 | Moon Weave |
+| 95 | Eclipse | Moon | 135 | 96 | Star Echo |
+
+Making a seal grants Runecraft XP. Each completed cast spends one seal plus its [other ingredients](hud.md#utility-magic) and grants Magic XP. Players can buy seals and cast with the required Magic level regardless of their Runecraft level. Walking away cancels the unfinished cast and keeps its ingredients.
+
 ## Remaining skills
 
 All rows below describe **proposed extensions** to the shipped activities. Lime plaster at Crafting 10 is live. A number before a name is the required skill level. A number in parentheses is XP for completing the named action once. Each production action spends its named material and produces one item. A listed workstation is reusable. Progression between milestones preserves the base rewards. At 99 offer a cosmetic guild mark for each skill with no further level gate.
 
 | Skill | Inputs or station | Proposed milestones and XP |
 |---|---|---|
-| Runecraft | Inscription desk and blank tablet | 10 wind seal (25), 20 tide seal (36), 35 rain seal (48), 50 dawn seal (66), 65 mountain seal (85), 80 lunar seal (105), 95 eclipse seal (135) |
 | Agility | Courses with ordered checkpoints | 40 river stairs (275), 55 hill race (385), 70 ridge traverse (510), 85 summit circuit (680), 95 temple relay (810) |
 | Thieving | Fictional festival challenges | 15 spice token (48), 25 silk token (60), 40 jade token (85), 55 gold token (115), 70 palace token (150), 85 masked festival (190), 95 moon festival (235) |
 | Hunter | Field journal and observation hides | 10 kingfisher (26), 20 gibbon (40), 35 hornbill (64), 50 tapir (90), 65 clouded leopard (125), 80 forest elephant (165), 95 white stag (225) |
@@ -190,7 +205,7 @@ The current server computes these effects at every level. Integer divisions roun
 | Hitpoints | Health 11 + level | 15 stamina challenge, 35 relay, 60 endurance exhibition, 85 mountain festival |
 | Ranged | Festival ring power 3 + (level − 1) / 2 | 10 moving hoops, 25 river rings, 45 wind court, 65 lantern course, 90 moon rings |
 | Prayer | Charges 2 + (level − 1) / 2 | 40 quiet mind, 55 river ward, 70 shared blessing, 85 guardian light, 95 first sunrise |
-| Magic | Spell power plus (level − 1) / 3 | 40 rain charm, 52 valley recall, 65 cloud bridge, 78 moon weave, 90 eclipse, 96 star gate |
+| Magic | Spell power plus (level − 1) / 3 | 52 valley recall, 65 cloud bridge, 90 eclipse, 96 star gate |
 
 ## World distribution and review
 

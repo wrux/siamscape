@@ -117,6 +117,12 @@ At Candle Landing, release one krathong for 22 Prayer XP. The pier lights up whi
 
 Artists can add `travel: Some((1.4,0.,7.6))` to a prefab's `recovery_parts` to move a model by that local offset over the interaction's recovery period. Its rotation remains independent. The station and click target stay on shore.
 
+### Spell seals
+
+[Visit Bagan](http://localhost:4174/?start=bagan) with a test character. Open the spellbook with **7**, turn off **Ready** and right-click **Wind Fold**. Choose **Make Wind Seal / Map** to follow the clay bed, kiln and Sun Desk in order. Right-click the desk to borrow a Bamboo Stylus and inscribe the seal. Cast Wind Fold with a sheet of Mulberry Paper to make a Star Kite anywhere.
+
+Thiri sells tablets and seals near the square. See the [Runecraft levels](docs/skills.md#runecraft-in-bagan) and [spell costs](docs/hud.md#utility-magic). Run `python3 tools/seals.py` to rebuild the icons and stylus. Run `node web/check-seals.mjs` on an isolated test preview with demo accounts enabled to verify inscription, visible casting, purchases, repeated spells and saved rewards.
+
 ### Festival Fletching
 
 [Visit Kite Meadow](http://localhost:4174/?start=kite_meadow) with the test account. Right-click the striped Kite Workshop east of the road, borrow a workshop hammer and choose **Split bamboo pins**. Sell the pins to Chom across the road or save them for a frame. Chom also sells the wearable kites, canopy and fan. Right-click an item in your pack and choose **Wear** to try it on.

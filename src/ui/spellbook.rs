@@ -19,6 +19,7 @@ pub(super) enum Filter {
 #[derive(Component)]
 pub(super) struct Spell {
     method: Method,
+    supplies: Vec<(String, Choice)>,
 }
 #[derive(Component)]
 pub(super) struct SpellIcon;
@@ -30,6 +31,42 @@ pub(super) enum Line {
     Result,
     Cost,
     Status,
+}
+
+// Resolve once when building the book. The map pin follows changing pack
+// contents through the same recipe chain that the workshop guide uses.
+fn supply_links(db: &ContentDatabase, method: Method) -> Vec<(String, Choice)> {
+    let Method::Utility(index) = method else {
+        return vec![];
+    };
+    let mut links = vec![];
+    for action in &db.game.interactions[index].actions {
+        let GameAction::ConsumeItem { item_id, .. } = action else {
+            continue;
+        };
+        let Some(supply) = db
+            .game
+            .workshop_routes
+            .iter()
+            .flatten()
+            .find(|s| &s.item == item_id && !s.needs.is_empty())
+        else {
+            continue;
+        };
+        let Some(station) = db.world.objects.iter().position(|o| o.id == supply.at) else {
+            continue;
+        };
+        let Some(recipe) = db.game.producer(&db.world.objects[station], supply) else {
+            continue;
+        };
+        if let Some(item) = db.game.items.iter().find(|i| &i.id == item_id) {
+            links.push((
+                format!("Make {}  /  Map", item.name),
+                Choice::MapSupply(station, recipe),
+            ));
+        }
+    }
+    links
 }
 
 pub(super) fn setup(
@@ -110,7 +147,10 @@ pub(super) fn setup(
                 });
             for (method, name, path, level) in combat.chain(utility) {
                 grid.spawn((
-                    Spell { method },
+                    Spell {
+                        method,
+                        supplies: supply_links(db, method),
+                    },
                     RelativeCursorPosition::default(),
                     ImageNode::new(assets.load("ui/hud-tab.png"))
                         .with_mode(bevy::ui::widget::NodeImageMode::Stretch),
@@ -336,39 +376,44 @@ pub(super) fn update(
         }
         if over {
             hover = Some(tile.method);
-            feedback.interactive = ready && busy.is_none();
-            if feedback.interactive {
-                let Method::Utility(i) = tile.method else {
-                    if mouse.just_pressed(MouseButton::Left)
-                        && let Method::Battle(i) = tile.method
-                    {
-                        autocast = Some(crate::protocol::CombatInput::Autocast {
-                            spell: (!active).then(|| db.game.combat_spells[i].id.clone()),
-                        });
-                    }
-                    continue;
-                };
-                let d = &db.game.interactions[i];
-                let count = d.repeat_count(&state.inventory);
-                if mouse.just_pressed(MouseButton::Right)
-                    && let Some(point) = feedback.position(&window)
-                {
-                    let mut choices = vec![("Cast once".into(), Choice::Cast(d.id.clone(), false))];
+            let can_cast = ready && busy.is_none();
+            feedback.interactive = can_cast || !tile.supplies.is_empty();
+            if let Method::Battle(i) = tile.method {
+                if can_cast && mouse.just_pressed(MouseButton::Left) {
+                    autocast = Some(crate::protocol::CombatInput::Autocast {
+                        spell: (!active).then(|| db.game.combat_spells[i].id.clone()),
+                    });
+                }
+                continue;
+            }
+            let Method::Utility(i) = tile.method else {
+                continue;
+            };
+            let d = &db.game.interactions[i];
+            if feedback.interactive
+                && mouse.just_pressed(MouseButton::Right)
+                && let Some(point) = feedback.position(&window)
+            {
+                let mut choices = Vec::new();
+                if can_cast {
+                    choices.push(("Cast once".into(), Choice::Cast(d.id.clone(), false)));
+                    let count = d.repeat_count(&state.inventory);
                     if count > 1 {
                         choices.push((format!("Cast {count}"), Choice::Cast(d.id.clone(), true)));
                     }
-                    choices.push(("Cancel".into(), Choice::Cancel));
-                    menu.origin = point;
-                    menu.open(
-                        &mut commands,
-                        window.size() / scale.0,
-                        point / scale.0,
-                        &d.prompt,
-                        choices,
-                    );
-                } else if mouse.just_pressed(MouseButton::Left) {
-                    clicked = Some(&d.id);
                 }
+                choices.extend(tile.supplies.iter().cloned());
+                choices.push(("Cancel".into(), Choice::Cancel));
+                menu.origin = point;
+                menu.open(
+                    &mut commands,
+                    window.size() / scale.0,
+                    point / scale.0,
+                    &d.prompt,
+                    choices,
+                );
+            } else if can_cast && mouse.just_pressed(MouseButton::Left) {
+                clicked = Some(&d.id);
             }
         }
     }
@@ -481,6 +526,9 @@ pub(super) fn update(
             _ => {}
         }
     }
+    let has_links = tiles
+        .iter()
+        .any(|(tile, ..)| tile.method == method && !tile.supplies.is_empty());
     let status = if let Some(w) = busy {
         if w.casting_for(session.actor) {
             format!("Casting   {:.1}s   /   Esc to stop", w.remaining)
@@ -490,7 +538,13 @@ pub(super) fn update(
     } else if let Some((_, n)) = &d.requirement
         && level < *n
     {
-        format!("Requires level {n} Magic")
+        if has_links {
+            format!("Magic {n} needed · Right-click for map")
+        } else {
+            format!("Requires level {n} Magic")
+        }
+    } else if has_links && d.repeat_count(&state.inventory) == 0 {
+        "Missing items · Right-click for map".into()
     } else if d.repeat_count(&state.inventory) == 0 {
         "Missing ingredients".into()
     } else {
@@ -520,5 +574,46 @@ pub(super) fn update(
             id,
             false,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn spell_supply_pin_follows_tablet_and_stylus_to_the_correct_desk() {
+        let db = ContentDatabase {
+            game: ron::from_str(include_str!("../../assets/definitions/gameplay.ron")).unwrap(),
+            world: ron::from_str(include_str!("../../assets/definitions/world.ron")).unwrap(),
+            ..default()
+        };
+        for (key, desk) in [("wind", "sun_desk"), ("eclipse", "moon_desk")] {
+            let index = db
+                .game
+                .interactions
+                .iter()
+                .position(|d| d.id == format!("cast_{key}"))
+                .unwrap();
+            let links = supply_links(&db, Method::Utility(index));
+            let Choice::MapSupply(station, recipe) = links[0].1 else {
+                panic!("missing recipe pin")
+            };
+            assert_eq!(db.world.objects[station].id, desk);
+            let mut session = GameSession::default();
+            let source = super::super::journal::Source::Recipe(station, recipe);
+            for (supply, expected) in [
+                ("", "dig_clay"),
+                ("red_clay", "fire_tablet"),
+                ("blank_tablet", "borrow_seal_stylus"),
+                ("seal_stylus", &format!("inscribe_{key}")),
+            ] {
+                if !supply.is_empty() {
+                    session.state.inventory.insert(supply.into(), 1);
+                }
+                let stop = source.stop(&db, &session, None).unwrap();
+                assert_eq!(db.game.interactions[stop.action].id, expected);
+            }
+        }
     }
 }

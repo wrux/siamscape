@@ -236,8 +236,17 @@ These utility spells work anywhere while standing still outside a bout. The cost
 | 5 | Hearth Glow | Sticky Rice and Bamboo Bundle | Khao Lam | 13 |
 | 10 | Sun Smelt | 2 Copper Ore | Copper Ingot | 18 |
 | 16 | Golden Leaf | Copper Ingot and Mulberry Paper | 12 Baht | 25 |
+| 20 | Wind Fold | Wind Seal and Mulberry Paper | Star Kite | 29 |
 | 24 | River Dye | Raw Silk and Holy Basil | Blue Silk | 31 |
+| 26 | Tide Pot | Tide Seal and 2 River Prawns | 2 Prawn Curries | 35 |
 | 32 | Moon Chime | Copper Bell and Mulberry Paper | Lotus Bell | 40 |
+| 40 | Rain Charm | Rain Seal and 3 Sticky Rice | 3 Sweet Rice | 50 |
+| 52 | Dawn Gilt | Dawn Seal and 2 Gold | 2 Gold Leaf | 66 |
+| 65 | Crag Fire | Mountain Seal and 2 Blue Ore | 2 Blue Ingots | 85 |
+| 78 | Moon Weave | Lunar Seal and 3 Silver Wire | 3 Silver Thread | 106 |
+| 96 | Star Echo | Eclipse Seal and 2 Temple Crystals | 2 Shrine Chimes | 145 |
+
+Right-click a spell and choose **Make … / Map** to pin a workshop recipe for an ingredient. The option remains available on dim spells. The pin follows the next missing component or tool as the pack changes. For example, Wind Fold offers recipes for both its Wind Seal and its Mulberry Paper. Turn off **Ready** to see a spell when you lack materials.
 
 Add a timed interaction in gameplay.ron with a spell_icon, a sak_yant requirement, rounds between 2 and 10, ingredient costs, one output and a Magic XP award. Keep it separate from station actions. The spellbook paginates after nine entries. Click the heading to turn pages. Each completed cast uses the same inventory transaction as crafting. Nearby players see the caster's animation. Movement or Escape stops unfinished work.
 

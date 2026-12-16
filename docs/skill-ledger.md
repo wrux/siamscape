@@ -17,7 +17,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 7 | 650 | 138 | Prayer · River Blessing |
 | 8 | 801 | 151 | Herblore · Pick ginger root<br>Herblore · Make ginger paste<br>Cooking · Make grilled gourami |
 | 9 | 969 | 168 | — |
-| 10 | 1154 | 185 | Mining · Mine limestone<br>Agility · Start the Khlong Dash<br>Fishing · Catch gourami<br>Thieving · Swipe blue silk<br>Cooking · Make dried anchovies<br>Crafting · Crush lime plaster<br>Magic · Sun Smelt<br>Magic · Naga Tide<br>Fletching · Split bamboo pins |
+| 10 | 1154 | 185 | Mining · Mine limestone<br>Agility · Start the Khlong Dash<br>Fishing · Catch gourami<br>Thieving · Swipe blue silk<br>Cooking · Make dried anchovies<br>Crafting · Crush lime plaster<br>Magic · Sun Smelt<br>Magic · Naga Tide<br>Fletching · Split bamboo pins<br>Runecraft · Inscribe Wind Seal |
 | 11 | 1358 | 204 | Mining · Tempered Pickaxe<br>Woodcutting · Tempered Hatchet |
 | 12 | 1584 | 226 | Prayer · Naga Shield |
 | 13 | 1833 | 249 | — |
@@ -27,13 +27,13 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 17 | 3115 | 369 | — |
 | 18 | 3523 | 408 | Herblore · Pick lemongrass<br>Herblore · Make lemongrass oil |
 | 19 | 3973 | 450 | — |
-| 20 | 4470 | 497 | Mining · Mine silver<br>Smithing · Draw silver wire<br>Fishing · Catch river catfish<br>Prayer · Sun Crest<br>Crafting · Spin silver thread |
+| 20 | 4470 | 497 | Mining · Mine silver<br>Smithing · Draw silver wire<br>Fishing · Catch river catfish<br>Prayer · Sun Crest<br>Crafting · Spin silver thread<br>Magic · Wind Fold<br>Runecraft · Inscribe Tide Seal |
 | 21 | 5018 | 548 | Mining · Inlaid Pickaxe<br>Woodcutting · Inlaid Hatchet |
 | 22 | 5624 | 606 | — |
 | 23 | 6291 | 667 | — |
 | 24 | 7028 | 737 | Magic · River Dye |
 | 25 | 7842 | 814 | Agility · Start the Lanna Wall Run<br>Cooking · Make clay-pot fish<br>Magic · Lotus Flare<br>Fletching · Fit rain tree ribs |
-| 26 | 8740 | 898 | — |
+| 26 | 8740 | 898 | Magic · Tide Pot |
 | 27 | 9730 | 990 | — |
 | 28 | 10824 | 1094 | — |
 | 29 | 12031 | 1207 | — |
@@ -42,12 +42,12 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 32 | 16456 | 1623 | Magic · Moon Chime |
 | 33 | 18247 | 1791 | — |
 | 34 | 20224 | 1977 | — |
-| 35 | 22406 | 2182 | Crafting · Carve teak relief<br>Firemaking · Burn Teak<br>Woodcutting · Cut Old Teak |
+| 35 | 22406 | 2182 | Crafting · Carve teak relief<br>Firemaking · Burn Teak<br>Woodcutting · Cut Old Teak<br>Runecraft · Inscribe Rain Seal |
 | 36 | 24815 | 2409 | — |
 | 37 | 27473 | 2658 | — |
 | 38 | 30408 | 2935 | — |
 | 39 | 33648 | 3240 | — |
-| 40 | 37224 | 3576 | Mining · Mine gold<br>Smithing · Beat gold leaf<br>Fishing · Catch mud crab<br>Cooking · Make pepper crab<br>Fletching · Shape teak fan frame |
+| 40 | 37224 | 3576 | Mining · Mine gold<br>Smithing · Beat gold leaf<br>Fishing · Catch mud crab<br>Cooking · Make pepper crab<br>Magic · Rain Charm<br>Fletching · Shape teak fan frame |
 | 41 | 41171 | 3947 | Mining · Blue Steel Pickaxe<br>Woodcutting · Blue Steel Hatchet |
 | 42 | 45529 | 4358 | — |
 | 43 | 50339 | 4810 | — |
@@ -57,9 +57,9 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 47 | 75127 | 7144 | — |
 | 48 | 83014 | 7887 | — |
 | 49 | 91721 | 8707 | — |
-| 50 | 101333 | 9612 | Fishing · Catch sea bass<br>Crafting · Inlay padauk chest<br>Firemaking · Burn Padauk<br>Woodcutting · Cut Padauk |
+| 50 | 101333 | 9612 | Fishing · Catch sea bass<br>Crafting · Inlay padauk chest<br>Firemaking · Burn Padauk<br>Woodcutting · Cut Padauk<br>Runecraft · Inscribe Dawn Seal |
 | 51 | 111945 | 10612 | — |
-| 52 | 123660 | 11715 | — |
+| 52 | 123660 | 11715 | Magic · Dawn Gilt |
 | 53 | 136594 | 12934 | — |
 | 54 | 150872 | 14278 | — |
 | 55 | 166636 | 15764 | Mining · Mine blue ore<br>Smithing · Smelt blue ingot<br>Fletching · Bind festival kite |
@@ -72,7 +72,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 62 | 333804 | 31516 | — |
 | 63 | 368599 | 34795 | — |
 | 64 | 407015 | 38416 | — |
-| 65 | 449428 | 42413 | Fishing · Catch giant prawn<br>Crafting · Build ironwood loom |
+| 65 | 449428 | 42413 | Fishing · Catch giant prawn<br>Crafting · Build ironwood loom<br>Magic · Crag Fire<br>Runecraft · Inscribe Mountain Seal |
 | 66 | 496254 | 46826 | — |
 | 67 | 547953 | 51699 | — |
 | 68 | 605032 | 57079 | — |
@@ -85,9 +85,9 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 75 | 1210421 | 114143 | Herblore · Pick jasmine<br>Herblore · Make incense paste<br>Cooking · Make steamed pomfret<br>Firemaking · Burn Agarwood<br>Woodcutting · Cut Agarwood |
 | 76 | 1336443 | 126022 | — |
 | 77 | 1475581 | 139138 | — |
-| 78 | 1629200 | 153619 | — |
+| 78 | 1629200 | 153619 | Magic · Moon Weave |
 | 79 | 1798808 | 169608 | — |
-| 80 | 1986068 | 187260 | Fishing · Catch golden pomfret<br>Crafting · Inlay agarwood case |
+| 80 | 1986068 | 187260 | Fishing · Catch golden pomfret<br>Crafting · Inlay agarwood case<br>Runecraft · Inscribe Lunar Seal |
 | 81 | 2192818 | 206750 | — |
 | 82 | 2421087 | 228269 | — |
 | 83 | 2673114 | 252027 | — |
@@ -102,8 +102,8 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 92 | 6517253 | 614422 | Fishing · Catch moonfin<br>Crafting · Gild spirit mask |
 | 93 | 7195629 | 678376 | — |
 | 94 | 7944614 | 748985 | — |
-| 95 | 8771558 | 826944 | Fletching · Assemble spirit glider |
-| 96 | 9684577 | 913019 | — |
+| 95 | 8771558 | 826944 | Fletching · Assemble spirit glider<br>Runecraft · Inscribe Eclipse Seal |
+| 96 | 9684577 | 913019 | Magic · Star Echo |
 | 97 | 10692629 | 1008052 | — |
 | 98 | 11805606 | 1112977 | — |
 | 99 | 13034431 | 1228825 | — |
@@ -234,8 +234,15 @@ Each row is a single successful action. Times are base milliseconds for work and
 | Magic | Magic 5 | Hearth Glow | 13 |  | 1 × Sticky Rice, 1 × Bamboo Bundle | 1 × Khao Lam | 2000 / 0 |
 | Magic | Magic 10 | Sun Smelt | 18 |  | 2 × Copper Ore | 1 × Copper Ingot | 2200 / 0 |
 | Magic | Magic 16 | Golden Leaf | 25 |  | 1 × Copper Ingot, 1 × Mulberry Paper | 12 × Baht | 2400 / 0 |
+| Magic | Magic 20 | Wind Fold | 29 |  | 1 × Wind Seal, 1 × Mulberry Paper | 1 × Star Kite | 2400 / 0 |
 | Magic | Magic 24 | River Dye | 31 |  | 1 × Raw Silk, 1 × Holy Basil | 1 × Blue Silk | 2600 / 0 |
+| Magic | Magic 26 | Tide Pot | 35 |  | 1 × Tide Seal, 2 × River Prawn | 2 × Prawn Curry | 2700 / 0 |
 | Magic | Magic 32 | Moon Chime | 40 |  | 1 × Copper Bell, 1 × Mulberry Paper | 1 × Lotus Bell | 2800 / 0 |
+| Magic | Magic 40 | Rain Charm | 50 |  | 1 × Rain Seal, 3 × Sticky Rice | 3 × Sweet Rice | 3000 / 0 |
+| Magic | Magic 52 | Dawn Gilt | 66 |  | 1 × Dawn Seal, 2 × Gold | 2 × Gold Leaf | 3300 / 0 |
+| Magic | Magic 65 | Crag Fire | 85 |  | 1 × Mountain Seal, 2 × Blue Ore | 2 × Blue Ingot | 3600 / 0 |
+| Magic | Magic 78 | Moon Weave | 106 |  | 1 × Lunar Seal, 3 × Silver Wire | 3 × Silver Thread | 3900 / 0 |
+| Magic | Magic 96 | Star Echo | 145 |  | 1 × Eclipse Seal, 2 × Temple Crystal | 2 × Shrine Chime | 4200 / 0 |
 | Mining | 1 | Collect sea salt | 14 |  |  | 1 × Sea Salt | 1850 / 9000 |
 | Mining | 1 | Dig red clay | 16 |  |  | 1 × Red Clay | 1800 / 8000 |
 | Mining | 1 | Mine copper | 18 | Pickaxe |  | 1 × Copper Ore | 2400 / 5400 |
@@ -262,6 +269,13 @@ Each row is a single successful action. Times are base milliseconds for work and
 | Runecraft | 1 | Inscribe a seal | 16 |  |  |  | 1800 / 0 |
 | Runecraft | 1 | Inscribe a sun tile | 24 |  | 1 × Clay Tablet | 1 × Sun Tile | 2400 / 0 |
 | Runecraft | Runecraft 2 | Engrave two bells | 56 |  | 2 × Copper Bell | 2 × Lotus Bell | 3000 / 0 |
+| Runecraft | Runecraft 10 | Inscribe Wind Seal | 25 | Bamboo Stylus | 1 × Clay Tablet | 1 × Wind Seal | 2000 / 0 |
+| Runecraft | Runecraft 20 | Inscribe Tide Seal | 36 | Bamboo Stylus | 1 × Clay Tablet | 1 × Tide Seal | 2450 / 0 |
+| Runecraft | Runecraft 35 | Inscribe Rain Seal | 48 | Bamboo Stylus | 1 × Clay Tablet | 1 × Rain Seal | 2900 / 0 |
+| Runecraft | Runecraft 50 | Inscribe Dawn Seal | 66 | Bamboo Stylus | 1 × Clay Tablet | 1 × Dawn Seal | 3350 / 0 |
+| Runecraft | Runecraft 65 | Inscribe Mountain Seal | 85 | Bamboo Stylus | 1 × Clay Tablet | 1 × Mountain Seal | 3800 / 0 |
+| Runecraft | Runecraft 80 | Inscribe Lunar Seal | 105 | Bamboo Stylus | 1 × Clay Tablet | 1 × Lunar Seal | 4250 / 0 |
+| Runecraft | Runecraft 95 | Inscribe Eclipse Seal | 135 | Bamboo Stylus | 1 × Clay Tablet | 1 × Eclipse Seal | 4700 / 0 |
 | Slayer | 1 | Calm the Moon Moth | 36 |  |  |  | 2400 / 8500 |
 | Slayer | 1 | Challenge tiger spirit | 15 |  |  | 1 × Tiger Seal | 900 per turn / 18000 |
 | Slayer | 1 | Pacify river spirit | 35 |  |  | 8 × Baht | 3000 / 4800 |

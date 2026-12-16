@@ -42,6 +42,7 @@ pub enum Choice {
     SetQuickItem(String, bool),
     SetLeftClick(String, Option<crate::protocol::LeftClick>),
     MapRecipe(crate::navigation::Stop),
+    MapSupply(usize, usize),
     StationGuide(usize, usize),
     SkillGuide(usize, crate::ui::guide::GuideTab),
     SkillGoal(usize, Option<u8>),
@@ -1399,6 +1400,10 @@ pub fn point(
                 }
                 Choice::StationGuide(station, skill) => {
                     guide.inspect_station(*station, *skill, here.translation.xz());
+                }
+                Choice::MapSupply(station, action) => {
+                    tracking.pin_supplies(*station, *action);
+                    atlas.display = Display::Flex;
                 }
                 Choice::MapRecipe(stop) => {
                     tracking.pin_training(*stop);
