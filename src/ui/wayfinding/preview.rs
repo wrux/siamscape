@@ -47,7 +47,7 @@ pub(super) fn setup(chart: &mut ChildSpawnerCommands, assets: &AssetServer) {
 // A preview never takes ownership of the character's current walk.
 #[derive(Default)]
 pub(in crate::ui) struct Preview {
-    key: Option<(usize, Vec2, Vec2)>,
+    key: Option<(Option<usize>, Vec2, Vec2)>,
     route: Route,
     distance: Option<f32>,
 }
@@ -80,10 +80,9 @@ pub(in crate::ui) fn draw(
     let world = &db.world;
     let area = state.view.rect(map_rect(world));
     let selected = search
-        .focus
-        .zip(search.target(&db, &network))
-        .filter(|(_, (_, p))| atlas.display != Display::None && !search.open && area.contains(*p));
-    let Some((index, (place, p))) = selected else {
+        .target(&db, &network)
+        .filter(|(_, p)| atlas.display != Display::None && !search.open && area.contains(*p));
+    let Some((place, p)) = selected else {
         if preview.key.take().is_some() {
             badge.display = Display::None;
             for (_, mut node) in &mut samples {
@@ -95,7 +94,9 @@ pub(in crate::ui) fn draw(
     let here = player.translation.xz();
     // Reproject on zoom or pan, but only run A* again after meaningful movement.
     if !preview.key.is_some_and(|(i, start, end)| {
-        i == index && start.distance(here) < 3. && end.distance(p) < 0.65
+        i == place.object
+            && start.distance(here) < 3.
+            && (end == p || (i.is_some() && end.distance(p) < 0.65))
     }) {
         let goal = match place.object {
             Some(i) => {
@@ -111,7 +112,7 @@ pub(in crate::ui) fn draw(
             None => world.chart_landing(world.clamp_point(p)).map(|v| v.xz()),
         };
         preview.plan(world, here, goal);
-        preview.key = Some((index, here, p));
+        preview.key = Some((place.object, here, p));
     }
     let mut dots = [None; DOTS];
     let caption = if let Some(distance) = preview.distance {

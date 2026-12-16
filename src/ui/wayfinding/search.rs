@@ -15,6 +15,11 @@ pub(crate) enum Part {
     Footer,
 }
 
+pub(super) enum Focus {
+    Index(usize),
+    Meeting { revision: u64, place: Place },
+}
+
 #[derive(Default, Resource)]
 pub(crate) struct Search {
     pub(super) places: Vec<Place>,
@@ -25,7 +30,7 @@ pub(crate) struct Search {
     selected: usize,
     pub open: bool,
     pub consumed: bool,
-    pub focus: Option<usize>,
+    pub(super) focus: Option<Focus>,
     pub pending: bool,
     category: Option<Service>,
     // Keep a stable order while the player walks or a trader moves.
@@ -52,7 +57,7 @@ impl Search {
     }
 
     pub(super) fn includes(&self, object: usize) -> bool {
-        if let Some(selected) = self.focus.and_then(|i| self.places[i].object) {
+        if let Some(selected) = self.focused().and_then(|p| p.object) {
             if object == selected {
                 return true;
             }
@@ -109,7 +114,7 @@ impl Search {
             let n = self.locations.len();
             self.location = (self.location + if back { n - 1 } else { 1 }) % n;
         }
-        self.focus = self.locations.get(self.location).copied();
+        self.focus = self.locations.get(self.location).copied().map(Focus::Index);
         self.pending = self.focus.is_some();
     }
 
@@ -145,12 +150,40 @@ impl Search {
         Some((place.object?, &place.area))
     }
 
-    pub(crate) fn focus_object(&mut self, object: usize) -> bool {
+    pub(super) fn focused(&self) -> Option<&Place> {
+        match self.focus.as_ref()? {
+            Focus::Index(i) => self.places.get(*i),
+            Focus::Meeting { place, .. } => Some(place),
+        }
+    }
+
+    pub(crate) fn focus_destination(
+        &mut self,
+        destination: crate::chat::Destination,
+        revision: u64,
+        name: String,
+    ) -> bool {
+        match destination {
+            crate::chat::Destination::Object(index) => self.focus_object(index),
+            crate::chat::Destination::Spot { point, .. } => {
+                self.clear_key();
+                self.focus = Some(Focus::Meeting {
+                    revision,
+                    place: Place::meeting(name, Vec2::from_array(point)),
+                });
+                self.pending = true;
+                self.open = false;
+                true
+            }
+        }
+    }
+
+    fn focus_object(&mut self, object: usize) -> bool {
         let Some(index) = self.places.iter().position(|p| p.object == Some(object)) else {
             return false;
         };
         self.clear_key();
-        self.focus = Some(index);
+        self.focus = Some(Focus::Index(index));
         self.pending = true;
         self.open = false;
         true
@@ -167,7 +200,7 @@ impl Search {
     fn choose(&mut self, row: usize) {
         if let Some(&index) = self.results.get(row) {
             self.clear_key();
-            self.focus = Some(index);
+            self.focus = Some(Focus::Index(index));
             self.pending = true;
             self.open = false;
         }
@@ -177,7 +210,7 @@ impl Search {
         db: &ContentDatabase,
         network: &NetworkClient,
     ) -> Option<(&Place, Vec2)> {
-        let place = &self.places[self.focus?];
+        let place = self.focused()?;
         let point = place
             .object
             .and_then(|i| network.npcs.get(&db.world.objects[i].id))
@@ -255,6 +288,7 @@ pub(super) fn legend(root: &mut ChildSpawnerCommands, assets: &AssetServer) {
 
 pub(crate) fn key_input(
     mut search: ResMut<Search>,
+    chat: Res<crate::chat::Chat>,
     atlas: Single<&Node, With<Atlas>>,
     buttons: Res<ButtonInput<MouseButton>>,
     player: Single<&Transform, With<Player>>,
@@ -262,6 +296,11 @@ pub(crate) fn key_input(
 ) {
     if atlas.display == Display::None {
         return;
+    }
+    if matches!(&search.focus,Some(Focus::Meeting {revision,..}) if *revision != chat.revision || chat.members.is_empty())
+    {
+        search.focus = None;
+        search.pending = false;
     }
     let right = buttons.just_pressed(MouseButton::Right);
     if !search.consumed

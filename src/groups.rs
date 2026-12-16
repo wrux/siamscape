@@ -261,10 +261,7 @@ pub(crate) fn handle(
                 roster(players, members, text);
             }
         }
-        GroupAction::SharePlace {
-            revision,
-            object_id,
-        } => {
+        GroupAction::SharePlace { revision, .. } | GroupAction::ShareSpot { revision } => {
             if actor
                 .group
                 .last_share
@@ -277,19 +274,28 @@ pub(crate) fn handle(
                 update(players, id, "Group changed. Place not shared.".into());
                 return;
             }
-            // Only named destinations from the shared map index can be sent.
-            if !world
-                .objects
-                .iter()
-                .any(|o| o.id == object_id && o.interaction.is_some())
-            {
-                update(players, id, "Unknown place. Place not shared.".into());
-                return;
-            }
-            let packet = ServerMessage::GroupPlace {
-                revision,
-                player_id: id,
-                object_id,
+            let packet = if let GroupAction::SharePlace { object_id, .. } = action {
+                if !world
+                    .objects
+                    .iter()
+                    .any(|o| o.id == object_id && o.interaction.is_some())
+                {
+                    update(players, id, "Unknown place. Place not shared.".into());
+                    return;
+                }
+                ServerMessage::GroupPlace {
+                    revision,
+                    player_id: id,
+                    object_id,
+                }
+            } else {
+                // Capture one authoritative position. Never accept a client-supplied point.
+                let [x, _, z] = actor.position;
+                ServerMessage::GroupSpot {
+                    revision,
+                    player_id: id,
+                    position: [x, z],
+                }
             };
             for peer in actor.group.members.clone() {
                 players.get_mut(&peer).unwrap().updates.push(packet.clone());

@@ -542,6 +542,8 @@ On the minimap, a gold diamond marks the group leader and green dots mark other 
 
 To meet in another city, right-click an interactive station or resident and choose **Share place with group**. You can also right-click **Group** and choose **Share my map pin** to share the current stop of a quest or training route. The server accepts one place per player every three seconds.
 
+To meet away from a landmark, right-click **Group** and select **Share my spot**. The server sends your current in-game position once to the current roster. The marker stays there when you move. It shares the three-second cooldown with landmark links. Click a **[Map]** line to preview the route, then left-click the pink ring to teleport or right-click it to walk. The map uses the nearest safe landing. A new roster or leader retires these links and clears the spot marker.
+
 For a quick meeting point, right-click **Group** and choose **Share Bangkok bank** or the equivalent for the nearest Lotus Chest. The menu uses straight-line distance and names the destination city before you share. Teammates receive only the public landmark. Your position, bank contents and quest progress stay private.
 
 Click a **[Map]** line in All, Group or chat search to open that exact place on the chart. The city label distinguishes places with the same name. The pink ring shows the meeting point and the dotted route previews the walk. Your turquoise pin and current walk stay intact until you choose a destination. Right-click **Group** and select **Map** to revisit the latest share. Older links in chat stay usable until a membership or leadership change turns them into plain text.

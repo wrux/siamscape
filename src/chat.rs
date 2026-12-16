@@ -15,7 +15,7 @@ use bevy::{
     ui::RelativeCursorPosition,
 };
 pub use history::Channel;
-pub(crate) use history::Link;
+pub(crate) use history::{Destination, Link};
 use history::{Draft, History, Peer};
 pub(crate) use overhead::{SpeakerTarget, nameplate};
 use std::collections::HashMap;
@@ -47,7 +47,7 @@ pub struct Chat {
     pub(crate) members: Vec<(u64, String)>,
     pub(crate) invitation: Option<(u64, String)>,
     pub(crate) revision: u64,
-    pub(crate) shared_place: Option<usize>,
+    pub(crate) shared_place: Option<Destination>,
 }
 
 #[derive(Component)]
@@ -106,11 +106,24 @@ impl Chat {
                 .push(Channel::Group, "Group changed. Draft cancelled.".into());
         }
     }
-    pub fn group_place(
+    pub(crate) fn destination_name(
+        &self,
+        destination: Destination,
+        db: &crate::content::ContentDatabase,
+    ) -> Option<String> {
+        match destination {
+            Destination::Object(i) => Some(db.world.objects.get(i)?.name.clone()),
+            Destination::Spot { sender, .. } => {
+                let (_, name) = self.members.iter().find(|m| m.0 == sender)?;
+                Some(format!("{name}'s spot"))
+            }
+        }
+    }
+    pub(crate) fn group_place(
         &mut self,
         revision: u64,
         sender: u64,
-        index: usize,
+        destination: Destination,
         name: &str,
         area: &str,
         outgoing: bool,
@@ -121,10 +134,10 @@ impl Chat {
         let Some((_, player)) = self.members.iter().find(|m| m.0 == sender) else {
             return;
         };
-        self.shared_place = Some(index);
+        self.shared_place = Some(destination);
         self.history.share_place(
             revision,
-            index,
+            destination,
             format!("{player}  /  {name}  /  {area}"),
             outgoing,
         );

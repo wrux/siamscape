@@ -4,10 +4,19 @@ use std::collections::{BTreeSet, VecDeque};
 type Message = (Channel, String, Option<Peer>);
 
 // Only structured events carry links. Never interpret speech as an action.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Destination {
+    Object(usize),
+    Spot { sender: u64, point: [f32; 2] },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Link {
     Collection(usize),
-    Place { revision: u64, object: usize },
+    Place {
+        revision: u64,
+        destination: Destination,
+    },
 }
 
 struct Entry {
@@ -259,10 +268,19 @@ impl History {
         self.offset = self.offset.min(self.visible().count().saturating_sub(1));
     }
 
-    pub fn share_place(&mut self, revision: u64, object: usize, label: String, outgoing: bool) {
+    pub fn share_place(
+        &mut self,
+        revision: u64,
+        destination: Destination,
+        label: String,
+        outgoing: bool,
+    ) {
         self.add(
             Entry {
-                link: Some(Link::Place { revision, object }),
+                link: Some(Link::Place {
+                    revision,
+                    destination,
+                }),
                 lines: vec![(Channel::Group, format!("[Map]  {label}"), None)],
                 summary: None,
             },
@@ -411,11 +429,40 @@ impl History {
 mod tests {
     use super::*;
     #[test]
+    fn shared_spots_are_distinct_snapshots_and_expire_together() {
+        let mut h = History::default();
+        let spots =
+            [[-141.5, -658.], [0., 12.]].map(|point| Destination::Spot { sender: 7, point });
+        for spot in spots {
+            h.share_place(31, spot, "Pim / Meeting spot".into(), false);
+        }
+        assert_eq!(
+            h.rows().map(|(_, link)| link).collect::<Vec<_>>(),
+            spots.map(|destination| Some(Link::Place {
+                revision: 31,
+                destination
+            }))
+        );
+        h.expire_places();
+        assert!(h.rows().all(|(_, link)| link.is_none()));
+    }
+
+    #[test]
     fn shared_places_keep_identity_in_search_and_expire_on_roster_change() {
         let mut h = History::default();
         h.show(Channel::Game);
-        h.share_place(42, 9, "Mali  /  Lotus Chest  /  Bangkok".into(), true);
-        h.share_place(42, 18, "Dao  /  Lotus Chest  /  Bagan".into(), false);
+        h.share_place(
+            42,
+            Destination::Object(9),
+            "Mali  /  Lotus Chest  /  Bangkok".into(),
+            true,
+        );
+        h.share_place(
+            42,
+            Destination::Object(18),
+            "Dao  /  Lotus Chest  /  Bagan".into(),
+            false,
+        );
         assert_eq!(h.group_unread, 1);
         h.push(
             Channel::Group,
@@ -428,11 +475,11 @@ mod tests {
             [
                 Some(Link::Place {
                     revision: 42,
-                    object: 9
+                    destination: Destination::Object(9)
                 }),
                 Some(Link::Place {
                     revision: 42,
-                    object: 18
+                    destination: Destination::Object(18)
                 }),
                 None
             ]

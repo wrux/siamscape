@@ -152,7 +152,11 @@ The [Friends List](https://oldschool.runescape.wiki/w/Friends_List) also acts as
 
 Right-click **Group** and share the bank named in the menu. Each **[Map]** message identifies its sender, landmark and nearest city. Click the line to preview the journey without starting it. If a second player shares another bank, both lines still open their own destinations. Search Group history for the city name to retrieve a particular link. A roster change removes the links and keeps the text.
 
-Only a validated group place event creates a map link. Typing the same words into chat has no effect. The sender can review the same destination without adding to their own unread count.
+For a place between landmarks, right-click **Group** and select **Share my spot**. The group sees a **Meeting spot** line with the nearest city. The server records a single position when it receives the request. This uses the same three-second limit as sharing a bank or station. A spot stays out of public map search and character saves.
+
+**Check across cities.** Have Dao share a spot in Bagan and travel to Hatyai. Have Mali share a second spot in Chiang Rai, then open Dao’s older link. The pink ring should still mark Bagan. Right-click the ring to walk or left-click to teleport. With a spot selected, have Dao leave the group. The ring and route preview should disappear. The names and nearest cities remain in chat.
+
+Only a validated group landmark or spot event creates a map link. Typing the same words into chat has no effect. The sender can review the same destination without adding to their own unread count.
 
 ### Trading through the HUD
 

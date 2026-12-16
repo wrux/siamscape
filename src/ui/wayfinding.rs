@@ -846,8 +846,7 @@ pub(super) fn update(
         }
     } else if let Some((i, _)) = state.site {
         if let Some(quote) = search
-            .focus
-            .and_then(|f| search.places.get(f))
+            .focused()
             .filter(|p| p.object == Some(i))
             .and_then(|p| p.price.as_ref())
         {
@@ -863,13 +862,10 @@ pub(super) fn update(
             )
         }
     } else if state.entrance.is_some()
-        && let Some(i) = search.focus
+        && let Some(place) = search.focused()
     {
-        format!(
-            "{}  |  Click to teleport / Right-click to walk",
-            search.places[i].name
-        )
-    } else if let Some(place) = search.focus.and_then(|i| search.places.get(i))
+        format!("{}  |  Click to teleport / Right-click to walk", place.name)
+    } else if let Some(place) = search.focused()
         && let Some(quote) = &place.price
         && search
             .target(&db, &network)
@@ -882,6 +878,11 @@ pub(super) fn update(
             TradeMode::Dialogue => "Talk",
         };
         format!("{}  /  {} baht each  /  {how}", place.name, quote.unit)
+    } else if let Some(search::Focus::Meeting { place, .. }) = &search.focus {
+        format!(
+            "{}   /   Shared location   |   Click ring to teleport or right-click to walk",
+            place.name
+        )
     } else if let Some(caption) = search.caption(&db, &network) {
         caption
     } else if state.view.level > 0 {

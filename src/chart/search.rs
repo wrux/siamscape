@@ -76,6 +76,21 @@ pub struct Place {
     services: Vec<Service>,
 }
 
+impl Place {
+    // One-shot group coordinates stay out of the public search index.
+    pub fn meeting(name: String, point: Vec2) -> Self {
+        Self {
+            name,
+            point,
+            area: String::new(),
+            object: None,
+            price: None,
+            terms: String::new(),
+            services: Vec::new(),
+        }
+    }
+}
+
 fn words(text: &str) -> String {
     text.split(|c: char| !c.is_alphanumeric())
         .filter(|word| !word.is_empty())

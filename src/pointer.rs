@@ -60,7 +60,7 @@ pub enum Choice {
     Group(GroupAction),
     ManageGroup(u64),
     ConfirmGroup(String, GroupAction),
-    ShowPlace(u64, usize),
+    ShowPlace(u64, crate::chat::Destination),
     Prices(String, bool),
     Friends { manage: bool },
     Friend(u8),
@@ -832,6 +832,9 @@ pub fn point(
                 {
                     feedback.hint = Some(format!("{}  /  {}", def.prompt, station.name));
                 }
+                if matches!(choice, Choice::Group(GroupAction::ShareSpot { .. })) {
+                    feedback.hint = Some("Send this group a map link to your current spot.\nThe marker stays here when you move.".into());
+                }
                 if let Choice::Gesture(kind) = choice {
                     feedback.hint = Some(
                         if let Some(index) = session.state.locked_emote(&content.game, *kind) {
@@ -1038,7 +1041,8 @@ pub fn point(
                 Choice::ShowPlace(revision, index) => {
                     if *revision == chat.revision
                         && chat.shared_place == Some(*index)
-                        && search.focus_object(*index)
+                        && let Some(name) = chat.destination_name(*index, &content)
+                        && search.focus_destination(*index, *revision, name)
                     {
                         atlas.display = Display::Flex;
                     }
@@ -1303,17 +1307,20 @@ pub fn point(
                     *page = crate::ui::Page::Quests;
                 }
             }
-            Link::Place { revision, object } => {
+            Link::Place {
+                revision,
+                destination,
+            } => {
                 // The roster can change between layout and input.
                 if !network.connected || chat.members.is_empty() || revision != chat.revision {
                     return;
                 }
-                let Some(place) = content.world.objects.get(object) else {
+                let Some(name) = chat.destination_name(destination, &content) else {
                     return;
                 };
                 feedback.interactive = true;
-                feedback.hint = Some(format!("Show on map  /  {}", place.name));
-                if left && search.focus_object(object) {
+                feedback.hint = Some(format!("Show on map  /  {name}"));
+                if left && search.focus_destination(destination, revision, name) {
                     atlas.display = Display::Flex;
                 }
             }
@@ -1516,12 +1523,20 @@ pub fn point(
                 }
                 format!("Invitation from {name}")
             } else if !chat.members.is_empty() {
-                if let Some(i) = chat.shared_place {
+                if let Some(destination) = chat.shared_place
+                    && let Some(name) = chat.destination_name(destination, &content)
+                {
                     options.push((
-                        format!("Map: {}", content.world.objects[i].name),
-                        Choice::ShowPlace(chat.revision, i),
+                        format!("Map: {name}"),
+                        Choice::ShowPlace(chat.revision, destination),
                     ));
                 }
+                options.push((
+                    "Share my spot".into(),
+                    Choice::Group(GroupAction::ShareSpot {
+                        revision: chat.revision,
+                    }),
+                ));
                 if let Some(stop) = tracking.station {
                     options.push((
                         "Share my map pin".into(),

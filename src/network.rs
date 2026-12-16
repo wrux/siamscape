@@ -851,6 +851,25 @@ fn apply_server_messages(
             }) => {
                 chat.group_state(revision, members, invitation, text);
             }
+            NetworkEvent::Message(ServerMessage::GroupSpot {
+                revision,
+                player_id,
+                position,
+            }) => {
+                let city =
+                    crate::chart::search::nearest_city(&content.world, Vec2::from_array(position));
+                chat.group_place(
+                    revision,
+                    player_id,
+                    crate::chat::Destination::Spot {
+                        sender: player_id,
+                        point: position,
+                    },
+                    "Meeting spot",
+                    city,
+                    player_id == session.actor,
+                );
+            }
             NetworkEvent::Message(ServerMessage::GroupPlace {
                 revision,
                 player_id,
@@ -868,7 +887,7 @@ fn apply_server_messages(
                     chat.group_place(
                         revision,
                         player_id,
-                        i,
+                        crate::chat::Destination::Object(i),
                         &object.name,
                         city,
                         player_id == session.actor,
