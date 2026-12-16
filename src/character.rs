@@ -351,14 +351,18 @@ fn attach(
             joint(shin, Some(path), Part::Foot, side, -Vec3::Y * CALF);
         }
     }
-    commands.entity(root).insert(RigModel {
-        hips,
-        body,
-        elbows,
-        accessories: Vec::new(),
-        prefab: prefab.to_owned(),
-        pending: None,
-    });
+    // Outfit changes replace the skeleton, including its picking root.
+    commands.entity(root).insert((
+        crate::world::VisiblePick::character(hips),
+        RigModel {
+            hips,
+            body,
+            elbows,
+            accessories: Vec::new(),
+            prefab: prefab.to_owned(),
+            pending: None,
+        },
+    ));
 }
 
 fn track_motion(

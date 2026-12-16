@@ -1,38 +1,56 @@
 //! Pick the geometry that was on screen when the player pressed the mouse.
-//! Resource scenes may change wholesale or move individual pieces each frame.
+//! Animated bodies, worn items and resource variants can all change between frames.
 use super::WorldInteractable;
 use bevy::{
     camera::primitives::Aabb,
     mesh::Indices,
     picking::mesh_picking::ray_cast::{Backfaces, ray_mesh_intersection},
     prelude::*,
+    shape::{Aabb3d, RayCast3d},
 };
 
 #[derive(Component, Default)]
-pub(crate) struct ResourcePick(Vec<Part>);
+pub(crate) struct VisiblePick {
+    parts: Vec<Part>,
+    body: Option<Entity>,
+}
+
+impl VisiblePick {
+    // Only the skeleton and worn items belong to a character's silhouette.
+    // Held tools, thrown hoops and spell particles are siblings of the hips.
+    pub(crate) fn character(hips: Entity) -> Self {
+        Self {
+            body: Some(hips),
+            ..default()
+        }
+    }
+}
 
 struct Part {
     id: AssetId<Mesh>,
     pose: GlobalTransform,
-    bounds: Aabb,
+    bounds: Aabb3d,
 }
 
 // PreUpdate sees the last rendered transforms and propagated visibility, even
 // if an incoming snapshot changes the station during this frame's Update.
 pub(super) fn sync(
-    mut roots: Query<(
-        Entity,
-        &mut ResourcePick,
-        &mut WorldInteractable,
-        &GlobalTransform,
-    )>,
+    mut roots: Query<
+        (
+            Entity,
+            &mut VisiblePick,
+            Option<&mut WorldInteractable>,
+            &GlobalTransform,
+        ),
+        Without<crate::game::Player>,
+    >,
     children: Query<&Children>,
     meshes: Query<(&Mesh3d, &GlobalTransform, &InheritedVisibility, &Aabb)>,
 ) {
-    for (root, mut pick, mut target, base) in &mut roots {
-        pick.0.clear();
+    for (root, mut pick, target, base) in &mut roots {
+        pick.parts.clear();
         let mut height = 0.0f32;
-        for child in children.iter_descendants(root) {
+        for child in children.iter_descendants(pick.body.unwrap_or(root)) {
             let Ok((mesh, pose, visible, bounds)) = meshes.get(child) else {
                 continue;
             };
@@ -40,44 +58,34 @@ pub(super) fn sync(
                 continue;
             }
             let matrix = pose.affine();
-            let top = matrix.transform_point3a(bounds.center).y
-                + matrix.matrix3.row(1).abs().dot(bounds.half_extents);
-            height = height.max(top - base.translation().y);
-            pick.0.push(Part {
+            let center = matrix.transform_point3a(bounds.center);
+            let extent = matrix.matrix3.abs() * bounds.half_extents;
+            height = height.max(center.y + extent.y - base.translation().y);
+            pick.parts.push(Part {
                 id: mesh.id(),
                 pose: *pose,
-                bounds: *bounds,
+                bounds: Aabb3d::new(center, extent),
             });
         }
         // Labels and quest books should follow the stump, too.
-        if height != target.pick_size.y {
+        // Keep character labels steady during steps, bows and gestures.
+        if pick.body.is_none()
+            && let Some(mut target) = target
+            && height != target.pick_size.y
+        {
             target.pick_size.y = height;
         }
     }
 }
 
-impl ResourcePick {
+impl VisiblePick {
     pub(crate) fn hit(&self, ray: &Ray3d, meshes: &Assets<Mesh>) -> Option<f32> {
-        self.0
+        let cast = RayCast3d::from_ray(*ray, f32::INFINITY);
+        self.parts
             .iter()
             .filter_map(|part| {
-                let Aabb {
-                    center,
-                    half_extents: r,
-                } = part.bounds;
-                // Reject whole pieces before looking at any vertices.
-                super::super::pointer::box_hit(
-                    ray,
-                    &part.pose,
-                    [
-                        center.x,
-                        center.y - r.y,
-                        center.z,
-                        2. * r.x,
-                        2. * r.y,
-                        2. * r.z,
-                    ],
-                )?;
+                // Reject pieces in world space before inverting a transform or reading vertices.
+                cast.aabb_intersection_at(&part.bounds)?;
                 let mesh = meshes.get(part.id)?;
                 let vertices = mesh.attribute(Mesh::ATTRIBUTE_POSITION)?.as_float3()?;
                 let pose = part.pose.affine();
@@ -121,6 +129,64 @@ mod tests {
     use super::*;
 
     #[test]
+    fn posed_body_picks_limbs_and_worn_items_but_not_gaps_or_effects() {
+        let mut app = App::new();
+        app.add_systems(Update, sync);
+        let mut meshes = Assets::<Mesh>::default();
+        let mesh = meshes.add(Cuboid::default());
+        let world = app.world_mut();
+        let actor = world.spawn(GlobalTransform::IDENTITY).id();
+        let hips = world.spawn(ChildOf(actor)).id();
+        world.entity_mut(actor).insert(VisiblePick::character(hips));
+        let mut part = |parent, x, y, scale: Vec3| {
+            world
+                .spawn((
+                    ChildOf(parent),
+                    Mesh3d(mesh.clone()),
+                    GlobalTransform::from(Transform::from_xyz(x, y, 0.).with_scale(scale)),
+                    Aabb::from_min_max(Vec3::splat(-0.5), Vec3::splat(0.5)),
+                    InheritedVisibility::VISIBLE,
+                ))
+                .id()
+        };
+        let torso = part(hips, 0., 1.3, Vec3::new(0.5, 0.8, 0.3));
+        let sleeve = part(torso, 0.65, 1.5, Vec3::new(0.8, 0.15, 0.15));
+        part(sleeve, 1.1, 1.5, Vec3::splat(0.15));
+        part(actor, 1.5, 1.5, Vec3::splat(0.3));
+        let hits = |app: &App, x, y| {
+            let ray = Ray3d::new(Vec3::new(x, y, 4.), Dir3::NEG_Z);
+            app.world()
+                .get::<VisiblePick>(actor)
+                .unwrap()
+                .hit(&ray, &meshes)
+                .is_some()
+        };
+        app.update();
+        assert!(hits(&app, 0., 1.25));
+        assert!(!hits(&app, 0.4, 1.25));
+        assert!(hits(&app, 0.85, 1.5));
+        assert!(hits(&app, 1.1, 1.5));
+        assert!(!hits(&app, 1.5, 1.5));
+        app.world_mut()
+            .entity_mut(sleeve)
+            .insert(GlobalTransform::from(
+                Transform::from_xyz(0.36, 1.15, 0.)
+                    .with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2))
+                    .with_scale(Vec3::new(0.8, 0.15, 0.15)),
+            ));
+        app.update();
+        assert!(!hits(&app, 0.85, 1.5));
+        assert!(hits(&app, 0.4, 1.25));
+        // A new outfit replaces the joint tree before its scenes finish loading.
+        let replacement = app.world_mut().spawn(ChildOf(actor)).id();
+        app.world_mut()
+            .entity_mut(actor)
+            .insert(VisiblePick::character(replacement));
+        app.update();
+        assert!(!hits(&app, 0., 1.25));
+    }
+
+    #[test]
     fn cutting_and_regrowth_swap_the_actual_click_surface() {
         let mut app = App::new();
         app.add_systems(Update, sync);
@@ -129,7 +195,7 @@ mod tests {
         let world = app.world_mut();
         let root = world
             .spawn((
-                ResourcePick::default(),
+                VisiblePick::default(),
                 GlobalTransform::IDENTITY,
                 WorldInteractable {
                     stock_resource: None,
@@ -168,7 +234,7 @@ mod tests {
                 });
             }
             app.update();
-            let pick = app.world().get::<ResourcePick>(root).unwrap();
+            let pick = app.world().get::<VisiblePick>(root).unwrap();
             assert_eq!(pick.hit(&ray(2.), &meshes).is_some(), !cut);
             assert!(pick.hit(&ray(0.2), &meshes).is_some());
             let label = app

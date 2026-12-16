@@ -3,7 +3,7 @@ mod hoist;
 mod picking;
 use crate::navigation::{CHUNK, chunk};
 use bevy::prelude::*;
-pub(crate) use picking::ResourcePick;
+pub(crate) use picking::VisiblePick;
 use std::collections::HashMap;
 
 use crate::content::{ContentDatabase, PrefabDefinition, ShapeDefinition, parse_color};
@@ -332,7 +332,7 @@ fn stream(
                 }
                 if let Some(interaction_id) = &object.interaction {
                     if prefab.depleted_model.is_some() || prefab.stock.is_some() {
-                        commands.entity(root).insert(ResourcePick::default());
+                        commands.entity(root).insert(VisiblePick::default());
                     }
                     commands.entity(root).insert(crate::chat::Sign::new(
                         &content,

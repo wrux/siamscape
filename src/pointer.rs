@@ -611,7 +611,7 @@ pub fn point(
         mut page,
         mut music,
         time,
-        resource_picks,
+        visible_picks,
         meshes,
     ): (
         Query<
@@ -628,14 +628,18 @@ pub fn point(
         Single<&mut Node, With<Atlas>>,
         Query<(&MapControl, &RelativeCursorPosition)>,
         ResMut<crate::network::NetworkClient>,
-        Query<(&crate::network::RemotePlayer, &GlobalTransform, &Name)>,
+        Query<(
+            &crate::network::RemotePlayer,
+            &crate::world::VisiblePick,
+            &Name,
+        )>,
         Res<crate::navigation::Route>,
         Query<(&BookMark, &RelativeCursorPosition, &Visibility)>,
         ResMut<OpenJournal>,
         ResMut<crate::ui::Page>,
         ResMut<crate::music::Music>,
         Res<Time>,
-        Query<&crate::world::ResourcePick>,
+        Query<&crate::world::VisiblePick>,
         Res<Assets<Mesh>>,
     ),
     cameras: Query<(&Camera, &GlobalTransform), With<FollowCamera>>,
@@ -2058,7 +2062,7 @@ pub fn point(
             if let Some(id) = sign {
                 return (entity == id).then_some((0., transform.translation(), action, entity));
             }
-            let hit = if let Ok(pick) = resource_picks.get(entity) {
+            let hit = if let Ok(pick) = visible_picks.get(entity) {
                 pick.hit(&ray, &meshes)
             } else if let Some(bounds) = sight.and_then(|s| s.active_pick_box()) {
                 box_hit(&ray, transform, bounds)
@@ -2201,7 +2205,7 @@ pub fn point(
     }
     let other = others
         .iter()
-        .filter_map(|(p, pose, name)| {
+        .filter_map(|(p, pick, name)| {
             if sign.is_some() {
                 return None;
             }
@@ -2210,9 +2214,9 @@ pub fn point(
             {
                 return None;
             }
-            hit_distance(&ray, pose, Vec3::new(1., 2.4, 1.))
+            pick.hit(&ray, &meshes)
                 .filter(in_view)
-                .map(|distance| (distance, p.id, name.as_str()))
+                .map(|distance| (distance, p.id, name.as_str(), p.position))
         })
         .inspect(|hit| {
             if right {
@@ -2221,18 +2225,13 @@ pub fn point(
         })
         .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
     let front_player = other.filter(|p| hit.is_none_or(|h| p.0 < h.0));
-    if let Some((_, id, name)) = front_player
+    if let Some((_, id, name, _)) = front_player
         && selection.0.is_none()
     {
         feedback.interactive = true;
         feedback.player = Some(id);
         feedback.hovered = None;
-        let verb = if ground.is_some() {
-            "Walk here  /  "
-        } else {
-            ""
-        };
-        feedback.hint = Some(format!("{verb}{name}\nRight-click for options"));
+        feedback.hint = Some(format!("Walk to {name}\nRight-click for options"));
     }
     if !left && !right {
         return;
@@ -2242,7 +2241,7 @@ pub fn point(
             feedback.mark(pointer, Intent::Use);
             target.set(Some(pos));
             pending.0 = Some(action.clone());
-        } else if let Some(pos) = ground {
+        } else if let Some(pos) = front_player.map(|p| p.3).or(ground) {
             feedback.mark(pointer, Intent::Walk);
             target.set(Some(pos));
             pending.0 = None;
@@ -2343,8 +2342,9 @@ pub fn point(
             },
         ));
     }
-    for (depth, id, name) in players {
-        let mut choices = ground_actions.clone();
+    for (depth, id, name, position) in players {
+        let mut choices = vec![(format!("Walk to {name}"), Choice::Walk(position))];
+        choices.extend(ground_actions.iter().cloned());
         player_actions(&mut choices, id, name, &chat, &network, &session);
         pages.push((
             depth,
