@@ -14,6 +14,14 @@ Select **Play** on an existing character or create a new one. Use **Account** in
 
 The preview revalidates files on every request. Unchanged models and WebAssembly can be reused from the browser cache. Run `node --test web/check-assets.mjs web/check-ticket-response.mjs` to check file updates and ticket handling.
 
+## A Glint of Gold
+
+[Visit Carp Landing](http://localhost:4174/?start=carp_landing) on the south bank of Chiang Rai’s river, west of the bridge. Talk to Pim and scoop sticky rice from the bins twice. Feed one scoop at each pier. While both shoals are circling, click **Lantern Lookout** between them. Return to Pim for 12 baht and 30 Fishing XP. The quest is repeatable.
+
+Each pier draws fish for 40 seconds. Friends can split the work. Each participant needs to feed at least one shoal and spot the golden carp themselves. The lookout becomes available again after 12 seconds. Feeding earns 12 Fishing XP and watching earns 24, even outside the quest.
+
+Run `python3 tools/river_carp.py` to rebuild the six models. Run `node web/check-carp.mjs` against an isolated test world with the same `SIAMSCAPE_WEB_PORT` and `SIAMSCAPE_ACCOUNTS_DB` as its server.
+
 ## Regional world • Phase 1
 
 Press **M** or click the **globe** at the lower right of the minimap to open the north-up travel chart. The red pin is your position. Click a city icon or label to teleport to its entrance. Click anywhere else on the chart to teleport to that point. If you click water or solid scenery, the chart looks for open ground within 12 units. Right-click a city or any point on the chart to walk there. Teleporting cancels movement and unfinished activities. The server checks the landing point and calculates the terrain height. Walking follows accessible terrain and can take shortcuts off the illustrated roads. Press **M** or **Escape** to close. Click closer ground or use WASD to change course.

@@ -316,6 +316,9 @@ for key,(name,cx,cz,ex,ez) in towns.items():
             for direction in [-1,1]:
                 for j in range(7 if bridge else 4,int(a)-2,13):
                     offset=direction*(j+scatter.uniform(-.36,.36))
+                    # Leave both feeding decks clear without changing the scatter sequence.
+                    if key == 'chiang-rai' and s == 1 and direction == -1:
+                        offset = {7: -5.8, 20: -22.5}.get(j, offset)
                     dx,dz=pos(s*w,offset)
                     if bridge or s==1:
                         landscape.append(('reed-bank',X+dx,Z+dz,0,yaw))
