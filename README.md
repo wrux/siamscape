@@ -748,6 +748,8 @@ For moving lights, put the same `lamps` list inside an individual `idle_parts` o
 
 For a tall prefab, define `sight_boxes` in local coordinates. Each box uses `(bottom_center_x, bottom_y, bottom_center_z, width, height, depth)`. When a box blocks the view of the player, the client shows the optional `cutaway_model` or hides the scenery until the camera clears it. For interactive scenery, use `cutaway_pick_box` in the same coordinates for the exposed counter. It replaces both the primary and extra click boxes while the model is lowered. The validator warns when an interactive cutaway still uses the full click area. Collision and server state stay unchanged. Rebuild the model pairs with `python3 tools/ward.py` and `python3 tools/market.py`.
 
+A hillside stops the pointer at the first visible slope or summit. Hover, left-click and right-click share this limit. Terrain also hides overhead labels, quest books, dropped items and rally flags on the far side. Minimap markers remain available for navigation.
+
 For resources with a `depleted_model` or separate stall stock, clicks and hover use the triangles of the currently visible meshes, including moving parts. Hidden variants do not block clicks. The label and quest book follow the visible height. Movement still uses the authored collision radius.
 
 Set `duration_ms` on an interaction to reserve the object for that action until the player finishes. Set `working` to a progress label and `recovery_ms` to the delay before reuse. A prefab can supply a `depleted_model` GLB to display during recovery. Reservations and recovery are shared among connected players. They reset when the world server restarts.

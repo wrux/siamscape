@@ -107,6 +107,58 @@ impl WorldDefinition {
             .fold(0., f32::max)
     }
 
+    /// First contact along origin + direction * t. The direction can also be
+    /// a whole segment, in which case t runs from zero to one.
+    #[cfg(any(feature = "client", test))]
+    pub fn terrain_hit(&self, origin: Vec3, direction: Vec3, limit: f32) -> Option<f32> {
+        let mut hit = (direction.y < 0.)
+            .then(|| -origin.y / direction.y)
+            .filter(|&t| (0.0..=limit).contains(&t));
+        let end = origin + direction * hit.unwrap_or(limit);
+        let min = origin.xz().min(end.xz());
+        let max = origin.xz().max(end.xz());
+        for hill in &self.hills {
+            let center = Vec2::from_array(hill.center);
+            if (center - center.clamp(min, max)).abs().max_element() > hill.radius {
+                continue;
+            }
+            // height() describes a square frustum. Clip against its summit
+            // and four sloping faces, including rays parallel to a face.
+            let p = origin.xz() - center;
+            let slope = (hill.radius - hill.summit) / hill.height;
+            let width = hill.radius - slope * origin.y;
+            let dy = slope * direction.y;
+            let mut enter = 0.0_f32;
+            let mut exit = hit.unwrap_or(limit);
+            for (room, speed) in [
+                (hill.height - origin.y, direction.y),
+                (width - p.x, dy + direction.x),
+                (width + p.x, dy - direction.x),
+                (width - p.y, dy + direction.z),
+                (width + p.y, dy - direction.z),
+            ] {
+                if speed < 0. {
+                    enter = enter.max(room / speed);
+                } else if speed > 0. {
+                    exit = exit.min(room / speed);
+                } else if room < 0. {
+                    exit = -1.;
+                    break;
+                }
+            }
+            if enter <= exit {
+                hit = Some(enter);
+            }
+        }
+        hit
+    }
+
+    #[cfg(any(feature = "client", test))]
+    pub fn terrain_blocks(&self, eye: Vec3, point: Vec3) -> bool {
+        self.terrain_hit(eye, point - eye, 1.)
+            .is_some_and(|t| t < 1.)
+    }
+
     fn index(&self) -> &SpatialIndex {
         self.spatial.get_or_init(|| {
             let mut grid = SpatialIndex::default();
@@ -678,6 +730,24 @@ mod region_tests {
         world.locate_residents(&prefabs);
         world
     }
+    #[test]
+    fn temple_hill_blocks_far_targets_and_picks_the_first_surface() {
+        let world = region();
+        let eye = Vec3::new(128., 5., -493.);
+        // At half height the near face is 14 units from the summit center.
+        assert_eq!(world.terrain_hit(eye, Vec3::NEG_Z, 90.), Some(16.));
+        assert!(!world.terrain_blocks(eye, eye - Vec3::Z * 15.9));
+        assert!(world.terrain_blocks(eye, eye - Vec3::Z * 40.));
+        assert!(!world.terrain_blocks(eye, Vec3::new(128., 12., -523.)));
+        assert_eq!(world.terrain_hit(eye, Vec3::Y, 90.), None);
+        assert_eq!(world.terrain_hit(eye, Vec3::NEG_Y, 90.), Some(5.));
+        for x in [106., 110.3, 125., 134., 139.9, 149.5, 154.] {
+            let above = Vec3::new(x, 20., -523.);
+            let t = world.terrain_hit(above, Vec3::NEG_Y, 90.).unwrap();
+            assert!((20. - t - world.height(above.xz())).abs() < 0.0001);
+        }
+    }
+
     #[test]
     fn fresh_limes_leaves_room_for_mae_som() {
         let world = region();

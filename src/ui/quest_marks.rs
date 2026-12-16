@@ -150,11 +150,11 @@ pub(crate) fn update(
             if pos.xz().distance_squared(here) > 18. * 18. {
                 return None;
             }
-            let mut at = (camera
-                .world_to_viewport(transform, pos + Vec3::Y * (height + 0.15))
-                .ok()?
-                / scale.0)
-                .round();
+            let top = pos + Vec3::Y * (height + 0.15);
+            if db.world.terrain_blocks(transform.translation(), top) {
+                return None;
+            }
+            let mut at = (camera.world_to_viewport(transform, top).ok()? / scale.0).round();
             if at.x < 16. || at.x > viewport.x - 16. || at.y < 32. || at.y > viewport.y {
                 return None;
             }

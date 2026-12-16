@@ -131,6 +131,9 @@ pub(super) fn position(
                 continue;
             }
             let top = pose.translation() + Vec3::Y * (obj.pick_size.y + 0.18);
+            if db.world.terrain_blocks(view.translation(), top) {
+                continue;
+            }
             let Ok(at) = cam.world_to_viewport(view, top) else {
                 continue;
             };

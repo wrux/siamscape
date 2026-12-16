@@ -205,7 +205,11 @@ fn project(
         if pos.distance_squared(view.translation()) > 42. * 42. {
             return;
         }
-        let Ok(screen) = camera.world_to_viewport(view, pos + Vec3::Y * height) else {
+        let top = pos + Vec3::Y * height;
+        if content.world.terrain_blocks(view.translation(), top) {
+            return;
+        }
+        let Ok(screen) = camera.world_to_viewport(view, top) else {
             return;
         };
         let at = (screen / scale.0 + offset).round();

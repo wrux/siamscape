@@ -20,6 +20,9 @@ pub fn project<'a>(
     for item in client.ground.iter().rev() {
         let p = Vec2::from_array(item.position);
         let world = Vec3::new(p.x, db.world.height(p) + 0.15, p.y);
+        if db.world.terrain_blocks(view.translation(), world) {
+            continue;
+        }
         let Ok(point) = camera.world_to_viewport(view, world) else {
             continue;
         };

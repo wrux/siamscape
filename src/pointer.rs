@@ -2017,24 +2017,16 @@ pub fn point(
     let Ok(ray) = camera.viewport_to_world(view, pointer) else {
         return;
     };
-    // Find the first surface on a sloped hillside, even above the horizon.
-    let ground = if content
-        .world
-        .hills
-        .iter()
-        .any(|h| (here.translation.xz() - Vec2::from_array(h.center)).length() < 100.)
-    {
-        (1..=360)
-            .map(|i| ray.get_point(i as f32 * 0.25))
-            .find(|p| p.y <= content.world.height(p.xz()))
-    } else {
-        ray.intersect_plane(Vec3::ZERO, InfinitePlane3d::new(Vec3::Y))
-            .map(|t| ray.get_point(t.min(90.)))
-    }
-    .map(|p| {
-        let p = content.world.clamp_point(p.xz());
-        Vec3::new(p.x, 0., p.y)
-    });
+    // The same surface limits hover, clicks and every right-click page.
+    let surface = content.world.terrain_hit(ray.origin, *ray.direction, 90.);
+    let in_view = |depth: &f32| surface.is_none_or(|t| *depth <= t + 0.001);
+    // Keep distant downward clicks within the walking range.
+    let ground = surface
+        .or_else(|| (ray.direction.y < -1e-6).then_some(90.))
+        .map(|t| {
+            let p = content.world.clamp_point(ray.get_point(t).xz());
+            Vec3::new(p.x, 0., p.y)
+        });
     // Hover and left-click need only the nearest hit. Collect the rest only
     // when opening a menu, where each overlapping target gets its own page.
     let mut objects = Vec::new();
@@ -2061,7 +2053,8 @@ pub fn point(
             } else {
                 station_hit(&ray, transform, action.pick_size, &action.extra_pick_boxes)
             };
-            hit.map(|d| (d, transform.translation(), action, entity))
+            hit.filter(in_view)
+                .map(|d| (d, transform.translation(), action, entity))
         })
         .inspect(|hit| {
             if right {
@@ -2206,6 +2199,7 @@ pub fn point(
                 return None;
             }
             hit_distance(&ray, pose, Vec3::new(1., 2.4, 1.))
+                .filter(in_view)
                 .map(|distance| (distance, p.id, name.as_str()))
         })
         .inspect(|hit| {

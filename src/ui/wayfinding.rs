@@ -1098,7 +1098,9 @@ pub(super) fn show_rally(
     dot.width = pulse;
     dot.height = pulse;
     let point = Vec3::new(p.x, db.world.height(p) + 0.12, p.y);
-    if let Ok(at) = camera.0.world_to_viewport(camera.1, point) {
+    if !db.world.terrain_blocks(camera.1.translation(), point)
+        && let Ok(at) = camera.0.world_to_viewport(camera.1, point)
+    {
         flag.display = Display::Flex;
         flag.left = px(at.x / scale.0);
         flag.top = px(at.y / scale.0);

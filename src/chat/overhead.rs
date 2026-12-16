@@ -54,6 +54,7 @@ pub(super) fn position(
     scale: Res<UiScale>,
     time: Res<Time<Real>>,
     session: Res<GameSession>,
+    db: Res<crate::content::ContentDatabase>,
     network: Res<NetworkClient>,
     mut chat: ResMut<Chat>,
     camera: Single<(&Camera, &GlobalTransform), With<FollowCamera>>,
@@ -81,8 +82,12 @@ pub(super) fn position(
     let (camera, view) = camera.into_inner();
     let viewport = camera.logical_viewport_size().unwrap_or_default() / scale.0;
     let project = |pos: &GlobalTransform| {
+        let top = pos.translation() + Vec3::Y * 2.6;
+        if db.world.terrain_blocks(view.translation(), top) {
+            return Vec2::NAN;
+        }
         camera
-            .world_to_viewport(view, pos.translation() + Vec3::Y * 2.6)
+            .world_to_viewport(view, top)
             .map(|at| (at / scale.0).round())
             .unwrap_or(Vec2::NAN)
     };
