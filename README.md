@@ -117,6 +117,12 @@ At Candle Landing, release one krathong for 22 Prayer XP. The pier lights up whi
 
 Artists can add `travel: Some((1.4,0.,7.6))` to a prefab's `recovery_parts` to move a model by that local offset over the interaction's recovery period. Its rotation remains independent. The station and click target stay on shore.
 
+### Festival Fletching
+
+[Visit Kite Meadow](http://localhost:4174/?start=kite_meadow) with the test account. Right-click the striped Kite Workshop east of the road, borrow a workshop hammer and choose **Split bamboo pins**. Sell the pins to Chom across the road or save them for a frame. Chom also sells the wearable kites, canopy and fan. Right-click an item in your pack and choose **Wear** to try it on.
+
+The [Fletching table](docs/skills.md#fletching-in-kite-meadow-and-hatyai) covers all seven recipes and prices. The [Fan Bench in Hatyai](http://localhost:4174/?start=hatyai) handles the teak frames and ceremonial fans. Run `python3 tools/fletching.py` to rebuild the pack icons and back pieces. Run `node web/check-fletching.mjs` on an isolated test preview with demo accounts enabled to check batches, sales, visible equipment and reconnects.
+
 ### A Star at Noon
 
 [Visit Kite Meadow](http://localhost:4174/?start=kite_meadow) halfway between Bangkok and Mill Bend. Talk to Fon beside the road. Cut bamboo near the granary and lift a sheet of mulberry paper from the screen across the road. Click the striped workshop to bind a star kite for 24 Fletching XP. The workshop also supports batches of up to ten.

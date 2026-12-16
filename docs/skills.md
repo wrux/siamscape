@@ -146,6 +146,22 @@ Da’s Provisions sells Empty Jars for four baht each. The Dome Kiln in Bagan fi
 
 Each planter supports three gathering rounds, with a shared recovery after each harvest. Mortars allow independent batches of up to ten. **Apply** uses a finished jar, except for Moon Cordial which uses **Drink**. Each percentage is a fraction of maximum run energy. At full energy you keep the item.
 
+## Fletching in Kite Meadow and Hatyai
+
+At level 1, bind a Star Kite at the Kite Workshop south of Bangkok for 24 XP or a Dance Fan at the Fan Bench in Hatyai for 32 XP. The recipes below require a reusable Workshop Hammer. Right-click either bench to borrow one. Each row makes one stackable item, consumes one of each ingredient and supports up to ten rounds per batch. A recipe pin follows the missing parts through the supply chain.
+
+| Level | Item | Bench | Ingredients | XP | Chom pays |
+|---:|---|---|---|---:|---:|
+| 10 | Bamboo Pins | Kite | Bamboo Bundle | 18 | 4 |
+| 25 | Rain Tree Ribs | Kite | Bamboo Pins, Rain Tree Log | 45 | 15 |
+| 40 | Teak Fan Frame | Fan | Bamboo Pins, Teak Log | 65 | 15 |
+| 55 | Festival Kite | Kite | Rain Tree Ribs, Khasi Pine Log, Mulberry Paper | 95 | 38 |
+| 70 | Padauk Canopy | Kite | Rain Tree Ribs, Padauk Log, Raw Silk | 130 | 45 |
+| 85 | Ceremonial Fan | Fan | Teak Fan Frame, Shed Plumes, Blue Silk | 175 | 51 |
+| 95 | Spirit Glider | Kite | Festival Kite, Agarwood Log, Blue Silk | 210 | 82 |
+
+Chom trades all seven goods beside the road in Kite Meadow. The last four are cosmetic back pieces. The level requirement applies to making them. Anyone can wear them. Making a Spirit Glider uses up a Festival Kite, including a worn copy if it is the only one in your pack. The level 1 Star Kite is the one you fly at the reels.
+
 ## Agility courses
 
 The Drum Run in Chiang Rai starts at level 1 and awards 72 XP and 9 baht. Khlong Dash in Bangkok unlocks at 10 and awards 95 XP. Both require four flags within 60 seconds. The Lanna Wall Run in Chiang Mai unlocks at 25 and awards 180 XP for five flags within 90 seconds. Strike the drum to start. Only the final flag pays XP, after the earlier flags have been touched in order. Teleporting, leaving the world or missing the deadline cancels the lap. See [courses and starting points](../README.md#agility-courses).
@@ -156,7 +172,6 @@ All rows below describe **proposed extensions** to the shipped activities. Lime 
 
 | Skill | Inputs or station | Proposed milestones and XP |
 |---|---|---|
-| Fletching | Frame, fibre and wood | 10 bamboo pins (18), 25 rain tree ribs (45), 40 teak fan frame (65), 55 pine festival kite (95), 70 padauk canopy (130), 85 ceremonial fan (175), 95 spirit glider (210) |
 | Runecraft | Inscription desk and blank tablet | 10 wind seal (25), 20 tide seal (36), 35 rain seal (48), 50 dawn seal (66), 65 mountain seal (85), 80 lunar seal (105), 95 eclipse seal (135) |
 | Agility | Courses with ordered checkpoints | 40 river stairs (275), 55 hill race (385), 70 ridge traverse (510), 85 summit circuit (680), 95 temple relay (810) |
 | Thieving | Fictional festival challenges | 15 spice token (48), 25 silk token (60), 40 jade token (85), 55 gold token (115), 70 palace token (150), 85 masked festival (190), 95 moon festival (235) |

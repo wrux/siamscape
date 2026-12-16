@@ -1930,6 +1930,72 @@ mod tests {
     }
 
     #[test]
+    fn festival_workshops_require_each_level_tool_and_supply_and_keep_the_hammer() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        for (item, level, xp, supplies) in [
+            ("bamboo_pins", 10, 18, &["bamboo"][..]),
+            ("rain_ribs", 25, 45, &["bamboo_pins", "rain_log"]),
+            ("teak_frame", 40, 65, &["bamboo_pins", "teak_log"]),
+            (
+                "festival_kite",
+                55,
+                95,
+                &["rain_ribs", "pine_log", "saa_paper"],
+            ),
+            (
+                "padauk_canopy",
+                70,
+                130,
+                &["rain_ribs", "padauk_log", "raw_silk"],
+            ),
+            (
+                "ceremonial_fan",
+                85,
+                175,
+                &["teak_frame", "shed_plumes", "river_silk"],
+            ),
+            (
+                "spirit_glider",
+                95,
+                210,
+                &["festival_kite", "agarwood_log", "river_silk"],
+            ),
+        ] {
+            let def = game
+                .interactions
+                .iter()
+                .find(|d| d.id == format!("make_{item}"))
+                .unwrap();
+            let gate = LEVEL_XP[level - 1];
+            let mut state = PlayerGameState::default();
+            state.skill_xp.insert("fletching".into(), gate - 1);
+            state.inventory.insert("work_hammer".into(), 1);
+            for &id in supplies {
+                state.inventory.insert(id.into(), 1);
+            }
+            assert!(matches!(begin(&game, &mut vec![], 1, "test", def, &state),
+                Start::Unavailable(reason) if reason.contains(&format!("level {level} Fletching"))));
+            state.skill_xp.insert("fletching".into(), gate);
+            for &id in supplies.iter().chain(["work_hammer"].iter()) {
+                state.inventory.remove(id);
+                let before = state.inventory.clone();
+                assert!(!apply_interaction(&mut state, &game, def));
+                assert_eq!(state.inventory, before);
+                assert_eq!(state.skill_xp["fletching"], gate);
+                state.inventory.insert(id.into(), 1);
+            }
+            assert_eq!(def.repeat_count(&state.inventory), 1);
+            assert!(apply_interaction(&mut state, &game, def));
+            assert_eq!(state.inventory.len(), 2);
+            assert_eq!(state.inventory[item], 1);
+            assert_eq!(state.inventory["work_hammer"], 1);
+            assert_eq!(state.skill_xp["fletching"], gate + xp);
+            assert_eq!(state.set_worn(&game, item, true), level >= 55);
+        }
+    }
+
+    #[test]
     fn temple_herbs_require_exact_levels_and_a_jar_per_finished_round() {
         let game: GameDefinitions =
             ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();

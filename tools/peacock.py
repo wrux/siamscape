@@ -126,5 +126,8 @@ def build(prefabs,objects,dot,tup):
         ('canal_bird','Peacock','peacock',-149,521,.85,.58,'find_plumes','A peacock spreads his train in the shade of a palm.'),
         ('fan_table','Fan Bench','fan-table',-124,522,1.18,-.55,'make_fan','A silk binding holds the feathers in an arc.'),
     ]:
-        objects.append(f'(id: "{key}", name: "{name}", prefab: "{kind}", position: {tup(x,0,z)}, yaw: {float(yaw)}, collision_radius: {float(r)}, interaction: Some("{action}"), examine: Some("{detail}")),')
+        extra = ''
+        if key == 'fan_table':
+            extra = ' alternatives: ["make_teak_frame", "make_ceremonial_fan", "borrow_work_hammer"],'
+        objects.append(f'(id: "{key}", name: "{name}", prefab: "{kind}", position: {tup(x,0,z)}, yaw: {float(yaw)}, collision_radius: {float(r)}, interaction: Some("{action}"),{extra} examine: Some("{detail}")),')
         dot(x,z,1.42,'ffdc57')

@@ -17,7 +17,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 7 | 650 | 138 | Prayer · River Blessing |
 | 8 | 801 | 151 | Herblore · Pick ginger root<br>Herblore · Make ginger paste<br>Cooking · Make grilled gourami |
 | 9 | 969 | 168 | — |
-| 10 | 1154 | 185 | Mining · Mine limestone<br>Agility · Start the Khlong Dash<br>Fishing · Catch gourami<br>Thieving · Swipe blue silk<br>Cooking · Make dried anchovies<br>Crafting · Crush lime plaster<br>Magic · Sun Smelt<br>Magic · Naga Tide |
+| 10 | 1154 | 185 | Mining · Mine limestone<br>Agility · Start the Khlong Dash<br>Fishing · Catch gourami<br>Thieving · Swipe blue silk<br>Cooking · Make dried anchovies<br>Crafting · Crush lime plaster<br>Magic · Sun Smelt<br>Magic · Naga Tide<br>Fletching · Split bamboo pins |
 | 11 | 1358 | 204 | Mining · Tempered Pickaxe<br>Woodcutting · Tempered Hatchet |
 | 12 | 1584 | 226 | Prayer · Naga Shield |
 | 13 | 1833 | 249 | — |
@@ -32,7 +32,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 22 | 5624 | 606 | — |
 | 23 | 6291 | 667 | — |
 | 24 | 7028 | 737 | Magic · River Dye |
-| 25 | 7842 | 814 | Agility · Start the Lanna Wall Run<br>Cooking · Make clay-pot fish<br>Magic · Lotus Flare |
+| 25 | 7842 | 814 | Agility · Start the Lanna Wall Run<br>Cooking · Make clay-pot fish<br>Magic · Lotus Flare<br>Fletching · Fit rain tree ribs |
 | 26 | 8740 | 898 | — |
 | 27 | 9730 | 990 | — |
 | 28 | 10824 | 1094 | — |
@@ -47,7 +47,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 37 | 27473 | 2658 | — |
 | 38 | 30408 | 2935 | — |
 | 39 | 33648 | 3240 | — |
-| 40 | 37224 | 3576 | Mining · Mine gold<br>Smithing · Beat gold leaf<br>Fishing · Catch mud crab<br>Cooking · Make pepper crab |
+| 40 | 37224 | 3576 | Mining · Mine gold<br>Smithing · Beat gold leaf<br>Fishing · Catch mud crab<br>Cooking · Make pepper crab<br>Fletching · Shape teak fan frame |
 | 41 | 41171 | 3947 | Mining · Blue Steel Pickaxe<br>Woodcutting · Blue Steel Hatchet |
 | 42 | 45529 | 4358 | — |
 | 43 | 50339 | 4810 | — |
@@ -62,7 +62,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 52 | 123660 | 11715 | — |
 | 53 | 136594 | 12934 | — |
 | 54 | 150872 | 14278 | — |
-| 55 | 166636 | 15764 | Mining · Mine blue ore<br>Smithing · Smelt blue ingot |
+| 55 | 166636 | 15764 | Mining · Mine blue ore<br>Smithing · Smelt blue ingot<br>Fletching · Bind festival kite |
 | 56 | 184040 | 17404 | — |
 | 57 | 203254 | 19214 | — |
 | 58 | 224466 | 21212 | — |
@@ -77,7 +77,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 67 | 547953 | 51699 | — |
 | 68 | 605032 | 57079 | — |
 | 69 | 668051 | 63019 | — |
-| 70 | 737627 | 69576 | Mining · Mine star stone<br>Smithing · Cast inlaid bell |
+| 70 | 737627 | 69576 | Mining · Mine star stone<br>Smithing · Cast inlaid bell<br>Fletching · Raise padauk canopy |
 | 71 | 814445 | 76818 | Mining · Temple Pickaxe<br>Woodcutting · Temple Hatchet |
 | 72 | 899257 | 84812 | — |
 | 73 | 992895 | 93638 | — |
@@ -92,7 +92,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 82 | 2421087 | 228269 | — |
 | 83 | 2673114 | 252027 | — |
 | 84 | 2951373 | 278259 | — |
-| 85 | 3258594 | 307221 | Mining · Mine temple crystal<br>Smithing · Cast shrine chime |
+| 85 | 3258594 | 307221 | Mining · Mine temple crystal<br>Smithing · Cast shrine chime<br>Fletching · Bind ceremonial fan |
 | 86 | 3597792 | 339198 | — |
 | 87 | 3972294 | 374502 | — |
 | 88 | 4385776 | 413482 | — |
@@ -102,7 +102,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 92 | 6517253 | 614422 | Fishing · Catch moonfin<br>Crafting · Gild spirit mask |
 | 93 | 7195629 | 678376 | — |
 | 94 | 7944614 | 748985 | — |
-| 95 | 8771558 | 826944 | — |
+| 95 | 8771558 | 826944 | Fletching · Assemble spirit glider |
 | 96 | 9684577 | 913019 | — |
 | 97 | 10692629 | 1008052 | — |
 | 98 | 11805606 | 1112977 | — |
@@ -194,6 +194,13 @@ Each row is a single successful action. Times are base milliseconds for work and
 | Fletching | 1 | Bind a dance fan | 32 |  | 1 × Shed Plumes | 1 × Dance Fan | 2400 / 0 |
 | Fletching | 1 | Bind a star kite | 24 |  | 1 × Mulberry Paper, 1 × Bamboo Bundle | 1 × Star Kite | 2400 / 0 |
 | Fletching | 1 | Sort feather plumes | 13 |  |  |  | 1800 / 0 |
+| Fletching | Fletching 10 | Split bamboo pins | 18 | Workshop Hammer | 1 × Bamboo Bundle | 1 × Bamboo Pins | 1700 / 0 |
+| Fletching | Fletching 25 | Fit rain tree ribs | 45 | Workshop Hammer | 1 × Bamboo Pins, 1 × Rain Tree Log | 1 × Rain Tree Ribs | 2500 / 0 |
+| Fletching | Fletching 40 | Shape teak fan frame | 65 | Workshop Hammer | 1 × Bamboo Pins, 1 × Teak Log | 1 × Teak Fan Frame | 3000 / 0 |
+| Fletching | Fletching 55 | Bind festival kite | 95 | Workshop Hammer | 1 × Rain Tree Ribs, 1 × Khasi Pine Log, 1 × Mulberry Paper | 1 × Festival Kite | 3600 / 0 |
+| Fletching | Fletching 70 | Raise padauk canopy | 130 | Workshop Hammer | 1 × Rain Tree Ribs, 1 × Padauk Log, 1 × Raw Silk | 1 × Padauk Canopy | 4400 / 0 |
+| Fletching | Fletching 85 | Bind ceremonial fan | 175 | Workshop Hammer | 1 × Teak Fan Frame, 1 × Shed Plumes, 1 × Blue Silk | 1 × Ceremonial Fan | 5000 / 0 |
+| Fletching | Fletching 95 | Assemble spirit glider | 210 | Workshop Hammer | 1 × Festival Kite, 1 × Agarwood Log, 1 × Blue Silk | 1 × Spirit Glider | 5800 / 0 |
 | Herblore | 1 | Collect palm sap | 12 |  |  | 1 × Palm Sap | 1850 / 12000 |
 | Herblore | 1 | Dye one skein | 21 |  | 1 × Raw Silk | 1 × Blue Silk | 2100 / 0 |
 | Herblore | 1 | Pick tea shoots | 14 |  |  | 1 × Tea Shoots | 1850 / 8000 |

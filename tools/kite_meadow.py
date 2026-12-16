@@ -134,11 +134,17 @@ def build(prefabs,objects,districts,place,rect,dot,tup):
     rect(-15,125,-9,131,'b76d35')
     for key,name,kind,x,z,yaw,radius,action,detail in [
         ('fon','Fon','outfit-marigold',-2.3,126.6,.85,0,'talk_fon','A paper star is tucked into her sash.'),
+        ('kite_buyer','Chom','merchant',-3,129,.8,0,'trade_kites','Chom buys frames and finished pieces for the festival.'),
         ('kite_table','Kite Workshop','kite-workshop',4.5,126,-.65,1.15,'bind_kite','Strips of bamboo and three pots of lacquer.'),
         ('kite_paper','Meadow Paper Screen','saa-rack',6.6,128,-.97,1.19,'lift_paper','A sheet of mulberry paper dries in the wind.'),
         ('kite_bamboo','Meadow Bamboo','bamboo',-6.3,128.5,0,.79,'cut_bamboo','Thin stems for a light frame.'),
         ('kite_west','West Kite Reel','launch-scarlet',-3.6,124,.23,.55,'fly_kite','A full spool means the scarlet line is free.'),
         ('kite_east','East Kite Reel','launch-jade',3.6,123,-.23,.55,'fly_kite','A full spool means the jade line is free.'),
     ]:
-        objects.append(f'(id: "{key}", name: "{name}", prefab: "{kind}", position: {tup(x,0,z)}, yaw: {float(yaw)}, collision_radius: {float(radius)}, interaction: Some("{action}"), examine: Some("{detail}")),')
+        extra = ''
+        if key == 'kite_table':
+            extra = ' alternatives: ["make_bamboo_pins", "make_rain_ribs", "make_festival_kite", "make_padauk_canopy", "make_spirit_glider", "borrow_work_hammer"],'
+        if key == 'kite_bamboo':
+            extra = ' alternatives: ["borrow_hatchet"],'
+        objects.append(f'(id: "{key}", name: "{name}", prefab: "{kind}", position: {tup(x,0,z)}, yaw: {float(yaw)}, collision_radius: {float(radius)}, interaction: Some("{action}"),{extra} examine: Some("{detail}")),')
         dot(x,z,1.2,'ffd45b')
