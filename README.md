@@ -281,6 +281,8 @@ The lamp shines for everyone for 30 seconds. You can make more offerings for Fir
 
 ## Regional mineral works
 
+[Visit Temple Crystal Works](http://localhost:4174/?start=works_temple_crystal) or cross Luang Prabang’s western bridge and follow the lamps north. Cast a Shrine Chime at the kiln or buy one from the merchant for 63 baht. Hang it at the River Shrine for 64 Prayer XP. Nearby players can see the chime light up and hear it ring.
+
 [Start at the Iron Sand Works](http://127.0.0.1:4173/?start=works_iron_sand) south of Sukhothai. The demo character meets both level 15 gates. Right-click a deposit to borrow a pickaxe, mine iron sand and right-click the kiln to borrow a workshop hammer. Forge an iron fitting, then sell it to the local merchant for 10 baht or save it for steel at Hatyai. The [skill design](docs/skills.md#mining-and-smithing) lists all eight workshops. With a fresh isolated preview database, run `node web/check-quarries.mjs` using the same port and test database environment variables.
 
 ### The First Load

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { join, read, closePlayers } from './test-players.mjs';
 
-const timer=setTimeout(()=>{throw Error('Quarry check timed out');},65000);
+const timer=setTimeout(()=>{throw Error('Quarry check timed out');},85000);
 const origin='http://127.0.0.1:'+(process.env.SIAMSCAPE_WEB_PORT||4174);
 try {
   const response=await fetch(origin+'/api/demo',{method:'POST',headers:{origin,'content-type':'application/json'},body:'{}'});
@@ -62,6 +62,34 @@ try {
   assert.equal(again.state.inventory.work_hammer,1);
   assert.equal(again.state.skill_xp.smithing,made.skill_xp.smithing);
   console.log('Iron sand gate, loans, shared deposit, forging, merchant sale and reconnect passed.');
+
+  await Promise.all([again,apprentice].map(async player=>{
+    player.send({type:'teleport_to',point:[104,-512]});
+    await read(player.socket,'snapshot',p=>p.players.some(v=>v.id===player.id && Math.abs(v.position[0]-104)<1));
+    await player.walk(91,-512);
+    await player.walk(78,-512);
+    await player.walk(78,-521);
+  }));
+  await apprentice.walk(80,-525.2);
+  const gate=await apprentice.act('seam_temple_crystal_0','mine_temple_crystal');
+  assert.match(gate.journal.at(-1),/level 85 Mining/);
+  await again.walk(76.2,-523);
+  const purchase=read(again.socket,'shop');
+  const paid=read(again.socket,'player_state');
+  again.send({type:'shop',object_id:'buyer_temple_crystal',order:{item:'shrine_chime',quantity:1,buy:true,unit_price:63}});
+  assert.match((await purchase).notice,/Bought 1/);
+  const bought=(await paid).state;
+  assert.equal(bought.inventory.baht,sold.inventory.baht-63);
+  assert.equal(bought.inventory.shrine_chime,1);
+  await Promise.all([again,apprentice].map(player=>player.walk(80.2,-522)));
+  const empty=await apprentice.act('river_chimes','offer_chime');
+  assert.match(empty.journal.at(-1),/Shrine Chime/);
+  const lit=read(apprentice.socket,'snapshot',p=>p.work.some(w=>w.object_id==='river_chimes' && w.owner===null));
+  const offered=await again.act('river_chimes','offer_chime');
+  assert.equal(offered.inventory.shrine_chime,undefined);
+  assert.equal(offered.skill_xp.prayer,(bought.skill_xp.prayer??0)+64);
+  await lit;
+  console.log('West bridge, crystal deposit gate, chime purchase, Prayer reward and shared shrine passed.');
 } finally {
   clearTimeout(timer);
   closePlayers();

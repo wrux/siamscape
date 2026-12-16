@@ -84,7 +84,9 @@ Right-click a deposit to borrow a pickaxe and the local kiln to borrow a reusabl
 | Gold | East of Bagan | Gold Leaf | 21 |
 | Blue Ore | North of Chiang Mai | Blue Ingot | 27 |
 | Star Stone | South of Chiang Rai | Inlaid Bell | 34 |
-| Temple Crystal | West of Luang Prabang | Shrine Chime | 45 |
+| Temple Crystal | Luang Prabang, west bank | Shrine Chime | 45 |
+
+The River Shrine next to the crystal works accepts one Shrine Chime for 64 Prayer XP. The merchant sells finished chimes for 63 baht.
 
 The local merchant buys both raw material and finished goods. Smiths can buy materials directly, including iron fittings at the coal works. A player who already has the ingredients only needs the production skill and hammer. Recipe pins follow missing materials, including the iron fitting subrecipe, and direct players to tool loans when needed. Stored loans must be withdrawn at a Lotus Chest.
 

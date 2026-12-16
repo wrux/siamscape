@@ -133,7 +133,7 @@
         (id: "star_stone", market_price: Some(23), icon: Some("ui/star_stone.png"), name: "Star Stone", description: "Use at the Star Stone Kiln near Chiang Rai to make Inlaid Bell.", color: "#fb93bb", stackable: true),
         (id: "inlaid_bell", market_price: Some(46), icon: Some("ui/inlaid_bell.png"), name: "Inlaid Bell", description: "Sell to the Star Stone Merchant near Chiang Rai.", color: "#fb93bb", stackable: true),
         (id: "temple_crystal", market_price: Some(30), icon: Some("ui/temple_crystal.png"), name: "Temple Crystal", description: "Use at the Temple Crystal Kiln near Luang Prabang to make Shrine Chime.", color: "#87ffcd", stackable: true),
-        (id: "shrine_chime", market_price: Some(60), icon: Some("ui/shrine_chime.png"), name: "Shrine Chime", description: "Sell to the Temple Crystal Merchant near Luang Prabang.", color: "#87ffcd", stackable: true),
+        (id: "shrine_chime", market_price: Some(60), icon: Some("ui/shrine_chime.png"), name: "Shrine Chime", description: "Hang at the River Shrine for Prayer XP or sell to the Temple Crystal Merchant.", color: "#87ffcd", stackable: true),
         (id: "rod", loan: true, icon: Some("ui/gear-rod.png"), name: "Bamboo Rod", description: "Reusable fishing gear. Borrow from the jetty and keep in your pack.", color: "#ab5041", stackable: false),
         (id: "silver_barb", market_price: Some(4), icon: Some("ui/catch-silver_barb.png"), name: "Raw Silver Barb", description: "Cook at the Silver Barb Hearth in Lamphun to make Salted Barb.", color: "#d6e9e6", stackable: true),
         (id: "dish_silver_barb", healing: Some(4), market_price: Some(8), icon: Some("ui/dish-silver_barb.png"), name: "Salted Barb", description: "Restores 4 HP in a bout.", color: "#df924a", stackable: true),
@@ -1701,6 +1701,11 @@
             ConsumeItem(item_id: "temple_crystal", amount: 1),
             GiveItem(item_id: "shrine_chime", amount: 1),
             GrantExperience(skill_id: "smithing", amount: 115),
+        ]),
+        (id: "offer_chime", prompt: "Hang shrine chime", motion: Bow, duration_ms: 2000, working: Some("Tying the silk cord"), recovery_ms: 12000, recovery_sound: Some("music/sun.ogg"), resource: Some("river_chime"), actions: [
+            ConsumeItem(item_id: "shrine_chime", amount: 1),
+            GrantExperience(skill_id: "prayer", amount: 64),
+            ShowMessage(text: "The river breeze catches the chime. A note drifts towards the hill."),
         ]),
         (id: "trade_temple_crystal", prompt: "Trade minerals", shop: [
             (item: "temple_crystal", buy: 32, sell: 15),

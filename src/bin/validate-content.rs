@@ -163,6 +163,9 @@ fn main() -> ExitCode {
             return fail("Invalid hill profile".into());
         }
     }
+    if let Err(error) = validate_station_heights(&world) {
+        return fail(error);
+    }
     if has_duplicate(world.districts.iter().map(|d| d.id.as_str())) {
         return fail("Duplicate district ID.".into());
     }
@@ -871,6 +874,21 @@ fn main() -> ExitCode {
     ExitCode::SUCCESS
 }
 
+fn validate_station_heights(world: &WorldDefinition) -> Result<(), String> {
+    // Allow shallow foundations, but catch stations buried by a hillside.
+    for obj in world.objects.iter().filter(|o| o.interaction.is_some()) {
+        let [x, y, z] = obj.position;
+        let ground = world.height(bevy_math::Vec2::new(x, z));
+        if !y.is_finite() || !ground.is_finite() || y + 0.2 < ground {
+            return Err(format!(
+                "Invalid interaction height for {} at ({x}, {z}): origin {y}, terrain {ground}",
+                obj.id
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn uses_full_pick_area_when_lowered(prefab: &PrefabDefinition, world: &WorldDefinition) -> bool {
     prefab.cutaway_model.is_some()
         && prefab.cutaway_pick_box.is_none()
@@ -970,6 +988,21 @@ mod tests {
     use super::*;
     use bevy_math::{Vec2, Vec3, Vec3Swizzles};
     use std::collections::HashMap;
+
+    #[test]
+    fn rejects_deposits_buried_by_temple_hill() {
+        let mut world: WorldDefinition =
+            ron::from_str(include_str!("../../assets/definitions/world.ron")).unwrap();
+        validate_station_heights(&world).unwrap();
+        let id = "seam_temple_crystal_0";
+        world
+            .objects
+            .iter_mut()
+            .find(|o| o.id == id)
+            .unwrap()
+            .position = [111., 0., -524.];
+        assert!(validate_station_heights(&world).unwrap_err().contains(id));
+    }
 
     #[test]
     fn interactive_cutaways_account_for_the_visible_click_area() {

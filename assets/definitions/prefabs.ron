@@ -1,8 +1,4 @@
 [
-    (id: "lanna-rosette", model: Some("models/lanna-rosette.glb"), parts: []),
-    (id: "lanna-rain", model: Some("models/lanna-rain.glb"), depleted_model: Some("models/lanna-rain-lit.glb"), pick_size: Some((2.62,2.58,0.68)), parts: []),
-    (id: "lanna-leaf", model: Some("models/lanna-leaf.glb"), depleted_model: Some("models/lanna-leaf-lit.glb"), pick_size: Some((2.62,2.58,0.68)), parts: []),
-    (id: "lanna-sun", model: Some("models/lanna-sun.glb"), depleted_model: Some("models/lanna-sun-lit.glb"), pick_size: Some((2.62,2.58,0.68)), parts: []),
     // BEGIN REGION prefabs
         (id: "country-0", model: Some("models/country-0.glb"), parts: []),
         (id: "country-1", model: Some("models/country-1.glb"), parts: []),
@@ -133,7 +129,13 @@
         (id: "jetty-moonfin", model: Some("models/jetty-moonfin.glb"), depleted_model: Some("models/jetty-empty.glb"), pick_size: Some((1.,0.7,1.52)), extra_pick_boxes: [(1.27,0.,0.,1.65,1.94,1.5),(2.58,0.,0.,1.16,0.45,1.92)], parts: []),
         (id: "harvest-cart", model: Some("models/harvest-cart.glb"), pick_size: Some((2.3,3.48,3.1)), parts: []),
         (id: "field-egret", model: Some("models/field-egret.glb"), idle_parts: [(model: "models/field-egret-neck.glb", pivot: (0.,0.64,0.19), radians: (0.37,0.66,0.06), period: 5.7)], parts: []),
+        (id: "chime-shrine", model: Some("models/chime-shrine.glb"), depleted_model: Some("models/chime-shrine-lit.glb"), recovery_lamps: [(kind: Spirit, position: (0.,1.25,0.32), size: 0.6, lumens: 31000.)], parts: []),
+        (id: "crystal-walk", model: Some("models/crystal-walk.glb"), parts: []),
     // END REGION
+    (id: "lanna-rosette", model: Some("models/lanna-rosette.glb"), parts: []),
+    (id: "lanna-rain", model: Some("models/lanna-rain.glb"), depleted_model: Some("models/lanna-rain-lit.glb"), pick_size: Some((2.62,2.58,0.68)), parts: []),
+    (id: "lanna-leaf", model: Some("models/lanna-leaf.glb"), depleted_model: Some("models/lanna-leaf-lit.glb"), pick_size: Some((2.62,2.58,0.68)), parts: []),
+    (id: "lanna-sun", model: Some("models/lanna-sun.glb"), depleted_model: Some("models/lanna-sun-lit.glb"), pick_size: Some((2.62,2.58,0.68)), parts: []),
     (id: "tiger-spirit", model: Some("models/tiger-plinth.glb"), depleted_model: Some("models/tiger-plinth.glb"), pick_size: Some((2.05,2.55,1.86)), idle_parts: [(model: "models/tiger-mask.glb", duelist: true, pivot: (0.,1.63,0.), radians: (0.058,0.18,0.043), period: 3.4)], parts: []),
     (id: "marigold-pot", model: Some("models/marigold-pot.glb"), depleted_model: Some("models/marigold-leaves.glb"), pick_size: Some((2.,1.8,2.)), parts: []),
     (id: "garland-tray", model: Some("models/garland-tray.glb"), depleted_model: Some("models/garland-lit.glb"), recovery_lamps: [(kind: Flame, position: (0.,1.84,0.), size: 0.56, lumens: 19000.)], pick_size: Some((1.9,1.52,1.9)), parts: []),

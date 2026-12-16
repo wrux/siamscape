@@ -486,13 +486,16 @@ hinterland(objects, districts, hills, place, register, rect, dot, tup)
 
 from paddy_farms import build as farms
 paddy_groups=farms(prefabs, objects, districts, place, rect, dot, tup)
-from quarries import build as quarries
+from quarries import build as quarries, SITES
 seam_groups=quarries(prefabs,objects,districts,dot,tup)
 from fisheries import build as fisheries
 seam_groups.extend(fisheries(prefabs,objects,districts,place,blocked_rect,rect,dot,tup))
 
 from paddy_farms import wayside
 wayside(prefabs, objects)
+from crystal_bank import build as crystal_bank
+bank = next(site for site in SITES if site[0]=='temple_crystal')
+crystal_bank(prefabs,objects,dot,rect,tup,*bank[3:5])
 seam_groups.extend(paddy_groups)
 
 # A north-up route chart. City names are live UI controls in the game.

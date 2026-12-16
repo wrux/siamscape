@@ -219,6 +219,7 @@ Each row is a single successful action. Times are base milliseconds for work and
 | Mining | Mining 85 | Mine temple crystal | 125 | Pickaxe |  | 1 × Temple Crystal | 4900 / 13500 |
 | Prayer | 1 | Float a krathong | 22 |  | 1 × Krathong |  | 2000 / 24000 |
 | Prayer | 1 | Hang a lotus bell | 26 |  | 1 × Lotus Bell | 12 × Baht | 1800 / 0 |
+| Prayer | 1 | Hang shrine chime | 64 |  | 1 × Shrine Chime |  | 2000 / 12000 |
 | Prayer | 1 | Light the summit lamp | 14 |  | 1 × Boat Lantern |  | 1800 / 30000 |
 | Prayer | 1 | Offer a garland | 36 |  | 1 × Marigold Garland |  | 2000 / 30000 |
 | Prayer | 1 | Offer teak elephant | 58 |  | 1 × Teak Elephant |  | 2100 / 16000 |

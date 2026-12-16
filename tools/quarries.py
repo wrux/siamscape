@@ -13,7 +13,7 @@ SITES = [
     ('gold','Gold','gold_leaf',-494,-648,0,-1,'ffdf55','cb701d'),
     ('blue_ore','Blue Ore','blue_ingot',-250,-565,1,0,'46c7ff','244aab'),
     ('star_stone','Star Stone','inlaid_bell',-122,-601,1,0,'fb93bb','8c3d78'),
-    ('temple_crystal','Temple Crystal','shrine_chime',109,-520,0,-1,'87ffcd','238675'),
+    ('temple_crystal','Temple Crystal','shrine_chime',78,-523,0,-1,'87ffcd','238675'),
 ]
 
 
