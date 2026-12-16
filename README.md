@@ -381,6 +381,10 @@ A red ring on the minimap marks dropped items visible to your character within 2
 
 **Drops disappear after two minutes or when the world restarts.** A gold rim means only you can take the item. After 20 seconds it turns jade and nearby players can take it. Test accounts and local preview characters have private drops only and cannot collect other players’ items. For a guaranteed handoff, use direct trade.
 
+Each character can leave up to 12 stacks across the world. A drop spot with 256 stacks within 48 units is full. Picking up an item or letting it expire frees capacity. The server indexes stacks in 48-unit cells and checks exact distances and ownership before sending a private update.
+
+Run `node web/check-ground-crowd.mjs` against a fresh isolated preview with the same test environment to fill Chatuchak with 256 stacks, recover a slot, and check drops and personal limits in Carvers’ Grove.
+
 Run `node web/check-ground.mjs` with the isolated preview’s `SIAMSCAPE_WEB_PORT` and `SIAMSCAPE_ACCOUNTS_DB` (a test database). It checks privacy, range, reconnects and two players racing for one pile.
 
 ### Trading at Chatuchak

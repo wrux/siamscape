@@ -8,13 +8,21 @@ use crate::{
         DROP_SECONDS, GroundAction, GroundItem, PICKUP_REACH, PRIVATE_SECONDS, PlayerGameState,
     },
 };
-use bevy_math::{Vec2, Vec3, Vec3Swizzles};
+use bevy_math::{IVec2, Vec2, Vec3, Vec3Swizzles};
 use std::{
+    collections::HashMap,
     sync::Mutex,
     time::{Duration, Instant},
 };
 
 const GROUND_RANGE: f32 = 24.;
+const CELL: f32 = GROUND_RANGE * 2.;
+const MAX_LOCAL: usize = 256;
+const MAX_OWNER: usize = 12;
+
+fn cell(at: Vec2) -> IVec2 {
+    (at / CELL).floor().as_ivec2()
+}
 
 #[derive(Default)]
 pub(crate) struct View {
@@ -45,50 +53,158 @@ impl Pile {
 
 #[derive(Default)]
 pub(crate) struct Field {
-    piles: Vec<Pile>,
+    cells: HashMap<IVec2, Vec<Pile>>,
+    counts: HashMap<String, usize>,
     next: u64,
+    next_expiry: Option<Instant>,
 }
 
 // Keep private drops out of the shared cell snapshot. Only send changes,
 // including the final empty view after a teleport or the last pickup.
 pub(crate) fn publish(state: &mut SharedState, now: Instant) {
-    let piles = &mut state.ground.piles;
-    piles.retain(|p| now.saturating_duration_since(p.created).as_secs() < DROP_SECONDS);
+    let field = &mut state.ground;
+    field.expire(now);
     for player in state.players.values_mut() {
         if player.account_id.is_empty() {
             continue;
         }
         let here = Vec3::from_array(player.position).xz();
-        let view = &mut player.ground;
-        let visible = || {
-            piles.iter().filter_map(|p| {
-                p.visible(&player.account_id, view.sharing, here, now)
-                    .map(|public| (p, public))
-            })
-        };
-        if visible()
-            .map(|(p, b)| (p.item.id, b))
-            .eq(view.visible.iter().copied())
-        {
-            continue;
+        if let Some(items) = field.refresh(&mut player.ground, &player.account_id, here, now) {
+            player.updates.push(ServerMessage::Ground { items });
         }
-        let items = visible()
-            .map(|(p, public)| GroundItem {
-                public,
-                ..p.item.clone()
-            })
-            .collect::<Vec<_>>();
-        view.visible = items.iter().map(|i| (i.id, i.public)).collect();
-        player.updates.push(ServerMessage::Ground { items });
     }
 }
 
 enum Change {
     Add(Pile),
-    Remove(usize),
+    Remove(IVec2, usize),
+}
+
+fn release(counts: &mut HashMap<String, usize>, owner: &str) {
+    let count = counts
+        .get_mut(owner)
+        .expect("live ground pile has an owner");
+    *count -= 1;
+    if *count == 0 {
+        counts.remove(owner);
+    }
 }
 
 impl Field {
+    // At most four cells for a viewer. Row-major traversal and stable removal
+    // keep the comparison order independent of the hash map and viewer motion.
+    fn candidates(&self, here: Vec2, radius: f32) -> impl Iterator<Item = (IVec2, usize, &Pile)> {
+        let min = cell(here - Vec2::splat(radius));
+        let max = cell(here + Vec2::splat(radius));
+        (min.y..=max.y).flat_map(move |z| {
+            (min.x..=max.x).flat_map(move |x| {
+                let key = IVec2::new(x, z);
+                self.cells
+                    .get(&key)
+                    .into_iter()
+                    .flatten()
+                    .enumerate()
+                    .map(move |(i, pile)| (key, i, pile))
+            })
+        })
+    }
+
+    fn refresh(
+        &self,
+        view: &mut View,
+        owner: &str,
+        here: Vec2,
+        now: Instant,
+    ) -> Option<Vec<GroundItem>> {
+        if self.cells.is_empty() && view.visible.is_empty() {
+            return None;
+        }
+        let visible = || {
+            self.candidates(here, GROUND_RANGE)
+                .filter_map(|(_, _, pile)| {
+                    pile.visible(owner, view.sharing, here, now)
+                        .map(|public| (pile, public))
+                })
+        };
+        if visible()
+            .map(|(p, b)| (p.item.id, b))
+            .eq(view.visible.iter().copied())
+        {
+            return None;
+        }
+        view.visible.clear();
+        let mut items = Vec::new();
+        for (pile, public) in visible() {
+            view.visible.push((pile.item.id, public));
+            items.push(GroundItem {
+                public,
+                ..pile.item.clone()
+            });
+        }
+        // Ground overlays put the newest drop first even across cell boundaries.
+        items.sort_unstable_by_key(|item| item.id);
+        Some(items)
+    }
+
+    fn expire(&mut self, now: Instant) {
+        // A pickup may leave an early wakeup, but cannot delay expiration.
+        if self.next_expiry.is_none_or(|deadline| now < deadline) {
+            return;
+        }
+        self.next_expiry = None;
+        self.cells.retain(|_, piles| {
+            piles.retain(|pile| {
+                let deadline = pile.created + Duration::from_secs(DROP_SECONDS);
+                if now < deadline {
+                    self.next_expiry = Some(self.next_expiry.map_or(deadline, |t| t.min(deadline)));
+                    return true;
+                }
+                release(&mut self.counts, &pile.owner);
+                false
+            });
+            !piles.is_empty()
+        });
+    }
+
+    fn has_room(&self, owner: &str, here: Vec2) -> bool {
+        // Any two piles in one view are at most two viewing radii apart.
+        // Bound each packet without letting one crowded city fill the world.
+        self.counts.get(owner).copied().unwrap_or(0) < MAX_OWNER
+            && self
+                .candidates(here, 2. * GROUND_RANGE)
+                .filter(|(_, _, p)| {
+                    here.distance_squared(p.item.position.into()) <= (2. * GROUND_RANGE).powi(2)
+                })
+                .take(MAX_LOCAL)
+                .count()
+                < MAX_LOCAL
+    }
+
+    // Only commit after the matching character write succeeds under the world lock.
+    fn commit(&mut self, change: Change) {
+        match change {
+            Change::Add(pile) => {
+                self.next = pile.item.id;
+                // Drops are committed in creation order under the world lock.
+                self.next_expiry
+                    .get_or_insert(pile.created + Duration::from_secs(DROP_SECONDS));
+                *self.counts.entry(pile.owner.clone()).or_default() += 1;
+                self.cells
+                    .entry(cell(pile.item.position.into()))
+                    .or_default()
+                    .push(pile);
+            }
+            Change::Remove(key, index) => {
+                let piles = self.cells.get_mut(&key).unwrap();
+                let pile = piles.remove(index);
+                release(&mut self.counts, &pile.owner);
+                if piles.is_empty() {
+                    self.cells.remove(&key);
+                }
+            }
+        }
+    }
+
     pub(crate) fn handle(
         &mut self,
         player: &mut ServerPlayer,
@@ -134,18 +250,12 @@ impl Field {
             });
         match result {
             Ok(change) => {
-                match change {
-                    Change::Add(pile) => {
-                        self.next = pile.item.id;
-                        self.piles.push(pile);
-                    }
-                    Change::Remove(index) => {
-                        self.piles.remove(index);
-                        player.stop_following();
-                        player.destination = None;
-                        player.input = [0., 0.];
-                    }
+                if matches!(change, Change::Remove(..)) {
+                    player.stop_following();
+                    player.destination = None;
+                    player.input = [0., 0.];
                 }
+                self.commit(change);
                 player.state = next;
                 player.unsaved = false;
             }
@@ -191,9 +301,7 @@ impl Field {
                 if left == 0 && state.worn.contains(&item) {
                     return Err("Remove worn gear before dropping it.");
                 }
-                if self.piles.len() >= 256
-                    || self.piles.iter().filter(|p| p.owner == owner).count() >= 12
-                {
+                if !self.has_room(owner, here) {
                     return Err("Too many items on the ground. Pick some up first.");
                 }
                 if left == 0 {
@@ -224,11 +332,9 @@ impl Field {
                 }))
             }
             GroundAction::Take { id } => {
-                let (index, pile) = self
-                    .piles
-                    .iter()
-                    .enumerate()
-                    .find(|(_, p)| {
+                let (key, index, pile) = self
+                    .candidates(here, GROUND_RANGE)
+                    .find(|(_, _, p)| {
                         p.item.id == id && p.visible(owner, sharing, here, now).is_some()
                     })
                     .ok_or("That item is no longer here.")?;
@@ -249,7 +355,7 @@ impl Field {
                 state
                     .journal
                     .push(format!("You pick up {} x{}.", def.name, item.quantity));
-                Ok(Change::Remove(index))
+                Ok(Change::Remove(key, index))
             }
         }
     }
@@ -294,16 +400,88 @@ mod tests {
         assert_eq!(p.visible("farmer", false, here, at(60)), Some(false));
     }
 
+    fn place(field: &mut Field, at: Vec2, owner: &str, now: Instant) {
+        assert!(field.has_room(owner, at));
+        let mut pile = rice();
+        pile.created = now;
+        pile.owner = owner.into();
+        pile.item.position = at.into();
+        pile.item.id = field.next + 1;
+        field.commit(Change::Add(pile));
+    }
+
+    #[test]
+    fn adjacent_cells_keep_drop_order_privacy_and_removal_across_negative_coordinates() {
+        let now = Instant::now();
+        let mut field = Field::default();
+        let here = Vec2::splat(-CELL);
+        for offset in [
+            Vec2::ONE,
+            -Vec2::ONE,
+            Vec2::X * GROUND_RANGE,
+            -Vec2::X * GROUND_RANGE,
+        ] {
+            place(&mut field, here + offset, "farmer", now);
+        }
+        place(
+            &mut field,
+            here + Vec2::Y * (GROUND_RANGE + 0.1),
+            "farmer",
+            now,
+        );
+        let mut view = View {
+            sharing: true,
+            ..Default::default()
+        };
+        assert!(field.refresh(&mut view, "visitor", here, now).is_none());
+        let public = now + Duration::from_secs(PRIVATE_SECONDS);
+        let items = field.refresh(&mut view, "visitor", here, public).unwrap();
+        assert_eq!(items.iter().map(|p| p.id).collect::<Vec<_>>(), [1, 2, 3, 4]);
+        assert!(items.iter().all(|p| p.public));
+        assert!(field.refresh(&mut view, "visitor", here, public).is_none());
+        assert_eq!(
+            field.refresh(&mut view, "visitor", Vec2::splat(900.), public),
+            Some(vec![])
+        );
+        field.refresh(&mut view, "visitor", here, public).unwrap();
+        field.expire(now + Duration::from_secs(DROP_SECONDS));
+        assert!(field.cells.is_empty() && field.counts.is_empty());
+        assert_eq!(
+            field.refresh(&mut view, "visitor", here, public),
+            Some(vec![])
+        );
+        assert!(field.refresh(&mut view, "visitor", here, public).is_none());
+    }
+
+    #[test]
+    fn crowded_areas_are_independent_but_personal_allowances_follow_travel() {
+        let now = Instant::now();
+        let mut field = Field::default();
+        let market = Vec2::new(-0.1, -0.1);
+        let grove = Vec2::new(-278., -384.);
+        for i in 0..MAX_LOCAL {
+            place(&mut field, market, &format!("guest{}", i / MAX_OWNER), now);
+        }
+        assert!(!field.has_room("new", market + Vec2::X * 47.));
+        assert!(!field.has_room("guest0", grove));
+        assert_eq!(field.candidates(grove, GROUND_RANGE).count(), 0);
+        place(&mut field, grove, "new", now + Duration::from_secs(30));
+        field.commit(Change::Remove(cell(market), 0));
+        assert!(field.has_room("guest0", grove));
+        assert!(field.has_room("guest0", market));
+        field.expire(now + Duration::from_secs(DROP_SECONDS));
+        assert_eq!(field.cells.len(), 1);
+        assert_eq!(field.counts, HashMap::from([("new".into(), 1)]));
+    }
+
     #[test]
     fn invalid_transfers_preserve_pack_and_pile() {
         let game: GameDefinitions =
             ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
         let world: WorldDefinition =
             ron::from_str(include_str!("../assets/definitions/world.ron")).unwrap();
-        let field = Field {
-            piles: vec![rice()],
-            next: 1,
-        };
+        let mut field = Field::default();
+        field.commit(Change::Add(rice()));
         let mut state = PlayerGameState::default();
         let gear = game
             .items
@@ -356,6 +534,6 @@ mod tests {
             Some("That stack is full.")
         );
         assert_eq!(state.inventory, before);
-        assert_eq!(field.piles.len(), 1);
+        assert_eq!(field.counts["farmer"], 1);
     }
 }
