@@ -8,6 +8,9 @@ import { ticketFor } from './test-login.mjs';
 assert.ok(process.env.SIAMSCAPE_ACCOUNTS_DB?.includes('test'));
 const host='127.0.0.1:'+(process.env.SIAMSCAPE_WEB_PORT||4174);
 const origin='http://'+host;
+const market=process.argv.includes('--market');
+const start=market?'exchange':'guardians';
+const [x,z]=market?[2.3,9.65]:[-35,-1.9];
 const sockets=[];
 const timeout=setTimeout(()=>{throw Error('Crowd preview timed out');},165000);
 
@@ -24,22 +27,30 @@ async function visitor(name) {
       assert.notEqual(packet.type,'join_rejected');
       if(packet.type==='welcome'){
         id=packet.player_id;
-        send({type:'move_to',destination:[-35,0,-1.9]});
+        send({type:'move_to',destination:[x,0,z]});
       }
       if(packet.type==='snapshot' && packet.players.some(p=>p.id===id &&
-        Math.hypot(p.position[0]+35,p.position[2]+1.9)<.08)) resolve();
+        Math.hypot(p.position[0]-x,p.position[2]-z)<.08)) resolve();
     });
   });
-  send({type:'join',ticket,start:'guardians'});
+  send({type:'join',ticket,start});
   await ready;
   return send;
 }
 try {
-  const [first,second]=await Promise.all(['Ploy','Arun','Kanya','Chai'].map(visitor));
-  console.log('Visitors on the lotus mosaic at '+origin+'/?start=guardians');
+  const names=['Ploy','Arun','Kanya','Chai'];
+  if(market) {
+    for(let i=1;i<=32;i++) names.push('Vendor'+i);
+  }
+  const visitors=[];
+  for(let i=0;i<names.length;i+=6) {
+    visitors.push(...await Promise.all(names.slice(i,i+6).map(visitor)));
+  }
+  const [first,second]=visitors;
+  console.log(names.length+' visitors at '+origin+'/?start='+start);
   for(let i=0;i<15;i++){
-    first({type:'say',text:'Meet at the lotus?'});
-    second({type:'say',text:'I can see both lamps.'});
+    first({type:'say',text:market?'Rice for sale!':'Meet at the lotus?'});
+    second({type:'say',text:market?'How much?':'I can see both lamps.'});
     await delay(9000);
   }
 } finally {

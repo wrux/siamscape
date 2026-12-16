@@ -4,12 +4,14 @@ use bevy_math::{Vec2, Vec3, Vec3Swizzles};
 use std::collections::HashMap;
 
 const CLEARANCE: f32 = 1.12;
+const RING_RADIUS: f32 = 1.25;
 const STEP: f32 = 4.2 * TICK_MS as f32 / 1000.;
 
 struct Stand {
     origin: Vec3,
     since: u64,
     seen: u64,
+    settled: bool,
     goal: Vec3,
     shown: Vec3,
 }
@@ -19,7 +21,8 @@ pub(crate) struct Crowd {
     local: Option<(Vec3, u64)>,
     stands: HashMap<u64, Stand>,
     order: Vec<u64>,
-    occupied: Vec<Vec2>,
+    reserved: Option<Vec2>,
+    occupied: Vec<(Vec2, usize)>,
 }
 
 impl Crowd {
@@ -31,17 +34,15 @@ impl Crowd {
         here: Vec3,
         visitors: impl Iterator<Item = (u64, Vec3)>,
     ) {
-        self.order.clear();
-        self.occupied.clear();
         let (last, since) = self.local.get_or_insert((here, tick));
         if *last != here {
             *last = here;
             *since = tick;
         }
         let still = |since| tick.saturating_sub(since) >= 200_u64.div_ceil(u64::from(TICK_MS));
-        if still(*since) {
-            self.occupied.push(here.xz());
-        }
+        let reserved = still(*since).then_some(here.xz());
+        let mut changed = self.reserved != reserved;
+        self.reserved = reserved;
         for (id, point) in visitors {
             if point.distance_squared(here) > 42. * 42. {
                 continue;
@@ -50,6 +51,7 @@ impl Crowd {
                 origin: point,
                 since: tick,
                 seen: tick,
+                settled: false,
                 goal: point,
                 shown: point,
             });
@@ -73,40 +75,18 @@ impl Crowd {
                 stand.goal = point;
             }
             // Passing walkers don't displace people waiting at a counter.
-            if still(stand.since) {
-                self.order.push(id);
-            }
+            let settled = still(stand.since);
+            changed |= stand.settled != settled;
+            stand.settled = settled;
         }
-        self.stands.retain(|_, s| s.seen == tick);
-        self.order.sort_unstable();
-        for id in &self.order {
-            let stand = self.stands.get_mut(id).unwrap();
-            let origin = stand.origin.xz();
-            let vacant = |p: Vec2| {
-                self.occupied
-                    .iter()
-                    .all(|q| q.distance_squared(p) >= CLEARANCE * CLEARANCE)
-            };
-            let available =
-                |p: Vec2| vacant(p) && world.room_to_stand(p) && clear(world, origin, p);
-            if vacant(origin) && world.room_to_stand(origin) {
-                stand.goal = stand.origin;
-            } else if stand.goal == stand.origin || !available(stand.goal.xz()) {
-                // Two rings, limited to a few steps even in a packed market.
-                stand.goal = [1, 2]
-                    .into_iter()
-                    .flat_map(|ring| {
-                        let n = 6 * ring;
-                        (0..n).map(move |i| {
-                            let angle = std::f32::consts::TAU * i as f32 / n as f32;
-                            origin + Vec2::from_angle(angle) * (1.25 * ring as f32)
-                        })
-                    })
-                    .find(|&p| available(p))
-                    .map_or(stand.origin, |p| Vec3::new(p.x, world.height(p), p.y));
-            }
-            self.occupied.push(stand.goal.xz());
+        self.stands.retain(|_, s| {
+            changed |= s.seen != tick && s.settled;
+            s.seen == tick
+        });
+        if changed {
+            self.place(world);
         }
+        // Keep easing between slots even when the layout hasn't changed.
         for stand in self.stands.values_mut() {
             if stand.shown == stand.goal {
                 continue;
@@ -126,9 +106,81 @@ impl Crowd {
         }
     }
 
+    fn place(&mut self, world: &WorldDefinition) {
+        self.order.clear();
+        self.occupied.clear();
+        self.order.extend(
+            self.stands
+                .iter()
+                .filter_map(|(&id, s)| s.settled.then_some(id)),
+        );
+        self.order.sort_unstable();
+        for id in &self.order {
+            let stand = self.stands.get_mut(id).unwrap();
+            let origin = stand.origin.xz();
+            let vacant = |p: Vec2| {
+                self.reserved
+                    .is_none_or(|q| q.distance_squared(p) >= CLEARANCE * CLEARANCE)
+                    && self
+                        .occupied
+                        .iter()
+                        .all(|(q, _)| q.distance_squared(p) >= CLEARANCE * CLEARANCE)
+            };
+            let available =
+                |p: Vec2| vacant(p) && world.room_to_stand(p) && clear(world, origin, p);
+            if vacant(origin) && world.room_to_stand(origin) {
+                stand.goal = stand.origin;
+            } else if stand.goal == stand.origin || !available(stand.goal.xz()) {
+                // Two rings, limited to a few steps even in a packed market.
+                stand.goal = [1, 2]
+                    .into_iter()
+                    .flat_map(|ring| {
+                        let n = 6 * ring;
+                        (0..n).map(move |i| {
+                            let angle = std::f32::consts::TAU * i as f32 / n as f32;
+                            origin + Vec2::from_angle(angle) * (RING_RADIUS * ring as f32)
+                        })
+                    })
+                    .find(|&p| available(p))
+                    .map_or(stand.origin, |p| Vec3::new(p.x, world.height(p), p.y));
+                // Once the rings fill, share a reachable visitor slot. The local
+                // character's reserved spot never participates in this choice.
+                if stand.goal == stand.origin {
+                    if let Some(p) = share_slot(world, origin, &mut self.occupied) {
+                        stand.goal = Vec3::new(p.x, world.height(p), p.y);
+                    }
+                    continue;
+                }
+            }
+            self.occupied.push((stand.goal.xz(), 1));
+        }
+    }
+
     pub fn display(&self, id: u64, actual: Vec3) -> Vec3 {
         self.stands.get(&id).map_or(actual, |stand| stand.shown)
     }
+}
+
+fn share_slot(world: &WorldDefinition, origin: Vec2, slots: &mut [(Vec2, usize)]) -> Option<Vec2> {
+    // Leave room for coordinate rounding on the outer ring far from Bangkok.
+    let radius = RING_RADIUS * 2. + 0.0001;
+    let mut best = None;
+    let mut min_load = usize::MAX;
+    for (point, load) in slots {
+        if *load < min_load
+            && origin.distance_squared(*point) <= radius * radius
+            && clear(world, origin, *point)
+        {
+            min_load = *load;
+            best = Some((*point, load));
+            if min_load == 1 {
+                break;
+            }
+        }
+    }
+    let (point, load) = best?;
+    *load += 1;
+    Some(point)
 }
 
 #[cfg(test)]
@@ -137,6 +189,63 @@ mod tests {
 
     fn world() -> WorldDefinition {
         ron::from_str(r#"(name:"Square",bounds:(-100,-100,100,100))"#).unwrap()
+    }
+
+    #[test]
+    fn full_market_shares_slots_evenly_and_keeps_the_local_player_visible() {
+        let world = world();
+        let mut crowd = Crowd::default();
+        for tick in 0..30 {
+            crowd.update(
+                &world,
+                tick,
+                Vec3::ZERO,
+                (1..=90).rev().map(|id| (id, Vec3::ZERO)),
+            );
+        }
+        assert_eq!(crowd.occupied.len(), 18);
+        for &(slot, load) in &crowd.occupied {
+            assert_eq!(load, 5);
+            assert!((CLEARANCE..=2.501).contains(&slot.length()));
+            assert_eq!(
+                crowd
+                    .stands
+                    .values()
+                    .filter(|s| s.shown.xz() == slot)
+                    .count(),
+                load
+            );
+        }
+        // Free the original occupants. Remaining visitors must use free space.
+        for tick in 30..60 {
+            crowd.update(
+                &world,
+                tick,
+                Vec3::ZERO,
+                (73..=90).map(|id| (id, Vec3::ZERO)),
+            );
+        }
+        assert_eq!(crowd.occupied.len(), 18);
+        assert!(crowd.occupied.iter().all(|(_, load)| *load == 1));
+    }
+
+    #[test]
+    fn crowded_passage_never_shares_a_slot_through_a_wall() {
+        let mut world = world();
+        world.blocked.push([0.6, -10., 1.1, 10.]);
+        let mut crowd = Crowd::default();
+        for tick in 0..30 {
+            crowd.update(
+                &world,
+                tick,
+                Vec3::ZERO,
+                (1..=80).map(|id| (id, if id < 8 { Vec3::X * 1.5 } else { Vec3::ZERO })),
+            );
+        }
+        for id in 8..=80 {
+            let p = crowd.display(id, Vec3::ZERO);
+            assert!(p.x < 0.6 && p.length() >= CLEARANCE);
+        }
     }
 
     #[test]
