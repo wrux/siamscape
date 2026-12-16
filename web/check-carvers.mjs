@@ -31,7 +31,7 @@ try {
     await active(id);
     if(i===0){
       const blocked=await watcher.act(id,'cut_mulberry');
-      assert.match(blocked.journal.at(-1),/Try again/);
+      assert.equal(blocked.journal.at(-1), 'Try again later.');
       assert.ok(!blocked.inventory.mulberry_wood);
       console.log('Two players see the same stump and recovery.');
     }

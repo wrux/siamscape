@@ -10,11 +10,11 @@ use crate::{
 pub(crate) enum ActionStatus {
     Busy,
     Free,
-    Active(u32),
-    Recovery(u32),
+    Active,
+    Recovery,
     Requirement(bool),
     Partial(usize),
-    Open(u32),
+    Open,
     Missing(usize),
 }
 
@@ -22,7 +22,7 @@ impl crate::content::ActiveRequirement {
     pub(crate) fn window_label(&self, work: &[Work]) -> String {
         let (count, left) = self.progress(work);
         match left {
-            Some(t) => format!("Open {:.0}s", t.ceil()),
+            Some(_) => "Open".into(),
             None => format!("{count}/{} {}", self.objects.len(), self.label),
         }
     }
@@ -39,19 +39,18 @@ impl GameDefinitions {
         prerequisite_for: Option<&crate::content::ActiveRequirement>,
     ) -> ActionStatus {
         use ActionStatus::*;
-        if let Some(active) = prerequisite_for.and_then(|g| g.active(work, object)) {
-            return Active(active.remaining.ceil() as u32);
+        if prerequisite_for
+            .and_then(|g| g.active(work, object))
+            .is_some()
+        {
+            return Active;
         }
         if let Some(job) = blocking_job(self, work, actor, object, def) {
-            return if job.owner.is_some() {
-                Busy
-            } else {
-                Recovery(job.remaining.ceil().max(1.) as u32)
-            };
+            return if job.owner.is_some() { Busy } else { Recovery };
         }
         if let Some(gate) = &def.requires_active {
             let (count, left) = gate.progress(work);
-            return left.map_or(Partial(count), |t| Open(t.ceil() as u32));
+            return left.map_or(Partial(count), |_| Open);
         }
         if let Some(tool) = &def.tool
             && self.packed_tool(state, tool).is_none()
@@ -385,18 +384,18 @@ mod tests {
         assert_eq!(status(&jobs), Busy);
         assert_eq!(gate.window_label(&jobs), "0/2 shoals");
         jobs[0].owner = None;
-        assert_eq!(status(&jobs), Active(3));
+        assert_eq!(status(&jobs), Active);
         assert_eq!(
             game.station_status(&state, &jobs, 1, west, feed, None),
-            Recovery(3)
+            Recovery
         );
         assert_eq!(gate.window_label(&jobs), "1/2 shoals");
         jobs.push(job("carp_east", "feed_carp", None));
         jobs[1].remaining = 1.1;
-        assert_eq!(gate.window_label(&jobs), "Open 2s");
+        assert_eq!(gate.window_label(&jobs), "Open");
         assert_eq!(
             game.station_status(&state, &jobs, 1, "carp_lookout", watch, None),
-            Open(2)
+            Open
         );
         jobs[1].remaining = 0.;
         assert_eq!(

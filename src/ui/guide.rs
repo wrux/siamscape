@@ -394,12 +394,6 @@ fn activities(
                                     "\n{:.2}s work",
                                     db.game.work_ms(&session.state, def) as f32 / 1000.
                                 ));
-                                if def.recovery_ms > 0 {
-                                    info.push_str(&format!(
-                                        "  /  {:.1}s recovery",
-                                        def.recovery_ms as f32 / 1000.
-                                    ));
-                                }
                             }
                         }
                         if let Some(id) = &def.tool

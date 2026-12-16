@@ -1,7 +1,9 @@
 mod duelist;
 mod hoist;
+mod picking;
 use crate::navigation::{CHUNK, chunk};
 use bevy::prelude::*;
+pub(crate) use picking::ResourcePick;
 use std::collections::HashMap;
 
 use crate::content::{ContentDatabase, PrefabDefinition, ShapeDefinition, parse_color};
@@ -10,7 +12,8 @@ pub struct WorldPlugin;
 
 impl Plugin for WorldPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, setup_world.after(crate::content::load_definitions))
+        app.add_systems(PreUpdate, picking::sync)
+            .add_systems(Startup, setup_world.after(crate::content::load_definitions))
             .add_systems(
                 Update,
                 stream.after(crate::game::move_player).before(clear_view),
@@ -328,6 +331,9 @@ fn stream(
                     commands.entity(root).insert(Floating(transform));
                 }
                 if let Some(interaction_id) = &object.interaction {
+                    if prefab.depleted_model.is_some() || prefab.stock.is_some() {
+                        commands.entity(root).insert(ResourcePick::default());
+                    }
                     commands.entity(root).insert(crate::chat::Sign::new(
                         &content,
                         prefab,

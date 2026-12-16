@@ -118,8 +118,9 @@ pub(crate) fn update(
         };
         let site = target
             .and_then(|id| objects.iter().find(|(obj, _, _)| obj.object_id == id))
-            .filter(|(_, pose, visible)| {
-                *visible != Some(&Visibility::Hidden)
+            .filter(|(obj, pose, visible)| {
+                obj.pick_size.y > 0.
+                    && *visible != Some(&Visibility::Hidden)
                     && pose.translation().xz().distance_squared(here) < 46. * 46.
             })
             .map(|(obj, pose, _)| {

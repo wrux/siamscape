@@ -117,7 +117,8 @@ pub(super) fn position(
     candidates.clear();
     if mode != WorldLabels::Off {
         for (entity, obj, role, pose, visible) in &objects {
-            if visible == Some(&Visibility::Hidden)
+            if obj.pick_size.y <= 0.
+                || visible == Some(&Visibility::Hidden)
                 || (mode == WorldLabels::Nearby && *role == Sign::Station)
             {
                 continue;

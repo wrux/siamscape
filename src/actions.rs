@@ -1164,7 +1164,7 @@ pub fn begin_action(
                 Start::Unavailable("Someone else is facing this opponent.".into())
             }
             Some(_) => Start::Unavailable("Someone else is already working here.".into()),
-            None => Start::Unavailable(format!("Try again in {:.0}s.", job.remaining.ceil())),
+            None => Start::Unavailable("Try again later.".into()),
         };
     }
     cancel(work, player);

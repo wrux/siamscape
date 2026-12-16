@@ -146,7 +146,7 @@ impl crate::protocol::Work {
         if self.owner.is_some() {
             "In use".to_string()
         } else {
-            format!("Ready in {:.0}s", self.remaining.ceil())
+            "Unavailable".into()
         }
     }
 }

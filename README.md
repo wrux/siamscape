@@ -60,7 +60,7 @@ Right-click a station that awards XP and choose **Training guide**. Try the Writ
 
 Quest pins, training pins and guided walks can switch to a free station when another player is using the suggested one or it is recovering. The switch happens when the station enters the server’s nearby activity feed. If every station in the group is busy, the destination stays put. You still choose when to interact. Clicking a specific map dot or object always selects that exact target.
 
-To choose another location yourself, right-click a grouped station and select **Nearby stations...**. The first row marks the clicked object with **>**. Identical names use compass directions and distances measured from that object. The list uses the original station’s left-click action, including batch mode. Timers update in place. Choosing a row walks over and requests that action. Another player can still get there first.
+To choose another location yourself, right-click a grouped station and select **Nearby stations...**. The first row marks the clicked object with **>**. Identical names use compass directions and distances measured from that object. The list uses the original station’s left-click action, including batch mode. Availability updates in place without a countdown. Choosing a row walks over and requests that action. Another player can still get there first.
 
 Right-click **Lantern Lookout** and select **Feed river carp...** to choose a pier. **Active** counts down how long that shoal will stay. When both are active, hover the lookout for the remaining time to start watching. The same controls link the Moon Moth to its beacons and the Lotus Shrine to its guardians.
 
@@ -137,7 +137,7 @@ Run `python3 tools/region.py` to rebuild the windpump, salt beds, boardwalk, gri
 
 Each completed lap awards 48 Thieving XP and 6 baht. Two laps take a new character to level 2. The game saves your best time and completion count. Teleporting or disconnecting ends the attempt. You can start again at the counter.
 
-Open the Thieving guide in Skills for directions. Right-click the stalls for the higher-level options. Stock recovers separately at each stall, and both grades at Indigo Textiles draw from the same stock. A red cloth and gold hourglass cover a depleted counter for everyone nearby. Hover for the remaining time. You can still talk to the vendor or browse during restocking.
+Open the Thieving guide in Skills for directions. Right-click the stalls for the higher-level options. Stock recovers separately at each stall, and both grades at Indigo Textiles draw from the same stock. A red cloth and gold hourglass cover a depleted counter for everyone nearby. Hover to check whether stock is available. You can still talk to the vendor or browse during restocking.
 
 | Level | Item | Stalls | XP |
 | --- | --- | --- | --- |
@@ -415,7 +415,7 @@ Right-click a station and choose **Change left-click...** to make a different ac
 
 Right-click bamboo, a prawn trap or a mineable ore deposit and choose **x3** for three rounds. The original default gathers once. Each round earns its own items and XP. After recovery, other players have one second to claim the resource before your next round starts. Press **Esc** with menus closed or walk away to stop. Completed rewards and shared recovery timers stay in place. Set `rounds` to 2–10 on a timed, renewable resource interaction in `gameplay.ron` to enable this option.
 
-For repeated gathering, crafting or spellcasting, the panel above chat counts completed rounds and estimates time to the last reward. The bar turns gold while a shared resource recovers and green during work. Click **Stop** to cancel the unfinished part without moving. Try **Dig red clay x3** on either clay bed west of the [Bagan entrance](http://127.0.0.1:4173/?start=bagan).
+For repeated gathering the panel above chat shows completed rounds without forecasting resource returns. Recipes and spellcasting without shared recovery also show an estimated finish time. The bar turns gold while a shared resource recovers and green during work. Click **Stop** to cancel the unfinished part without moving. Try **Dig red clay x3** on either clay bed west of the [Bagan entrance](http://127.0.0.1:4173/?start=bagan).
 
 With enough ingredients for two or more rounds, right-click a crafting station and choose the recipe with a multiplier. For example, four bundles of bamboo offer **Weave basket x4**. Each round takes its usual time. Press **Esc** with menus closed or walk away to keep completed items and any unused ingredients. Other players can craft at the same bench. The original default makes one round.
 
@@ -745,6 +745,8 @@ For a lantern, add `lamps: [(kind: Paper, position: (0., 2.4, 1.), size: 0.76, l
 For moving lights, put the same `lamps` list inside an individual `idle_parts` or `recovery_parts` entry. Set the lamp position relative to that moving model. The candle on Sukhothai’s krathong rocks with its basket while the ripple stays flat on the pond. The light and ripple disappear when the float finishes its crossing or its chunk unloads.
 
 For a tall prefab, define `sight_boxes` in local coordinates. Each box uses `(bottom_center_x, bottom_y, bottom_center_z, width, height, depth)`. When a box blocks the view of the player, the client shows the optional `cutaway_model` or hides the scenery until the camera clears it. For interactive scenery, use `cutaway_pick_box` in the same coordinates for the exposed counter. It replaces both the primary and extra click boxes while the model is lowered. The validator warns when an interactive cutaway still uses the full click area. Collision and server state stay unchanged. Rebuild the model pairs with `python3 tools/ward.py` and `python3 tools/market.py`.
+
+For resources with a `depleted_model` or separate stall stock, clicks and hover use the triangles of the currently visible meshes, including moving parts. Hidden variants do not block clicks. The label and quest book follow the visible height. Movement still uses the authored collision radius.
 
 Set `duration_ms` on an interaction to reserve the object for that action until the player finishes. Set `working` to a progress label and `recovery_ms` to the delay before reuse. A prefab can supply a `depleted_model` GLB to display during recovery. Reservations and recovery are shared among connected players. They reset when the world server restarts.
 

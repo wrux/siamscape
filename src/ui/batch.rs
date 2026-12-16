@@ -186,7 +186,14 @@ pub(super) fn update(
         "Working"
     };
     let (bar, tint) = &mut *fill;
-    let width = percent(100. * (1. - remaining / total).clamp(0., 1.));
+    // Shared resources show completed rounds only. Neither the bar nor
+    // an estimated finish time should give away the respawn clock.
+    let progress = if def.recovery_ms > 0 {
+        series.completed as f32 / series.total as f32
+    } else {
+        1. - remaining / total
+    };
+    let width = percent(100. * progress.clamp(0., 1.));
     if bar.width != width {
         bar.width = width;
     }
@@ -199,7 +206,9 @@ pub(super) fn update(
         let next = match field {
             Caption::Title => def.working.as_ref().unwrap_or(&def.prompt).clone(),
             Caption::Count => format!("{} / {} done", series.completed, series.total),
+            Caption::Phase if job.owner.is_none() => phase.into(),
             Caption::Phase => format!("{phase}   {:.1}s", job.remaining),
+            Caption::Eta if def.recovery_ms > 0 => String::new(),
             Caption::Eta => format!("About {}s left", remaining.ceil() as u32),
         };
         if next != text.0 {

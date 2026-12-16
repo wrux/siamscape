@@ -323,12 +323,9 @@ pub(crate) fn refresh_actions(
                     Color::srgb(1., 0.56, 0.45),
                 )
             }
-            ActionStatus::Active(t) => (format!("Active {t}s"), GOLD),
+            ActionStatus::Active => ("Active".into(), GOLD),
             ActionStatus::Busy => ("In use".to_string(), GOLD),
-            ActionStatus::Recovery(seconds) if matches!(choice, Choice::Station(..)) => {
-                (format!("Wait {seconds}s"), GOLD)
-            }
-            ActionStatus::Recovery(seconds) => (format!("Ready in {seconds}s"), GOLD),
+            ActionStatus::Recovery => ("Unavailable".into(), GOLD),
             ActionStatus::Partial(count) => {
                 let Some(gate) = &def.requires_active else {
                     continue;
@@ -338,9 +335,7 @@ pub(crate) fn refresh_actions(
                     Color::srgb(1., 0.56, 0.45),
                 )
             }
-            ActionStatus::Open(seconds) => {
-                (format!("Open {seconds}s"), Color::srgb(0.60, 0.91, 0.69))
-            }
+            ActionStatus::Open => ("Open".into(), Color::srgb(0.60, 0.91, 0.69)),
             ActionStatus::Requirement(met) => {
                 let Some((id, level)) = &def.requirement else {
                     continue;
@@ -390,7 +385,11 @@ pub(crate) fn hit_distance(ray: &Ray3d, transform: &GlobalTransform, size: Vec3)
     (near <= far).then_some(near)
 }
 
-fn box_hit(ray: &Ray3d, transform: &GlobalTransform, [x, y, z, w, h, d]: [f32; 6]) -> Option<f32> {
+pub(crate) fn box_hit(
+    ray: &Ray3d,
+    transform: &GlobalTransform,
+    [x, y, z, w, h, d]: [f32; 6],
+) -> Option<f32> {
     let part = transform.mul_transform(Transform::from_xyz(x, y, z));
     hit_distance(ray, &part, Vec3::new(w, h, d))
 }
@@ -611,6 +610,8 @@ pub fn point(
         mut page,
         mut music,
         time,
+        resource_picks,
+        meshes,
     ): (
         Query<
             (&RelativeCursorPosition, Has<WardMap>),
@@ -633,6 +634,8 @@ pub fn point(
         ResMut<crate::ui::Page>,
         ResMut<crate::music::Music>,
         Res<Time>,
+        Query<&crate::world::ResourcePick>,
+        Res<Assets<Mesh>>,
     ),
     cameras: Query<(&Camera, &GlobalTransform), With<FollowCamera>>,
     targets: Query<(
@@ -2051,7 +2054,9 @@ pub fn point(
             if let Some(id) = sign {
                 return (entity == id).then_some((0., transform.translation(), action, entity));
             }
-            let hit = if let Some(bounds) = sight.and_then(|s| s.active_pick_box()) {
+            let hit = if let Ok(pick) = resource_picks.get(entity) {
+                pick.hit(&ray, &meshes)
+            } else if let Some(bounds) = sight.and_then(|s| s.active_pick_box()) {
                 box_hit(&ray, transform, bounds)
             } else {
                 station_hit(&ray, transform, action.pick_size, &action.extra_pick_boxes)
@@ -2090,18 +2095,17 @@ pub fn point(
         ));
     } else if let Some((_, _, action, _)) = hit
         && action.stock_resource.is_some()
-        && let Some(job) = crate::world::recovering(&session, &content, action)
+        && crate::world::recovering(&session, &content, action).is_some()
     {
         feedback.hint = Some(format!(
-            "{}  /  {}\nRestock in {:.0}s  /  Right-click",
+            "{}  /  {}\nOut of stock  /  Right-click",
             content
                 .game
                 .interactions
                 .iter()
                 .find(|d| d.id == action.interaction_id)
                 .map_or("Interact", |d| &d.prompt),
-            action.name,
-            job.remaining.ceil().max(1.)
+            action.name
         ));
     }
     if feedback.hint.is_none()
@@ -2428,9 +2432,9 @@ mod tests {
             session.work[0].owner = None;
             session.work[0].remaining = 8.8;
         }
-        check(&mut app, "Ready in 9s");
+        check(&mut app, "Unavailable");
         app.world_mut().resource_mut::<GameSession>().work[0].remaining = 0.2;
-        check(&mut app, "Ready in 1s");
+        check(&mut app, "Unavailable");
         app.world_mut().resource_mut::<GameSession>().work.clear();
         check(&mut app, "Need Thieving 10");
         app.world_mut()
