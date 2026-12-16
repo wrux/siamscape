@@ -223,6 +223,24 @@ fn stream(
                         Name::new(format!("{} [{}]", object.name, object.id)),
                     ))
                     .id();
+                // Harvesting hides the entire standing tree, including its camera
+                // cutaway. Only the server's resource state can reveal the stump.
+                let standing = if prefab.cutaway_model.is_some() && prefab.depleted_model.is_some()
+                {
+                    commands
+                        .spawn((
+                            ChildOf(root),
+                            Transform::default(),
+                            Visibility::Inherited,
+                            ResourceVisual {
+                                root,
+                                depleted: false,
+                            },
+                        ))
+                        .id()
+                } else {
+                    root
+                };
                 let mut lamp_parent = root;
                 if !prefab.sight_boxes.is_empty() {
                     let variants = prefab
@@ -240,7 +258,7 @@ fn stream(
                                         Visibility::Hidden,
                                     ))
                                     .id();
-                                commands.entity(root).add_child(child);
+                                commands.entity(standing).add_child(child);
                                 child
                             })
                         });
@@ -268,6 +286,9 @@ fn stream(
                 }
                 if let Some((model, empty)) = variants {
                     for (path, depleted) in [(model, false), (empty, true)] {
+                        if !depleted && standing != root {
+                            continue;
+                        }
                         let scene =
                             asset_server.load(GltfAssetLabel::Scene(0).from_asset(path.clone()));
                         let visible = if depleted {
@@ -987,6 +1008,57 @@ mod sight_tests {
             app.world().get::<Visibility>(full),
             Some(&Visibility::Inherited)
         );
+    }
+
+    #[test]
+    fn mulberry_overhang_stays_clear_until_the_player_leaves_the_crown() {
+        let prefabs: Vec<PrefabDefinition> =
+            ron::from_str(include_str!("../assets/definitions/prefabs.ron")).unwrap();
+        let tree = prefabs.iter().find(|p| p.id == "paper-mulberry").unwrap();
+        // The trunk is behind the player but the branches extend over their head.
+        for (z, expected) in [(1., true), (3., false)] {
+            let player = Vec3::Z * z;
+            assert_eq!(
+                blocks_view(
+                    &Transform::IDENTITY,
+                    &tree.sight_boxes,
+                    player + Vec3::new(0., 9., 16.),
+                    player,
+                    0.56
+                ),
+                expected
+            );
+        }
+    }
+
+    #[test]
+    fn harvestable_crowns_clear_the_player_only_on_the_camera_side() {
+        let prefabs: Vec<PrefabDefinition> =
+            ron::from_str(include_str!("../assets/definitions/prefabs.ron")).unwrap();
+        for tree in prefabs.iter().filter(|p| {
+            p.depleted_model
+                .as_deref()
+                .is_some_and(|path| path.ends_with("-stump.glb"))
+                || p.id == "bamboo"
+        }) {
+            assert!(tree.cutaway_model.is_some(), "{}", tree.id);
+            assert_ne!(tree.cutaway_model, tree.depleted_model);
+            let player = Vec3::new(0., 0., -4.);
+            for (z, expected) in [(12., true), (-20., false)] {
+                assert_eq!(
+                    blocks_view(
+                        &Transform::IDENTITY,
+                        &tree.sight_boxes,
+                        Vec3::new(0., 9., z),
+                        player,
+                        0.32
+                    ),
+                    expected,
+                    "{}",
+                    tree.id
+                );
+            }
+        }
     }
 
     #[test]

@@ -344,12 +344,10 @@ fn main() -> ExitCode {
             );
         }
         if prefab.cutaway_model.is_some()
-            && (prefab.model.is_none()
-                || prefab.depleted_model.is_some()
-                || prefab.sight_boxes.is_empty())
+            && (prefab.model.is_none() || prefab.sight_boxes.is_empty())
         {
             return fail(format!(
-                "Cutaway for {} needs a single model and sight boxes",
+                "Cutaway for {} needs a base model and sight boxes",
                 prefab.id
             ));
         }
@@ -890,7 +888,10 @@ fn validate_station_heights(world: &WorldDefinition) -> Result<(), String> {
 }
 
 fn uses_full_pick_area_when_lowered(prefab: &PrefabDefinition, world: &WorldDefinition) -> bool {
+    // Resource variants use the visible mesh, including camera cutaways.
     prefab.cutaway_model.is_some()
+        && prefab.depleted_model.is_none()
+        && prefab.stock.is_none()
         && prefab.cutaway_pick_box.is_none()
         && world
             .objects

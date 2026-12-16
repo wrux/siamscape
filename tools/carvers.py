@@ -17,6 +17,27 @@ def branch(a,b,width,color):
              point(u,v,w,width*.58,i+1),point(x,y,z,width,i+1))
 
 
+def low_tree(name, bark, colors, radius):
+    # Living shoots distinguish an obscuring tree from a felled one.
+    rng=Random(name)
+    lathe(bark,0,-.1,0,[(0,radius*1.6),(.48,radius),(1.05,radius*.84)],9)
+    for i in range(7):
+        x,z=cos(i*2.4),sin(i*2.4)
+        branch((0,.48,0),(.86*x,.02,.86*z),radius*.55,bark)
+        if i%2==0:
+            branch((0,.56,0),(.45*x,.88,.45*z),.09,bark)
+            foliage(rng,.45*x,.88,.45*z,.32,colors[i//3])
+    foliage(rng,0,.98,0,.4,colors[2])
+    save(name+'-low')
+
+
+def tree_sight(model, height, width):
+    base=1.6 if model=='wood-pine' else round(height*.65-width*.23,2)
+    return (f'cutaway_model: Some("models/{model}-low.glb"), '
+            f'sight_boxes: [(0.,0.,0.,0.8,{float(height)},0.8),'
+            f'(0.,{base},0.,{width},{round(height+1.6-base,2)},{width})], ')
+
+
 def tree(teak):
     rng=Random(38 if teak else 62)
     name='grove-teak' if teak else 'paper-mulberry'
@@ -24,6 +45,7 @@ def tree(teak):
     colors=['35654c','508145','80a949'] if teak else ['69982f','92bb40','b9cf56']
     h=4.6 if teak else 3.15
     radius=.39 if teak else .26
+    low_tree(name,bark,colors,radius)
     for standing in [False,True]:
         lathe(bark,0,-.1,0,[(0,radius*1.6),(.42,radius),(.63,radius*.92)],9)
         for i in range(7):
@@ -192,6 +214,8 @@ def build(prefabs,objects,districts,place,dot,tup):
         ('carving-table',None,(2.8,2.8,1.4)),
         ('paper-vat',None,(2.1,1.8,2.1))]:
         extra=f'depleted_model: Some("models/{empty}.glb"), ' if empty else ''
+        if model in ('grove-teak','paper-mulberry'):
+            extra+=tree_sight(model,size[1],5.0 if model=='grove-teak' else 3.6)
         if model=='grove-embers':
             extra+='recovery_lamps: [(kind: Flame, position: (0.,0.76,0.), size: 0.8, lumens: 36000.)], '
         if model in ['grove-shrine','carving-table']:

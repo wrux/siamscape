@@ -3,7 +3,7 @@ from math import cos, sin
 from random import Random
 import re
 from PIL import Image, ImageDraw
-from carvers import branch
+from carvers import branch, low_tree, tree_sight
 from geometry import OUT, face, foliage, lathe
 
 # Species, display, position, bark, three canopy colours, tree height.
@@ -84,8 +84,10 @@ def build(objects, districts, hills, place, register, rect, dot, tup):
 
     for key,name,x,z,bark,palette,h in GROVES:
         model='wood-'+key
+        low_tree(model,bark,palette.split(),.36)
         canopy(key,bark,palette.split(),h)
-        register(model, f'depleted_model: Some("models/grove-teak-stump.glb"), pick_size: Some({tup(1.7,h,1.7)}), ')
+        width=7.0 if key in ('rain','spirit') else (3.3 if key=='pine' else 5.4)
+        register(model, tree_sight(model,h,width)+f'depleted_model: Some("models/grove-teak-stump.glb"), pick_size: Some({tup(1.7,h,1.7)}), ')
         if key!='old_teak':
             icon(key,bark)
         # Orient the clearing along its road, keeping a broad shoulder.
