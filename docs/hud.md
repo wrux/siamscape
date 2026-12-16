@@ -131,6 +131,12 @@ The [Friends List](https://oldschool.runescape.wiki/w/Friends_List) also acts as
 3. Turn Private off and attempt another reply. Check that the message never appears in Nearby. Restore Private and start a fresh conversation.
 4. Open the exchange counter. Browse a listing and back out before confirming. A listing belongs to the counter and should never appear as a personal invitation.
 
+### Meeting a group in another city
+
+Right-click **Group** and share the bank named in the menu. Each **[Map]** message identifies its sender, landmark and nearest city. Click the line to preview the journey without starting it. If a second player shares another bank, both lines still open their own destinations. Search Group history for the city name to retrieve a particular link. A roster change removes the links and keeps the text.
+
+Only a validated group place event creates a map link. Typing the same words into chat has no effect. The sender can review the same destination without adding to their own unread count.
+
 ### Trading through the HUD
 
 The same word describes two different flows. In a busy market, first check whether the player is responding to a **person** or reviewing a **listing**.

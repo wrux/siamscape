@@ -84,19 +84,21 @@ fn words(text: &str) -> String {
         .to_lowercase()
 }
 
+pub fn nearest_city(world: &WorldDefinition, point: Vec2) -> &str {
+    world
+        .districts
+        .iter()
+        .filter(|d| d.city)
+        .min_by(|a, b| {
+            let distance = |entry| Vec2::from_array(entry).distance_squared(point);
+            distance(a.entry).total_cmp(&distance(b.entry))
+        })
+        .map_or("Country Roads", |d| d.name.as_str())
+}
+
 pub fn index(world: &WorldDefinition, game: &GameDefinitions) -> Vec<Place> {
     let mut places = Vec::new();
-    let city = |point: Vec2| {
-        world
-            .districts
-            .iter()
-            .filter(|d| d.city)
-            .min_by(|a, b| {
-                let distance = |entry| Vec2::from_array(entry).distance_squared(point);
-                distance(a.entry).total_cmp(&distance(b.entry))
-            })
-            .map_or("Country Roads", |d| d.name.as_str())
-    };
+    let city = |point| nearest_city(world, point);
     for district in &world.districts {
         let point = Vec2::from_array(district.entry);
         places.push(Place {
@@ -313,6 +315,21 @@ mod tests {
         }
         let trap = nearby(&places, Service::Skill("fishing"), Vec2::new(34.4, 9.))[0];
         assert_eq!(world.objects[places[trap].object.unwrap()].id, "trap_1");
+    }
+
+    #[test]
+    fn city_arrivals_share_distinct_local_banks() {
+        let world: WorldDefinition =
+            ron::from_str(include_str!("../../assets/definitions/world.ron")).unwrap();
+        let game = ron::from_str(include_str!("../../assets/definitions/gameplay.ron")).unwrap();
+        let places = index(&world, &game);
+        let mut banks = std::collections::HashSet::new();
+        for city in world.districts.iter().filter(|d| d.city) {
+            let first = nearby(&places, Service::Bank, Vec2::from_array(city.entry))[0];
+            let place = &places[first];
+            assert_eq!(place.area, city.name);
+            assert!(banks.insert(place.object.unwrap()));
+        }
     }
 
     #[test]

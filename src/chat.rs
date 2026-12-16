@@ -15,6 +15,7 @@ use bevy::{
     ui::RelativeCursorPosition,
 };
 pub use history::Channel;
+pub(crate) use history::Link;
 use history::{Draft, History, Peer};
 pub(crate) use overhead::{SpeakerTarget, nameplate};
 use std::collections::HashMap;
@@ -88,6 +89,7 @@ impl Chat {
     ) {
         if revision != self.revision {
             self.shared_place = None;
+            self.history.expire_places();
         }
         self.revision = revision;
         self.members = members;
@@ -104,7 +106,15 @@ impl Chat {
                 .push(Channel::Group, "Group changed. Draft cancelled.".into());
         }
     }
-    pub fn group_place(&mut self, revision: u64, sender: u64, index: usize, name: &str) {
+    pub fn group_place(
+        &mut self,
+        revision: u64,
+        sender: u64,
+        index: usize,
+        name: &str,
+        area: &str,
+        outgoing: bool,
+    ) {
         if revision != self.revision {
             return;
         }
@@ -112,9 +122,11 @@ impl Chat {
             return;
         };
         self.shared_place = Some(index);
-        self.history.push(
-            Channel::Group,
-            format!("{player} shared {name}. Right-click Group to view."),
+        self.history.share_place(
+            revision,
+            index,
+            format!("{player}  /  {name}  /  {area}"),
+            outgoing,
         );
     }
 
@@ -368,7 +380,7 @@ pub(crate) struct Line {
     index: usize,
     speaker: Option<Peer>,
     private: bool,
-    pub(crate) item: Option<usize>,
+    pub(crate) link: Option<Link>,
     pub(crate) trade_token: Option<u64>,
 }
 impl Line {
@@ -441,7 +453,7 @@ fn line(assets: &AssetServer, index: usize) -> impl Bundle {
             index,
             speaker: None,
             private: false,
-            item: None,
+            link: None,
             trade_token: None,
         },
         RelativeCursorPosition::default(),
@@ -762,9 +774,9 @@ fn update_panel(
     };
     for (mut line, _, mut text, mut color) in &mut lines {
         let row = shown[ROWS - 1 - line.index];
-        let item = row.and_then(|(_, item)| item);
-        if line.item != item {
-            line.item = item;
+        let link = row.and_then(|(_, link)| link);
+        if line.link != link {
+            line.link = link;
         }
         let current = row.map(|(msg, _)| msg);
         let request = pinned.filter(|_| line.index == ROWS - 1);
@@ -827,7 +839,7 @@ fn update_panel(
         if text.0 != body {
             text.0 = body.into();
         }
-        color.set_if_neq(TextColor(if item.is_some() {
+        color.set_if_neq(TextColor(if link.is_some() {
             TEAL
         } else {
             ink(channel, body)

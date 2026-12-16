@@ -863,7 +863,16 @@ fn apply_server_messages(
                     .enumerate()
                     .find(|(_, o)| o.id == object_id && o.interaction.is_some())
                 {
-                    chat.group_place(revision, player_id, i, &object.name);
+                    let [x, _, z] = object.position;
+                    let city = crate::chart::search::nearest_city(&content.world, Vec2::new(x, z));
+                    chat.group_place(
+                        revision,
+                        player_id,
+                        i,
+                        &object.name,
+                        city,
+                        player_id == session.actor,
+                    );
                 }
             }
             NetworkEvent::Message(ServerMessage::GroupChat {

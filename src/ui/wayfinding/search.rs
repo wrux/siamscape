@@ -110,6 +110,12 @@ impl Search {
             .retain(|&i| self.places[i].price.as_ref().is_some_and(|q| q.item == id));
     }
 
+    pub(crate) fn nearest_bank(&self, here: Vec2) -> Option<(usize, &str)> {
+        let index = *nearby(&self.places, Service::Bank, here).first()?;
+        let place = &self.places[index];
+        Some((place.object?, &place.area))
+    }
+
     pub(crate) fn focus_object(&mut self, object: usize) -> bool {
         let Some(index) = self.places.iter().position(|p| p.object == Some(object)) else {
             return false;

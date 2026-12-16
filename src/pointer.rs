@@ -3,7 +3,7 @@ use bevy::{prelude::*, ui::RelativeCursorPosition};
 use crate::ui::quest_marks::{BookMark, OpenJournal};
 use crate::ui::wayfinding::{self, Atlas, MapControl};
 use crate::{
-    chat::{Channel, Part as ChatPart},
+    chat::{Channel, Link, Part as ChatPart},
     content::ContentDatabase,
     cursor::{Feedback, Intent},
     game::{FollowCamera, GameSession, MoveTarget, PendingInteraction},
@@ -1258,19 +1258,39 @@ pub fn point(
         }
         return;
     }
-    if let Some(index) = chat_lines
+    if let Some(link) = chat_lines
         .iter()
-        .find_map(|(line, pos)| pos.cursor_over().then_some(line.item).flatten())
-        && let Some(item) = content.game.items.get(index)
+        .find_map(|(line, pos)| pos.cursor_over().then_some(line.link).flatten())
     {
-        feedback.interactive = true;
-        feedback.hint = Some(format!("View collection  /  {}", item.name));
-        if left {
-            selection.0 = None;
-            *request = OpenJournal::Collection(index);
-            *page = crate::ui::Page::Quests;
-        }
         menu.consumed = left || right;
+        match link {
+            Link::Collection(index) => {
+                let Some(item) = content.game.items.get(index) else {
+                    return;
+                };
+                feedback.interactive = true;
+                feedback.hint = Some(format!("View collection  /  {}", item.name));
+                if left {
+                    selection.0 = None;
+                    *request = OpenJournal::Collection(index);
+                    *page = crate::ui::Page::Quests;
+                }
+            }
+            Link::Place { revision, object } => {
+                // The roster can change between layout and input.
+                if !network.connected || chat.members.is_empty() || revision != chat.revision {
+                    return;
+                }
+                let Some(place) = content.world.objects.get(object) else {
+                    return;
+                };
+                feedback.interactive = true;
+                feedback.hint = Some(format!("Show on map  /  {}", place.name));
+                if left && search.focus_object(object) {
+                    atlas.display = Display::Flex;
+                }
+            }
+        }
         return;
     }
     if let Some(token) = chat_lines
@@ -1481,6 +1501,15 @@ pub fn point(
                         Choice::Group(GroupAction::SharePlace {
                             revision: chat.revision,
                             object_id: content.world.objects[stop.chosen].id.clone(),
+                        }),
+                    ));
+                }
+                if let Some((index, area)) = search.nearest_bank(here.translation.xz()) {
+                    options.push((
+                        format!("Share {area} bank"),
+                        Choice::Group(GroupAction::SharePlace {
+                            revision: chat.revision,
+                            object_id: content.world.objects[index].id.clone(),
                         }),
                     ));
                 }

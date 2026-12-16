@@ -3,9 +3,15 @@ use std::collections::{BTreeSet, VecDeque};
 
 type Message = (Channel, String, Option<Peer>);
 
+// Only structured events carry links. Never interpret speech as an action.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Link {
+    Collection(usize),
+    Place { revision: u64, object: usize },
+}
+
 struct Entry {
-    // Only local discovery events carry a link. Never parse player speech.
-    item: Option<usize>,
+    link: Option<Link>,
     lines: Vec<Message>,
     summary: Option<Message>,
 }
@@ -119,7 +125,7 @@ impl History {
             if collected.contains(&item.id) && !self.known.contains(&item.id) {
                 self.add(
                     Entry {
-                        item: Some(index),
+                        link: Some(Link::Collection(index)),
                         lines: vec![(
                             Channel::Game,
                             format!("New find: {}   [ View collection ]", item.name),
@@ -253,6 +259,26 @@ impl History {
         self.offset = self.offset.min(self.visible().count().saturating_sub(1));
     }
 
+    pub fn share_place(&mut self, revision: u64, object: usize, label: String, outgoing: bool) {
+        self.add(
+            Entry {
+                link: Some(Link::Place { revision, object }),
+                lines: vec![(Channel::Group, format!("[Map]  {label}"), None)],
+                summary: None,
+            },
+            outgoing,
+        );
+    }
+
+    pub fn expire_places(&mut self) {
+        for entry in &mut self.messages {
+            if matches!(entry.link, Some(Link::Place { .. })) {
+                entry.link = None;
+                entry.lines[0].1 = entry.lines[0].1.replacen("[Map]  ", "", 1);
+            }
+        }
+    }
+
     pub fn push(&mut self, channel: Channel, line: String) {
         self.append(channel, line, None, false);
     }
@@ -274,7 +300,7 @@ impl History {
     pub fn append(&mut self, channel: Channel, line: String, peer: Option<Peer>, outgoing: bool) {
         self.add(
             Entry {
-                item: None,
+                link: None,
                 lines: vec![(channel, line, peer)],
                 summary: None,
             },
@@ -344,7 +370,7 @@ impl History {
                 let (lines, rest) = pending.split_at(receipt.lines.len());
                 self.add(
                     Entry {
-                        item: None,
+                        link: None,
                         lines: lines
                             .iter()
                             .map(|line| (Channel::Game, line.clone(), None))
@@ -367,7 +393,7 @@ impl History {
         self.rows().map(|(message, _)| message)
     }
 
-    pub fn rows(&self) -> impl DoubleEndedIterator<Item = (&Message, Option<usize>)> {
+    pub fn rows(&self) -> impl DoubleEndedIterator<Item = (&Message, Option<Link>)> {
         self.messages
             .iter()
             .filter(|entry| self.filter == Channel::All || self.filter == entry.channel())
@@ -375,7 +401,7 @@ impl History {
                 entry
                     .display(self.compact)
                     .iter()
-                    .map(move |line| (line, entry.item))
+                    .map(move |line| (line, entry.link))
             })
             .filter(|((_, line, _), _)| self.matches(line))
     }
@@ -384,6 +410,39 @@ impl History {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn shared_places_keep_identity_in_search_and_expire_on_roster_change() {
+        let mut h = History::default();
+        h.show(Channel::Game);
+        h.share_place(42, 9, "Mali  /  Lotus Chest  /  Bangkok".into(), true);
+        h.share_place(42, 18, "Dao  /  Lotus Chest  /  Bagan".into(), false);
+        assert_eq!(h.group_unread, 1);
+        h.push(
+            Channel::Group,
+            "[Map]  Dao  /  Lotus Chest  /  Bagan".into(),
+        );
+        h.start_search(Channel::All);
+        h.edit_search(Some("Chest"));
+        assert_eq!(
+            h.rows().map(|(_, link)| link).collect::<Vec<_>>(),
+            [
+                Some(Link::Place {
+                    revision: 42,
+                    object: 9
+                }),
+                Some(Link::Place {
+                    revision: 42,
+                    object: 18
+                }),
+                None
+            ]
+        );
+        h.expire_places();
+        assert_eq!(h.visible().count(), 3);
+        assert!(h.rows().all(|(_, link)| link.is_none()));
+        assert_eq!(h.visible().filter(|m| m.1.starts_with("[Map]")).count(), 1);
+    }
+
     #[test]
     fn discoveries_link_once_and_survive_search_without_linking_speech() {
         let game: GameDefinitions =
@@ -401,7 +460,7 @@ mod tests {
         h.discoveries(&state.collected, &game);
         assert_eq!(
             h.rows().map(|(_, i)| i).collect::<Vec<_>>(),
-            [Some(1), Some(2)]
+            [Some(Link::Collection(1)), Some(Link::Collection(2))]
         );
         let copy = h.visible().next().unwrap().1.clone();
         h.speech(5, "Other", &copy, false);
@@ -410,7 +469,7 @@ mod tests {
         h.edit_search(Some(&game.items[1].name));
         assert_eq!(
             h.rows().map(|(_, i)| i).collect::<Vec<_>>(),
-            [Some(1), None]
+            [Some(Link::Collection(1)), None]
         );
         h.clear(Channel::Game);
         h.welcome(&state);
