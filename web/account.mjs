@@ -139,6 +139,8 @@ export function inGame(stop) {
   for(const event of ['pointerdown','pointerup','mousedown','mouseup','keydown','keyup','wheel']) {
     menu.addEventListener(event,e=>e.stopPropagation());
   }
+  toggle.hidden=!stop;
+  if(!stop) return;
   toggle.onclick=()=>{
     actions.hidden=!actions.hidden;
     toggle.setAttribute('aria-expanded',String(!actions.hidden));

@@ -64,6 +64,12 @@
   #account button:disabled {opacity:.6;cursor:wait}
   #leave {position:fixed;left:clamp(112px,21vw,252px);top:min(2vh,15px);padding:6px;z-index:5}
   #leave button {padding:5px 9px;font-size:13px}
+  #fullscreen {vertical-align:top;cursor:pointer;line-height:1;padding-inline:6px !important}
+  #fullscreen svg {display:block;width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+  #fullscreen[aria-pressed=false] .shrink,#fullscreen[aria-pressed=true] .expand {display:none}
+  #screen-notice {position:absolute;top:100%;left:0;width:min(228px,54vw);margin-top:6px;
+    padding:8px;background:#231927;border:1px solid #e4b469;border-radius:5px;font:13px/1.4 system-ui}
+  #screen-notice:empty {display:none}
   #leave div:not([hidden]) {margin-top:6px;display:grid;gap:6px}
   @media(max-width:680px){
     #leave {padding:3px}
@@ -163,11 +169,18 @@
 </div>
 <aside id="leave" hidden>
   <button aria-expanded="false" aria-controls="leave-actions">Account</button>
+  <button id="fullscreen" aria-label="Enter fullscreen" title="Enter fullscreen" aria-pressed="false">
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <path class="expand" d="M2 7V2H7 M13 2H18V7 M18 13V18H13 M7 18H2V13"/>
+      <path class="shrink" d="M2 7H7V2 M13 2V7H18 M18 13H13V18 M7 18V13H2"/>
+    </svg>
+  </button>
   <div id="leave-actions" hidden>
     <button id="switch">Characters</button>
     <button id="logout">Sign out</button>
     <span role="alert"></span>
   </div>
+  <output id="screen-notice" role="status"></output>
 </aside>
 <script type="module" src="/client.js"></script>
 </html>

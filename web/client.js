@@ -4,6 +4,40 @@ const status = loading.querySelector('p');
 const progress = loading.querySelector('progress');
 const retry = loading.querySelector('form');
 
+// Fullscreen the document so the account menu stays above the Bevy canvas.
+const screenButton = document.querySelector('#fullscreen');
+const screenNotice = document.querySelector('#screen-notice');
+const root = document.documentElement;
+const inFullscreen = () => Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+let noticeTimer;
+function syncFullscreen() {
+  const active = inFullscreen();
+  screenButton.setAttribute('aria-pressed', String(active));
+  screenButton.title = active ? 'Exit fullscreen' : 'Enter fullscreen';
+  screenButton.setAttribute('aria-label', screenButton.title);
+  screenNotice.textContent = '';
+  if (!canvas.inert) canvas.focus({preventScroll:true});
+}
+for (const event of ['fullscreenchange','webkitfullscreenchange']) {
+  document.addEventListener(event, syncFullscreen);
+}
+screenButton.onclick = async () => {
+  try {
+    if (inFullscreen()) {
+      await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } else {
+      await (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
+    }
+    syncFullscreen();
+  } catch {
+    // Embedded browsers can deny fullscreen. Keep the world and connection alive.
+    screenNotice.textContent = 'Fullscreen unavailable here. Open the game in a browser tab to try again.';
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => { screenNotice.textContent = ''; }, 5500);
+    canvas.focus({preventScroll:true});
+  }
+};
+
 let failed = false;
 let waitingForTicket = false;
 let joining = false;
@@ -69,7 +103,7 @@ window.siamReady = () => {
   loading.hidden = true;
   canvas.inert = false;
   canvas.focus({preventScroll:true});
-  if (username) inGame(leaveWorld);
+  inGame(username ? leaveWorld : null);
 };
 canvas.oncontextmenu = event => event.preventDefault();
 canvas.onpointerdown = () => canvas.focus();
