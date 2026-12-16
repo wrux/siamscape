@@ -128,13 +128,30 @@ The Inlay Bench and Festival Bench stand south of the Carving Table in [Carvers�
 
 The Padauk Chest and Spirit Mask share the cosmetic Back slot. Neither changes pack capacity or combat stats. Bring ingredients from other players or choose **Supplies** in the Crafting guide to gather them yourself. For example, to make an Agarwood Case, the guide can lead you to the agarwood grove, the silver deposit, the kiln, the Inlay Bench and finally the Festival Bench. Owning Silver Thread skips the silver work.
 
+## Herblore at Wat Saphan
+
+Each level below unlocks a planter and its matching recipe. Picking one plant gives the harvest XP. Combining it with one Empty Jar at the listed mortar gives the mixing XP and one tradable supply. You can buy the plant from another player and earn only the mixing XP. Both actions check Herblore separately.
+
+| Level | Plant | Harvest XP | Mortar | Product | Mixing XP | Run energy restored |
+|---:|---|---:|---|---|---:|---:|
+| 8 | Ginger Root | 8 | Herbal | Ginger Paste | 30 | 35% |
+| 18 | Lemongrass | 11 | Herbal | Lemongrass Oil | 42 | 40% |
+| 30 | Indigo Leaf | 14 | Garden | Indigo Wash | 58 | 50% |
+| 45 | Camphor Leaf | 18 | Garden | Camphor Balm | 85 | 60% |
+| 60 | Pink Lotus | 23 | Garden | Lotus Perfume | 115 | 70% |
+| 75 | Jasmine | 28 | Moon | Incense Paste | 145 | 85% |
+| 90 | Moon Blossom | 36 | Moon | Moon Cordial | 190 | 100% |
+
+Da’s Provisions sells Empty Jars for four baht each. The Dome Kiln in Bagan fires one Red Clay into two jars for 16 Crafting XP at level 1. The guide’s **Supplies** button follows the clay route when you have no jar. Basil Balm still needs only one Holy Basil and awards 28 Herblore XP.
+
+Each planter supports three gathering rounds, with a shared recovery after each harvest. Mortars allow independent batches of up to ten. **Apply** uses a finished jar, except for Moon Cordial which uses **Drink**. Each percentage is a fraction of maximum run energy. At full energy you keep the item.
+
 ## Remaining skills
 
 All rows below describe **proposed extensions** to the shipped activities. Lime plaster at Crafting 10 is live. A number before a name is the required skill level. A number in parentheses is XP for completing the named action once. Each production action spends its named material and produces one item. A listed workstation is reusable. Progression between milestones preserves the base rewards. At 99 offer a cosmetic guild mark for each skill with no further level gate.
 
 | Skill | Inputs or station | Proposed milestones and XP |
 |---|---|---|
-| Herblore | Mortar, empty jar and one plant | 8 ginger paste (30), 18 lemongrass oil (42), 30 indigo wash (58), 45 camphor balm (85), 60 lotus perfume (115), 75 incense paste (145), 90 moon cordial (190) |
 | Fletching | Frame, fibre and wood | 10 bamboo pins (18), 25 rain tree ribs (45), 40 teak fan frame (65), 55 pine festival kite (95), 70 padauk canopy (130), 85 ceremonial fan (175), 95 spirit glider (210) |
 | Runecraft | Inscription desk and blank tablet | 10 wind seal (25), 20 tide seal (36), 35 rain seal (48), 50 dawn seal (66), 65 mountain seal (85), 80 lunar seal (105), 95 eclipse seal (135) |
 | Agility | Courses with ordered checkpoints | 10 canal lap (95), 25 wall lap (180), 40 river stairs (275), 55 hill race (385), 70 ridge traverse (510), 85 summit circuit (680), 95 temple relay (810) |

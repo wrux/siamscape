@@ -1930,6 +1930,58 @@ mod tests {
     }
 
     #[test]
+    fn temple_herbs_require_exact_levels_and_a_jar_per_finished_round() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        for (key, level, harvest, xp, energy) in [
+            ("ginger", 8, 8, 30, 35.),
+            ("lemongrass", 18, 11, 42, 40.),
+            ("indigo", 30, 14, 58, 50.),
+            ("camphor", 45, 18, 85, 60.),
+            ("lotus", 60, 23, 115, 70.),
+            ("jasmine", 75, 28, 145, 85.),
+            ("moon", 90, 36, 190, 100.),
+        ] {
+            let find = |prefix| {
+                game.interactions
+                    .iter()
+                    .find(|d| d.id == format!("{prefix}_{key}"))
+                    .unwrap()
+            };
+            let pick = find("pick");
+            let mix = find("prepare");
+            let herb = format!("herb_{key}");
+            let product = format!("jar_{key}");
+            let mut state = PlayerGameState::default();
+            let gate = LEVEL_XP[level - 1];
+            state.skill_xp.insert("herblore".into(), gate - 1);
+            state.inventory.insert(herb.clone(), 1);
+            state.inventory.insert("clay_jar".into(), 1);
+            for def in [pick, mix] {
+                assert!(matches!(begin(&game, &mut vec![], 1, "test", def, &state),
+                    Start::Unavailable(reason) if reason.contains(&format!("level {level} Herblore"))));
+            }
+            state.skill_xp.insert("herblore".into(), gate);
+            assert!(apply_interaction(&mut state, &game, pick));
+            assert_eq!(state.skill_xp["herblore"], gate + harvest);
+            assert_eq!(mix.repeat_count(&state.inventory), 1);
+            assert_eq!(game.recipes_for(&herb, "clay_jar").count(), 1);
+            assert!(apply_interaction(&mut state, &game, mix));
+            assert!(!apply_interaction(&mut state, &game, mix));
+            assert_eq!(state.skill_xp["herblore"], gate + harvest + xp);
+            assert_eq!(state.inventory[&herb], 1);
+            assert!(!state.inventory.contains_key("clay_jar"));
+            let mut run = crate::protocol::Run::default();
+            assert!(!restore_energy(&mut run, &mut state, &game, &product));
+            assert_eq!(state.inventory[&product], 1);
+            run.energy = 0.;
+            assert!(restore_energy(&mut run, &mut state, &game, &product));
+            assert_eq!(run.energy, energy);
+            assert!(!state.inventory.contains_key(&product));
+        }
+    }
+
+    #[test]
     fn energy_items_require_stock_and_room_to_recover() {
         let game: GameDefinitions =
             ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();

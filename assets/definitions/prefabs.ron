@@ -205,6 +205,13 @@
                 (kind: Paper, position: (1.27,2.7,1.17), size: 0.64, lumens: 47000.)], parts: []),
     (id: "ore-rock", depleted_model: Some("models/spent-ore.glb"), model: Some("models/ore-rock.glb"), pick_size: Some((2.4,1.6,2.4)), parts: []),
     (id: "scriptorium", model: Some("models/scriptorium.glb"), pick_size: Some((2.6,1.6,1.5)), parts: []),
+    (id: "herb-ginger", model: Some("models/herb-ginger.glb"), depleted_model: Some("models/herb-picked.glb"), pick_size: Some((1.9,2.1,1.9)), parts: []),
+    (id: "herb-lemongrass", model: Some("models/herb-lemongrass.glb"), depleted_model: Some("models/herb-picked.glb"), pick_size: Some((1.9,2.1,1.9)), parts: []),
+    (id: "herb-indigo", model: Some("models/herb-indigo.glb"), depleted_model: Some("models/herb-picked.glb"), pick_size: Some((1.9,2.1,1.9)), parts: []),
+    (id: "herb-camphor", model: Some("models/herb-camphor.glb"), depleted_model: Some("models/herb-picked.glb"), pick_size: Some((1.9,2.1,1.9)), parts: []),
+    (id: "herb-lotus", model: Some("models/herb-lotus.glb"), depleted_model: Some("models/herb-picked.glb"), pick_size: Some((1.9,2.1,1.9)), parts: []),
+    (id: "herb-jasmine", model: Some("models/herb-jasmine.glb"), depleted_model: Some("models/herb-picked.glb"), pick_size: Some((1.9,2.1,1.9)), parts: []),
+    (id: "herb-moon", model: Some("models/herb-moon.glb"), depleted_model: Some("models/herb-picked.glb"), pick_size: Some((1.9,2.1,1.9)), parts: []),
     (id: "medicine", model: Some("models/medicine.glb"), pick_size: Some((2.6,2.0,1.5)), parts: []),
     (id: "lotus-altar", lamps: [
         (kind: Flame, position: (-0.6300,1.7300,0.5200), size: 0.4, lumens: 17000.0),

@@ -15,7 +15,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 5 | 388 | 112 | Fishing · Catch silver barb<br>Thieving · Swipe raw silk<br>Cooking · Make salted barb<br>Magic · Hearth Glow<br>Woodcutting · Cut golden teak |
 | 6 | 512 | 124 | Mining · Forged Pickaxe<br>Woodcutting · Forged Hatchet |
 | 7 | 650 | 138 | Prayer · River Blessing |
-| 8 | 801 | 151 | Cooking · Make grilled gourami |
+| 8 | 801 | 151 | Herblore · Pick ginger root<br>Herblore · Make ginger paste<br>Cooking · Make grilled gourami |
 | 9 | 969 | 168 | — |
 | 10 | 1154 | 185 | Mining · Mine limestone<br>Fishing · Catch gourami<br>Thieving · Swipe blue silk<br>Cooking · Make dried anchovies<br>Crafting · Crush lime plaster<br>Magic · Sun Smelt<br>Magic · Naga Tide |
 | 11 | 1358 | 204 | Mining · Tempered Pickaxe<br>Woodcutting · Tempered Hatchet |
@@ -25,7 +25,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 15 | 2411 | 304 | Mining · Mine iron sand<br>Smithing · Forge iron fitting<br>Fishing · Catch anchovy<br>Cooking · Make catfish salad<br>Firemaking · Burn Tamarind<br>Woodcutting · Cut Tamarind |
 | 16 | 2746 | 335 | Magic · Golden Leaf |
 | 17 | 3115 | 369 | — |
-| 18 | 3523 | 408 | — |
+| 18 | 3523 | 408 | Herblore · Pick lemongrass<br>Herblore · Make lemongrass oil |
 | 19 | 3973 | 450 | — |
 | 20 | 4470 | 497 | Mining · Mine silver<br>Smithing · Draw silver wire<br>Fishing · Catch river catfish<br>Prayer · Sun Crest<br>Crafting · Spin silver thread |
 | 21 | 5018 | 548 | Mining · Inlaid Pickaxe<br>Woodcutting · Inlaid Hatchet |
@@ -37,7 +37,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 27 | 9730 | 990 | — |
 | 28 | 10824 | 1094 | — |
 | 29 | 12031 | 1207 | — |
-| 30 | 13363 | 1332 | Mining · Mine coal<br>Smithing · Temper steel fitting<br>Fishing · Catch snakehead<br>Prayer · First Light<br>Firemaking · Burn Rain Tree<br>Woodcutting · Cut Rain Tree |
+| 30 | 13363 | 1332 | Mining · Mine coal<br>Smithing · Temper steel fitting<br>Herblore · Pick indigo leaf<br>Herblore · Make indigo wash<br>Fishing · Catch snakehead<br>Prayer · First Light<br>Firemaking · Burn Rain Tree<br>Woodcutting · Cut Rain Tree |
 | 31 | 14833 | 1470 | Mining · Folded Pickaxe<br>Woodcutting · Folded Hatchet |
 | 32 | 16456 | 1623 | Magic · Moon Chime |
 | 33 | 18247 | 1791 | — |
@@ -52,7 +52,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 42 | 45529 | 4358 | — |
 | 43 | 50339 | 4810 | — |
 | 44 | 55649 | 5310 | — |
-| 45 | 61512 | 5863 | Cooking · Make lime sea bass<br>Firemaking · Burn Khasi Pine<br>Woodcutting · Cut Khasi Pine |
+| 45 | 61512 | 5863 | Herblore · Pick camphor leaf<br>Herblore · Make camphor balm<br>Cooking · Make lime sea bass<br>Firemaking · Burn Khasi Pine<br>Woodcutting · Cut Khasi Pine |
 | 46 | 67983 | 6471 | — |
 | 47 | 75127 | 7144 | — |
 | 48 | 83014 | 7887 | — |
@@ -67,7 +67,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 57 | 203254 | 19214 | — |
 | 58 | 224466 | 21212 | — |
 | 59 | 247886 | 23420 | — |
-| 60 | 273742 | 25856 | Cooking · Make grilled river prawn<br>Firemaking · Burn Ironwood<br>Woodcutting · Cut Ironwood |
+| 60 | 273742 | 25856 | Herblore · Pick pink lotus<br>Herblore · Make lotus perfume<br>Cooking · Make grilled river prawn<br>Firemaking · Burn Ironwood<br>Woodcutting · Cut Ironwood |
 | 61 | 302288 | 28546 | Mining · Meteor Pickaxe<br>Woodcutting · Meteor Hatchet |
 | 62 | 333804 | 31516 | — |
 | 63 | 368599 | 34795 | — |
@@ -82,7 +82,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 72 | 899257 | 84812 | — |
 | 73 | 992895 | 93638 | — |
 | 74 | 1096278 | 103383 | — |
-| 75 | 1210421 | 114143 | Cooking · Make steamed pomfret<br>Firemaking · Burn Agarwood<br>Woodcutting · Cut Agarwood |
+| 75 | 1210421 | 114143 | Herblore · Pick jasmine<br>Herblore · Make incense paste<br>Cooking · Make steamed pomfret<br>Firemaking · Burn Agarwood<br>Woodcutting · Cut Agarwood |
 | 76 | 1336443 | 126022 | — |
 | 77 | 1475581 | 139138 | — |
 | 78 | 1629200 | 153619 | — |
@@ -97,7 +97,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 87 | 3972294 | 374502 | — |
 | 88 | 4385776 | 413482 | — |
 | 89 | 4842295 | 456519 | — |
-| 90 | 5346332 | 504037 | Cooking · Make moonfin banquet<br>Firemaking · Burn Spirit Fig<br>Woodcutting · Cut Spirit Fig |
+| 90 | 5346332 | 504037 | Herblore · Pick moon blossom<br>Herblore · Make moon cordial<br>Cooking · Make moonfin banquet<br>Firemaking · Burn Spirit Fig<br>Woodcutting · Cut Spirit Fig |
 | 91 | 5902831 | 556499 | — |
 | 92 | 6517253 | 614422 | Fishing · Catch moonfin<br>Crafting · Gild spirit mask |
 | 93 | 7195629 | 678376 | — |
@@ -141,6 +141,7 @@ Each row is a single successful action. Times are base milliseconds for work and
 | Cooking | Cooking 90 | Make moonfin banquet | 235 |  | 1 × Raw Moonfin | 1 × Moonfin Banquet | 3150 / 0 |
 | Crafting | 1 | Carve teak elephant | 54 |  | 1 × Teak Log | 1 × Teak Elephant | 3600 / 0 |
 | Crafting | 1 | Display a parasol | 12 |  | 1 × Paper Parasol |  | 1600 / 45000 |
+| Crafting | 1 | Fire two jars | 16 |  | 1 × Red Clay | 2 × Empty Jar | 2400 / 0 |
 | Crafting | 1 | Fold a boat lantern | 26 |  | 1 × Mulberry Paper, 1 × Bamboo Bundle | 1 × Boat Lantern | 2500 / 0 |
 | Crafting | 1 | Fold a krathong | 16 |  |  | 1 × Krathong | 2200 / 8000 |
 | Crafting | 1 | Lift mulberry paper | 10 |  |  | 1 × Mulberry Paper | 1800 / 8500 |
@@ -197,6 +198,20 @@ Each row is a single successful action. Times are base milliseconds for work and
 | Herblore | 1 | Dye one skein | 21 |  | 1 × Raw Silk | 1 × Blue Silk | 2100 / 0 |
 | Herblore | 1 | Pick tea shoots | 14 |  |  | 1 × Tea Shoots | 1850 / 8000 |
 | Herblore | 1 | Prepare basil balm | 28 |  | 1 × Holy Basil | 1 × Basil Balm | 1800 / 0 |
+| Herblore | Herblore 8 | Make ginger paste | 30 |  | 1 × Ginger Root, 1 × Empty Jar | 1 × Ginger Paste | 1900 / 0 |
+| Herblore | Herblore 8 | Pick ginger root | 8 |  |  | 1 × Ginger Root | 1500 / 6500 |
+| Herblore | Herblore 18 | Make lemongrass oil | 42 |  | 1 × Lemongrass, 1 × Empty Jar | 1 × Lemongrass Oil | 2080 / 0 |
+| Herblore | Herblore 18 | Pick lemongrass | 11 |  |  | 1 × Lemongrass | 1720 / 7600 |
+| Herblore | Herblore 30 | Make indigo wash | 58 |  | 1 × Indigo Leaf, 1 × Empty Jar | 1 × Indigo Wash | 2260 / 0 |
+| Herblore | Herblore 30 | Pick indigo leaf | 14 |  |  | 1 × Indigo Leaf | 1940 / 8700 |
+| Herblore | Herblore 45 | Make camphor balm | 85 |  | 1 × Camphor Leaf, 1 × Empty Jar | 1 × Camphor Balm | 2440 / 0 |
+| Herblore | Herblore 45 | Pick camphor leaf | 18 |  |  | 1 × Camphor Leaf | 2160 / 9800 |
+| Herblore | Herblore 60 | Make lotus perfume | 115 |  | 1 × Pink Lotus, 1 × Empty Jar | 1 × Lotus Perfume | 2620 / 0 |
+| Herblore | Herblore 60 | Pick pink lotus | 23 |  |  | 1 × Pink Lotus | 2380 / 10900 |
+| Herblore | Herblore 75 | Make incense paste | 145 |  | 1 × Jasmine, 1 × Empty Jar | 1 × Incense Paste | 2800 / 0 |
+| Herblore | Herblore 75 | Pick jasmine | 28 |  |  | 1 × Jasmine | 2600 / 12000 |
+| Herblore | Herblore 90 | Make moon cordial | 190 |  | 1 × Moon Blossom, 1 × Empty Jar | 1 × Moon Cordial | 2980 / 0 |
+| Herblore | Herblore 90 | Pick moon blossom | 36 |  |  | 1 × Moon Blossom | 2820 / 13100 |
 | Hitpoints | 1 | Challenge Kru Dao | 20 |  |  | 1 × Muay Thai Wraps | 1000 per turn / 2800 |
 | Hitpoints | 1 | Challenge tiger spirit | 15 |  |  | 1 × Tiger Seal | 900 per turn / 18000 |
 | Hitpoints | 1 | Spar with Somchai | 12 |  |  |  | 950 per turn / 2000 |

@@ -7,7 +7,7 @@
         (id: "agility", name: "Agility", icon: Some("ui/agility.png"), hint: "Try the festival drum circuit in Chiang Rai or practise at Bangkok's training bag.", color: "#7c8c5a"),
         (id: "smithing", name: "Smithing", icon: Some("ui/smithing.png"), hint: "Start at the copper kiln. Borrow a workshop hammer at regional kilns to shape finer metals.", color: "#ac864a"),
         (id: "defence", name: "Defence", icon: Some("ui/defence.png"), hint: "Defence reduces incoming damage by one at level 4 and every three levels after that.", color: "#b66c3b"),
-        (id: "herblore", name: "Herblore", icon: Some("ui/herblore.png"), hint: "Pick tea in Sipsongbana or grind holy basil at the herbal mortar.", color: "#7c8c5a"),
+        (id: "herblore", name: "Herblore", icon: Some("ui/herblore.png"), hint: "Grind basil at Wat Saphan. From level 8, pick temple herbs and fill clay jars.", color: "#7c8c5a"),
         (id: "fishing", name: "Fishing", icon: Some("ui/fish.png"), hint: "Start at Bangkok traps or Mill Bend. Right-click a jetty for gear. Rod fishing uses one sticky rice per catch.", color: "#ac864a"),
         (id: "archery", name: "Ranged", icon: Some("ui/archery.png"), hint: "Get festival bands from Somchai for Ranged bouts, or borrow rings in Lamphun.", color: "#b66c3b"),
         (id: "streetwise", name: "Thieving", icon: Some("ui/streetwise.png"), hint: "Swipe basil at green stalls or right-click the Chatuchak Exchange to start the Magpie Run.", color: "#7c8c5a"),
@@ -172,6 +172,21 @@
         (id: "palm_sap", market_price: Some(2), icon: Some("ui/palm-sap.png"), name: "Palm Sap", description: "Boil the fresh sap in the copper pan at Sugar Palm Grove.", color: "#ffe3a2", stackable: true),
         (id: "palm_sugar", market_price: Some(4), icon: Some("ui/palm-sugar.png"), name: "Palm Sugar", description: "Stir into sticky rice on the grove griddle.", color: "#e49839", stackable: true),
         (id: "sweet_rice", market_price: Some(9), run_energy: Some(25), energy_action: Eat, icon: Some("ui/sweet-rice.png"), name: "Sweet Rice", description: "Sticky rice glazed with palm sugar. Eat for 25% run energy.", color: "#e99b57", stackable: true),
+        (id: "clay_jar", market_price: Some(4), icon: Some("ui/clay-jar.png"), name: "Empty Jar", description: "Fill with temple herbs at a mortar. Fired at Bagan or sold by Da.", color: "#cc8646", stackable: true),
+        (id: "herb_ginger", market_price: Some(4), icon: Some("ui/herb-ginger.png"), name: "Ginger Root", description: "Use with an Empty Jar at the Herbal Mortar for Ginger Paste.", color: "#e79646", stackable: true),
+        (id: "jar_ginger", market_price: Some(10), run_energy: Some(35), icon: Some("ui/jar-ginger.png"), name: "Ginger Paste", description: "Apply for 35% run energy.", color: "#e79646", stackable: true),
+        (id: "herb_lemongrass", market_price: Some(7), icon: Some("ui/herb-lemongrass.png"), name: "Lemongrass", description: "Use with an Empty Jar at the Herbal Mortar for Lemongrass Oil.", color: "#c3d453", stackable: true),
+        (id: "jar_lemongrass", market_price: Some(15), run_energy: Some(40), icon: Some("ui/jar-lemongrass.png"), name: "Lemongrass Oil", description: "Apply for 40% run energy.", color: "#c3d453", stackable: true),
+        (id: "herb_indigo", market_price: Some(10), icon: Some("ui/herb-indigo.png"), name: "Indigo Leaf", description: "Use with an Empty Jar at the Garden Mortar for Indigo Wash.", color: "#6288ed", stackable: true),
+        (id: "jar_indigo", market_price: Some(20), run_energy: Some(50), icon: Some("ui/jar-indigo.png"), name: "Indigo Wash", description: "Apply for 50% run energy.", color: "#6288ed", stackable: true),
+        (id: "herb_camphor", market_price: Some(13), icon: Some("ui/herb-camphor.png"), name: "Camphor Leaf", description: "Use with an Empty Jar at the Garden Mortar for Camphor Balm.", color: "#58d3bb", stackable: true),
+        (id: "jar_camphor", market_price: Some(25), run_energy: Some(60), icon: Some("ui/jar-camphor.png"), name: "Camphor Balm", description: "Apply for 60% run energy.", color: "#58d3bb", stackable: true),
+        (id: "herb_lotus", market_price: Some(16), icon: Some("ui/herb-lotus.png"), name: "Pink Lotus", description: "Use with an Empty Jar at the Garden Mortar for Lotus Perfume.", color: "#f780a0", stackable: true),
+        (id: "jar_lotus", market_price: Some(30), run_energy: Some(70), icon: Some("ui/jar-lotus.png"), name: "Lotus Perfume", description: "Apply for 70% run energy.", color: "#f780a0", stackable: true),
+        (id: "herb_jasmine", market_price: Some(19), icon: Some("ui/herb-jasmine.png"), name: "Jasmine", description: "Use with an Empty Jar at the Moon Mortar for Incense Paste.", color: "#f5da97", stackable: true),
+        (id: "jar_jasmine", market_price: Some(35), run_energy: Some(85), icon: Some("ui/jar-jasmine.png"), name: "Incense Paste", description: "Apply for 85% run energy.", color: "#f5da97", stackable: true),
+        (id: "herb_moon", market_price: Some(22), icon: Some("ui/herb-moon.png"), name: "Moon Blossom", description: "Use with an Empty Jar at the Moon Mortar for Moon Cordial.", color: "#bc93f8", stackable: true),
+        (id: "jar_moon", market_price: Some(40), run_energy: Some(100), energy_action: Drink, icon: Some("ui/jar-moon.png"), name: "Moon Cordial", description: "Drink for 100% run energy.", color: "#bc93f8", stackable: true),
     ],
     quests: [
         (id: "silk_balm", name: "Silk and Basil", summary: "Ask Bua at Woven Shawls.",
@@ -553,6 +568,48 @@
             (item: "sticky_rice", at: "sugar_bins"),
             (item: "sweet_rice", at: "sugar_griddle", needs: ["palm_sugar", "sticky_rice"]),
         ],
+        [
+            (item: "red_clay", at: "clay_south"),
+            (item: "clay_jar", at: "tablet_kiln", needs: ["red_clay"]),
+            (item: "herb_ginger", at: "wat_flower-pot_7"),
+            (item: "jar_ginger", at: "medicine", needs: ["clay_jar", "herb_ginger"]),
+        ],
+        [
+            (item: "red_clay", at: "clay_south"),
+            (item: "clay_jar", at: "tablet_kiln", needs: ["red_clay"]),
+            (item: "herb_lemongrass", at: "wat_flower-pot_6"),
+            (item: "jar_lemongrass", at: "medicine", needs: ["clay_jar", "herb_lemongrass"]),
+        ],
+        [
+            (item: "red_clay", at: "clay_south"),
+            (item: "clay_jar", at: "tablet_kiln", needs: ["red_clay"]),
+            (item: "herb_indigo", at: "wat_flower-pot_0"),
+            (item: "jar_indigo", at: "garden_mortar", needs: ["clay_jar", "herb_indigo"]),
+        ],
+        [
+            (item: "red_clay", at: "clay_south"),
+            (item: "clay_jar", at: "tablet_kiln", needs: ["red_clay"]),
+            (item: "herb_camphor", at: "wat_flower-pot_1"),
+            (item: "jar_camphor", at: "garden_mortar", needs: ["clay_jar", "herb_camphor"]),
+        ],
+        [
+            (item: "red_clay", at: "clay_south"),
+            (item: "clay_jar", at: "tablet_kiln", needs: ["red_clay"]),
+            (item: "herb_lotus", at: "wat_flower-pot_2"),
+            (item: "jar_lotus", at: "garden_mortar", needs: ["clay_jar", "herb_lotus"]),
+        ],
+        [
+            (item: "red_clay", at: "clay_south"),
+            (item: "clay_jar", at: "tablet_kiln", needs: ["red_clay"]),
+            (item: "herb_jasmine", at: "wat_flower-pot_12"),
+            (item: "jar_jasmine", at: "moon_mortar", needs: ["clay_jar", "herb_jasmine"]),
+        ],
+        [
+            (item: "red_clay", at: "clay_south"),
+            (item: "clay_jar", at: "tablet_kiln", needs: ["red_clay"]),
+            (item: "herb_moon", at: "wat_flower-pot_11"),
+            (item: "jar_moon", at: "moon_mortar", needs: ["clay_jar", "herb_moon"]),
+        ],
     ],
     diary: [
         (city: "bangkok", action: "sort_goods", at: "exchange_counter", hint: "Right-click the exchange and sort herbs for the clerk."),
@@ -632,6 +689,7 @@
             (item: "pad_kra_pao", buy: 8, sell: 4),
             (item: "balm", buy: 9, sell: 4),
             (item: "basket", buy: 12, sell: 5),
+            (item: "clay_jar", buy: 4, sell: 2),
         ]),
         (id: "road_supplies", prompt: "Trade at cart", shop: [
             (item: "river_prawn", buy: 5, sell: 3),
@@ -1346,7 +1404,59 @@
         (id: "mine", tool: Some("pickaxe"), prop: Some((model: "models/work-pickaxe.glb", grip: RightWrist, pitch: 1.39)), mastery: Some("mining"), rounds: 3, motion: Gather, resource: Some("vein"), prompt: "Mine copper", duration_ms: 2400, recovery_ms: 5400, working: Some("Mining copper"), actions: [
             GrantExperience(skill_id: "mining", amount: 18), GiveItem(item_id: "copper", amount: 1),
         ]),
-        (id: "brew", rounds: 10, motion: Stir, prompt: "Prepare basil balm", duration_ms: 1800, recovery_ms: 0, working: Some("Grinding basil"), actions: [
+        (id: "fire_jar", rounds: 10, motion: Lift, prompt: "Fire two jars", duration_ms: 2400, working: Some("Firing clay jars"), actions: [
+            ConsumeItem(item_id: "red_clay", amount: 1), GiveItem(item_id: "clay_jar", amount: 2), GrantExperience(skill_id: "crafting", amount: 16),
+        ]),
+        (id: "pick_ginger", rounds: 3, motion: Gather, requirement: Some(("herblore", 8)), prompt: "Pick ginger root", duration_ms: 1500, recovery_ms: 6500, resource: Some("temple_herb"), working: Some("Gathering ginger root"), actions: [
+            GiveItem(item_id: "herb_ginger", amount: 1), GrantExperience(skill_id: "herblore", amount: 8),
+        ]),
+        (id: "prepare_ginger", rounds: 10, motion: Stir, prop: Some((model: "models/work-pestle.glb", grip: Right, pitch: -0.46)), requirement: Some(("herblore", 8)), prompt: "Make ginger paste", duration_ms: 1900, working: Some("Making ginger paste"), actions: [
+            ConsumeItem(item_id: "herb_ginger", amount: 1), ConsumeItem(item_id: "clay_jar", amount: 1),
+            GiveItem(item_id: "jar_ginger", amount: 1), GrantExperience(skill_id: "herblore", amount: 30),
+        ]),
+        (id: "pick_lemongrass", rounds: 3, motion: Gather, requirement: Some(("herblore", 18)), prompt: "Pick lemongrass", duration_ms: 1720, recovery_ms: 7600, resource: Some("temple_herb"), working: Some("Gathering lemongrass"), actions: [
+            GiveItem(item_id: "herb_lemongrass", amount: 1), GrantExperience(skill_id: "herblore", amount: 11),
+        ]),
+        (id: "prepare_lemongrass", rounds: 10, motion: Stir, prop: Some((model: "models/work-pestle.glb", grip: Right, pitch: -0.46)), requirement: Some(("herblore", 18)), prompt: "Make lemongrass oil", duration_ms: 2080, working: Some("Making lemongrass oil"), actions: [
+            ConsumeItem(item_id: "herb_lemongrass", amount: 1), ConsumeItem(item_id: "clay_jar", amount: 1),
+            GiveItem(item_id: "jar_lemongrass", amount: 1), GrantExperience(skill_id: "herblore", amount: 42),
+        ]),
+        (id: "pick_indigo", rounds: 3, motion: Gather, requirement: Some(("herblore", 30)), prompt: "Pick indigo leaf", duration_ms: 1940, recovery_ms: 8700, resource: Some("temple_herb"), working: Some("Gathering indigo leaf"), actions: [
+            GiveItem(item_id: "herb_indigo", amount: 1), GrantExperience(skill_id: "herblore", amount: 14),
+        ]),
+        (id: "prepare_indigo", rounds: 10, motion: Stir, prop: Some((model: "models/work-pestle.glb", grip: Right, pitch: -0.46)), requirement: Some(("herblore", 30)), prompt: "Make indigo wash", duration_ms: 2260, working: Some("Making indigo wash"), actions: [
+            ConsumeItem(item_id: "herb_indigo", amount: 1), ConsumeItem(item_id: "clay_jar", amount: 1),
+            GiveItem(item_id: "jar_indigo", amount: 1), GrantExperience(skill_id: "herblore", amount: 58),
+        ]),
+        (id: "pick_camphor", rounds: 3, motion: Gather, requirement: Some(("herblore", 45)), prompt: "Pick camphor leaf", duration_ms: 2160, recovery_ms: 9800, resource: Some("temple_herb"), working: Some("Gathering camphor leaf"), actions: [
+            GiveItem(item_id: "herb_camphor", amount: 1), GrantExperience(skill_id: "herblore", amount: 18),
+        ]),
+        (id: "prepare_camphor", rounds: 10, motion: Stir, prop: Some((model: "models/work-pestle.glb", grip: Right, pitch: -0.46)), requirement: Some(("herblore", 45)), prompt: "Make camphor balm", duration_ms: 2440, working: Some("Making camphor balm"), actions: [
+            ConsumeItem(item_id: "herb_camphor", amount: 1), ConsumeItem(item_id: "clay_jar", amount: 1),
+            GiveItem(item_id: "jar_camphor", amount: 1), GrantExperience(skill_id: "herblore", amount: 85),
+        ]),
+        (id: "pick_lotus", rounds: 3, motion: Gather, requirement: Some(("herblore", 60)), prompt: "Pick pink lotus", duration_ms: 2380, recovery_ms: 10900, resource: Some("temple_herb"), working: Some("Gathering pink lotus"), actions: [
+            GiveItem(item_id: "herb_lotus", amount: 1), GrantExperience(skill_id: "herblore", amount: 23),
+        ]),
+        (id: "prepare_lotus", rounds: 10, motion: Stir, prop: Some((model: "models/work-pestle.glb", grip: Right, pitch: -0.46)), requirement: Some(("herblore", 60)), prompt: "Make lotus perfume", duration_ms: 2620, working: Some("Making lotus perfume"), actions: [
+            ConsumeItem(item_id: "herb_lotus", amount: 1), ConsumeItem(item_id: "clay_jar", amount: 1),
+            GiveItem(item_id: "jar_lotus", amount: 1), GrantExperience(skill_id: "herblore", amount: 115),
+        ]),
+        (id: "pick_jasmine", rounds: 3, motion: Gather, requirement: Some(("herblore", 75)), prompt: "Pick jasmine", duration_ms: 2600, recovery_ms: 12000, resource: Some("temple_herb"), working: Some("Gathering jasmine"), actions: [
+            GiveItem(item_id: "herb_jasmine", amount: 1), GrantExperience(skill_id: "herblore", amount: 28),
+        ]),
+        (id: "prepare_jasmine", rounds: 10, motion: Stir, prop: Some((model: "models/work-pestle.glb", grip: Right, pitch: -0.46)), requirement: Some(("herblore", 75)), prompt: "Make incense paste", duration_ms: 2800, working: Some("Making incense paste"), actions: [
+            ConsumeItem(item_id: "herb_jasmine", amount: 1), ConsumeItem(item_id: "clay_jar", amount: 1),
+            GiveItem(item_id: "jar_jasmine", amount: 1), GrantExperience(skill_id: "herblore", amount: 145),
+        ]),
+        (id: "pick_moon", rounds: 3, motion: Gather, requirement: Some(("herblore", 90)), prompt: "Pick moon blossom", duration_ms: 2820, recovery_ms: 13100, resource: Some("temple_herb"), working: Some("Gathering moon blossom"), actions: [
+            GiveItem(item_id: "herb_moon", amount: 1), GrantExperience(skill_id: "herblore", amount: 36),
+        ]),
+        (id: "prepare_moon", rounds: 10, motion: Stir, prop: Some((model: "models/work-pestle.glb", grip: Right, pitch: -0.46)), requirement: Some(("herblore", 90)), prompt: "Make moon cordial", duration_ms: 2980, working: Some("Making moon cordial"), actions: [
+            ConsumeItem(item_id: "herb_moon", amount: 1), ConsumeItem(item_id: "clay_jar", amount: 1),
+            GiveItem(item_id: "jar_moon", amount: 1), GrantExperience(skill_id: "herblore", amount: 190),
+        ]),
+        (id: "brew", prop: Some((model: "models/work-pestle.glb", grip: Right, pitch: -0.46)), rounds: 10, motion: Stir, prompt: "Prepare basil balm", duration_ms: 1800, recovery_ms: 0, working: Some("Grinding basil"), actions: [
             ConsumeItem(item_id: "holy_basil", amount: 1), GrantExperience(skill_id: "herblore", amount: 28), GiveItem(item_id: "balm", amount: 1),
         ]),
         (id: "kindle_beacon", motion: Lift, prompt: "Light beacon", duration_ms: 1650, recovery_ms: 30000, working: Some("Lighting the beacon"), actions: [
