@@ -6,7 +6,6 @@ class TerrainChart:
     def __init__(self):
         # 96 world units of overscan on each edge for the local map.
         self.pad = 192
-        self.sites = []
         self.image = Image.new('RGB', (1792+2*self.pad, 2816+2*self.pad), '#354736')
         self.draw = ImageDraw.Draw(self.image)
         self.rng = Random(822)
@@ -64,7 +63,7 @@ class TerrainChart:
     def dot(self,x,z,r,c):
         i,j=self.xy(x,z)
         if c in ('ffdc57','ffce44'):
-            self.sites.append((i,j))
+            # Bevy draws interactive markers using streamed entity positions.
             return
         d=self.draw
         if c in ('eda938','ffd36a'):
@@ -83,7 +82,4 @@ class TerrainChart:
             d.arc((i-r+2,j-r+2,i+r-2,j+r-2),195,305,'#a7b55d')
         p=self.pad
         self.image.crop((p,p,self.image.width-p,self.image.height-p)).save(path)
-        for x,y in self.sites:
-            d.ellipse((x-3,y-3,x+3,y+3),'#ffcc48','#55321d')
-            d.line((x-1,y-1,x+1,y-1),'#fff8b3')
         self.image.save(local_path)

@@ -5,6 +5,7 @@ pub(crate) mod dialogue;
 pub(crate) mod gains;
 pub(crate) mod guide;
 mod journal;
+pub(crate) mod local_sites;
 mod orbs;
 mod portrait;
 mod prayer;
@@ -75,7 +76,10 @@ impl Plugin for UiPlugin {
             .init_resource::<pack::Selection>()
             .init_resource::<pack::View>()
             .init_resource::<guide::Guide>()
-            .add_systems(Update, mark_players.after(crate::game::move_player))
+            .add_systems(
+                Update,
+                (mark_players, local_sites::draw).after(crate::game::work_feedback),
+            )
             .add_systems(Startup, setup_ui.after(crate::content::load_definitions))
             .add_systems(
                 Update,
@@ -107,8 +111,6 @@ impl Plugin for UiPlugin {
 }
 #[derive(Component)]
 pub struct WardMap;
-#[derive(Component)]
-struct ResidentMarker(String);
 #[derive(Component)]
 struct PromptPanel;
 #[derive(Component)]
@@ -527,25 +529,6 @@ fn setup_ui(
     });
     wayfinding::setup(&mut commands, map_area, &assets, &content);
     quest_marks::setup(&mut commands, map_area, &assets, &content);
-    for o in content.world.objects.iter().filter(|o| o.patrol.is_some()) {
-        let id = commands
-            .spawn((
-                ResidentMarker(o.id.clone()),
-                UiTransform::from_translation(Val2::percent(-50., -50.)),
-                Node {
-                    position_type: PositionType::Absolute,
-                    width: px(5),
-                    height: px(5),
-                    border_radius: BorderRadius::all(px(6)),
-                    ..default()
-                },
-                BackgroundColor(Color::srgb(1., 0.83, 0.25)),
-                ZIndex(1),
-            ))
-            .id();
-        commands.entity(map_area).add_child(id);
-    }
-
     let panel = commands
         .spawn((
             RelativeCursorPosition::default(),
@@ -920,12 +903,6 @@ fn refresh_hud(
     network: Res<NetworkClient>,
     assets: Res<AssetServer>,
     player: Query<&Transform, With<Player>>,
-    orbit: Res<crate::game::OrbitCamera>,
-    residents: Query<
-        (&crate::world::WorldInteractable, &Transform),
-        With<crate::navigation::Patrol>,
-    >,
-    mut dots: Query<(&ResidentMarker, &mut Node)>,
     mut prompt: Query<&mut Visibility, With<PromptPanel>>,
     mut fields: Query<(&Field, &mut Text)>,
     slots: Query<(&Slot, &RelativeCursorPosition)>,
@@ -1098,20 +1075,6 @@ fn refresh_hud(
                 Visibility::Hidden
             },
         );
-    }
-    if let Ok(here) = player.single() {
-        for (dot, mut node) in &mut dots {
-            if let Some((_, pose)) = residents.iter().find(|(npc, _)| npc.object_id == dot.0) {
-                wayfinding::place(
-                    &mut node,
-                    pose.translation.xz(),
-                    here.translation.xz(),
-                    orbit.yaw,
-                );
-            } else {
-                node.display = Display::None;
-            }
-        }
     }
 }
 

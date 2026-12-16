@@ -690,7 +690,11 @@ pub fn point(
     buttons: Res<ButtonInput<MouseButton>>,
     keys: Res<ButtonInput<KeyCode>>,
     windows: Query<&Window>,
-    (scale, wheel): (Res<UiScale>, Res<crate::ui::wheel::Wheel>),
+    (scale, wheel, dots): (
+        Res<UiScale>,
+        Res<crate::ui::wheel::Wheel>,
+        Query<&crate::ui::local_sites::Dot>,
+    ),
     (
         panels,
         mut orbit,
@@ -1983,25 +1987,90 @@ pub fn point(
             return;
         }
     }
+    let loaded = || {
+        targets
+            .iter()
+            .map(|(_, pose, action, _, _)| (pose.translation(), action))
+    };
     let mut over_panel = false;
     for (cursor, map) in &panels {
         if !cursor.cursor_over() {
             continue;
         }
         over_panel = true;
-        if left
-            && map
-            && let Some(uv) = cursor.normalized
-            && let Some(point) =
-                crate::chart::local::unproject(uv, here.translation.xz(), orbit.yaw)
-        {
+        if !map {
+            continue;
+        }
+        let Some(uv) = cursor.normalized else {
+            continue;
+        };
+        let Some(point) = crate::chart::local::unproject(uv, here.translation.xz(), orbit.yaw)
+        else {
+            continue;
+        };
+        let p = content.world.clamp_point(point);
+        let walk = Vec3::new(p.x, 0., p.y);
+        if left {
             selection.0 = None;
             feedback.mark(pointer, Intent::Walk);
             pending.0 = None;
-            let p = content.world.clamp_point(point);
-            target.set(Some(Vec3::new(p.x, 0., p.y)));
+            target.set(Some(walk));
             return;
         }
+        // Pins, party and friend interactions take precedence over site markers.
+        if hover.is_some() {
+            continue;
+        }
+        let mut hits: Vec<_> = dots
+            .iter()
+            .filter_map(|dot| {
+                let (entity, d) = dot.hit(uv)?;
+                let (_, pose, action, _, visible) = targets.get(entity).ok()?;
+                (visible != Some(&Visibility::Hidden)).then_some((d, pose.translation(), action))
+            })
+            .collect();
+        hits.sort_by(|a, b| {
+            a.0.total_cmp(&b.0)
+                .then_with(|| a.2.object_id.cmp(&b.2.object_id))
+        });
+        if let Some(&(_, pos, action)) = hits.first() {
+            let distance = pos.xz().distance(here.translation.xz());
+            let more = if hits.len() > 1 {
+                format!(" +{}", hits.len() - 1)
+            } else {
+                String::new()
+            };
+            let availability = session
+                .busy(&content, &action.object_id, &action.interaction_id)
+                .map_or_else(String::new, |w| format!("  /  {}", w.availability()));
+            feedback.interactive = true;
+            feedback.hint = Some(format!(
+                "{}{more}  /  {distance:.0} units{availability}\nRight-click for options",
+                action.name
+            ));
+            if right {
+                let pages = hits
+                    .into_iter()
+                    .filter_map(|(_, pos, action)| {
+                        let mut page =
+                            object_page(&content, &session, &chat, pos, action, loaded())?;
+                        page.choices.push(("Walk here".into(), Choice::Walk(walk)));
+                        page.choices.push(("Cancel".into(), Choice::Cancel));
+                        Some(page)
+                    })
+                    .collect();
+                selection.0 = None;
+                menu.origin = pointer;
+                menu.open_targets(
+                    &mut commands,
+                    window.size() / scale.0,
+                    pointer / scale.0,
+                    pages,
+                );
+                menu.consumed = true;
+            }
+        }
+        return;
     }
     if over_panel {
         return;
@@ -2371,80 +2440,10 @@ pub fn point(
     objects.sort_by(|a, b| a.2.object_id.cmp(&b.2.object_id));
     players.sort_by_key(|p| p.1);
     for (depth, pos, action, _) in objects {
-        let Some((station, object)) = content
-            .world
-            .objects
-            .iter()
-            .enumerate()
-            .find(|(_, o)| o.id == action.object_id)
-        else {
-            continue;
-        };
-        let mut choices = Vec::new();
-        for def in content.game.menu_actions(object, &action.interaction_id) {
-            let mut selected = action.clone();
-            selected.interaction_id.clone_from(&def.id);
-            let title = &def.prompt;
-            choices.push((title.clone(), Choice::Use(pos, selected.clone())));
-            batch_choices(&mut choices, pos, selected, def, &session);
+        if let Some(mut page) = object_page(&content, &session, &chat, pos, action, loaded()) {
+            page.choices.extend(ground_actions.iter().cloned());
+            pages.push((depth, page));
         }
-        if let Some((def, count)) =
-            session
-                .state
-                .preferred_action(&content.game, object, &action.interaction_id)
-            && let Some(i) = choices.iter().position(|(_, choice)| match choice {
-                Choice::Use(_, a) => a.interaction_id == def.id && a.batch == (count > 1).into(),
-                _ => false,
-            })
-        {
-            choices[..=i].rotate_right(1);
-        }
-        stations::append(
-            &mut choices,
-            &content,
-            station,
-            targets
-                .iter()
-                .map(|(_, transform, t, _, _)| (transform.translation(), t)),
-        );
-        if let Some(primary) = object.interaction.as_deref() {
-            let mut available = content.game.menu_actions(object, primary);
-            if available.next().is_some_and(|def| def.repeatable())
-                || available.next().is_some()
-                || session.state.left_clicks.contains_key(&object.id)
-            {
-                choices.push((
-                    "Change left-click...".into(),
-                    Choice::EditLeftClick(station),
-                ));
-            }
-        }
-        if let Some(&skill) = content.game.station_skills(object, &session.state).first() {
-            choices.push((
-                "Training guide".into(),
-                Choice::StationGuide(station, skill),
-            ));
-        }
-        if !chat.members.is_empty() && object.interaction.is_some() {
-            choices.push((
-                "Share place with group".into(),
-                Choice::Group(GroupAction::SharePlace {
-                    revision: chat.revision,
-                    object_id: object.id.clone(),
-                }),
-            ));
-        }
-        if let Some(text) = &object.examine {
-            choices.push(("Examine".into(), Choice::Examine(text.clone())));
-        }
-        choices.extend(ground_actions.iter().cloned());
-        pages.push((
-            depth,
-            TargetPage {
-                title: object.name.clone(),
-                choices,
-            },
-        ));
     }
     for (depth, id, name, position) in players {
         let mut choices = vec![(format!("Walk to {name}"), Choice::Walk(position))];
@@ -2475,6 +2474,76 @@ pub fn point(
         pointer / scale.0,
         pages,
     );
+}
+
+fn object_page<'a>(
+    content: &ContentDatabase,
+    session: &GameSession,
+    chat: &crate::chat::Chat,
+    pos: Vec3,
+    action: &WorldInteractable,
+    loaded: impl Iterator<Item = (Vec3, &'a WorldInteractable)> + Clone,
+) -> Option<TargetPage> {
+    let (station, object) = content
+        .world
+        .objects
+        .iter()
+        .enumerate()
+        .find(|(_, o)| o.id == action.object_id)?;
+    let mut choices = Vec::new();
+    for def in content.game.menu_actions(object, &action.interaction_id) {
+        let mut selected = action.clone();
+        selected.interaction_id.clone_from(&def.id);
+        let title = &def.prompt;
+        choices.push((title.clone(), Choice::Use(pos, selected.clone())));
+        batch_choices(&mut choices, pos, selected, def, session);
+    }
+    if let Some((def, count)) =
+        session
+            .state
+            .preferred_action(&content.game, object, &action.interaction_id)
+        && let Some(i) = choices.iter().position(|(_, choice)| match choice {
+            Choice::Use(_, a) => a.interaction_id == def.id && a.batch == (count > 1).into(),
+            _ => false,
+        })
+    {
+        choices[..=i].rotate_right(1);
+    }
+    stations::append(&mut choices, content, station, loaded);
+    if let Some(primary) = object.interaction.as_deref() {
+        let mut available = content.game.menu_actions(object, primary);
+        if available.next().is_some_and(|def| def.repeatable())
+            || available.next().is_some()
+            || session.state.left_clicks.contains_key(&object.id)
+        {
+            choices.push((
+                "Change left-click...".into(),
+                Choice::EditLeftClick(station),
+            ));
+        }
+    }
+    if let Some(&skill) = content.game.station_skills(object, &session.state).first() {
+        choices.push((
+            "Training guide".into(),
+            Choice::StationGuide(station, skill),
+        ));
+    }
+    if !chat.members.is_empty() && object.interaction.is_some() {
+        choices.push((
+            "Share place with group".into(),
+            Choice::Group(GroupAction::SharePlace {
+                revision: chat.revision,
+                object_id: object.id.clone(),
+            }),
+        ));
+    }
+    if let Some(text) = &object.examine {
+        choices.push(("Examine".into(), Choice::Examine(text.clone())));
+    }
+    Some(TargetPage {
+        title: object.name.clone(),
+        choices,
+    })
 }
 
 fn pickup_label(db: &ContentDatabase, item: &crate::protocol::GroundItem, compact: bool) -> String {
