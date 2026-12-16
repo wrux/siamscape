@@ -219,6 +219,69 @@ pub fn index(world: &WorldDefinition, game: &GameDefinitions) -> Vec<Place> {
     places
 }
 
+/// A stationary attendant inside a counter can repeat its dialogue. Keep
+/// both search results, but show the counter once on the map and in the key.
+pub fn shared_counters(world: &WorldDefinition, game: &GameDefinitions) -> Vec<Option<usize>> {
+    let counters: Vec<_> = world
+        .objects
+        .iter()
+        .enumerate()
+        .filter(|(_, o)| o.interaction.is_some() && o.collision_radius > 0. && o.patrol.is_none())
+        .collect();
+    world
+        .objects
+        .iter()
+        .map(|resident| {
+            let action = resident.interaction.as_ref()?;
+            if resident.patrol.is_some()
+                || resident.collision_radius > 0.
+                || game
+                    .quests
+                    .iter()
+                    .any(|q| q.start_at.as_ref() == Some(&resident.id))
+            {
+                return None;
+            }
+            counters.iter().find_map(|&(i, counter)| {
+                let dx = resident.position[0] - counter.position[0];
+                let dz = resident.position[2] - counter.position[2];
+                if dx * dx + dz * dz > counter.collision_radius.powi(2) {
+                    return None;
+                }
+                let shared = std::iter::once(action)
+                    .chain(&resident.alternatives)
+                    .all(|id| {
+                        game.menu_actions(counter, counter.interaction.as_ref().unwrap())
+                            .any(|def| &def.id == id)
+                    });
+                shared.then_some(i)
+            })
+        })
+        .collect()
+}
+
+/// Collapse aliases (quest titles and price rows) into one symbol per station.
+/// The active key overrides this default when browsing a particular service.
+pub fn symbols(places: &[Place], count: usize) -> Vec<Option<Service>> {
+    let mut result = vec![None; count];
+    for place in places {
+        if let Some(i) = place.object {
+            for &service in &place.services {
+                let rank = |s| match s {
+                    Service::Bank => 0,
+                    Service::Quest => 1,
+                    Service::Shop => 2,
+                    Service::Skill(_) => 3,
+                };
+                if result[i].is_none_or(|old| rank(service) < rank(old)) {
+                    result[i] = Some(service);
+                }
+            }
+        }
+    }
+    result
+}
+
 pub fn nearby(places: &[Place], service: Service, here: Vec2) -> Vec<usize> {
     let mut ids: Vec<_> = (0..places.len())
         .filter(|&i| places[i].services.contains(&service))
@@ -315,6 +378,59 @@ mod tests {
         }
         let trap = nearby(&places, Service::Skill("fishing"), Vec2::new(34.4, 9.))[0];
         assert_eq!(world.objects[places[trap].object.unwrap()].id, "trap_1");
+    }
+
+    #[test]
+    fn attendants_share_counters_without_losing_named_results() {
+        let mut world: WorldDefinition =
+            ron::from_str(include_str!("../../assets/definitions/world.ron")).unwrap();
+        let game = ron::from_str(include_str!("../../assets/definitions/gameplay.ron")).unwrap();
+        let places = index(&world, &game);
+        let dao = world
+            .objects
+            .iter()
+            .position(|o| o.id == "keeper_07")
+            .unwrap();
+        let counters = shared_counters(&world, &game);
+        assert_eq!(world.objects[counters[dao].unwrap()].id, "stall_07");
+        assert_eq!(
+            places[matches(&places, "Dao", Vec2::ZERO)[0]].object,
+            Some(dao)
+        );
+        for (i, o) in world.objects.iter().enumerate() {
+            if o.patrol.is_some() || o.id == "mae_som" {
+                assert!(counters[i].is_none());
+            }
+        }
+        world.objects[dao]
+            .alternatives
+            .push("unique_dialogue".into());
+        assert!(shared_counters(&world, &game)[dao].is_none());
+    }
+
+    #[test]
+    fn map_symbols_resolve_aliases_and_cover_every_key() {
+        let world: WorldDefinition =
+            ron::from_str(include_str!("../../assets/definitions/world.ron")).unwrap();
+        let game = ron::from_str(include_str!("../../assets/definitions/gameplay.ron")).unwrap();
+        let places = index(&world, &game);
+        let icons = symbols(&places, world.objects.len());
+        for (service, _, _) in KEY {
+            assert!(icons.contains(&Some(service)), "{service:?}");
+        }
+        for p in &places {
+            if let Some(i) = p.object {
+                if !p.services.is_empty() {
+                    assert!(icons[i].is_some());
+                }
+                if p.services.contains(&Service::Bank) {
+                    assert_eq!(icons[i], Some(Service::Bank));
+                }
+            }
+        }
+        let mut reversed = places;
+        reversed.reverse();
+        assert_eq!(symbols(&reversed, world.objects.len()), icons);
     }
 
     #[test]

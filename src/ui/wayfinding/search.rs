@@ -18,6 +18,8 @@ pub(crate) enum Part {
 #[derive(Default, Resource)]
 pub(crate) struct Search {
     pub(super) places: Vec<Place>,
+    icons: Vec<(Service, Handle<Image>)>,
+    counters: Vec<Option<usize>>,
     query: String,
     results: Vec<usize>,
     selected: usize,
@@ -32,6 +34,17 @@ pub(crate) struct Search {
 }
 
 impl Search {
+    pub(super) fn symbol(&self, default: Option<Service>, level: u8) -> Option<&Handle<Image>> {
+        if level < 4 && self.category.is_none() {
+            return None;
+        }
+        let service = self.category.or(default)?;
+        self.icons
+            .iter()
+            .find(|(s, _)| *s == service)
+            .map(|(_, image)| image)
+    }
+
     pub(super) fn clear_key(&mut self) {
         self.category = None;
         self.locations.clear();
@@ -39,6 +52,17 @@ impl Search {
     }
 
     pub(super) fn includes(&self, object: usize) -> bool {
+        if let Some(selected) = self.focus.and_then(|i| self.places[i].object) {
+            if object == selected {
+                return true;
+            }
+            if self.counters[selected] == Some(object) {
+                return false;
+            }
+        }
+        if self.counters[object].is_some() {
+            return false;
+        }
         self.category.is_none()
             || self
                 .locations
@@ -74,6 +98,11 @@ impl Search {
     fn browse(&mut self, service: Service, here: Vec2, back: bool) {
         if self.category != Some(service) {
             self.locations = nearby(&self.places, service, here);
+            self.locations.retain(|&i| {
+                self.places[i]
+                    .object
+                    .is_none_or(|o| self.counters[o].is_none())
+            });
             self.category = Some(service);
             self.location = 0;
         } else if !self.locations.is_empty() {
@@ -159,11 +188,23 @@ impl Search {
     }
 }
 
-pub(super) fn setup(commands: &mut Commands, db: &ContentDatabase) {
+pub(super) fn setup(
+    commands: &mut Commands,
+    db: &ContentDatabase,
+    assets: &AssetServer,
+) -> Vec<Option<Service>> {
+    let places = index(&db.world, &db.game);
+    let symbols = crate::chart::search::symbols(&places, db.world.objects.len());
     commands.insert_resource(Search {
-        places: index(&db.world, &db.game),
+        counters: crate::chart::search::shared_counters(&db.world, &db.game),
+        places,
+        icons: KEY
+            .into_iter()
+            .map(|(s, _, path)| (s, assets.load(path)))
+            .collect(),
         ..default()
     });
+    symbols
 }
 
 #[derive(Component)]

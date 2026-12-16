@@ -100,6 +100,8 @@ In Siamscape, try **M → / → North Lift Net → Enter**. Enter centres the ch
 
 The [map index](../src/chart/search.rs) gets banks from storage actions, shops from exchange counters and NPC prices, quests from their start locations, and training stations from direct skill XP rewards. One shop can have many prices and one station can support several skills. A station appears only once within each training or shop category. Quest results use quest titles. The list includes locations with unmet requirements. The key is a directory, so existing level and material checks apply on arrival.
 
+When zoomed in, a station uses the icon from the map key. A bank has priority, followed by quest starts, shops and training sites. A filter shows the requested service even when the same counter serves another purpose. The pink ring marks the selection. Read its name and area above the walking estimate. A white rim follows the pointer and a grey rim indicates a busy station.
+
 ### Controls beyond the seven tabs
 
 | Reference | What the player can do | Implication for Siamscape |

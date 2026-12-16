@@ -126,6 +126,7 @@ pub(in crate::ui) fn draw(
     } else {
         "No complete walking route found".into()
     };
+    let caption = format!("{}   /   {}\n{caption}", place.name, place.area);
     if text.0 != caption {
         text.0 = caption;
     }

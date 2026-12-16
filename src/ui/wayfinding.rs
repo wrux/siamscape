@@ -82,7 +82,7 @@ pub(super) struct Surface {
 #[derive(Component)]
 pub(super) struct Overview;
 #[derive(Component)]
-pub(super) struct Site(usize, bool);
+pub(super) struct Site(usize, Option<crate::chart::search::Service>);
 
 // Keep a press pending until release. Crossing the threshold permanently
 // cancels travel, even if the map is clamped or the cursor returns to its start.
@@ -147,9 +147,18 @@ pub(super) fn navigate(
     mut state: ResMut<ChartState>,
     mut search: ResMut<search::Search>,
     atlas: Single<&Node, With<Atlas>>,
-    mut surface: Single<(&RelativeCursorPosition, &mut ImageNode, &Surface)>,
+    mut surface: Single<(&RelativeCursorPosition, &mut ImageNode, &Surface), Without<Site>>,
     mut overview: Single<&mut Node, (With<Overview>, Without<Atlas>)>,
-    mut sites: Query<(&Site, &mut Node, &mut BackgroundColor), (Without<Overview>, Without<Atlas>)>,
+    mut sites: Query<
+        (
+            &Site,
+            &mut Node,
+            &mut BackgroundColor,
+            &mut BorderColor,
+            &mut ImageNode,
+        ),
+        (Without<Overview>, Without<Atlas>),
+    >,
     mut wheels: MessageReader<bevy::input::mouse::MouseWheel>,
     keys: Res<ButtonInput<KeyCode>>,
     buttons: Res<ButtonInput<MouseButton>>,
@@ -283,14 +292,14 @@ pub(super) fn navigate(
     state.availability = None;
     // Include searched entrances in the same nearest-dot test as stations.
     // A nearby NPC must not intercept a click on the centre of a search ring.
-    let mut closest = 8.;
+    let mut closest = f32::INFINITY;
     if let Some(cursor) = state.cursor
         && let Some((place, p)) = search.target(&db, &network)
         && area.contains(p)
     {
         let distance =
             ((p - view.point(bounds, cursor)) / area.size() * crate::chart::PANEL).length();
-        if distance < closest {
+        if distance < 13. {
             closest = distance;
             if let Some(i) = place.object {
                 state.site = Some((i, p));
@@ -302,7 +311,7 @@ pub(super) fn navigate(
     if view.level < 2 && old < 2 {
         return;
     }
-    for (site, mut node, _) in &mut sites {
+    for (site, mut node, _, _, mut image) in &mut sites {
         let obj = &db.world.objects[site.0];
         let p = network
             .npcs
@@ -316,6 +325,18 @@ pub(super) fn navigate(
             }
             continue;
         }
+        let symbol = search.symbol(site.1, view.level);
+        let size: f32 = if symbol.is_some() { 24. } else { 10. };
+        if node.width != px(size) {
+            node.width = px(size);
+            node.height = px(size);
+        }
+        let icon = symbol
+            .cloned()
+            .unwrap_or_else(|| ImageNode::default().image);
+        if image.image != icon {
+            image.image = icon;
+        }
         let uv = (p - area.min) / area.size();
         let at = chart_node(uv);
         if node.display != Display::Flex || node.left != at.left || node.top != at.top {
@@ -325,34 +346,39 @@ pub(super) fn navigate(
         }
         if let Some(cursor) = state.cursor {
             let distance = ((uv - Vec2::splat(0.5) - cursor) * crate::chart::PANEL).length();
-            if distance < closest {
+            if distance < closest && distance <= (size * 0.5 + 2.).max(8.) {
                 closest = distance;
                 state.entrance = None;
                 state.site = Some((site.0, p));
             }
         }
     }
-    for (site, node, mut color) in &mut sites {
+    for (site, node, mut color, mut border, _) in &mut sites {
         if node.display != Display::None {
             let obj = &db.world.objects[site.0];
             let busy = obj
                 .interaction
                 .as_deref()
                 .and_then(|id| session.busy(&db, &obj.id, id));
-            color.set_if_neq(BackgroundColor(
-                if state.site.is_some_and(|(i, _)| i == site.0) {
-                    state.availability = busy.map(|job| job.availability());
-                    Color::WHITE
-                } else if busy.is_some() {
-                    Color::srgb(0.56, 0.56, 0.57)
-                } else if site.1 {
-                    Color::srgb(0.12, 0.99, 0.85)
-                } else if obj.patrol.is_some() {
-                    Color::srgb(1., 0.55, 0.22)
-                } else {
-                    GOLD
-                },
-            ));
+            let tint = if state.site.is_some_and(|(i, _)| i == site.0) {
+                state.availability = busy.map(|job| job.availability());
+                Color::WHITE
+            } else if busy.is_some() {
+                Color::srgb(0.56, 0.56, 0.57)
+            } else if site.1 == Some(crate::chart::search::Service::Bank) {
+                Color::srgb(0.12, 0.99, 0.85)
+            } else if obj.patrol.is_some() {
+                Color::srgb(1., 0.55, 0.22)
+            } else {
+                GOLD
+            };
+            let detailed = node.width == px(24.);
+            border.set_if_neq(BorderColor::all(if detailed { tint } else { INK }));
+            color.set_if_neq(BackgroundColor(if detailed {
+                Color::srgb(0.13, 0.085, 0.055)
+            } else {
+                tint
+            }));
         }
     }
 }
@@ -404,7 +430,7 @@ pub(super) fn setup(
     db: &ContentDatabase,
 ) {
     let bounds = map_rect(&db.world);
-    search::setup(commands, db);
+    let symbols = search::setup(commands, db, assets);
     commands
         .spawn((
             Atlas,
@@ -470,7 +496,14 @@ pub(super) fn setup(
             root.spawn((
                 Surface {
                     overview: assets.load("ui/routes.png"),
-                    detail: assets.load("ui/terrain.png"),
+                    detail: assets
+                        .load_builder()
+                        .with_settings(|settings: &mut bevy::image::ImageLoaderSettings| {
+                            settings.sampler = bevy::image::ImageSampler::linear();
+                            settings.sampler.get_or_init_descriptor().mag_filter =
+                                bevy::image::ImageFilterMode::Nearest;
+                        })
+                        .load("ui/terrain.png"),
                 },
                 MapControl::Chart,
                 RelativeCursorPosition::default(),
@@ -489,8 +522,8 @@ pub(super) fn setup(
                 chart.spawn((
                     search::SearchRing,
                     Node {
-                        width: px(26),
-                        height: px(26),
+                        width: px(34),
+                        height: px(34),
                         display: Display::None,
                         border: UiRect::all(px(3)),
                         border_radius: BorderRadius::all(percent(50)),
@@ -523,20 +556,15 @@ pub(super) fn setup(
                     if obj.interaction.is_none() {
                         continue;
                     }
-                    let chest = obj.interaction.as_ref().is_some_and(|id| {
-                        db.game
-                            .interactions
-                            .iter()
-                            .any(|d| &d.id == id && d.storage)
-                    });
                     chart.spawn((
-                        Site(i, chest),
+                        Site(i, symbols[i]),
+                        ImageNode::default().with_mode(bevy::ui::widget::NodeImageMode::Stretch),
                         Node {
                             display: Display::None,
                             width: px(10),
                             height: px(10),
                             border: UiRect::all(px(2)),
-                            border_radius: BorderRadius::all(px(if chest { 0 } else { 5 })),
+                            border_radius: BorderRadius::all(percent(50)),
                             ..chart_node(Vec2::ZERO)
                         },
                         UiTransform::from_translation(Val2::percent(-50., -50.)),
