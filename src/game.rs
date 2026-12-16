@@ -350,6 +350,7 @@ fn refresh_visit(
 }
 
 pub fn move_player(
+    mut chat: ResMut<crate::chat::Chat>,
     mut network: ResMut<NetworkClient>,
     session: Res<GameSession>,
     keys: Res<ButtonInput<KeyCode>>,
@@ -419,9 +420,7 @@ pub fn move_player(
         if route.finished() {
             wait += time.delta_secs();
         }
-        if let Some(item) = network.ground.iter().find(|item| item.id == id)
-            && wait < 2.
-        {
+        if let Some(item) = network.pile(id) {
             let goal = Vec2::from_array(item.position);
             if network.position.is_some_and(|p| {
                 p.xz().distance(goal) < crate::protocol::PICKUP_REACH - 0.25
@@ -429,10 +428,14 @@ pub fn move_player(
             }) {
                 network.ground_action(crate::protocol::GroundAction::Take { id });
                 target.set(None);
+            } else if wait >= 2. {
+                chat.game_notice("You can't reach that item from here.".into());
+                target.set(None);
             } else {
                 target.pickup = Some((id, wait));
             }
         } else {
+            chat.game_notice("That item is no longer here.".into());
             target.set(None);
         }
     } else if route.finished() && !(target.station.is_some() && pending.0.is_some()) {

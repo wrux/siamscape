@@ -367,7 +367,7 @@ To author a shop, give a stationary object's primary interaction a `shop` list i
 
 ### Dropping and picking up supplies
 
-Press **2**, right-click a tradable item or baht and choose **Drop…**. Confirm one item or the available stack. Borrowed tools and the last copy of worn gear stay in your pack. Click the ground icon to walk over and recover it. Right-click overlapping piles to choose one. Scroll through the menu to reach any player or station behind the drop.
+Press **2**, right-click a tradable item or baht and choose **Drop…**. Confirm one item or the available stack. Borrowed tools and the last copy of worn gear stay in your pack. Click the ground icon to walk over and recover it. Right-click overlapping piles to choose one. Scroll through the menu to reach any player or station behind the drop. Each pickup row updates from **Private** to **Public** when shared. A vanished pile stays in place as **Gone** until you close the menu, so another action never slides under your pointer. If it disappears while you walk, a game message explains why you stopped.
 
 **Drops disappear after two minutes or when the world restarts.** A gold rim means only you can take the item. After 20 seconds it turns jade and nearby players can take it. Test accounts and local preview characters have private drops only and cannot collect other players’ items. For a guaranteed handoff, use direct trade.
 

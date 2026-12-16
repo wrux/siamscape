@@ -228,7 +228,7 @@ impl Menu {
             for (text, choice) in &page.choices {
                 let action = matches!(
                     &choice,
-                    Choice::Use(..) | Choice::Station(..) | Choice::Friend(_)
+                    Choice::Use(..) | Choice::Station(..) | Choice::Friend(_) | Choice::Take(_)
                 );
                 parent
                     .spawn((
@@ -238,7 +238,7 @@ impl Menu {
                         BackgroundColor(Color::NONE),
                     ))
                     .with_children(|row| {
-                        let size = if matches!(choice, Choice::Station(..)) {
+                        let size = if matches!(choice, Choice::Station(..) | Choice::Take(_)) {
                             13.
                         } else {
                             14.
@@ -270,6 +270,7 @@ pub(crate) struct ActionBadge(Option<ActionStatus>);
 use crate::guidance::ActionStatus;
 
 pub(crate) fn refresh_actions(
+    network: Res<crate::network::NetworkClient>,
     chat: Res<crate::chat::Chat>,
     session: Res<GameSession>,
     content: Res<ContentDatabase>,
@@ -280,6 +281,18 @@ pub(crate) fn refresh_actions(
         let Ok(choice) = rows.get(parent.parent()) else {
             continue;
         };
+        if let Choice::Take(id) = choice {
+            let (status, tint) = match network.pile(*id) {
+                Some(item) if item.public => ("Public", Color::srgb(0.43, 0.94, 0.73)),
+                Some(_) => ("Private", GOLD),
+                None => ("Gone", Color::srgb(1., 0.56, 0.45)),
+            };
+            if text.0 != status {
+                text.0 = status.into();
+                color.0 = tint;
+            }
+            continue;
+        }
         if let Choice::Friend(slot) = choice {
             let (status, tint) = if chat.online_friends.contains_key(slot) {
                 ("Online", Color::srgb(0.60, 0.91, 0.69))
@@ -858,6 +871,29 @@ pub fn point(
             return;
         }
         for (choice, cursor, mut color) in &mut rows {
+            if let Choice::Take(id) = choice
+                && cursor.cursor_over()
+            {
+                if let Some(item) = network.pile(*id) {
+                    let access = if item.public {
+                        "Anyone can pick this up"
+                    } else {
+                        "Only you can pick this up"
+                    };
+                    feedback.hint =
+                        Some(format!("{}\n{access}", pickup_label(&content, item, false)));
+                } else {
+                    // Never shift another action under the cursor when a pile disappears.
+                    color.set_if_neq(BackgroundColor(Color::NONE));
+                    feedback.interactive = false;
+                    feedback.hint = Some("That item is no longer here.".into());
+                    if left {
+                        menu.consumed = true;
+                        return;
+                    }
+                    continue;
+                }
+            }
             color.set_if_neq(BackgroundColor(if cursor.cursor_over() {
                 HOVER
             } else {
@@ -1165,7 +1201,7 @@ pub fn point(
                     network.ground_action(action.clone());
                 }
                 Choice::Take(id) => {
-                    if let Some(item) = network.ground.iter().find(|i| i.id == *id) {
+                    if let Some(item) = network.pile(*id) {
                         feedback.mark(menu.origin, Intent::Use);
                         target.take(item);
                         pending.0 = None;
@@ -2001,15 +2037,6 @@ pub fn point(
             .find(|s| (s.center - pointer / scale.0).abs().max_element() <= 16.)
     {
         let item = stack.items[0];
-        let label = |i: &crate::protocol::GroundItem| {
-            let name = content
-                .game
-                .items
-                .iter()
-                .find(|def| def.id == i.item)
-                .map_or(i.item.as_str(), |d| d.name.as_str());
-            format!("Take {name} x{}", i.quantity)
-        };
         feedback.interactive = true;
         let status = if item.public { "Public" } else { "Private" };
         let hint = if stack.items.len() > 1 {
@@ -2017,7 +2044,10 @@ pub fn point(
         } else {
             "Click to pick up".into()
         };
-        feedback.hint = Some(format!("{} / {status}\n{hint}", label(item)));
+        feedback.hint = Some(format!(
+            "{} / {status}\n{hint}",
+            pickup_label(&content, item, false)
+        ));
         if left {
             feedback.mark(pointer, Intent::Use);
             target.take(item);
@@ -2029,7 +2059,7 @@ pub fn point(
         }
         // Ground icons are overlays. Keep their pickup pages in front, but
         // still raycast so a pile cannot hide a player or station's actions.
-        pages = ground_pages(&stack.items, label);
+        pages = ground_pages(&stack.items, |item| pickup_label(&content, item, true));
     }
     let Ok(ray) = camera.viewport_to_world(view, pointer) else {
         return;
@@ -2373,6 +2403,21 @@ pub fn point(
     );
 }
 
+fn pickup_label(db: &ContentDatabase, item: &crate::protocol::GroundItem, compact: bool) -> String {
+    let name = db
+        .game
+        .items
+        .iter()
+        .find(|def| def.id == item.item)
+        .map_or(item.item.as_str(), |d| d.name.as_str());
+    let quantity = format!("x{}", item.quantity);
+    // Reserve room for the badge and quantity. Hover shows the full name.
+    if compact && let Some((end, _)) = name.char_indices().nth(19 - quantity.len()) {
+        return format!("Take {}… {quantity}", &name[..end]);
+    }
+    format!("Take {name} {quantity}")
+}
+
 fn ground_pages(
     items: &[&crate::protocol::GroundItem],
     label: impl Fn(&crate::protocol::GroundItem) -> String,
@@ -2463,6 +2508,45 @@ mod tests {
     }
 
     #[test]
+    fn pickup_rows_follow_the_original_pile_even_after_an_identical_drop() {
+        let mut app = App::new();
+        app.init_resource::<ContentDatabase>()
+            .init_resource::<GameSession>()
+            .init_resource::<crate::chat::Chat>()
+            .init_resource::<crate::network::NetworkClient>()
+            .add_systems(Update, refresh_actions);
+        let item = crate::protocol::GroundItem {
+            id: 7,
+            item: "Longhand กระบอกข้าวหลาม".into(),
+            quantity: u32::MAX,
+            position: [1., 2.],
+            public: false,
+        };
+        let short = pickup_label(app.world().resource::<ContentDatabase>(), &item, true);
+        assert!(short.ends_with("… x4294967295"));
+        let row = app.world_mut().spawn(Choice::Take(item.id)).id();
+        let badge = app
+            .world_mut()
+            .spawn((ChildOf(row), ActionBadge::default(), label("", 13., GOLD)))
+            .id();
+        for (id, public, expected) in [
+            (7, false, "Private"),
+            (7, true, "Public"),
+            (8, false, "Gone"),
+        ] {
+            app.world_mut()
+                .resource_mut::<crate::network::NetworkClient>()
+                .ground = vec![crate::protocol::GroundItem {
+                id,
+                public,
+                ..item.clone()
+            }];
+            app.update();
+            assert_eq!(app.world().get::<Text>(badge).unwrap().0, expected);
+        }
+    }
+
+    #[test]
     fn open_menu_tracks_another_players_action_then_restores_the_requirement() {
         let mut app = App::new();
         app.insert_resource(ContentDatabase {
@@ -2471,6 +2555,7 @@ mod tests {
         })
         .init_resource::<GameSession>()
         .init_resource::<crate::chat::Chat>()
+        .init_resource::<crate::network::NetworkClient>()
         .add_systems(Update, refresh_actions);
         let row = app
             .world_mut()

@@ -196,7 +196,7 @@ impl Chat {
             outgoing,
         );
     }
-    pub fn sale_notice(&mut self, text: String) {
+    pub fn game_notice(&mut self, text: String) {
         self.history.push(Channel::Game, text);
     }
 

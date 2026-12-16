@@ -350,6 +350,10 @@ impl NetworkClient {
             });
         }
     }
+    pub fn pile(&self, id: u64) -> Option<&crate::protocol::GroundItem> {
+        self.ground.iter().find(|item| item.id == id)
+    }
+
     pub fn ground_action(&self, action: crate::protocol::GroundAction) {
         if let Some(tx) = &self.outbound {
             let _ = tx.send(ClientMessage::Ground { action });
@@ -692,7 +696,7 @@ fn apply_server_messages(
                 market.sold(&offers);
                 if reminder {
                     let total: u32 = offers.iter().map(|o| o.price).sum();
-                    chat.sale_notice(format!("Chatuchak: Collect {total} baht in My offers."));
+                    chat.game_notice(format!("Chatuchak: Collect {total} baht in My offers."));
                 } else {
                     for sale in offers {
                         let name = content
@@ -701,7 +705,7 @@ fn apply_server_messages(
                             .iter()
                             .find(|i| i.id == sale.item)
                             .map_or(sale.item.as_str(), |i| i.name.as_str());
-                        chat.sale_notice(format!(
+                        chat.game_notice(format!(
                             "Chatuchak: Sold {name} x{} for {} baht.",
                             sale.quantity, sale.price
                         ));
@@ -710,7 +714,7 @@ fn apply_server_messages(
             }
             NetworkEvent::Message(ServerMessage::Swap { view, notice }) => {
                 if !notice.is_empty() && !view.as_ref().is_some_and(|v| v.incoming) {
-                    chat.sale_notice(notice);
+                    chat.game_notice(notice);
                 }
                 let active = client.trading();
                 client.swap = view;
