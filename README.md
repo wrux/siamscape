@@ -367,7 +367,7 @@ To author a shop, give a stationary object's primary interaction a `shop` list i
 
 ### Dropping and picking up supplies
 
-Press **2**, right-click a tradable item or baht and choose **Drop…**. Confirm one item or the available stack. Borrowed tools and the last copy of worn gear stay in your pack. Click the ground icon to walk over and recover it. Right-click overlapping piles to choose one.
+Press **2**, right-click a tradable item or baht and choose **Drop…**. Confirm one item or the available stack. Borrowed tools and the last copy of worn gear stay in your pack. Click the ground icon to walk over and recover it. Right-click overlapping piles to choose one. Scroll through the menu to reach any player or station behind the drop.
 
 **Drops disappear after two minutes or when the world restarts.** A gold rim means only you can take the item. After 20 seconds it turns jade and nearby players can take it. Test accounts and local preview characters have private drops only and cannot collect other players’ items. For a guaranteed handoff, use direct trade.
 
@@ -494,7 +494,7 @@ SIAMSCAPE_ACCOUNTS_DB="$PWD/target/accounts-test.sqlite" SIAMSCAPE_WEB_PORT=4174
 
 ## Comparing skills
 
-When players overlap each other or a stall, right-click once and use **Prev** and **Next** to cycle through the targets under the cursor. The closest one appears first. Check the name at the top before choosing an action. With no item selected, left-clicking a player walks to the ground under the cursor.
+When players overlap each other or a stall, right-click once and scroll or use **Prev** and **Next** to cycle through targets under the cursor. Pickup pages come first, followed by the closest visible target. Hover an arrow to preview the next name. Check the name at the top before choosing an action. With no item selected, left-clicking a player walks to their position at the time of the click.
 
 Right-click a player within 24 units and choose **Compare skills**. Green highlights the higher level in each pair. The server sends a snapshot of their skill levels only to you. Click anywhere or press Escape to close. The panel also closes when they leave range or sign out.
 

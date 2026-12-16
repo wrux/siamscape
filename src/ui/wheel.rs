@@ -5,6 +5,7 @@ use bevy::input::mouse::{MouseScrollUnit, MouseWheel};
 #[derive(Resource, Default)]
 pub(crate) struct Wheel {
     pub zoom: f32,
+    pub targets: isize,
     pub chat: isize,
     pub guide: isize,
     pub journal: isize,
@@ -53,7 +54,6 @@ pub(super) fn route(
     // The atlas has its own cursor-anchored zoom. Modal panels and drag
     // operations shield the controls behind them, even at the end of a list.
     let focus = if atlas.display != Display::None
-        || menu.root.is_some()
         || market.open()
         || talk.open()
         || network.trading()
@@ -63,6 +63,8 @@ pub(super) fn route(
         || buttons.pressed(MouseButton::Right)
     {
         Focus::Blocked
+    } else if menu.root.is_some() {
+        Focus::Targets
     } else if guide.open() {
         if panels
             .iter()
@@ -98,6 +100,7 @@ pub(super) fn route(
     let step = gesture.turn(focus, time.elapsed_secs_f64(), delta);
     match focus {
         Focus::World => wheel.zoom = delta.clamp(-5., 5.),
+        Focus::Targets => wheel.targets = step,
         Focus::Chat => wheel.chat = -step,
         Focus::Journal => wheel.journal = step,
         Focus::Pack => wheel.pack = step,

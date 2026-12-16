@@ -19,6 +19,7 @@ pub struct Menu {
     pub(crate) origin: Vec2,
     pub consumed: bool,
     pages: Vec<TargetPage>,
+    page: usize,
     anchor: Vec2,
 }
 
@@ -146,6 +147,12 @@ impl Menu {
         self.show_page(commands, 0);
     }
 
+    fn turn(&self, step: isize) -> Option<usize> {
+        let count = self.pages.len();
+        (step != 0 && count > 1)
+            .then(|| (self.page as isize + step.signum()).rem_euclid(count as isize) as usize)
+    }
+
     fn show_page(&mut self, commands: &mut Commands, index: usize) {
         let Some(page) = self.pages.get(index) else {
             return;
@@ -153,6 +160,7 @@ impl Menu {
         if let Some(root) = self.root.take() {
             commands.entity(root).despawn();
         }
+        self.page = index;
         let count = self.pages.len();
         let height = ROW * (page.choices.len() + 1 + usize::from(count > 1)) as f32 + 10.;
         let root = commands
@@ -596,7 +604,7 @@ pub fn point(
     buttons: Res<ButtonInput<MouseButton>>,
     keys: Res<ButtonInput<KeyCode>>,
     windows: Query<&Window>,
-    scale: Res<UiScale>,
+    (scale, wheel): (Res<UiScale>, Res<crate::ui::wheel::Wheel>),
     (
         panels,
         mut orbit,
@@ -841,6 +849,14 @@ pub fn point(
             menu.close(&mut commands);
             return;
         }
+        if !left
+            && !right
+            && let Some(next) = menu.turn(wheel.targets)
+        {
+            menu.show_page(&mut commands, next);
+            menu.consumed = true;
+            return;
+        }
         for (choice, cursor, mut color) in &mut rows {
             color.set_if_neq(BackgroundColor(if cursor.cursor_over() {
                 HOVER
@@ -849,6 +865,12 @@ pub fn point(
             }));
             if cursor.cursor_over() {
                 feedback.interactive = true;
+                if let Choice::TargetPage(index) = choice
+                    && let Some(page) = menu.pages.get(*index)
+                {
+                    feedback.hint =
+                        Some(format!("{}\nClick or scroll to switch targets", page.title));
+                }
                 if matches!(choice, Choice::AnyFree(..)) {
                     feedback.hint = Some("Use this spot if free. Switch to a nearby one if taken.\nStop if all spots are busy.".into());
                 }
@@ -1972,6 +1994,7 @@ pub fn point(
     let Ok((camera, view)) = cameras.single() else {
         return;
     };
+    let mut pages = Vec::new();
     if selection.0.is_none()
         && let Some(stack) = crate::ground_ui::project(&network, &content, camera, view, scale.0)
             .into_iter()
@@ -1999,36 +2022,14 @@ pub fn point(
             feedback.mark(pointer, Intent::Use);
             target.take(item);
             pending.0 = None;
-        } else if right {
-            menu.origin = pointer;
-            let pages = stack
-                .items
-                .chunks(6)
-                .map(|items| {
-                    let mut choices: Vec<_> = items
-                        .iter()
-                        .map(|i| (label(i), Choice::Take(i.id)))
-                        .collect();
-                    choices.push((
-                        "Walk here".into(),
-                        Choice::Walk(Vec3::new(item.position[0], 0., item.position[1])),
-                    ));
-                    choices.push(("Cancel".into(), Choice::Cancel));
-                    TargetPage {
-                        title: "On the ground".into(),
-                        choices,
-                    }
-                })
-                .collect();
-            menu.open_targets(
-                &mut commands,
-                window.size() / scale.0,
-                pointer / scale.0,
-                pages,
-            );
         }
         menu.consumed = left || right;
-        return;
+        if !right || left {
+            return;
+        }
+        // Ground icons are overlays. Keep their pickup pages in front, but
+        // still raycast so a pile cannot hide a player or station's actions.
+        pages = ground_pages(&stack.items, label);
     }
     let Ok(ray) = camera.viewport_to_world(view, pointer) else {
         return;
@@ -2261,7 +2262,6 @@ pub fn point(
 
     objects.sort_by(|a, b| a.2.object_id.cmp(&b.2.object_id));
     players.sort_by_key(|p| p.1);
-    let mut pages = Vec::new();
     for (depth, pos, action, _) in objects {
         let Some((station, object)) = content
             .world
@@ -2363,15 +2363,7 @@ pub fn point(
             },
         ));
     }
-    // Stable sort preserves the same tie-break as hover (objects, then players).
-    pages.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let pages = pages
-        .into_iter()
-        .map(|(_, mut page)| {
-            page.choices.push(("Cancel".into(), Choice::Cancel));
-            page
-        })
-        .collect();
+    let pages = sorted_pages(pages);
     menu.origin = pointer;
     menu.open_targets(
         &mut commands,
@@ -2381,9 +2373,94 @@ pub fn point(
     );
 }
 
+fn ground_pages(
+    items: &[&crate::protocol::GroundItem],
+    label: impl Fn(&crate::protocol::GroundItem) -> String,
+) -> Vec<(f32, TargetPage)> {
+    items
+        .chunks(6)
+        .map(|chunk| {
+            let mut choices: Vec<_> = chunk
+                .iter()
+                .map(|i| (label(i), Choice::Take(i.id)))
+                .collect();
+            let [x, z] = chunk[0].position;
+            choices.push(("Walk here".into(), Choice::Walk(Vec3::new(x, 0., z))));
+            (
+                -1.,
+                TargetPage {
+                    title: "On the ground".into(),
+                    choices,
+                },
+            )
+        })
+        .collect()
+}
+
+fn sorted_pages(mut pages: Vec<(f32, TargetPage)>) -> Vec<TargetPage> {
+    // Stable sort preserves the same tie-break as hover (objects, then players).
+    pages.sort_by(|a, b| a.0.total_cmp(&b.0));
+    pages
+        .into_iter()
+        .map(|(_, mut page)| {
+            page.choices.push(("Cancel".into(), Choice::Cancel));
+            page
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn piles_leave_underlying_targets_reachable_in_both_directions() {
+        let items: Vec<_> = (0..7)
+            .map(|id| crate::protocol::GroundItem {
+                id,
+                item: "rice".into(),
+                quantity: 1,
+                position: [id as f32, 2.],
+                public: true,
+            })
+            .collect();
+        let mut pages = ground_pages(&items.iter().collect::<Vec<_>>(), |_| "Take rice".into());
+        for (depth, title) in [(3., "Hearth"), (2., "Mali")] {
+            pages.push((
+                depth,
+                TargetPage {
+                    title: title.into(),
+                    choices: vec![],
+                },
+            ));
+        }
+        let mut menu = Menu {
+            pages: sorted_pages(pages),
+            ..default()
+        };
+        assert_eq!(
+            menu.pages
+                .iter()
+                .map(|p| p.title.as_str())
+                .collect::<Vec<_>>(),
+            ["On the ground", "On the ground", "Mali", "Hearth"]
+        );
+        assert!(
+            menu.pages
+                .iter()
+                .all(|p| matches!(p.choices.last().unwrap().1, Choice::Cancel))
+        );
+        assert!(matches!(menu.pages[0].choices[0].1, Choice::Take(0)));
+        assert!(matches!(menu.pages[1].choices[0].1, Choice::Take(6)));
+        assert!(matches!(menu.pages[1].choices[1].1, Choice::Walk(pos) if pos.x == 6.));
+        assert_eq!(menu.turn(0), None);
+        assert_eq!(menu.turn(1), Some(1));
+        assert_eq!(menu.turn(-1), Some(3));
+        menu.page = 3;
+        assert_eq!(menu.turn(1), Some(0));
+        menu.pages.clear();
+        assert_eq!(menu.turn(1), None);
+    }
 
     #[test]
     fn open_menu_tracks_another_players_action_then_restores_the_requirement() {

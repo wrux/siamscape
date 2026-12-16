@@ -4,6 +4,7 @@ pub(crate) enum Focus {
     #[default]
     Blocked,
     World,
+    Targets,
     Chat,
     Guide,
     Journal,
