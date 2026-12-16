@@ -121,7 +121,9 @@ Each row is a single successful action. Times are base milliseconds for work and
 | Combat style | 1 | Spar with Somchai | 34 |  |  |  | 950 per turn / 2000 |
 | Combat style | 1 | Train on the heavy bag | 12 |  |  |  | 1800 / 0 |
 | Combat style | Attack 2 | Take the endurance test | 95 |  |  | 10 × Baht | 950 per turn / 3000 |
+| Cooking | 1 | Boil palm sugar | 12 |  | 1 × Palm Sap | 1 × Palm Sugar | 2400 / 0 |
 | Cooking | 1 | Cook Pad Kra Pao | 25 |  | 1 × Holy Basil | 1 × Pad Kra Pao | 1500 / 0 |
+| Cooking | 1 | Glaze sweet rice | 22 |  | 1 × Palm Sugar, 1 × Sticky Rice | 1 × Sweet Rice | 2600 / 0 |
 | Cooking | 1 | Roast khao lam | 24 |  | 1 × Sticky Rice, 1 × Bamboo Bundle | 1 × Khao Lam | 2600 / 0 |
 | Cooking | 1 | Simmer prawn curry | 36 |  | 1 × Coconut Milk, 1 × River Prawn | 1 × Prawn Curry | 2800 / 0 |
 | Cooking | 1 | Steep tea shoots | 18 |  | 1 × Tea Shoots | 2 × River Tea | 2400 / 0 |
@@ -191,6 +193,7 @@ Each row is a single successful action. Times are base milliseconds for work and
 | Fletching | 1 | Bind a dance fan | 32 |  | 1 × Shed Plumes | 1 × Dance Fan | 2400 / 0 |
 | Fletching | 1 | Bind a star kite | 24 |  | 1 × Mulberry Paper, 1 × Bamboo Bundle | 1 × Star Kite | 2400 / 0 |
 | Fletching | 1 | Sort feather plumes | 13 |  |  |  | 1800 / 0 |
+| Herblore | 1 | Collect palm sap | 12 |  |  | 1 × Palm Sap | 1850 / 12000 |
 | Herblore | 1 | Dye one skein | 21 |  | 1 × Raw Silk | 1 × Blue Silk | 2100 / 0 |
 | Herblore | 1 | Pick tea shoots | 14 |  |  | 1 × Tea Shoots | 1850 / 8000 |
 | Herblore | 1 | Prepare basil balm | 28 |  | 1 × Holy Basil | 1 × Basil Balm | 1800 / 0 |

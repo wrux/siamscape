@@ -127,6 +127,12 @@ Each lift takes 2.5 seconds and awards one river prawn and 18 Fishing XP. Nearby
 
 The models and placements live in `tools/mill_bend.py` and rebuild with `python3 tools/region.py`. An idle part with a unit `spin_axis` turns once per `period` in seconds around its local pivot. Leave `radians` unset for rotating parts. The frame and collision stay stationary.
 
+### Sugar Palm Grove
+
+[Visit Sugar Palm Grove](http://localhost:4174/?start=sugar_grove) halfway along the westbound road from Mill Bend. Collect sap from either rack with red bands and boil it in the copper pan between them. Cross the road, scoop sticky rice from the bins and glaze it with the sugar on the griddle. Right-click **Sweet Rice** in the pack and choose **Eat** for up to 25 percentage points of run energy. The Sugar Merchant pays five baht per portion.
+
+Collecting sap earns 12 Herblore XP. Boiling it earns 12 Cooking XP and glazing the rice adds 22 Cooking XP. These activities are available from level 1. The two racks refill independently for everyone. Run `node web/check-sugar-grove.mjs` with the isolated preview's test port and database environment to verify the two-player route. Rebuild the grove and map layers with `python3 tools/region.py`.
+
 ### Before the Rain
 
 [Visit the Salt Gardens](http://localhost:4174/?start=salt_gardens) on the west side of the southern road, one chunk north of Hatyai. Search the map for **Mook** or **Before the Rain**. Accept an order, walk along the boardwalk to either salt basket and scoop sticky rice from the woven bins. Use the clay griddle beside Mook, then hand her a cracker. Each order requires a fresh harvest and a fresh batch.

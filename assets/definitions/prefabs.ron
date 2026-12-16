@@ -133,6 +133,9 @@
         (id: "crystal-walk", model: Some("models/crystal-walk.glb"), parts: []),
         (id: "inlay-bench", model: Some("models/inlay-bench.glb"), pick_size: Some((2.5,2.25,1.2)), lamps: [(kind: Flame, position: (-1.07,2.09,-0.42), size: 0.38, lumens: 9500.), (kind: Flame, position: (1.07,2.09,-0.42), size: 0.38, lumens: 9500.)], parts: []),
         (id: "festival-bench", model: Some("models/festival-bench.glb"), pick_size: Some((2.5,2.25,1.2)), lamps: [(kind: Flame, position: (-1.07,2.09,-0.42), size: 0.38, lumens: 9500.), (kind: Flame, position: (1.07,2.09,-0.42), size: 0.38, lumens: 9500.)], parts: []),
+        (id: "sugar-fan", model: Some("models/sugar-fan.glb"), cutaway_model: Some("models/sugar-fan-low.glb"), sight_boxes: [(0.,0.,0.,0.8,5.4,0.8),(0.,4.,0.,5.6,3.8,5.6)], parts: []),
+        (id: "sap-rack", model: Some("models/sap-rack.glb"), depleted_model: Some("models/sap-rest.glb"), pick_size: Some((2.1,2.1,1.4)), parts: []),
+        (id: "sugar-pan", model: Some("models/sugar-pan.glb"), lamps: [(kind: Flame, position: (0.,0.46,1.), size: 0.32, lumens: 12000.)], pick_size: Some((2.5,1.6,2.1)), parts: []),
     // END REGION
     (id: "lanna-rosette", model: Some("models/lanna-rosette.glb"), parts: []),
     (id: "lanna-rain", model: Some("models/lanna-rain.glb"), depleted_model: Some("models/lanna-rain-lit.glb"), pick_size: Some((2.62,2.58,0.68)), parts: []),

@@ -180,6 +180,7 @@ pub enum EnergyAction {
     #[default]
     Apply,
     Drink,
+    Eat,
 }
 
 impl EnergyAction {
@@ -187,6 +188,7 @@ impl EnergyAction {
         match self {
             Self::Apply => "Apply",
             Self::Drink => "Drink",
+            Self::Eat => "Eat",
         }
     }
 }

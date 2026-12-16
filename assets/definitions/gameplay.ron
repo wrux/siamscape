@@ -169,6 +169,9 @@
         (id: "moon_basket", loan: true, icon: Some("ui/gear-moon_basket.png"), name: "Moon Basket", description: "Reusable fishing gear. Borrow from the jetty and keep in your pack.", color: "#6046a8", stackable: false),
         (id: "moonfin", market_price: Some(22), icon: Some("ui/catch-moonfin.png"), name: "Raw Moonfin", description: "Cook at the Moonfin Hearth in Chiang Rai to make Moonfin Banquet.", color: "#c5aaff", stackable: true),
         (id: "dish_moonfin", healing: Some(22), market_price: Some(44), icon: Some("ui/dish-moonfin.png"), name: "Moonfin Banquet", description: "Restores 22 HP in a bout.", color: "#df924a", stackable: true),
+        (id: "palm_sap", market_price: Some(2), icon: Some("ui/palm-sap.png"), name: "Palm Sap", description: "Boil the fresh sap in the copper pan at Sugar Palm Grove.", color: "#ffe3a2", stackable: true),
+        (id: "palm_sugar", market_price: Some(4), icon: Some("ui/palm-sugar.png"), name: "Palm Sugar", description: "Stir into sticky rice on the grove griddle.", color: "#e49839", stackable: true),
+        (id: "sweet_rice", market_price: Some(9), run_energy: Some(25), energy_action: Eat, icon: Some("ui/sweet-rice.png"), name: "Sweet Rice", description: "Sticky rice glazed with palm sugar. Eat for 25% run energy.", color: "#e99b57", stackable: true),
     ],
     quests: [
         (id: "silk_balm", name: "Silk and Basil", summary: "Ask Bua at Woven Shawls.",
@@ -543,6 +546,12 @@
         [
             (item: "moonfin", at: "fish_moonfin_0"),
             (item: "dish_moonfin", at: "grill_moonfin", needs: ["moonfin"]),
+        ],
+        [
+            (item: "palm_sap", at: "sap_west"),
+            (item: "palm_sugar", at: "sugar_pan", needs: ["palm_sap"]),
+            (item: "sticky_rice", at: "sugar_bins"),
+            (item: "sweet_rice", at: "sugar_griddle", needs: ["palm_sugar", "sticky_rice"]),
         ],
     ],
     diary: [
@@ -1874,6 +1883,30 @@
             ConsumeItem(item_id: "moonfin", amount: 1),
             GiveItem(item_id: "dish_moonfin", amount: 1),
             GrantExperience(skill_id: "street_wok", amount: 235),
+        ]),
+        (id: "collect_sap", prompt: "Collect palm sap", motion: Lift, duration_ms: 1850, recovery_ms: 12000, resource: Some("palm_sap"), working: Some("Decanting sap"), actions: [
+            GiveItem(item_id: "palm_sap", amount: 1),
+            GrantExperience(skill_id: "herblore", amount: 12),
+            ShowMessage(text: "The sap smells faintly of flowers. Boil it in the copper pan between the racks."),
+        ]),
+        (id: "simmer_sap", prompt: "Boil palm sugar", motion: Stir, prop: Some((model: "models/work-ladle.glb", grip: Right, pitch: -0.94)), rounds: 10, duration_ms: 2400, working: Some("Reducing sap"), actions: [
+            ConsumeItem(item_id: "palm_sap", amount: 1),
+            GiveItem(item_id: "palm_sugar", amount: 1),
+            GrantExperience(skill_id: "street_wok", amount: 12),
+            ShowMessage(text: "The syrup sets into golden discs. Take one and some sticky rice to the griddle across the road."),
+        ]),
+        (id: "make_sweet_rice", prompt: "Glaze sweet rice", motion: Stir, prop: Some((model: "models/work-ladle.glb", grip: Right, pitch: -0.94)), rounds: 10, duration_ms: 2600, working: Some("Glazing rice"), actions: [
+            ConsumeItem(item_id: "palm_sugar", amount: 1),
+            ConsumeItem(item_id: "sticky_rice", amount: 1),
+            GiveItem(item_id: "sweet_rice", amount: 1),
+            GrantExperience(skill_id: "street_wok", amount: 22),
+            ShowMessage(text: "You fold the warm rice into a leaf. Eat it for run energy or sell it to the Sugar Merchant."),
+        ]),
+        (id: "trade_sugar", prompt: "Trade at the grove", shop: [
+            (item: "palm_sap", buy: 3, sell: 1),
+            (item: "palm_sugar", buy: 6, sell: 3),
+            (item: "sticky_rice", buy: 3, sell: 1),
+            (item: "sweet_rice", buy: 12, sell: 5),
         ]),
     ],
 )

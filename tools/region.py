@@ -500,6 +500,9 @@ seam_groups.extend(paddy_groups)
 from artisans import build as artisans
 artisans(prefabs, objects, dot, tup)
 
+from sugar_grove import build as sugar_grove
+seam_groups.append(sugar_grove(prefabs,objects,districts,place,dot,tup))
+
 # A north-up route chart. City names are live UI controls in the game.
 from atlas import draw_atlas
 atlas=draw_atlas(towns,roads)

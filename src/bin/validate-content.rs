@@ -465,8 +465,9 @@ fn main() -> ExitCode {
                 return fail(format!("Invalid equipment model for {}", item.id));
             }
         }
-        if matches!(item.energy_action, content::EnergyAction::Drink) && item.run_energy.is_none() {
-            return fail(format!("Drink {} has no energy value", item.id));
+        if !matches!(item.energy_action, content::EnergyAction::Apply) && item.run_energy.is_none()
+        {
+            return fail(format!("Consumable {} has no energy value", item.id));
         }
         if item.run_energy.is_some_and(|v| !(1..=100).contains(&v)) {
             return fail(format!("Invalid run energy for {}", item.id));
