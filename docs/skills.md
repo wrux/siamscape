@@ -92,20 +92,24 @@ The local merchant buys both raw material and finished goods. Smiths can buy mat
 
 The [Fishing table](https://oldschool.runescape.wiki/w/Fishing) pairs catch level, method and cooking level. For example, trout gives 50 Fishing XP at 20 and 70 Cooking XP at 15. Lobster gives 90 at Fishing 40 and 120 at Cooking 40. [Cooking burn thresholds](https://oldschool.runescape.wiki/w/Cooking/Burn_level) illustrate a separate benefit from gaining levels after a recipe opens. Keep the current guaranteed results on quest food.
 
-Live prawn traps give 15 XP and one prawn, lift nets 18 and one prawn, and a basket haul at 2 gives 45 and four prawns. The [ledger](skill-ledger.md#direct-rewards) lists the kitchen recipes. The following catches are proposed. Each success gives one fish. Only bait is consumed during fishing. The kitchen consumes one fish per dish.
+Live prawn traps give 15 XP and one prawn, lift nets 18 and one prawn, and a basket haul at 2 gives 45 and four prawns. The [ledger](skill-ledger.md#direct-rewards) lists the kitchen recipes. The ten catches below are live. Rod fishing spends one Sticky Rice on a successful catch. Other methods use reusable gear alone. Each hearth consumes one local catch per dish and cooking always succeeds at the required level.
 
-| Fishing | Catch | Required item | XP | Cooking | Dish | XP |
-|---:|---|---|---:|---:|---|---:|
-| 5 | Silver barb | Rod and rice bait | 20 | 5 | Salted barb | 40 |
-| 10 | Gourami | Cast net | 30 | 8 | Grilled gourami | 50 |
-| 15 | Anchovy | Fine net | 40 | 10 | Dried anchovies | 55 |
-| 20 | River catfish | Rod and bait | 50 | 15 | Catfish salad | 70 |
-| 30 | Snakehead | Basket trap | 70 | 25 | Clay-pot fish | 90 |
-| 40 | Mud crab | Crab pot | 90 | 40 | Pepper crab | 120 |
-| 50 | Sea bass | Coastal net | 100 | 45 | Lime sea bass | 140 |
-| 65 | Giant prawn | Reinforced trap | 125 | 60 | Grilled river prawn | 165 |
-| 80 | Golden pomfret | Offshore net | 150 | 75 | Steamed pomfret | 200 |
-| 92 | Moonfin | Moon basket | 180 | 90 | Moonfin banquet | 235 |
+| Fishing | Catch | Required item | XP | Cooking | Dish | XP | Landing region | Healing |
+|---:|---|---|---:|---:|---|---:| --- | ---: |
+| 5 | Silver barb | Rod and rice bait | 20 | 5 | Salted barb | 40 | Lamphun | 4 |
+| 10 | Gourami | Cast net | 30 | 8 | Grilled gourami | 50 | Bagan | 5 |
+| 15 | Anchovy | Fine net | 40 | 10 | Dried anchovies | 55 | Hatyai | 6 |
+| 20 | River catfish | Rod and rice bait | 50 | 15 | Catfish salad | 70 | Sipsongbana | 7 |
+| 30 | Snakehead | Basket trap | 70 | 25 | Clay-pot fish | 90 | Ayutthaya | 9 |
+| 40 | Mud crab | Crab pot | 90 | 40 | Pepper crab | 120 | Hatyai | 12 |
+| 50 | Sea bass | Coastal net | 100 | 45 | Lime sea bass | 140 | Hatyai | 14 |
+| 65 | Giant prawn | Reinforced trap | 125 | 60 | Grilled river prawn | 165 | Luang Prabang | 17 |
+| 80 | Golden pomfret | Offshore net | 150 | 75 | Steamed pomfret | 200 | Hatyai | 20 |
+| 92 | Moonfin | Moon basket | 180 | 90 | Moonfin banquet | 235 | Chiang Rai | 22 |
+
+Each landing has two jetties. The raised pennant and ripples indicate an available catch. A single cast reserves one jetty. A repeat order requests up to three catches, limited by bait on hand. Each successful round lowers the flag for the shared recovery period. Other players may take the next turn during the handoff. Each cooked meal restores the listed HP in a bout.
+
+Borrow gear from the jetty’s right-click menu. Both rod sites accept the same bamboo rod and any Sticky Rice, including rice picked in the paddies. Bins on the bank supply single portions. Bringing a raw catch directly to its hearth only checks Cooking and the ingredient. A batch makes up to ten portions. See the [live ledger](skill-ledger.md#direct-rewards) for exact work times and cooldowns.
 
 ## Remaining skills
 

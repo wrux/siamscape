@@ -805,15 +805,20 @@ mod region_tests {
     }
     #[test]
     fn regional_workshops_can_be_reached_on_foot_from_their_city() {
+        check_district_access("works_", 4, 8);
+    }
+
+    #[test]
+    fn fishing_landings_can_be_reached_on_foot_from_their_city() {
+        check_district_access("jetty_", 3, 10);
+    }
+
+    fn check_district_access(prefix: &str, stations: usize, districts: usize) {
         let world = region();
         let game: crate::content::GameDefinitions =
             ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
         let mut count = 0;
-        for works in world
-            .districts
-            .iter()
-            .filter(|d| d.id.starts_with("works_"))
-        {
+        for works in world.districts.iter().filter(|d| d.id.starts_with(prefix)) {
             let inside = |point: Vec2| {
                 let [l, t, r, b] = works.bounds;
                 (l..=r).contains(&point.x) && (t..=b).contains(&point.y)
@@ -857,10 +862,10 @@ mod region_tests {
                 );
                 sites += 1;
             }
-            assert!(sites >= 4, "Missing stations in {}", works.name);
+            assert!(sites >= stations, "Missing stations in {}", works.name);
             count += 1;
         }
-        assert!(count >= 8);
+        assert!(count >= districts);
     }
 
     #[test]

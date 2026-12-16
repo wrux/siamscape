@@ -12,32 +12,32 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 2 | 83 | 83 | Attack · Take the endurance test<br>Mining · Work the deep seam<br>Smithing · Smelt two ingots<br>Fishing · Haul with basket<br>Thieving · Swipe a coconut<br>Cooking · Fry basil prawns<br>Crafting · Weave a pair<br>Woodcutting · Cut mature culms<br>Runecraft · Engrave two bells |
 | 3 | 174 | 91 | Thieving · Swipe mulberry paper |
 | 4 | 276 | 102 | Prayer · Tiger Spirit |
-| 5 | 388 | 112 | Thieving · Swipe raw silk<br>Magic · Hearth Glow<br>Woodcutting · Cut golden teak |
+| 5 | 388 | 112 | Fishing · Catch silver barb<br>Thieving · Swipe raw silk<br>Cooking · Make salted barb<br>Magic · Hearth Glow<br>Woodcutting · Cut golden teak |
 | 6 | 512 | 124 | Mining · Forged Pickaxe<br>Woodcutting · Forged Hatchet |
 | 7 | 650 | 138 | Prayer · River Blessing |
-| 8 | 801 | 151 | — |
+| 8 | 801 | 151 | Cooking · Make grilled gourami |
 | 9 | 969 | 168 | — |
-| 10 | 1154 | 185 | Mining · Mine limestone<br>Thieving · Swipe blue silk<br>Crafting · Crush lime plaster<br>Magic · Sun Smelt<br>Magic · Naga Tide |
+| 10 | 1154 | 185 | Mining · Mine limestone<br>Fishing · Catch gourami<br>Thieving · Swipe blue silk<br>Cooking · Make dried anchovies<br>Crafting · Crush lime plaster<br>Magic · Sun Smelt<br>Magic · Naga Tide |
 | 11 | 1358 | 204 | Mining · Tempered Pickaxe<br>Woodcutting · Tempered Hatchet |
 | 12 | 1584 | 226 | Prayer · Naga Shield |
 | 13 | 1833 | 249 | — |
 | 14 | 2107 | 274 | — |
-| 15 | 2411 | 304 | Mining · Mine iron sand<br>Smithing · Forge iron fitting<br>Firemaking · Burn Tamarind<br>Woodcutting · Cut Tamarind |
+| 15 | 2411 | 304 | Mining · Mine iron sand<br>Smithing · Forge iron fitting<br>Fishing · Catch anchovy<br>Cooking · Make catfish salad<br>Firemaking · Burn Tamarind<br>Woodcutting · Cut Tamarind |
 | 16 | 2746 | 335 | Magic · Golden Leaf |
 | 17 | 3115 | 369 | — |
 | 18 | 3523 | 408 | — |
 | 19 | 3973 | 450 | — |
-| 20 | 4470 | 497 | Mining · Mine silver<br>Smithing · Draw silver wire<br>Prayer · Sun Crest |
+| 20 | 4470 | 497 | Mining · Mine silver<br>Smithing · Draw silver wire<br>Fishing · Catch river catfish<br>Prayer · Sun Crest |
 | 21 | 5018 | 548 | Mining · Inlaid Pickaxe<br>Woodcutting · Inlaid Hatchet |
 | 22 | 5624 | 606 | — |
 | 23 | 6291 | 667 | — |
 | 24 | 7028 | 737 | Magic · River Dye |
-| 25 | 7842 | 814 | Magic · Lotus Flare |
+| 25 | 7842 | 814 | Cooking · Make clay-pot fish<br>Magic · Lotus Flare |
 | 26 | 8740 | 898 | — |
 | 27 | 9730 | 990 | — |
 | 28 | 10824 | 1094 | — |
 | 29 | 12031 | 1207 | — |
-| 30 | 13363 | 1332 | Mining · Mine coal<br>Smithing · Temper steel fitting<br>Prayer · First Light<br>Firemaking · Burn Rain Tree<br>Woodcutting · Cut Rain Tree |
+| 30 | 13363 | 1332 | Mining · Mine coal<br>Smithing · Temper steel fitting<br>Fishing · Catch snakehead<br>Prayer · First Light<br>Firemaking · Burn Rain Tree<br>Woodcutting · Cut Rain Tree |
 | 31 | 14833 | 1470 | Mining · Folded Pickaxe<br>Woodcutting · Folded Hatchet |
 | 32 | 16456 | 1623 | Magic · Moon Chime |
 | 33 | 18247 | 1791 | — |
@@ -47,17 +47,17 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 37 | 27473 | 2658 | — |
 | 38 | 30408 | 2935 | — |
 | 39 | 33648 | 3240 | — |
-| 40 | 37224 | 3576 | Mining · Mine gold<br>Smithing · Beat gold leaf |
+| 40 | 37224 | 3576 | Mining · Mine gold<br>Smithing · Beat gold leaf<br>Fishing · Catch mud crab<br>Cooking · Make pepper crab |
 | 41 | 41171 | 3947 | Mining · Blue Steel Pickaxe<br>Woodcutting · Blue Steel Hatchet |
 | 42 | 45529 | 4358 | — |
 | 43 | 50339 | 4810 | — |
 | 44 | 55649 | 5310 | — |
-| 45 | 61512 | 5863 | Firemaking · Burn Khasi Pine<br>Woodcutting · Cut Khasi Pine |
+| 45 | 61512 | 5863 | Cooking · Make lime sea bass<br>Firemaking · Burn Khasi Pine<br>Woodcutting · Cut Khasi Pine |
 | 46 | 67983 | 6471 | — |
 | 47 | 75127 | 7144 | — |
 | 48 | 83014 | 7887 | — |
 | 49 | 91721 | 8707 | — |
-| 50 | 101333 | 9612 | Firemaking · Burn Padauk<br>Woodcutting · Cut Padauk |
+| 50 | 101333 | 9612 | Fishing · Catch sea bass<br>Firemaking · Burn Padauk<br>Woodcutting · Cut Padauk |
 | 51 | 111945 | 10612 | — |
 | 52 | 123660 | 11715 | — |
 | 53 | 136594 | 12934 | — |
@@ -67,12 +67,12 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 57 | 203254 | 19214 | — |
 | 58 | 224466 | 21212 | — |
 | 59 | 247886 | 23420 | — |
-| 60 | 273742 | 25856 | Firemaking · Burn Ironwood<br>Woodcutting · Cut Ironwood |
+| 60 | 273742 | 25856 | Cooking · Make grilled river prawn<br>Firemaking · Burn Ironwood<br>Woodcutting · Cut Ironwood |
 | 61 | 302288 | 28546 | Mining · Meteor Pickaxe<br>Woodcutting · Meteor Hatchet |
 | 62 | 333804 | 31516 | — |
 | 63 | 368599 | 34795 | — |
 | 64 | 407015 | 38416 | — |
-| 65 | 449428 | 42413 | — |
+| 65 | 449428 | 42413 | Fishing · Catch giant prawn |
 | 66 | 496254 | 46826 | — |
 | 67 | 547953 | 51699 | — |
 | 68 | 605032 | 57079 | — |
@@ -82,12 +82,12 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 72 | 899257 | 84812 | — |
 | 73 | 992895 | 93638 | — |
 | 74 | 1096278 | 103383 | — |
-| 75 | 1210421 | 114143 | Firemaking · Burn Agarwood<br>Woodcutting · Cut Agarwood |
+| 75 | 1210421 | 114143 | Cooking · Make steamed pomfret<br>Firemaking · Burn Agarwood<br>Woodcutting · Cut Agarwood |
 | 76 | 1336443 | 126022 | — |
 | 77 | 1475581 | 139138 | — |
 | 78 | 1629200 | 153619 | — |
 | 79 | 1798808 | 169608 | — |
-| 80 | 1986068 | 187260 | — |
+| 80 | 1986068 | 187260 | Fishing · Catch golden pomfret |
 | 81 | 2192818 | 206750 | — |
 | 82 | 2421087 | 228269 | — |
 | 83 | 2673114 | 252027 | — |
@@ -97,9 +97,9 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 87 | 3972294 | 374502 | — |
 | 88 | 4385776 | 413482 | — |
 | 89 | 4842295 | 456519 | — |
-| 90 | 5346332 | 504037 | Firemaking · Burn Spirit Fig<br>Woodcutting · Cut Spirit Fig |
+| 90 | 5346332 | 504037 | Cooking · Make moonfin banquet<br>Firemaking · Burn Spirit Fig<br>Woodcutting · Cut Spirit Fig |
 | 91 | 5902831 | 556499 | — |
-| 92 | 6517253 | 614422 | — |
+| 92 | 6517253 | 614422 | Fishing · Catch moonfin |
 | 93 | 7195629 | 678376 | — |
 | 94 | 7944614 | 748985 | — |
 | 95 | 8771558 | 826944 | — |
@@ -127,6 +127,16 @@ Each row is a single successful action. Times are base milliseconds for work and
 | Cooking | 1 | Steep tea shoots | 18 |  | 1 × Tea Shoots | 2 × River Tea | 2400 / 0 |
 | Cooking | 1 | Toast rice cracker | 24 |  | 1 × Sticky Rice, 1 × Sea Salt | 1 × Rice Cracker | 2400 / 0 |
 | Cooking | Cooking 2 | Fry basil prawns | 48 |  | 1 × Holy Basil, 1 × River Prawn | 2 × Pad Kra Pao | 2200 / 0 |
+| Cooking | Cooking 5 | Make salted barb | 40 |  | 1 × Raw Silver Barb | 1 × Salted Barb | 1800 / 0 |
+| Cooking | Cooking 8 | Make grilled gourami | 50 |  | 1 × Raw Gourami | 1 × Grilled Gourami | 1950 / 0 |
+| Cooking | Cooking 10 | Make dried anchovies | 55 |  | 1 × Raw Anchovy | 1 × Dried Anchovies | 2100 / 0 |
+| Cooking | Cooking 15 | Make catfish salad | 70 |  | 1 × Raw River Catfish | 1 × Catfish Salad | 2250 / 0 |
+| Cooking | Cooking 25 | Make clay-pot fish | 90 |  | 1 × Raw Snakehead | 1 × Clay-pot Fish | 2400 / 0 |
+| Cooking | Cooking 40 | Make pepper crab | 120 |  | 1 × Raw Mud Crab | 1 × Pepper Crab | 2550 / 0 |
+| Cooking | Cooking 45 | Make lime sea bass | 140 |  | 1 × Raw Sea Bass | 1 × Lime Sea Bass | 2700 / 0 |
+| Cooking | Cooking 60 | Make grilled river prawn | 165 |  | 1 × Raw Giant Prawn | 1 × Grilled River Prawn | 2850 / 0 |
+| Cooking | Cooking 75 | Make steamed pomfret | 200 |  | 1 × Raw Golden Pomfret | 1 × Steamed Pomfret | 3000 / 0 |
+| Cooking | Cooking 90 | Make moonfin banquet | 235 |  | 1 × Raw Moonfin | 1 × Moonfin Banquet | 3150 / 0 |
 | Crafting | 1 | Carve teak elephant | 54 |  | 1 × Teak Log | 1 × Teak Elephant | 3600 / 0 |
 | Crafting | 1 | Display a parasol | 12 |  | 1 × Paper Parasol |  | 1600 / 45000 |
 | Crafting | 1 | Fold a boat lantern | 26 |  | 1 × Mulberry Paper, 1 × Bamboo Bundle | 1 × Boat Lantern | 2500 / 0 |
@@ -162,6 +172,16 @@ Each row is a single successful action. Times are base milliseconds for work and
 | Fishing | 1 | Raise lift net | 18 |  |  | 1 × River Prawn | 2500 / 10000 |
 | Fishing | 1 | Watch for gold | 24 |  |  |  | 1800 / 12000 |
 | Fishing | Fishing 2 | Haul with basket | 45 |  | 1 × Woven Basket | 4 × River Prawn | 3600 / 7200 |
+| Fishing | Fishing 5 | Catch silver barb | 20 | Bamboo Rod | 1 × Sticky Rice | 1 × Raw Silver Barb | 2400 / 5000 |
+| Fishing | Fishing 10 | Catch gourami | 30 | Cast Net |  | 1 × Raw Gourami | 2650 / 5800 |
+| Fishing | Fishing 15 | Catch anchovy | 40 | Fine Net |  | 1 × Raw Anchovy | 2900 / 6600 |
+| Fishing | Fishing 20 | Catch river catfish | 50 | Bamboo Rod | 1 × Sticky Rice | 1 × Raw River Catfish | 3150 / 7400 |
+| Fishing | Fishing 30 | Catch snakehead | 70 | Basket Trap |  | 1 × Raw Snakehead | 3400 / 8200 |
+| Fishing | Fishing 40 | Catch mud crab | 90 | Crab Pot |  | 1 × Raw Mud Crab | 3650 / 9000 |
+| Fishing | Fishing 50 | Catch sea bass | 100 | Coastal Net |  | 1 × Raw Sea Bass | 3900 / 9800 |
+| Fishing | Fishing 65 | Catch giant prawn | 125 | Reinforced Trap |  | 1 × Raw Giant Prawn | 4150 / 10600 |
+| Fishing | Fishing 80 | Catch golden pomfret | 150 | Offshore Net |  | 1 × Raw Golden Pomfret | 4400 / 11400 |
+| Fishing | Fishing 92 | Catch moonfin | 180 | Moon Basket |  | 1 × Raw Moonfin | 4650 / 12200 |
 | Fletching | 1 | Bind a dance fan | 32 |  | 1 × Shed Plumes | 1 × Dance Fan | 2400 / 0 |
 | Fletching | 1 | Bind a star kite | 24 |  | 1 × Mulberry Paper, 1 × Bamboo Bundle | 1 × Star Kite | 2400 / 0 |
 | Fletching | 1 | Sort feather plumes | 13 |  |  |  | 1800 / 0 |

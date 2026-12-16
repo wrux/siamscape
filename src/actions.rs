@@ -177,6 +177,22 @@ fn check_requirements(
         };
         return Err(format!("You need a {}. {hint}", item.name));
     }
+    // A player without bait cannot reserve a repeatable spot, even for one cast.
+    if def.resource.is_some() && def.repeatable() {
+        for action in &def.actions {
+            if let GameAction::ConsumeItem { item_id, .. } = action {
+                let needed = def.item_cost(item_id);
+                if u64::from(state.inventory.get(item_id).copied().unwrap_or_default()) < needed {
+                    let item = game
+                        .items
+                        .iter()
+                        .find(|i| &i.id == item_id)
+                        .ok_or("Unknown supply.")?;
+                    return Err(format!("You need {} x{needed}.", item.name));
+                }
+            }
+        }
+    }
     // Reject out-of-order visits before reserving a shared station.
     for action in &def.actions {
         if let GameAction::AdvanceQuest {
@@ -1393,6 +1409,13 @@ mod tests {
             });
             let xp = LEVEL_XP[level as usize - 1];
             state.skill_xp.insert(skill.clone(), xp);
+            // Supply ingredients before testing missing tools and level gates.
+            for action in &def.actions {
+                if let GameAction::ConsumeItem { item_id, amount } = action {
+                    *state.inventory.entry(item_id.clone()).or_default() += amount;
+                }
+            }
+            let supplies = state.inventory.clone();
             assert!(matches!(
                 begin_action(&game, &mut jobs, 1, "site", def, &state, false),
                 Start::Unavailable(_)
@@ -1409,17 +1432,11 @@ mod tests {
                 .insert(tool.clone(), state.inventory.remove(tool).unwrap());
             assert!(!apply_interaction(&mut state, &game, def));
             assert!(!apply_interaction(&mut state, &game, loan));
-            assert!(state.inventory.is_empty());
+            assert_eq!(state.inventory, supplies);
             assert_eq!(state.skill_xp[&skill], xp);
             state
                 .inventory
                 .insert(tool.clone(), state.storage.remove(tool).unwrap());
-            // Isolate the level check from the cost of any workshop ingredients.
-            for action in &def.actions {
-                if let GameAction::ConsumeItem { item_id, amount } = action {
-                    *state.inventory.entry(item_id.clone()).or_default() += amount;
-                }
-            }
             if level > 1 {
                 state.skill_xp.insert(skill.clone(), xp - 1);
                 assert!(!apply_interaction(&mut state, &game, def));
@@ -1438,6 +1455,42 @@ mod tests {
                 assert_eq!(state.inventory.len(), if key == "old_teak" { 2 } else { 1 });
             }
         }
+    }
+
+    #[test]
+    fn bait_limits_shared_casts_and_is_only_spent_on_success() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let fish = game
+            .interactions
+            .iter()
+            .find(|a| a.id == "catch_silver_barb")
+            .unwrap();
+        let mut state = PlayerGameState::default();
+        state.skill_xp.insert("fishing".into(), LEVEL_XP[4]);
+        state.inventory.insert("rod".into(), 1);
+        let mut jobs = vec![];
+        for repeat in [false, true] {
+            assert!(
+                matches!(begin_action(&game,&mut jobs,1,"jetty",fish,&state,repeat),Start::Unavailable(reason) if reason.contains("Sticky Rice"))
+            );
+            assert!(jobs.is_empty());
+        }
+        state.inventory.insert("sticky_rice".into(), 2);
+        assert!(matches!(
+            begin_action(&game, &mut jobs, 1, "jetty", fish, &state, true),
+            Start::Waiting
+        ));
+        assert_eq!(jobs[0].gathering.as_ref().unwrap().total, 2);
+        cancel(&mut jobs, 1);
+        assert_eq!(state.inventory["sticky_rice"], 2);
+        assert!(apply_interaction(&mut state, &game, fish));
+        assert_eq!(fish.repeat_count(&state.inventory), 1);
+        assert!(apply_interaction(&mut state, &game, fish));
+        assert!(!apply_interaction(&mut state, &game, fish));
+        assert_eq!(state.inventory["rod"], 1);
+        assert_eq!(state.inventory["silver_barb"], 2);
+        assert_eq!(state.skill_xp["fishing"], LEVEL_XP[4] + 40);
     }
 
     #[test]

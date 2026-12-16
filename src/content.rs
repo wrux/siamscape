@@ -500,9 +500,7 @@ impl InteractionDefinition {
         if !self.repeatable() {
             return 0;
         }
-        if !self.batch_recipe() {
-            return self.rounds;
-        }
+        // Shared gathering can consume supplies too, e.g. one bait per cast.
         // Multiple consumption lines for one ingredient count together.
         let mut limit = self.rounds;
         for action in &self.actions {

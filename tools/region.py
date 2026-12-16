@@ -488,6 +488,8 @@ from paddy_farms import build as farms
 farms(prefabs, objects, districts, place, rect, dot, tup)
 from quarries import build as quarries
 seam_groups=quarries(prefabs,objects,districts,dot,tup)
+from fisheries import build as fisheries
+seam_groups.extend(fisheries(prefabs,objects,districts,place,blocked_rect,rect,dot,tup))
 
 # A north-up route chart. City names are live UI controls in the game.
 from atlas import draw_atlas

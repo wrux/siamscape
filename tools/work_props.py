@@ -88,7 +88,34 @@ def sprigs():
     save('work-sprigs')
 
 
+def fishing():
+    # Rod tip and drop line follow the right palm through the lift animation.
+    box(wood,0,0,0,.06,.06,.45)
+    box(straw,0,.2,.88,.04,.04,1.5,0,-.28)
+    box(rim,0,.45,1.96,.028,.028,.76,0,-.12)
+    box(cream,0,.025,2.33,.008,.96,.008)
+    lathe(red,0,-.47,2.33,[(0,.02),(.09,.058),(.15,.047)],8)
+    lathe(cream,0,-.32,2.33,[(0,.047),(.07,.01)],8)
+    save('work-rod')
+    box(wood,0,0,.23,.06,.06,.92)
+    hollow(straw,0,-.03,1.05,[(0,.41),(.05,.41),(.05,.38),(0,.38)],16)
+    for j in range(16):
+        a=j*pi/8
+        for s in (-1,1):
+            b=a+s*.52
+            p=(.41*cos(a),0,1.05+.41*sin(a))
+            q=(.16*cos(b),-.48,1.05+.16*sin(b))
+            r=(p[0]+.017,p[1],p[2]+.014)
+            face(cream,p,q,r)
+            face(cream,p,r,q)
+    for i in range(1,5):
+        r=.41-.062*i
+        hollow(jade,0,-i*.12,1.05,[(0,r),(.023,r+.01)],16)
+    save('work-net')
+
+
 if __name__ == '__main__':
+    fishing()
     basket()
     screen()
     book()
