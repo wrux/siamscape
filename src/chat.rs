@@ -610,8 +610,7 @@ fn update_panel(
     menu: Res<crate::pointer::Menu>,
     buttons: Res<ButtonInput<MouseButton>>,
     time: Res<Time<Real>>,
-    mut wheel: MessageReader<bevy::input::mouse::MouseWheel>,
-    panel: Single<&RelativeCursorPosition, With<LogPanel>>,
+    wheel: Res<crate::ui::wheel::Wheel>,
     track: Single<&RelativeCursorPosition, With<Track>>,
     mut thumb: Single<&mut Node, With<Thumb>>,
     trim: Res<crate::ui::Trim>,
@@ -698,14 +697,8 @@ fn update_panel(
         .filter(|_| h.search().is_none() && matches!(h.filter, Channel::All | Channel::Game));
     let max_offset = h.visible().count().saturating_sub(1);
     h.offset = h.offset.min(max_offset);
-    for event in wheel.read() {
-        if panel.cursor_over() && !menu.consumed {
-            if event.y > 0. {
-                h.offset = (h.offset + 1).min(max_offset);
-            } else if event.y < 0. {
-                h.offset = h.offset.saturating_sub(1);
-            }
-        }
+    if !menu.consumed {
+        h.offset = h.offset.saturating_add_signed(wheel.chat).min(max_offset);
     }
     if buttons.pressed(MouseButton::Left)
         && !menu.consumed

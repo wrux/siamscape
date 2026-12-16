@@ -176,6 +176,7 @@ pub(super) enum Control {
     Goal(u8),
     ClearGoal,
     Training(usize),
+    Turn(isize, usize),
     StationSkill(usize),
     AllMethods,
     Levels(usize),
@@ -583,28 +584,19 @@ fn draw(
             Control::Levels((level as usize - 1) / PER_PAGE),
             matches!(view.tab, GuideTab::Levels(_)),
         );
-        if let GuideTab::Levels(page) = view.tab {
-            if page > 0 {
-                button(tabs, "< Back", Control::Levels(page - 1), false);
-            }
-            if (page + 1) * PER_PAGE < LEVEL_XP.len() {
-                button(tabs, "Next >", Control::Levels(page + 1), false);
-            }
-        } else if let GuideTab::Unlocks(page) = view.tab {
-            if page > 0 {
-                button(tabs, "< Back", Control::Unlocks(page - 1), false);
-            }
-            if (page + 1) * unlocks::page_size(entries.len()) < entries.len() {
-                button(tabs, "Next >", Control::Unlocks(page + 1), false);
-            }
-        } else {
-            let page = view.training_page;
-            if page > 0 {
-                button(tabs, "< Back", Control::Training(page - 1), false);
-            }
-            if (page + 1) * page_size < methods.len() {
-                button(tabs, "Next >", Control::Training(page + 1), false);
-            }
+        let (page, count) = match view.tab {
+            GuideTab::Levels(page) => (page, LEVEL_XP.len().div_ceil(PER_PAGE)),
+            GuideTab::Unlocks(page) => (
+                page,
+                entries.len().div_ceil(unlocks::page_size(entries.len())),
+            ),
+            GuideTab::Training => (view.training_page, methods.len().div_ceil(page_size)),
+        };
+        if page > 0 {
+            button(tabs, "< Back", Control::Turn(-1, page - 1), false);
+        }
+        if page + 1 < count {
+            button(tabs, "Next >", Control::Turn(1, page + 1), false);
         }
     });
     if let Some(goal) = goal {
@@ -832,7 +824,7 @@ fn draw(
 
 pub(super) fn update(
     mut commands: Commands,
-    mut guide: ResMut<Guide>,
+    (mut guide, wheel): (ResMut<Guide>, Res<wheel::Wheel>),
     mut gains: ResMut<gains::Tracking>,
     mut menu: ResMut<crate::pointer::Menu>,
     mut feedback: ResMut<crate::cursor::Feedback>,
@@ -897,66 +889,73 @@ pub(super) fn update(
             } else {
                 INK
             }));
-            if cursor.cursor_over() {
+            let hovered = cursor.cursor_over();
+            if hovered {
                 feedback.interactive = true;
-                if click {
-                    match *control {
-                        Control::Map(source) => {
-                            tracking.source = Some(source);
-                            tracking.station = None;
-                            nodes.get_mut(*atlas).unwrap().display = Display::Flex;
-                            guide.selected = None;
-                        }
-                        Control::Walk(source) => {
-                            let Some(stop) = source.stop(&db, &session, None) else {
-                                continue;
+            }
+            let turn = matches!(*control, Control::Turn(dir, _) if dir == wheel.guide);
+            if (hovered && click) || turn {
+                match *control {
+                    Control::Turn(_, page) => match guide.tab {
+                        GuideTab::Levels(_) => guide.tab = GuideTab::Levels(page),
+                        GuideTab::Unlocks(_) => guide.tab = GuideTab::Unlocks(page),
+                        GuideTab::Training => guide.training_page = page,
+                    },
+                    Control::Map(source) => {
+                        tracking.source = Some(source);
+                        tracking.station = None;
+                        nodes.get_mut(*atlas).unwrap().display = Display::Flex;
+                        guide.selected = None;
+                    }
+                    Control::Walk(source) => {
+                        let Some(stop) = source.stop(&db, &session, None) else {
+                            continue;
+                        };
+                        let obj = &db.world.objects[stop.chosen];
+                        let position = residents
+                            .iter()
+                            .find(|(npc, _)| npc.object_id == obj.id)
+                            .map_or(Vec3::from_array(obj.position), |(_, t)| t.translation);
+                        let Ok(here) = player.single() else { continue };
+                        target.visit(
+                            &db.world,
+                            here.translation.xz(),
+                            position.xz(),
+                            obj.patrol.as_ref().map(|_| obj.id.as_str()),
+                        );
+                        target.station = Some(stop);
+                        pending.0 = None;
+                        guide.selected = None;
+                    }
+                    Control::Close => guide.selected = None,
+                    Control::ClearGoal | Control::Goal(_) => {
+                        if let Some(skill) = guide.selected {
+                            let level = if let Control::Goal(level) = *control {
+                                guide.tab = GuideTab::Training;
+                                Some(level)
+                            } else {
+                                None
                             };
-                            let obj = &db.world.objects[stop.chosen];
-                            let position = residents
-                                .iter()
-                                .find(|(npc, _)| npc.object_id == obj.id)
-                                .map_or(Vec3::from_array(obj.position), |(_, t)| t.translation);
-                            let Ok(here) = player.single() else { continue };
-                            target.visit(
-                                &db.world,
-                                here.translation.xz(),
-                                position.xz(),
-                                obj.patrol.as_ref().map(|_| obj.id.as_str()),
-                            );
-                            target.station = Some(stop);
-                            pending.0 = None;
-                            guide.selected = None;
+                            guide.set_goal(skill, level, &db, &session, &network);
                         }
-                        Control::Close => guide.selected = None,
-                        Control::ClearGoal | Control::Goal(_) => {
-                            if let Some(skill) = guide.selected {
-                                let level = if let Control::Goal(level) = *control {
-                                    guide.tab = GuideTab::Training;
-                                    Some(level)
-                                } else {
-                                    None
-                                };
-                                guide.set_goal(skill, level, &db, &session, &network);
-                            }
-                        }
-                        Control::StationSkill(index) => {
-                            guide.selected = Some(index);
-                            guide.training_page = 0;
-                        }
-                        Control::AllMethods => {
-                            guide.station = None;
-                            guide.training_page = 0;
-                        }
-                        Control::Training(page) => {
-                            guide.tab = GuideTab::Training;
-                            guide.training_page = page;
-                        }
-                        Control::Levels(i) => guide.tab = GuideTab::Levels(i),
-                        Control::Unlocks(i) => guide.tab = GuideTab::Unlocks(i),
-                        Control::Open(panel) => {
-                            *page = panel;
-                            guide.selected = None;
-                        }
+                    }
+                    Control::StationSkill(index) => {
+                        guide.selected = Some(index);
+                        guide.training_page = 0;
+                    }
+                    Control::AllMethods => {
+                        guide.station = None;
+                        guide.training_page = 0;
+                    }
+                    Control::Training(page) => {
+                        guide.tab = GuideTab::Training;
+                        guide.training_page = page;
+                    }
+                    Control::Levels(i) => guide.tab = GuideTab::Levels(i),
+                    Control::Unlocks(i) => guide.tab = GuideTab::Unlocks(i),
+                    Control::Open(panel) => {
+                        *page = panel;
+                        guide.selected = None;
                     }
                 }
             }
@@ -1074,8 +1073,14 @@ pub(super) fn update(
             BackgroundColor(Color::BLACK.with_alpha(0.4)),
         ))
         .with_children(|p| {
-            p.spawn((panel, BorderColor::all(EDGE), BackgroundColor(DARK)))
-                .with_children(|p| draw(p, view, &db, &assets, &session, &mut guide.shown_sources));
+            p.spawn((
+                panel,
+                wheel::GuidePanel,
+                RelativeCursorPosition::default(),
+                BorderColor::all(EDGE),
+                BackgroundColor(DARK),
+            ))
+            .with_children(|p| draw(p, view, &db, &assets, &session, &mut guide.shown_sources));
         });
     } else {
         panel.position_type = PositionType::Absolute;

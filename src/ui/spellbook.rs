@@ -208,7 +208,7 @@ pub(crate) fn cast(
 }
 
 pub(super) fn update(
-    page: Res<Page>,
+    (page, wheel): (Res<Page>, Res<super::wheel::Wheel>),
     db: Res<ContentDatabase>,
     trim: Res<Trim>,
     mut session: ResMut<GameSession>,
@@ -272,6 +272,11 @@ pub(super) fn update(
         if count == 1 { "spell" } else { "spells" }
     );
     if pages > 1 {
+        if interactive && wheel.spells != 0 {
+            book.page = book.page.saturating_add_signed(wheel.spells).min(pages - 1);
+            book.last = None;
+            interactive = false;
+        }
         if interactive && header.cursor_over() {
             feedback.interactive = true;
             if mouse.just_pressed(MouseButton::Left) {

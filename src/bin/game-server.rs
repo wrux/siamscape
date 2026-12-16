@@ -50,6 +50,9 @@ mod inventory;
 mod journal_book;
 #[path = "../protocol.rs"]
 mod protocol;
+#[cfg(test)]
+#[path = "../scroll.rs"]
+mod scroll;
 #[path = "../social.rs"]
 mod social;
 #[cfg(test)]

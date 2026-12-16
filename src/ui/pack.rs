@@ -244,7 +244,7 @@ pub(super) fn update(
     db: Res<ContentDatabase>,
     mut session: ResMut<GameSession>,
     client: Res<NetworkClient>,
-    page: Res<Page>,
+    (page, wheel): (Res<Page>, Res<wheel::Wheel>),
     mut menu: ResMut<crate::pointer::Menu>,
     mut commands: Commands,
     window: Single<&Window>,
@@ -318,6 +318,9 @@ pub(super) fn update(
         pager.display = display;
     }
     if pages > 1 {
+        if active && view.drag.is_none() && wheel.pack != 0 {
+            view.page = view.page.saturating_add_signed(wheel.pack).min(pages - 1);
+        }
         for (turn, cursor, mut color) in &mut arrows {
             let over = active && cursor.cursor_over();
             color.set_if_neq(BackgroundColor(if over {

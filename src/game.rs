@@ -1,5 +1,5 @@
 use crate::protocol::PlayerGameState;
-use bevy::input::mouse::{MouseMotion, MouseWheel};
+use bevy::input::mouse::MouseMotion;
 use bevy::prelude::*;
 
 use crate::{
@@ -221,9 +221,8 @@ fn axis(positive: bool, negative: bool) -> f32 {
 
 pub fn handle_camera(
     atlas: Single<&Node, With<crate::ui::wayfinding::Atlas>>,
-    chat: Query<&bevy::ui::RelativeCursorPosition, With<crate::chat::LogPanel>>,
+    wheel: Res<crate::ui::wheel::Wheel>,
     mut motion: MessageReader<MouseMotion>,
-    mut mouse_wheel: MessageReader<MouseWheel>,
     buttons: Res<ButtonInput<MouseButton>>,
     keys: Res<ButtonInput<KeyCode>>,
     time: Res<Time>,
@@ -231,7 +230,6 @@ pub fn handle_camera(
 ) {
     if atlas.display != Display::None {
         motion.clear();
-        mouse_wheel.clear();
         return;
     }
     let horizontal = axis(
@@ -251,13 +249,7 @@ pub fn handle_camera(
             orbit.pitch = (orbit.pitch - event.delta.y * 0.005).clamp(0.18, 1.2);
         }
     }
-    if chat.iter().any(|cursor| cursor.cursor_over()) {
-        mouse_wheel.clear();
-        return;
-    }
-    for wheel in mouse_wheel.read() {
-        orbit.distance = (orbit.distance - wheel.y * 0.8).clamp(7.0, 26.0);
-    }
+    orbit.distance = (orbit.distance - wheel.zoom * 0.8).clamp(7.0, 26.0);
 }
 
 fn move_residents(

@@ -13,6 +13,7 @@ pub(crate) mod spellbook;
 mod swap;
 mod tabs;
 mod training_grid;
+pub(crate) mod wheel;
 mod xp_panel;
 pub(crate) use journal::Tracking;
 pub(crate) mod market;
@@ -30,6 +31,8 @@ pub struct UiPlugin;
 impl Plugin for UiPlugin {
     fn build(&self, app: &mut App) {
         portrait::install(app);
+        app.init_resource::<wheel::Wheel>()
+            .add_systems(Update, wheel::route.before(crate::game::handle_camera));
         app.add_systems(Update, swap::update.after(crate::pointer::point));
         app.init_resource::<quest_marks::OpenJournal>().add_systems(
             PostUpdate,

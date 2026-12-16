@@ -17,6 +17,7 @@ mod navigation;
 mod network;
 mod pointer;
 mod protocol;
+mod scroll;
 mod sparring;
 mod ui;
 mod world;

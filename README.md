@@ -664,7 +664,8 @@ In **Silk and Basil**, accept Bua’s request, prepare one jar of balm at the he
 - **Left / Right** rotate the camera. **Up / Down** raise and lower the viewing angle.
 - **L** cycles through night, daylight and the shared clock. This preview changes only your view. The server starts at 16:45 and a full day lasts 32 real minutes. Solo play uses the time since launch.
 - **WASD**: optional direct movement
-- Drag with the middle mouse button to orbit and tilt. Scroll to zoom.
+- Drag with the middle mouse button to orbit and tilt. Scroll over the world to zoom.
+- Scroll over the journal, diary, collection log, skill guide, pack or spellbook to turn pages. Scrolling stops at either end. Scroll over chat to read older messages.
 - **E** near an interactable: use its configured action
 
 ## Content architecture

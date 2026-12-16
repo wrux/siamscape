@@ -447,6 +447,20 @@ impl Book {
         Some(training.recipe(db).unwrap_or(training))
     }
 
+    // The caller supplies a visible row, or the start of a nonempty page.
+    fn select_row(&mut self, row: usize) {
+        match self.view {
+            View::Collection => self.item = row,
+            View::Diary => self.stamp = row,
+            View::Quests => {
+                if let Some(&index) = self.visible.get(row) {
+                    self.selected = index;
+                }
+            }
+            View::Character => (),
+        }
+    }
+
     fn pagination(&self, count: usize, items: usize) -> (usize, usize) {
         if self.view == View::Collection {
             (self.item / SIZE, items.div_ceil(SIZE).max(1))
@@ -459,7 +473,11 @@ impl Book {
 }
 
 pub(super) fn update(
-    (mut page, mut grid): (ResMut<Page>, ResMut<training_grid::SessionView>),
+    (mut page, mut grid, wheel): (
+        ResMut<Page>,
+        ResMut<training_grid::SessionView>,
+        Res<wheel::Wheel>,
+    ),
     content: Res<ContentDatabase>,
     session: Res<GameSession>,
     mouse: Res<ButtonInput<MouseButton>>,
@@ -536,6 +554,13 @@ pub(super) fn update(
     let (current, pages) = book.pagination(diary.len(), items.len());
     let available = !menu.consumed && menu.root.is_none();
     let mut navigated = false;
+    if available && wheel.journal != 0 {
+        let next = current.saturating_add_signed(wheel.journal).min(pages - 1);
+        if next != current {
+            book.select_row(next * SIZE);
+            navigated = true;
+        }
+    }
     if book.view == View::Character {
         for (row, cursor, mut bg) in &mut rows {
             let hovered = available && cursor.cursor_over();
@@ -601,16 +626,10 @@ pub(super) fn update(
                             Entry::Title(i) => current * SIZE + i,
                             _ => unreachable!(),
                         };
-                        if book.view == View::Collection {
-                            if row < items.len() {
-                                book.item = row;
-                            }
-                        } else if book.view == View::Diary {
-                            if row < diary.len() {
-                                book.stamp = row;
-                            }
-                        } else if let Some(&index) = book.visible.get(row) {
-                            book.selected = index;
+                        if (book.view != View::Collection || row < items.len())
+                            && (book.view != View::Diary || row < diary.len())
+                        {
+                            book.select_row(row);
                         }
                     }
                     Entry::Track | Entry::Walk => {
