@@ -15,7 +15,29 @@ pub(crate) struct View {
     partners: std::collections::HashSet<String>,
 }
 
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Quick {
+    Wear(bool),
+    Restore,
+}
+
+fn quick_action(
+    state: &PlayerGameState,
+    item: &crate::content::ItemDefinition,
+    selecting: bool,
+) -> Option<Quick> {
+    if selecting || !state.quick_items.contains(&item.id) || !item.supports_quick_use() {
+        return None;
+    }
+    Some(if item.equipment.is_some() {
+        Quick::Wear(!state.worn.contains(&item.id))
+    } else {
+        Quick::Restore
+    })
+}
+
 struct Drag {
+    quick: Option<Quick>,
     from: usize,
     item: String,
     origin: Vec2,
@@ -239,7 +261,7 @@ pub(super) fn update(
     mut view: ResMut<View>,
     db: Res<ContentDatabase>,
     mut session: ResMut<GameSession>,
-    client: Res<NetworkClient>,
+    mut client: ResMut<NetworkClient>,
     (page, wheel): (Res<Page>, Res<wheel::Wheel>),
     mut menu: ResMut<crate::pointer::Menu>,
     mut commands: Commands,
@@ -285,6 +307,7 @@ pub(super) fn update(
             _ => {}
         }
     }
+    let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
     let right = mouse.just_pressed(MouseButton::Right);
     let active = *page == Page::Pack && !menu.consumed && menu.root.is_none();
     if !active
@@ -362,8 +385,21 @@ pub(super) fn update(
         {
             feedback.hint = Some(format!("Combine with {}\nChoose a recipe", item.name));
         } else if !view.dragging() && selected.0.is_none() && !right {
+            let verb = match quick_action(&session.state, item, shift) {
+                Some(Quick::Wear(true)) => "Wear",
+                Some(Quick::Wear(false)) => "Remove",
+                Some(Quick::Restore) if client.run.energy >= 100. => "",
+                Some(Quick::Restore) => item.energy_action.label(),
+                None if session.state.quick_items.contains(&item.id) => "Select",
+                None => "",
+            };
+            let prefix = if verb.is_empty() {
+                String::new()
+            } else {
+                format!("{verb} ")
+            };
             feedback.hint = Some(format!(
-                "{}  x{}\n{}",
+                "{prefix}{}  x{}\n{}",
                 item.name, session.state.inventory[&item.id], item.description
             ));
         }
@@ -392,6 +428,20 @@ pub(super) fn update(
                 } else {
                     choices.push(("Energy already full".into(), Choice::Cancel));
                 }
+            }
+            if item.supports_quick_use() {
+                let enabled = session.state.quick_items.contains(&item.id);
+                let verb = if enabled {
+                    "Select"
+                } else if item.equipment.is_some() {
+                    "Wear / Remove"
+                } else {
+                    item.energy_action.label()
+                };
+                choices.push((
+                    format!("Set left-click to {verb}"),
+                    Choice::SetQuickItem(item.id.clone(), !enabled),
+                ));
             }
             for (buy, label) in [(false, "Sell"), (true, "Buy")] {
                 if let Some(best) = search.best(&item.id, buy) {
@@ -461,7 +511,14 @@ pub(super) fn update(
     {
         let from = view.index(slot.0);
         if let Some(id) = session.state.pack_id(from) {
+            // Capture the intended action on press. Releasing Shift or receiving
+            // an equipment update mid-click must never turn selection into use.
+            let quick =
+                db.game.items.iter().find(|i| i.id == id).and_then(|item| {
+                    quick_action(&session.state, item, shift || selected.0.is_some())
+                });
             view.drag = Some(Drag {
+                quick,
                 from,
                 item: id.to_owned(),
                 origin: point,
@@ -485,8 +542,7 @@ pub(super) fn update(
             drag.turn_after = 0.42;
         }
         if drag.moving {
-            let insert = session.state.tab_hud.insert_stacks
-                ^ keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
+            let insert = session.state.tab_hud.insert_stacks ^ shift;
             let target = over.filter(|&to| to != drag.from);
             if target != drag.target || insert != drag.insert {
                 drag.insert = insert;
@@ -524,6 +580,18 @@ pub(super) fn update(
                         client.eat(item.id.clone());
                     } else {
                         crate::actions::eat(work, *actor, state, &db.game, &item.id);
+                    }
+                } else if let Some(quick) = drag.quick
+                    && quick_action(&session.state, item, shift || selected.0.is_some())
+                        == Some(quick)
+                {
+                    match quick {
+                        Quick::Wear(wear) => {
+                            client.set_worn(&mut session.state, &db, item.id.clone(), wear)
+                        }
+                        Quick::Restore => {
+                            client.restore_energy(&mut session.state, &db, item.id.clone())
+                        }
                     }
                 } else if let Some(first) = selected.0.as_deref()
                     && first != item.id
@@ -699,6 +767,34 @@ mod tests {
             ..default()
         }
     }
+    #[test]
+    fn quick_clicks_follow_worn_state_and_yield_to_recipe_selection() {
+        let db = content();
+        let mut state = PlayerGameState::default();
+        let mut client = NetworkClient::default();
+        for id in ["basket", "sweet_rice", "balm", "river_tea"] {
+            let item = db.game.items.iter().find(|i| i.id == id).unwrap();
+            state.inventory.insert(id.into(), 1);
+            assert_eq!(quick_action(&state, item, false), None);
+            client.set_quick_item(&mut state, &db, id.into(), true);
+            assert_eq!(quick_action(&state, item, true), None);
+            if id == "basket" {
+                assert_eq!(quick_action(&state, item, false), Some(Quick::Wear(true)));
+                client.set_worn(&mut state, &db, id.into(), true);
+                assert_eq!(quick_action(&state, item, false), Some(Quick::Wear(false)));
+            } else {
+                assert_eq!(quick_action(&state, item, false), Some(Quick::Restore));
+                client.run.energy = 100.;
+                client.restore_energy(&mut state, &db, id.into());
+                assert_eq!(state.inventory[id], 1);
+                client.run.energy = 10.;
+                client.restore_energy(&mut state, &db, id.into());
+                assert_eq!(client.run.energy, 10. + item.run_energy.unwrap() as f32);
+                assert!(!state.inventory.contains_key(id));
+            }
+        }
+    }
+
     #[test]
     fn combining_rice_with_bamboo_offers_exact_rounds_at_the_local_hearth() {
         use crate::pointer::Choice;

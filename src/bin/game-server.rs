@@ -1109,6 +1109,9 @@ fn read_client(
                             changed_state = true;
                         }
                     }
+                    ClientMessage::SetQuickItem { item_id, enabled } => {
+                        changed_state = player.state.set_quick_item(&game, item_id, enabled);
+                    }
                     ClientMessage::SetLeftClick { object, choice } => {
                         if let Some(pref) = &choice
                             && !world

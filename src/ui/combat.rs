@@ -774,10 +774,6 @@ pub(super) fn update(
         }
     }
     if let Some((id, wear)) = change {
-        if network.connected {
-            network.set_worn(id, wear);
-        } else {
-            session.state.set_worn(&db.game, &id, wear);
-        }
+        network.set_worn(&mut session.state, &db, id, wear);
     }
 }

@@ -48,7 +48,7 @@ Click a name to perform the same action as clicking its model. Right-click for t
 
 Press **R** or click the boot beside the minimap to switch between walking and running. Running doubles travel speed for up to 20 seconds at full energy. At zero you keep walking along the same route. Walking and standing still restore energy, faster at higher Agility levels. You need at least 5% to start running again. Logging back in starts you walking with your saved energy plus normal recovery for the time spent offline. New characters and older saves without an energy record start full. Teleporting keeps your current energy.
 
-For a boost on the road, prepare **Basil Balm** at the herbal mortar west of Chatuchak. Open the pack with **2**, right-click the jar and choose **Apply**. Each jar restores up to 30 percentage points of run energy. At full energy the jar stays in your pack. Left-click still selects it for delivery to Bua. Items opt in with `run_energy: Some(30)` in `gameplay.ron` (1–100).
+For a boost on the road, prepare **Basil Balm** at the herbal mortar west of Chatuchak. Open the pack with **2**, right-click the jar and choose **Apply**. Each jar restores up to 30 percentage points of run energy. At full energy the jar stays in your pack. By default, left-click selects it for delivery to Bua. Items opt in with `run_energy: Some(30)` in `gameplay.ron` (1–100).
 
 Press **3** and choose **Character** for combat level, total level, lifetime XP and session XP. Click **Combat level** for combat options, **Session XP** for gains by skill, or **Total level** or **Total XP** for the level grid. **City diary** opens the stamp list. **Quests completed** clears any quest filter and opens the full list. The green bar counts unique quests completed. Click **In progress**, **Not started** or **Completed** to browse that list. Replaying a finished quest shows it in both In progress and Completed without adding a second completion to the bar.
 
@@ -195,7 +195,7 @@ Visit [Sipsongbana](http://127.0.0.1:4173/?start=sipsongbana) and speak to Paan,
 
 Steep a bunch at the brass kettle on the west side for two cups of River Tea and 18 Cooking XP. Serve one cup to Paan for 6 baht and 24 Herblore XP. The order is repeatable. Right-click a spare cup and choose **Drink** to recover up to 20 percentage points of run energy. A full energy bar leaves the cup in your pack. The shoots and tea can also be traded at Chatuchak.
 
-The quest and supplies are defined in `gameplay.ron`. Use `energy_action: Drink` on a consumable with `run_energy` to change its inventory action and journal message. Other energy items default to **Apply**. Run `python3 tools/ferry_tea.py` to rebuild the garden, stove and icons.
+The quest and supplies are defined in `gameplay.ron`. Use `energy_action: Drink` or `energy_action: Eat` on a consumable with `run_energy` to change its inventory action and journal message. Other energy items default to **Apply**. Run `python3 tools/ferry_tea.py` to rebuild the garden, stove and icons.
 
 ### Carvers' Grove
 
@@ -331,7 +331,7 @@ Each chest uses the same `storage: true` interaction. The server checks the stat
 
 ### Wearing items
 
-Press **2**, right-click an item and choose **Wear** or **Remove**. A teal slot and a **W** in the upper right mark worn items. Left-click still selects them for crafting and deliveries. Selling or spending the last item in a worn stack removes it from the character. Other players can see equipped models without seeing stack counts.
+Press **2**, right-click an item and choose **Wear** or **Remove**. A teal slot and a **W** in the upper right mark worn items. By default, left-click selects them for crafting and deliveries. Selling or spending the last item in a worn stack removes it from the character. Other players can see equipped models without seeing stack counts.
 
 | Slot | Item | Where to find it |
 | --- | --- | --- |
@@ -360,6 +360,12 @@ Press **5** for worn equipment. Click the character to turn the preview a quarte
 The test account starts with wraps and baskets. You can wear one item per slot. Changes persist through outfit fittings, logout and travel. Practice bouts use the Guard bonus from equipment worn at the start. Changing gear during a bout updates the available styles and special immediately.
 
 To add another wearable to an item in `gameplay.ron`, use `equipment: Some((slot: Hands, model: "models/crimson-wraps.glb", guard: 1))`. Hand models attach at both elbows. Back and waist models use torso coordinates. Run `python3 tools/accessories.py` to regenerate all three overlays.
+
+### Inventory shortcuts
+
+Right-click gear or a run energy supply in your pack and choose **Set left-click to Wear / Remove**, **Apply**, **Drink** or **Eat**, depending on the item. Each character remembers the choice for that item across slots and logins. Dragging only moves the stack.
+
+**Shift-click** selects the item for a recipe or delivery. When you already have an item selected, clicking a second item tries to combine them. To restore the default, right-click the item and choose **Set left-click to Select**.
 
 ### Changing clothes
 

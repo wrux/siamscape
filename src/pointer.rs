@@ -39,6 +39,7 @@ pub enum Choice {
     AnyFree(crate::navigation::Stop, WorldInteractable),
     Station(Vec3, WorldInteractable, Option<usize>),
     EditLeftClick(usize),
+    SetQuickItem(String, bool),
     SetLeftClick(String, Option<crate::protocol::LeftClick>),
     MapRecipe(crate::navigation::Stop),
     StationGuide(usize, usize),
@@ -1441,6 +1442,9 @@ pub fn point(
                     menu.consumed = true;
                     return;
                 }
+                Choice::SetQuickItem(id, enabled) => {
+                    network.set_quick_item(&mut session.state, &content, id.clone(), *enabled);
+                }
                 Choice::SetLeftClick(object, choice) => {
                     network.set_left_click(&mut session.state, object.clone(), choice.clone());
                 }
@@ -1460,11 +1464,7 @@ pub fn point(
                 Choice::SetWorn(id, worn) => {
                     feedback.mark(menu.origin, Intent::Use);
                     selection.0 = None;
-                    if network.connected {
-                        network.set_worn(id.clone(), *worn);
-                    } else {
-                        session.state.set_worn(&content.game, id, *worn);
-                    }
+                    network.set_worn(&mut session.state, &content, id.clone(), *worn);
                 }
                 Choice::Cast(id, repeat) => {
                     crate::ui::spellbook::cast(
@@ -1479,21 +1479,7 @@ pub fn point(
                 }
                 Choice::RestoreEnergy(item_id) => {
                     feedback.mark(menu.origin, Intent::Use);
-                    if network.run.energy >= 100. {
-                        session
-                            .state
-                            .journal
-                            .push("Your run energy is already full.".into());
-                    } else if network.connected {
-                        network.restore_energy(item_id.clone());
-                    } else {
-                        crate::actions::restore_energy(
-                            &mut network.run,
-                            &mut session.state,
-                            &content.game,
-                            item_id,
-                        );
-                    }
+                    network.restore_energy(&mut session.state, &content, item_id.clone());
                 }
                 Choice::Examine(text) => {
                     feedback.mark(menu.origin, Intent::Use);

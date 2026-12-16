@@ -999,7 +999,23 @@ fn refresh_hud(
                         format!("Use {} on...\nEsc to cancel", item.name)
                     }
                 } else if let Some((item, count)) = hovered {
-                    if let Some(gear) = &item.equipment {
+                    if session.state.quick_items.contains(&item.id) && item.supports_quick_use() {
+                        let action = if item.equipment.is_some() {
+                            if session.state.worn.contains(&item.id) {
+                                "Remove"
+                            } else {
+                                "Wear"
+                            }
+                        } else if network.run.energy >= 100. {
+                            "Energy full"
+                        } else {
+                            item.energy_action.label()
+                        };
+                        format!(
+                            "{action}  /  {} x{}\nShift-click to select",
+                            item.name, count
+                        )
+                    } else if let Some(gear) = &item.equipment {
                         let action = if session.state.worn.contains(&item.id) {
                             "remove"
                         } else {

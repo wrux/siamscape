@@ -140,6 +140,20 @@ impl NetworkClient {
         }
     }
 
+    pub fn set_quick_item(
+        &self,
+        state: &mut PlayerGameState,
+        db: &ContentDatabase,
+        item_id: String,
+        enabled: bool,
+    ) {
+        if !self.connected {
+            state.set_quick_item(&db.game, item_id, enabled);
+        } else if let Some(tx) = &self.outbound {
+            let _ = tx.send(ClientMessage::SetQuickItem { item_id, enabled });
+        }
+    }
+
     pub fn set_left_click(
         &self,
         state: &mut PlayerGameState,
@@ -365,13 +379,32 @@ impl NetworkClient {
             let _ = tx.send(ClientMessage::MoveItem(request));
         }
     }
-    pub fn set_worn(&self, item_id: String, worn: bool) {
-        if let Some(tx) = &self.outbound {
+    pub fn set_worn(
+        &self,
+        state: &mut PlayerGameState,
+        db: &ContentDatabase,
+        item_id: String,
+        worn: bool,
+    ) {
+        if !self.connected {
+            state.set_worn(&db.game, &item_id, worn);
+        } else if let Some(tx) = &self.outbound {
             let _ = tx.send(ClientMessage::SetWorn { item_id, worn });
         }
     }
-    pub fn restore_energy(&self, item_id: String) {
-        if let Some(tx) = &self.outbound {
+    pub fn restore_energy(
+        &mut self,
+        state: &mut PlayerGameState,
+        db: &ContentDatabase,
+        item_id: String,
+    ) {
+        if self.run.energy >= 100. {
+            state
+                .journal
+                .push("Your run energy is already full.".into());
+        } else if !self.connected {
+            crate::actions::restore_energy(&mut self.run, state, &db.game, &item_id);
+        } else if let Some(tx) = &self.outbound {
             let _ = tx.send(ClientMessage::RestoreEnergy { item_id });
         }
     }

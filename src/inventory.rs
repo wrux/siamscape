@@ -28,7 +28,31 @@ impl GameDefinitions {
     }
 }
 
+impl crate::content::ItemDefinition {
+    // A quick click must have one unambiguous action. Never bypass confirmation.
+    pub fn supports_quick_use(&self) -> bool {
+        !self.confirm_use && (self.equipment.is_some() ^ self.run_energy.is_some())
+    }
+}
+
 impl PlayerGameState {
+    pub fn set_quick_item(
+        &mut self,
+        game: &GameDefinitions,
+        item_id: String,
+        enabled: bool,
+    ) -> bool {
+        if !enabled {
+            return self.quick_items.remove(&item_id);
+        }
+        self.inventory.get(&item_id).is_some_and(|&n| n > 0)
+            && game
+                .items
+                .iter()
+                .any(|i| i.id == item_id && i.supports_quick_use())
+            && self.quick_items.insert(item_id)
+    }
+
     pub fn trade(
         &self,
         game: &GameDefinitions,
@@ -351,6 +375,41 @@ mod tests {
     fn game() -> GameDefinitions {
         ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap()
     }
+    #[test]
+    fn quick_use_is_optional_owned_and_retained_across_stack_changes() {
+        let mut game = game();
+        let mut state = PlayerGameState::default();
+        for id in ["baht", "sticky_rice", "basket", "balm"] {
+            state.inventory.insert(id.into(), 1);
+        }
+        for id in ["unknown", "baht", "sticky_rice", "river_tea"] {
+            assert!(!state.set_quick_item(&game, id.into(), true));
+        }
+        let balm = game.items.iter_mut().find(|i| i.id == "balm").unwrap();
+        balm.confirm_use = true;
+        assert!(!state.set_quick_item(&game, "balm".into(), true));
+        let before = state.inventory.clone();
+        assert!(state.set_quick_item(&game, "basket".into(), true));
+        assert!(!state.set_quick_item(&game, "basket".into(), true));
+        assert_eq!(state.inventory, before);
+        assert!(state.worn.is_empty());
+        state.inventory.remove("basket");
+        state.sync_pack(&game);
+        let mut saved: PlayerGameState =
+            serde_json::from_slice(&serde_json::to_vec(&state).unwrap()).unwrap();
+        assert!(saved.quick_items.contains("basket"));
+        assert!(!saved.set_worn(&game, "basket", true));
+        assert!(saved.set_quick_item(&game, "basket".into(), false));
+        let old = serde_json::to_value(&saved).unwrap();
+        assert!(old.get("quick_items").is_none());
+        assert!(
+            serde_json::from_value::<PlayerGameState>(old)
+                .unwrap()
+                .quick_items
+                .is_empty()
+        );
+    }
+
     #[test]
     fn collection_remembers_sold_and_stored_items_across_saves() {
         let g = game();

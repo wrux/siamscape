@@ -141,6 +141,10 @@ pub enum ClientMessage {
         object_id: String,
         order: Option<ShopOrder>,
     },
+    SetQuickItem {
+        item_id: String,
+        enabled: bool,
+    },
     SetLeftClick {
         object: String,
         choice: Option<LeftClick>,
@@ -746,6 +750,8 @@ pub struct PlayerGameState {
     pub facing: i16,
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub left_clicks: HashMap<String, LeftClick>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub quick_items: BTreeSet<String>,
     #[serde(default, skip_serializing_if = "TabHud::is_default")]
     pub tab_hud: TabHud,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]

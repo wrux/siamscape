@@ -53,6 +53,16 @@ try {
   }
   assert.deepEqual((await wear(first,'boxing_wraps')).state.worn,['boxing_wraps']);
   assert.deepEqual((await wear(first,'basket')).state.worn,['boxing_wraps','basket']);
+  const quick=(item_id,enabled=true)=>({type:'set_quick_item',item_id,enabled});
+  for(const id of ['river_sash','baht','bamboo','unknown']){
+    first.socket.send(JSON.stringify(quick(id)));
+  }
+  const enabled=await first.request(quick('basket'),'player_state');
+  assert.deepEqual(enabled.state.quick_items,['basket']);
+  const both=await first.request(quick('balm'),'player_state');
+  assert.deepEqual(both.state.quick_items,['balm','basket']);
+  assert.deepEqual(both.state.inventory,first.state.inventory);
+  assert.deepEqual(both.state.worn,['boxing_wraps','basket']);
   const slots=first.state.pack_slots;
   const settings={digits:[1,2,3,4,5,6,7],bottom:false,insert_stacks:true,labels:'expanded'};
   const prefs=await first.request({type:'set_tab_hud',settings},'player_state');
@@ -80,9 +90,13 @@ try {
   assert.equal(second.state.inventory.holy_basil,30);
   assert.deepEqual(second.state.pack_slots,slots);
   assert.equal(second.state.tab_hud,undefined);
+  assert.equal(second.state.quick_items,undefined);
   const resumed=await enter(first.browser);
   assert.equal(first.id,resumed.id);
   assert.deepEqual(resumed.state,state);
+  assert.deepEqual(resumed.state.quick_items,['balm','basket']);
+  const reset=await resumed.request(quick('basket',false),'player_state');
+  assert.deepEqual(reset.state.quick_items,['balm']);
   assert.equal(resumed.state.tab_hud.labels,'expanded');
   assert.equal(second.state.diary_stamps,undefined);
   console.log('City diary stamp persisted privately across sign-in.');
@@ -95,6 +109,7 @@ try {
       if(!actor || (actor.worn??[]).length!==expected.length)continue;
       assert.deepEqual(actor.worn??[],expected);
       assert.equal(actor.inventory,undefined);
+      assert.equal(actor.quick_items,undefined);
       assert.equal(actor.can_trade ?? false,false);
       assert.equal(packet.players.find(p=>p.id===second.player_id).can_trade ?? false,false);
       return;
@@ -285,6 +300,7 @@ try {
   assert.equal(second.state.inventory.holy_basil,30);
   assert.deepEqual(second.state.pack_slots,slots);
   assert.equal(second.state.tab_hud,undefined);
+  assert.equal(second.state.quick_items,undefined);
   const mage=await enter('','yard');
   const autocast=spell=>({kind:'autocast',spell});
   mage.socket.send(JSON.stringify({type:'combat',input:autocast('spell_dew')}));
