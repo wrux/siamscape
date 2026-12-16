@@ -197,6 +197,10 @@ See [skill design](docs/skills.md) and the [live level and reward ledger](docs/s
 
 Open Mining or Woodcutting → **Unlocks** to see tool tiers, prices and seller locations. The first upgrades cost 12 baht at [Forged Tools](http://localhost:4174/?start=temple) just north of the Bangkok kiln. The fastest eligible tool in your pack applies automatically. View your current gathering times in **Training**. On an isolated preview with demo login enabled, run `node web/check-tools.mjs` to check shopping, shared timers, reconnects and Firemaking.
 
+[Visit Carvers’ Grove](http://localhost:4174/?start=carvers) and look south for the two lantern-lit benches. The **Inlay Bench** unlocks Silver Thread, Teak Relief and Padauk Chest at Crafting 20, 35 and 50. The **Festival Bench** unlocks Ironwood Loom, Agarwood Case and Spirit Mask at 65, 80 and 92. Right-click either bench for a Workshop Hammer. See [recipes and prices](docs/skills.md#crafting-in-lamphun).
+
+To try the cosmetics without levelling, trade with the **Lamphun Collector** between the benches. The Padauk Chest is on page one and the Spirit Mask is on page two. Right-click the item in your pack, choose **Wear** and open **Gear** to see it on your back. Run `node web/check-artisans.mjs` on an isolated test preview to verify the workshop and equipment with two players. Run `python3 tools/region.py` to rebuild the benches, wearable models and icons from `tools/artisans.py`.
+
 [Start in the grove](http://localhost:4174/?start=carvers) or follow the road west from Lamphun's chedi. The red-fruited paper mulberries grow on the grass beside the paving. Each harvest gives one Mulberry Wood and 26 Woodcutting XP. Walk between trees while the stumps regrow or right-click to queue up to four harvests.
 
 - Press one bundle at the **Paper Vat** for two sheets of Mulberry Paper and 31 Crafting XP. Use the paper for kites, parasols or boat lanterns.
@@ -333,7 +337,7 @@ Press **2**, right-click an item and choose **Wear** or **Remove**. A teal slot 
 | Waist | Marigold Garland | String fresh flowers in Chiang Mai. Wear the garland or offer it for Prayer XP. |
 | Waist | River Sash | Weave blue and raw silk at Silk Landing. The sash is cosmetic. |
 
-Open **Gear** and right-click any slot to switch items or find missing gear. **Find** opens its collection entry with a route to the ingredients. A chest count means you already have a stored copy. Equipping a back item turns the portrait to show it. Click the portrait to inspect it from another angle. All three back items are cosmetic. Using the last copy for a quest clears the slot.
+Open **Gear** and right-click any slot to switch items or find missing gear. **Find** opens its collection entry with a route to the ingredients. A chest count means you already have a stored copy. Equipping a back item turns the portrait to show it. Click the portrait to inspect it from another angle. Back items are cosmetic. Using the last copy for a quest clears the slot.
 
 Run `node web/check-accessories.mjs` on a fresh isolated preview with the same test database and port environment to check crafting, swapping, visibility to a second player and saved equipment.
 

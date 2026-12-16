@@ -80,6 +80,12 @@
         (id: "pickaxe", loan: true, icon: Some("ui/pickaxe.png"), name: "Pickaxe", description: "Keep this borrowed pickaxe in your pack while gathering. Reusable.", color: "#d5a867", stackable: false),
         (id: "tiger_seal", market_price: Some(9), icon: Some("ui/tiger-seal.png"), name: "Tiger Seal", description: "Combine with Mulberry Wood at the Carving Table in Lamphun.", color: "#ee9239", stackable: true),
         (id: "tiger_sash", equipment: Some((slot: Waist, model: "models/tiger-sash.glb", guard: 1)), market_price: Some(18), icon: Some("ui/tiger-sash.png"), name: "Tiger Sash", description: "A woven waist sash with a jade tiger seal. Adds 1 Guard.", color: "#ea894c", stackable: true),
+        (id: "silver_thread", market_price: Some(26), icon: Some("ui/silver-thread.png"), name: "Silver Thread", description: "A fine silver coil for inlaying padauk chests and agarwood cases.", color: "#b7dfec", stackable: true),
+        (id: "teak_relief", market_price: Some(21), icon: Some("ui/teak-relief.png"), name: "Teak Relief", description: "A lotus traced from mulberry paper and carved in teak.", color: "#e3a841", stackable: true),
+        (id: "padauk_chest", equipment: Some((slot: Back, model: "models/padauk-chest.glb")), market_price: Some(60), icon: Some("ui/padauk-chest.png"), name: "Padauk Chest", description: "Wear this red travelling chest on your back. Cosmetic only.", color: "#bf4326", stackable: true),
+        (id: "ironwood_loom", market_price: Some(45), icon: Some("ui/ironwood-loom.png"), name: "Ironwood Loom", description: "A miniature silk loom for the collector in Carvers' Grove.", color: "#11776f", stackable: true),
+        (id: "agarwood_case", market_price: Some(81), icon: Some("ui/agarwood-case.png"), name: "Agarwood Case", description: "A silver-bound case that carries the scent of the wood.", color: "#94414b", stackable: true),
+        (id: "spirit_mask", equipment: Some((slot: Back, model: "models/spirit-mask.glb")), market_price: Some(105), icon: Some("ui/spirit-mask.png"), name: "Spirit Mask", description: "Wear this gilded festival mask on your back. Cosmetic only.", color: "#44d6ac", stackable: true),
         (id: "teak_elephant", market_price: Some(15), icon: Some("ui/teak-elephant.png"), name: "Teak Elephant", description: "Leave at the Elephant Shrine in western Lamphun.", color: "#cd7634", stackable: true),
         (id: "sea_salt", market_price: Some(3), icon: Some("ui/sea-salt.png"), name: "Sea Salt", description: "White crystals from the southern pans. Toast with sticky rice.", color: "#d1ece3", stackable: true),
         (id: "rice_cracker", healing: Some(4), market_price: Some(7), icon: Some("ui/rice-cracker.png"), name: "Rice Cracker", description: "A crisp round of toasted rice and salt. Restores 4 HP in a bout.", color: "#e59943", stackable: true),
@@ -117,7 +123,7 @@
         (id: "sun_tile", market_price: Some(10), icon: Some("ui/sun-tile.png"), name: "Sun Tile", description: "Fit into the Sun Gate in Bagan.", color: "#55bcb1", stackable: true),
         (id: "tea_tips", market_price: Some(3), icon: Some("ui/tea-tips.png"), name: "Tea Shoots", description: "Steep at the riverside kettle in Sipsongbana.", color: "#95cf45", stackable: true),
         (id: "river_tea", run_energy: Some(20), energy_action: Drink, market_price: Some(4), icon: Some("ui/river-tea.png"), name: "River Tea", description: "Drink for 20% run energy or serve at the ferry.", color: "#79dad2", stackable: true),
-        (id: "work_hammer", loan: true, icon: Some("ui/work_hammer.png"), name: "Workshop Hammer", description: "Borrow at any mineral works kiln. Used for shaping metal and crushing stone.", color: "#819aa4", stackable: false),
+        (id: "work_hammer", loan: true, icon: Some("ui/work_hammer.png"), name: "Workshop Hammer", description: "Borrow at a mineral kiln or either artisan bench in Carvers' Grove.", color: "#819aa4", stackable: false),
         (id: "limestone", market_price: Some(5), icon: Some("ui/limestone.png"), name: "Limestone", description: "Use at the Limestone Kiln near Ayutthaya to make Lime Plaster.", color: "#e9dbac", stackable: true),
         (id: "plaster", market_price: Some(10), icon: Some("ui/plaster.png"), name: "Lime Plaster", description: "Sell to the Limestone Merchant near Ayutthaya.", color: "#e9dbac", stackable: true),
         (id: "iron_sand", market_price: Some(7), icon: Some("ui/iron_sand.png"), name: "Iron Sand", description: "Use at the Iron Sand Kiln near Sukhothai to make Iron Fitting.", color: "#d28453", stackable: true),
@@ -429,6 +435,8 @@
         [
             (item: "mulberry_wood", at: "mulberry_0"),
             (item: "saa_paper", at: "grove_vat", needs: ["mulberry_wood"]),
+            (item: "teak_log", at: "teak_1"),
+            (item: "teak_relief", at: "grove_inlay", needs: ["teak_log", "saa_paper"]),
         ],
         [
             (item: "teak_log", at: "teak_1"),
@@ -459,6 +467,16 @@
         [
             (item: "silver", at: "seam_silver_0"),
             (item: "silver_wire", at: "forge_silver", needs: ["silver"]),
+            (item: "silver_thread", at: "grove_inlay", needs: ["silver_wire"]),
+            (item: "padauk_log", at: "trail_padauk_0"),
+            (item: "padauk_chest", at: "grove_inlay", needs: ["padauk_log", "silver_thread"]),
+            (item: "agarwood_log", at: "trail_agarwood_0"),
+            (item: "agarwood_case", at: "grove_festival", needs: ["agarwood_log", "silver_thread"]),
+        ],
+        [
+            (item: "ironwood_log", at: "trail_ironwood_0"),
+            (item: "raw_silk", at: "silk_frame"),
+            (item: "ironwood_loom", at: "grove_festival", needs: ["ironwood_log", "raw_silk"]),
         ],
         [
             (item: "iron_sand", at: "seam_iron_sand_0"),
@@ -469,6 +487,8 @@
         [
             (item: "gold", at: "seam_gold_0"),
             (item: "gold_leaf", at: "forge_gold", needs: ["gold"]),
+            (item: "spirit_log", at: "trail_spirit_0"),
+            (item: "spirit_mask", at: "grove_festival", needs: ["spirit_log", "gold_leaf"]),
         ],
         [
             (item: "blue_ore", at: "seam_blue_ore_0"),
@@ -1455,6 +1475,49 @@
             ConsumeItem(item_id: "mulberry_wood", amount: 1),
             GrantExperience(skill_id: "firemaking", amount: 42),
             ShowMessage(text: "A curl of flame catches among the embers."),
+        ]),
+        (id: "make_silver_thread", tool: Some("work_hammer"), prop: Some((model: "models/work-hammer.glb", grip: RightWrist, pitch: 1.39)), requirement: Some(("crafting", 20)), rounds: 10, motion: Gather, prompt: "Spin silver thread", duration_ms: 2600, working: Some("Making silver thread"), actions: [
+            ConsumeItem(item_id: "silver_wire", amount: 1),
+            GiveItem(item_id: "silver_thread", amount: 1),
+            GrantExperience(skill_id: "crafting", amount: 38),
+        ]),
+        (id: "make_teak_relief", tool: Some("work_hammer"), prop: Some((model: "models/work-hammer.glb", grip: RightWrist, pitch: 1.39)), requirement: Some(("crafting", 35)), rounds: 10, motion: Gather, prompt: "Carve teak relief", duration_ms: 3200, working: Some("Making teak relief"), actions: [
+            ConsumeItem(item_id: "teak_log", amount: 1),
+            ConsumeItem(item_id: "saa_paper", amount: 1),
+            GiveItem(item_id: "teak_relief", amount: 1),
+            GrantExperience(skill_id: "crafting", amount: 65),
+        ]),
+        (id: "make_padauk_chest", tool: Some("work_hammer"), prop: Some((model: "models/work-hammer.glb", grip: RightWrist, pitch: 1.39)), requirement: Some(("crafting", 50)), rounds: 10, motion: Gather, prompt: "Inlay padauk chest", duration_ms: 4200, working: Some("Making padauk chest"), actions: [
+            ConsumeItem(item_id: "padauk_log", amount: 1),
+            ConsumeItem(item_id: "silver_thread", amount: 1),
+            GiveItem(item_id: "padauk_chest", amount: 1),
+            GrantExperience(skill_id: "crafting", amount: 95),
+        ]),
+        (id: "make_ironwood_loom", tool: Some("work_hammer"), prop: Some((model: "models/work-hammer.glb", grip: RightWrist, pitch: 1.39)), requirement: Some(("crafting", 65)), rounds: 10, motion: Gather, prompt: "Build ironwood loom", duration_ms: 4800, working: Some("Making ironwood loom"), actions: [
+            ConsumeItem(item_id: "ironwood_log", amount: 1),
+            ConsumeItem(item_id: "raw_silk", amount: 1),
+            GiveItem(item_id: "ironwood_loom", amount: 1),
+            GrantExperience(skill_id: "crafting", amount: 125),
+        ]),
+        (id: "make_agarwood_case", tool: Some("work_hammer"), prop: Some((model: "models/work-hammer.glb", grip: RightWrist, pitch: 1.39)), requirement: Some(("crafting", 80)), rounds: 10, motion: Gather, prompt: "Inlay agarwood case", duration_ms: 5400, working: Some("Making agarwood case"), actions: [
+            ConsumeItem(item_id: "agarwood_log", amount: 1),
+            ConsumeItem(item_id: "silver_thread", amount: 1),
+            GiveItem(item_id: "agarwood_case", amount: 1),
+            GrantExperience(skill_id: "crafting", amount: 160),
+        ]),
+        (id: "make_spirit_mask", tool: Some("work_hammer"), prop: Some((model: "models/work-hammer.glb", grip: RightWrist, pitch: 1.39)), requirement: Some(("crafting", 92)), rounds: 10, motion: Gather, prompt: "Gild spirit mask", duration_ms: 6100, working: Some("Making spirit mask"), actions: [
+            ConsumeItem(item_id: "spirit_log", amount: 1),
+            ConsumeItem(item_id: "gold_leaf", amount: 1),
+            GiveItem(item_id: "spirit_mask", amount: 1),
+            GrantExperience(skill_id: "crafting", amount: 215),
+        ]),
+        (id: "trade_carvings", prompt: "Trade finished crafts", shop: [
+            (item: "silver_thread", buy: 32, sell: 19),
+            (item: "teak_relief", buy: 26, sell: 15),
+            (item: "padauk_chest", buy: 75, sell: 45),
+            (item: "ironwood_loom", buy: 56, sell: 33),
+            (item: "agarwood_case", buy: 101, sell: 60),
+            (item: "spirit_mask", buy: 131, sell: 78),
         ]),
         (id: "carve_elephant", motion: Weave, rounds: 10, prompt: "Carve teak elephant", duration_ms: 3600, working: Some("Carving a small elephant"), actions: [
             ConsumeItem(item_id: "teak_log", amount: 1),

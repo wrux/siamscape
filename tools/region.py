@@ -497,6 +497,8 @@ from crystal_bank import build as crystal_bank
 bank = next(site for site in SITES if site[0]=='temple_crystal')
 crystal_bank(prefabs,objects,dot,rect,tup,*bank[3:5])
 seam_groups.extend(paddy_groups)
+from artisans import build as artisans
+artisans(prefabs, objects, dot, tup)
 
 # A north-up route chart. City names are live UI controls in the game.
 from atlas import draw_atlas

@@ -21,6 +21,7 @@ pub struct Menu {
     pages: Vec<TargetPage>,
     page: usize,
     anchor: Vec2,
+    width: f32,
 }
 
 struct TargetPage {
@@ -84,7 +85,7 @@ pub enum Choice {
     Cancel,
 }
 
-const WIDTH: f32 = 292.;
+const MIN_WIDTH: f32 = 292.;
 const ROW: f32 = 27.;
 const GOLD: Color = Color::srgb(1., 0.81, 0.43);
 const HOVER: Color = Color::srgb(0.47, 0.19, 0.09);
@@ -142,6 +143,24 @@ impl Menu {
         );
     }
 
+    // Reserve room for the live status before it arrives, including the
+    // longest tool label. The default UI font is monospace at 14 and 13 px.
+    fn width(pages: &[TargetPage], viewport: f32) -> f32 {
+        let mut width = MIN_WIDTH;
+        for page in pages {
+            width = width.max(28. + page.title.chars().count() as f32 * 8.5);
+            for (text, choice) in &page.choices {
+                let badge = match choice {
+                    Choice::Use(..) | Choice::Station(..) => 172.,
+                    Choice::Take(_) | Choice::Friend(_) => 76.,
+                    _ => 0.,
+                };
+                width = width.max(28. + text.chars().count() as f32 * 8.5 + badge);
+            }
+        }
+        width.min(viewport)
+    }
+
     fn height(pages: &[TargetPage]) -> f32 {
         // Reserve room for the longest list so the arrows never jump between clicks.
         let longest = pages
@@ -160,7 +179,8 @@ impl Menu {
         pages: Vec<TargetPage>,
     ) {
         let height = Self::height(&pages);
-        let left = (cursor.x - WIDTH * 0.5).clamp(0., (bounds.x - WIDTH).max(0.));
+        self.width = Self::width(&pages, bounds.x);
+        let left = (cursor.x - self.width * 0.5).clamp(0., (bounds.x - self.width).max(0.));
         let top = (cursor.y - 10.).clamp(0., (bounds.y - height).max(0.));
         self.anchor = Vec2::new(left, top);
         self.pages = pages;
@@ -189,7 +209,7 @@ impl Menu {
                     position_type: PositionType::Absolute,
                     left: px(self.anchor.x),
                     top: px(self.anchor.y),
-                    width: px(WIDTH),
+                    width: px(self.width),
                     height: px(height),
                     flex_direction: FlexDirection::Column,
                     border: UiRect::all(px(2)),
@@ -1385,7 +1405,7 @@ pub fn point(
                         .iter()
                         .any(|(_, c)| matches!(c, Choice::Station(..) | Choice::Use(..)))
                     {
-                        anchor = menu.anchor + Vec2::new(WIDTH * 0.5, 10.);
+                        anchor = menu.anchor + Vec2::new(menu.width * 0.5, 10.);
                     }
                     if links.iter().any(|(_, c)| matches!(c, Choice::Drop(_))) {
                         // A double click should land on the heading or Cancel.
@@ -2094,11 +2114,12 @@ pub fn point(
             selection.0 = None;
             menu.origin = pointer;
             let bounds = window.size() / scale.0;
+            let width = Menu::width(&pages, bounds.x);
             // Keep the centre and edges of the dial visible when paging.
             let anchor = if Menu::height(&pages) + 244. <= bounds.y {
-                Vec2::new(bounds.x - WIDTH * 0.5 - 12., 254.)
+                Vec2::new(bounds.x - width * 0.5 - 12., 254.)
             } else {
-                Vec2::new(bounds.x - 244. - WIDTH * 0.5, pointer.y / scale.0)
+                Vec2::new(bounds.x - 244. - width * 0.5, pointer.y / scale.0)
             };
             menu.open_targets(&mut commands, bounds, anchor, pages);
             menu.consumed = true;
@@ -2736,7 +2757,7 @@ mod tests {
             .map(|id| TargetPage {
                 title: "Ripe Rice".into(),
                 choices: vec![(
-                    "Pick rice".into(),
+                    "Harvest ripe rice".into(),
                     Choice::Use(
                         Vec3::ZERO,
                         WorldInteractable {
@@ -2771,12 +2792,16 @@ mod tests {
             pages,
         );
         assert_eq!(menu.site(), Some(plots[0]));
+        let width = menu.width;
+        assert!(width > MIN_WIDTH);
+        assert_eq!(Menu::width(&menu.pages, 250.), 250.);
         menu.show_page(&mut commands, menu.turn(1).unwrap());
         assert_eq!(menu.site(), Some(plots[1]));
         assert_eq!(menu.player(), None);
         menu.show_page(&mut commands, menu.turn(1).unwrap());
         assert_eq!(menu.site(), None);
         assert_eq!(menu.player(), Some(17));
+        assert_eq!(menu.width, width);
         menu.close(&mut commands);
         assert_eq!(menu.site(), None);
         assert_eq!(menu.player(), None);

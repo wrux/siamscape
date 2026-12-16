@@ -3672,6 +3672,9 @@
         (id: "crystal_verge_1_0", name: "River Walk", prefab: "court_lamp", position: (80.4,0.0,-516.0), yaw: -1.57, collision_radius: 0.4),
         (id: "crystal_verge_1_1", name: "River Walk", prefab: "banana-clump", position: (82.3,0.0,-517.0), yaw: -1.57, collision_radius: 0.58),
         (id: "crystal_verge_1_2", name: "River Walk", prefab: "tree", position: (83.4,0.0,-530.0), yaw: -1.57, collision_radius: 0.9),
+        (id: "grove_inlay", name: "Inlay Bench", prefab: "inlay-bench", position: (-276.0,0.0,-380.0), yaw: 2.8, collision_radius: 1.16, interaction: Some("make_silver_thread"), alternatives: ["make_teak_relief", "make_padauk_chest", "borrow_work_hammer"], examine: Some("Silver spools and a finished padauk chest. Borrow a workshop hammer here.")),
+        (id: "grove_festival", name: "Festival Bench", prefab: "festival-bench", position: (-272.0,0.0,-380.0), yaw: -2.8, collision_radius: 1.16, interaction: Some("make_ironwood_loom"), alternatives: ["make_agarwood_case", "make_spirit_mask", "borrow_work_hammer"], examine: Some("A green mask with ivory tusks watches over the bench.")),
+        (id: "grove_collector", name: "Lamphun Collector", prefab: "merchant", position: (-274.0,0.0,-382.0), yaw: 3.14, collision_radius: 0.5, interaction: Some("trade_carvings"), alternatives: [], examine: Some("The collector trades in silver thread and finished work from both benches.")),
     // END REGION
     ],
 )

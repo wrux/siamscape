@@ -27,7 +27,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 17 | 3115 | 369 | — |
 | 18 | 3523 | 408 | — |
 | 19 | 3973 | 450 | — |
-| 20 | 4470 | 497 | Mining · Mine silver<br>Smithing · Draw silver wire<br>Fishing · Catch river catfish<br>Prayer · Sun Crest |
+| 20 | 4470 | 497 | Mining · Mine silver<br>Smithing · Draw silver wire<br>Fishing · Catch river catfish<br>Prayer · Sun Crest<br>Crafting · Spin silver thread |
 | 21 | 5018 | 548 | Mining · Inlaid Pickaxe<br>Woodcutting · Inlaid Hatchet |
 | 22 | 5624 | 606 | — |
 | 23 | 6291 | 667 | — |
@@ -42,7 +42,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 32 | 16456 | 1623 | Magic · Moon Chime |
 | 33 | 18247 | 1791 | — |
 | 34 | 20224 | 1977 | — |
-| 35 | 22406 | 2182 | Firemaking · Burn Teak<br>Woodcutting · Cut Old Teak |
+| 35 | 22406 | 2182 | Crafting · Carve teak relief<br>Firemaking · Burn Teak<br>Woodcutting · Cut Old Teak |
 | 36 | 24815 | 2409 | — |
 | 37 | 27473 | 2658 | — |
 | 38 | 30408 | 2935 | — |
@@ -57,7 +57,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 47 | 75127 | 7144 | — |
 | 48 | 83014 | 7887 | — |
 | 49 | 91721 | 8707 | — |
-| 50 | 101333 | 9612 | Fishing · Catch sea bass<br>Firemaking · Burn Padauk<br>Woodcutting · Cut Padauk |
+| 50 | 101333 | 9612 | Fishing · Catch sea bass<br>Crafting · Inlay padauk chest<br>Firemaking · Burn Padauk<br>Woodcutting · Cut Padauk |
 | 51 | 111945 | 10612 | — |
 | 52 | 123660 | 11715 | — |
 | 53 | 136594 | 12934 | — |
@@ -72,7 +72,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 62 | 333804 | 31516 | — |
 | 63 | 368599 | 34795 | — |
 | 64 | 407015 | 38416 | — |
-| 65 | 449428 | 42413 | Fishing · Catch giant prawn |
+| 65 | 449428 | 42413 | Fishing · Catch giant prawn<br>Crafting · Build ironwood loom |
 | 66 | 496254 | 46826 | — |
 | 67 | 547953 | 51699 | — |
 | 68 | 605032 | 57079 | — |
@@ -87,7 +87,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 77 | 1475581 | 139138 | — |
 | 78 | 1629200 | 153619 | — |
 | 79 | 1798808 | 169608 | — |
-| 80 | 1986068 | 187260 | Fishing · Catch golden pomfret |
+| 80 | 1986068 | 187260 | Fishing · Catch golden pomfret<br>Crafting · Inlay agarwood case |
 | 81 | 2192818 | 206750 | — |
 | 82 | 2421087 | 228269 | — |
 | 83 | 2673114 | 252027 | — |
@@ -99,7 +99,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 89 | 4842295 | 456519 | — |
 | 90 | 5346332 | 504037 | Cooking · Make moonfin banquet<br>Firemaking · Burn Spirit Fig<br>Woodcutting · Cut Spirit Fig |
 | 91 | 5902831 | 556499 | — |
-| 92 | 6517253 | 614422 | Fishing · Catch moonfin |
+| 92 | 6517253 | 614422 | Fishing · Catch moonfin<br>Crafting · Gild spirit mask |
 | 93 | 7195629 | 678376 | — |
 | 94 | 7944614 | 748985 | — |
 | 95 | 8771558 | 826944 | — |
@@ -152,6 +152,12 @@ Each row is a single successful action. Times are base milliseconds for work and
 | Crafting | 1 | Weave basket | 24 |  | 1 × Bamboo Bundle | 1 × Woven Basket | 1800 / 0 |
 | Crafting | Crafting 2 | Weave a pair | 52 |  | 2 × Bamboo Bundle | 2 × Woven Basket | 2600 / 0 |
 | Crafting | Crafting 10 | Crush lime plaster | 22 | Workshop Hammer | 1 × Limestone | 1 × Lime Plaster | 2100 / 0 |
+| Crafting | Crafting 20 | Spin silver thread | 38 | Workshop Hammer | 1 × Silver Wire | 1 × Silver Thread | 2600 / 0 |
+| Crafting | Crafting 35 | Carve teak relief | 65 | Workshop Hammer | 1 × Teak Log, 1 × Mulberry Paper | 1 × Teak Relief | 3200 / 0 |
+| Crafting | Crafting 50 | Inlay padauk chest | 95 | Workshop Hammer | 1 × Padauk Log, 1 × Silver Thread | 1 × Padauk Chest | 4200 / 0 |
+| Crafting | Crafting 65 | Build ironwood loom | 125 | Workshop Hammer | 1 × Ironwood Log, 1 × Raw Silk | 1 × Ironwood Loom | 4800 / 0 |
+| Crafting | Crafting 80 | Inlay agarwood case | 160 | Workshop Hammer | 1 × Agarwood Log, 1 × Silver Thread | 1 × Agarwood Case | 5400 / 0 |
+| Crafting | Crafting 92 | Gild spirit mask | 215 | Workshop Hammer | 1 × Spirit Fig Log, 1 × Gold Leaf | 1 × Spirit Mask | 6100 / 0 |
 | Defence | 1 | Practise guard | 16 |  |  |  | 1800 / 0 |
 | Firemaking | 1 | Fire a tablet | 18 |  | 1 × Red Clay | 1 × Clay Tablet | 2200 / 0 |
 | Firemaking | 1 | Light beacon | 16 |  |  |  | 1650 / 30000 |

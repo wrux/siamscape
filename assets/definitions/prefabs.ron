@@ -131,6 +131,8 @@
         (id: "field-egret", model: Some("models/field-egret.glb"), idle_parts: [(model: "models/field-egret-neck.glb", pivot: (0.,0.64,0.19), radians: (0.37,0.66,0.06), period: 5.7)], parts: []),
         (id: "chime-shrine", model: Some("models/chime-shrine.glb"), depleted_model: Some("models/chime-shrine-lit.glb"), recovery_lamps: [(kind: Spirit, position: (0.,1.25,0.32), size: 0.6, lumens: 31000.)], parts: []),
         (id: "crystal-walk", model: Some("models/crystal-walk.glb"), parts: []),
+        (id: "inlay-bench", model: Some("models/inlay-bench.glb"), pick_size: Some((2.5,2.25,1.2)), lamps: [(kind: Flame, position: (-1.07,2.09,-0.42), size: 0.38, lumens: 9500.), (kind: Flame, position: (1.07,2.09,-0.42), size: 0.38, lumens: 9500.)], parts: []),
+        (id: "festival-bench", model: Some("models/festival-bench.glb"), pick_size: Some((2.5,2.25,1.2)), lamps: [(kind: Flame, position: (-1.07,2.09,-0.42), size: 0.38, lumens: 9500.), (kind: Flame, position: (1.07,2.09,-0.42), size: 0.38, lumens: 9500.)], parts: []),
     // END REGION
     (id: "lanna-rosette", model: Some("models/lanna-rosette.glb"), parts: []),
     (id: "lanna-rain", model: Some("models/lanna-rain.glb"), depleted_model: Some("models/lanna-rain-lit.glb"), pick_size: Some((2.62,2.58,0.68)), parts: []),

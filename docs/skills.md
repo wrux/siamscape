@@ -113,13 +113,27 @@ Each landing has two jetties. The raised pennant and ripples indicate an availab
 
 Borrow gear from the jetty’s right-click menu. Both rod sites accept the same bamboo rod and any Sticky Rice, including rice picked in the paddies. Bins on the bank supply single portions. Bringing a raw catch directly to its hearth only checks Cooking and the ingredient. A batch makes up to ten portions. See the [live ledger](skill-ledger.md#direct-rewards) for exact work times and cooldowns.
 
+## Crafting in Lamphun
+
+The Inlay Bench and Festival Bench stand south of the Carving Table in [Carvers’ Grove](http://localhost:4174/?start=carvers). Right-click either bench to borrow a reusable Workshop Hammer. Each round spends one of each ingredient listed below. A batch produces up to ten pieces. The Lamphun Collector trades in finished pieces and silver thread. The two price columns show baht per piece from the player’s perspective.
+
+| Crafting | Piece | Bench | Ingredients | XP | Buy | Sell |
+|---:|---|---|---|---:|---:|---:|
+| 20 | Silver Thread | Inlay | Silver Wire | 38 | 32 | 19 |
+| 35 | Teak Relief | Inlay | Teak Log and Mulberry Paper | 65 | 26 | 15 |
+| 50 | Padauk Chest | Inlay | Padauk Log and Silver Thread | 95 | 75 | 45 |
+| 65 | Ironwood Loom | Festival | Ironwood Log and Raw Silk | 125 | 56 | 33 |
+| 80 | Agarwood Case | Festival | Agarwood Log and Silver Thread | 160 | 101 | 60 |
+| 92 | Spirit Mask | Festival | Spirit Fig Log and Gold Leaf | 215 | 131 | 78 |
+
+The Padauk Chest and Spirit Mask share the cosmetic Back slot. Neither changes pack capacity or combat stats. Bring ingredients from other players or choose **Supplies** in the Crafting guide to gather them yourself. For example, to make an Agarwood Case, the guide can lead you to the agarwood grove, the silver deposit, the kiln, the Inlay Bench and finally the Festival Bench. Owning Silver Thread skips the silver work.
+
 ## Remaining skills
 
 All rows below describe **proposed extensions** to the shipped activities. Lime plaster at Crafting 10 is live. A number before a name is the required skill level. A number in parentheses is XP for completing the named action once. Each production action spends its named material and produces one item. A listed workstation is reusable. Progression between milestones preserves the base rewards. At 99 offer a cosmetic guild mark for each skill with no further level gate.
 
 | Skill | Inputs or station | Proposed milestones and XP |
 |---|---|---|
-| Crafting | Loom, vat or carving bench | 20 silver thread (38), 35 teak relief (65), 50 padauk chest (95), 65 ironwood loom (125), 80 agarwood case (160), 92 spirit mask (215) |
 | Herblore | Mortar, empty jar and one plant | 8 ginger paste (30), 18 lemongrass oil (42), 30 indigo wash (58), 45 camphor balm (85), 60 lotus perfume (115), 75 incense paste (145), 90 moon cordial (190) |
 | Fletching | Frame, fibre and wood | 10 bamboo pins (18), 25 rain tree ribs (45), 40 teak fan frame (65), 55 pine festival kite (95), 70 padauk canopy (130), 85 ceremonial fan (175), 95 spirit glider (210) |
 | Runecraft | Inscription desk and blank tablet | 10 wind seal (25), 20 tide seal (36), 35 rain seal (48), 50 dawn seal (66), 65 mountain seal (85), 80 lunar seal (105), 95 eclipse seal (135) |
