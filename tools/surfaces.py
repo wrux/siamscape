@@ -41,7 +41,7 @@ def surface(wood):
 def apply_surface(name,doc,blob,points):
     stone=name in ('orchard-court','market-stonework','wat-plaza','meadow','quay-paving','water-glints')
     regional=name.startswith(('plaza-','country-','track-','lanna-')) or name in ('phousi','brick-prang')
-    if not regional and not stone and name.removesuffix('-low') not in ('teak','river','orchard-kitchen','milk-press','plank-bridge','quay','weaving-table','training-mat'):
+    if not name.startswith('crossing-') and not regional and not stone and name.removesuffix('-low') not in ('teak','river','orchard-kitchen','milk-press','plank-bridge','quay','weaving-table','training-mat'):
         return blob
     def uv(p):
         x,y,z,nx,ny,nz=p[:6]

@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 from chart_terrain import TerrainChart
 import terrain
+import crossings
 from geometry import lamp, save_with_cutaway, box, lathe, face, save, gold, wood, dark
 
 assets=Path(__file__).resolve().parents[1]/'assets'
@@ -82,16 +83,8 @@ for i,(grass,light) in enumerate(palettes):
 for length in (64,35):
     terrain.trail(length,rng)
     register('track-'+str(length))
-# Reusable low bridges with carved edge posts.
-for width in (8,12,16):
-    for i in range(width*3+6):
-        box([wood,'ac7342','a46032'][i%3],0,.008,-width/2-1+(i+.5)/3,6,.15,.319)
-    for s in [-1,1]:
-        for j in range(5):
-            z=(j/4-.5)*width
-            box(dark,s*2.9,.33,z,.205,1.3,.205)
-            lathe(gold,s*2.9,.96,z,[(0,.18),(.19,.03)],8)
-        box(wood,s*2.9,.79,0,.16,.14,width+.4)
+for width in crossings.FINISH:
+    crossings.bridge(width)
     register('crossing-'+str(width))
 # Chiang Mai brick wall sections and octagonal corner bastions.
 box('81422a',0,.46,0,27,1.06,1.32)
@@ -326,8 +319,8 @@ for key,(name,cx,cz,ex,ez) in towns.items():
                         dx,dz=pos(s*(w-1.58),offset)
                         landscape.append(('lotus',X+dx,Z+dz,0,yaw,.018))
         if bridge:
-            barrier(l,t,*pos(w,-2.51))
-            barrier(*pos(-w,2.51),r,b)
+            barrier(l,t,*pos(w,-crossings.HALF_LANE))
+            barrier(*pos(-w,crossings.HALF_LANE),r,b)
             obj('crossing-'+str(width),x,z,0,pi/2 if vertical else 0)
             rect(X+l if vertical else X+x-2,Z+z-2 if vertical else Z+t,X+r if vertical else X+x+2,Z+z+2 if vertical else Z+b,'cd9848')
         else: barrier(l,t,r,b)
