@@ -64,16 +64,29 @@ The [Mining reference](https://oldschool.runescape.wiki/w/Mining/Experience_tabl
 | 1 | Red clay | 16 / 1 | Tablets and sun tiles | Live |
 | 1 | Copper | 18 / 1 | Smithing 1, one ingot for 23 XP | Live |
 | 2 | Deep copper | 32 / 2 | Smithing 2, two ingots for 46 XP | Live |
-| 10 | Limestone | 27 / 1 | Crafting 10, plaster for 22 XP | Proposed |
-| 15 | Iron sand | 35 / 1 | Smithing 15, iron fitting for 32 XP | Proposed |
-| 20 | Silver | 40 / 1 | Smithing 20, silver wire for 36 XP | Proposed |
-| 30 | Coal | 50 / 1 | Smithing 30, iron fitting and coal for 48 XP | Proposed |
-| 40 | Gold | 65 / 1 | Smithing 40, gold leaf for 55 XP | Proposed |
-| 55 | Blue ore | 80 / 1 | Smithing 55, blue ingot for 68 XP | Proposed |
-| 70 | Star stone | 95 / 1 | Smithing 70, inlaid bell for 90 XP | Proposed |
-| 85 | Temple crystal | 125 / 1 | Smithing 85, shrine chime for 115 XP | Proposed |
+| 10 | Limestone | 27 / 1 | Crafting 10, plaster for 22 XP | Live |
+| 15 | Iron sand | 35 / 1 | Smithing 15, iron fitting for 32 XP | Live |
+| 20 | Silver | 40 / 1 | Smithing 20, silver wire for 36 XP | Live |
+| 30 | Coal | 50 / 1 | Smithing 30, one iron fitting + coal → steel fitting for 48 XP | Live |
+| 40 | Gold | 65 / 1 | Smithing 40, gold leaf for 55 XP | Live |
+| 55 | Blue ore | 80 / 1 | Smithing 55, blue ingot for 68 XP | Live |
+| 70 | Star stone | 95 / 1 | Smithing 70, inlaid bell for 90 XP | Live |
+| 85 | Temple crystal | 125 / 1 | Smithing 85, shrine chime for 115 XP | Live |
 
-Trade lets a smith specialise without owning a pickaxe. Keep workshop tools at the kiln for the basic bell quest. Proposed advanced recipes use a reusable mould or hammer plus the materials shown.
+Right-click a deposit to borrow a pickaxe and the local kiln to borrow a reusable Workshop Hammer. The Bangkok copper kiln retains its built-in tools. Each regional works has two independent deposits. A player can request three rounds at one deposit or process up to ten items at a kiln. [The live ledger](skill-ledger.md) lists base work and recovery times.
+
+| Works | Location | Finished item | Local sale (baht) |
+|---|---|---|---:|
+| Limestone | South of Ayutthaya | Lime Plaster | 7 |
+| Iron Sand | South of Sukhothai | Iron Fitting | 10 |
+| Silver | North of Lamphun | Silver Wire | 13 |
+| Coal | North of Hatyai | Steel Fitting | 27 |
+| Gold | East of Bagan | Gold Leaf | 21 |
+| Blue Ore | North of Chiang Mai | Blue Ingot | 27 |
+| Star Stone | South of Chiang Rai | Inlaid Bell | 34 |
+| Temple Crystal | West of Luang Prabang | Shrine Chime | 45 |
+
+The local merchant buys both raw material and finished goods. Smiths can buy materials directly, including iron fittings at the coal works. A player who already has the ingredients only needs the production skill and hammer. Recipe pins follow missing materials, including the iron fitting subrecipe, and direct players to tool loans when needed. Stored loans must be withdrawn at a Lotus Chest.
 
 ## Fishing and Cooking
 
@@ -96,11 +109,11 @@ Live prawn traps give 15 XP and one prawn, lift nets 18 and one prawn, and a bas
 
 ## Remaining skills
 
-All rows below describe **proposed extensions** to the shipped activities. A number before a name is the required skill level. A number in parentheses is XP for completing the named action once. Each production action spends its named material and produces one item. A listed workstation is reusable. Progression between milestones preserves the base rewards. At 99 offer a cosmetic guild mark for each skill with no further level gate.
+All rows below describe **proposed extensions** to the shipped activities. Lime plaster at Crafting 10 is live. A number before a name is the required skill level. A number in parentheses is XP for completing the named action once. Each production action spends its named material and produces one item. A listed workstation is reusable. Progression between milestones preserves the base rewards. At 99 offer a cosmetic guild mark for each skill with no further level gate.
 
 | Skill | Inputs or station | Proposed milestones and XP |
 |---|---|---|
-| Crafting | Loom, vat or carving bench | 10 lime plaster (22), 20 silver thread (38), 35 teak relief (65), 50 padauk chest (95), 65 ironwood loom (125), 80 agarwood case (160), 92 spirit mask (215) |
+| Crafting | Loom, vat or carving bench | 20 silver thread (38), 35 teak relief (65), 50 padauk chest (95), 65 ironwood loom (125), 80 agarwood case (160), 92 spirit mask (215) |
 | Herblore | Mortar, empty jar and one plant | 8 ginger paste (30), 18 lemongrass oil (42), 30 indigo wash (58), 45 camphor balm (85), 60 lotus perfume (115), 75 incense paste (145), 90 moon cordial (190) |
 | Fletching | Frame, fibre and wood | 10 bamboo pins (18), 25 rain tree ribs (45), 40 teak fan frame (65), 55 pine festival kite (95), 70 padauk canopy (130), 85 ceremonial fan (175), 95 spirit glider (210) |
 | Runecraft | Inscription desk and blank tablet | 10 wind seal (25), 20 tide seal (36), 35 rain seal (48), 50 dawn seal (66), 65 mountain seal (85), 80 lunar seal (105), 95 eclipse seal (135) |

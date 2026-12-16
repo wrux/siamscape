@@ -486,6 +486,8 @@ hinterland(objects, districts, hills, place, register, rect, dot, tup)
 
 from paddy_farms import build as farms
 farms(prefabs, objects, districts, place, rect, dot, tup)
+from quarries import build as quarries
+seam_groups=quarries(prefabs,objects,districts,dot,tup)
 
 # A north-up route chart. City names are live UI controls in the game.
 from atlas import draw_atlas
@@ -496,7 +498,7 @@ atlas.save(assets/'ui/routes.png')
 def section(name,lines):
     return '    // BEGIN REGION '+name+'\n'+''.join('        '+line+'\n' for line in lines)+'    // END REGION\n'
 world=world.replace('    blocked: [(33.55,-45.4,52.45,-1.01),(33.55,1.01,52.45,45.4)],','    blocked: [\n        (33.55,-45.4,52.45,-1.01),(33.55,1.01,52.45,45.4),\n    ],')
-for name,lines in [('districts',districts),('blocked',blocked),('objects',objects)]:
+for name,lines in [("station_groups",seam_groups),("districts",districts),('blocked',blocked),('objects',objects)]:
     a=world.index('    ],',world.index('    '+name+': ['))
     world=world[:a]+section(name,lines)+world[a:]
 world=world.replace('    districts: [',section('hills',['hills: [',*hills,'],'])+'    districts: [')

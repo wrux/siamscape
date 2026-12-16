@@ -22,41 +22,6 @@ impl Source {
         Some(Self::Recipe(object, action))
     }
 
-    // Return the next producer and its exact action, including secondary actions.
-    fn ingredient(
-        db: &ContentDatabase,
-        state: &crate::protocol::PlayerGameState,
-        object: usize,
-        action: usize,
-    ) -> Option<(usize, usize)> {
-        let mut chain = db.game.recipe_chain(
-            &db.world.objects[object].id,
-            &db.game.interactions[action].id,
-        )?;
-        let mut target = (object, action);
-        while let Some((output, earlier)) = chain.split_last() {
-            let method = &db.game.interactions[target.1];
-            let Some(missing) = output.needs.iter().find(|id| {
-                let needed = method.item_cost(id);
-                u64::from(state.inventory.get(*id).copied().unwrap_or_default()) < needed.max(1)
-            }) else {
-                break;
-            };
-            let index = earlier.iter().position(|s| &s.item == missing)?;
-            let station = db
-                .world
-                .objects
-                .iter()
-                .position(|o| o.id == earlier[index].at)?;
-            let producer = db
-                .game
-                .producer(&db.world.objects[station], &earlier[index])?;
-            target = (station, producer);
-            chain = &earlier[..=index];
-        }
-        Some(target)
-    }
-
     pub(super) fn stop(
         self,
         db: &ContentDatabase,
@@ -67,7 +32,7 @@ impl Source {
             Self::Training(i, action) => {
                 db.game.training_step(&db.world, &session.work, i, action)?
             }
-            Self::Recipe(i, action) => Self::ingredient(db, &session.state, i, action)?,
+            Self::Recipe(i, action) => db.game.ingredient(&db.world, &session.state, i, action)?,
             Self::Quest(_) => {
                 let primary = self.object(db, &session.state)?;
                 let id = db.world.objects[primary].interaction.as_ref()?;
@@ -94,7 +59,10 @@ impl Source {
     ) -> Option<usize> {
         match self {
             Self::Training(i, _) => Some(i),
-            Self::Recipe(i, a) => Self::ingredient(db, state, i, a).map(|(object, _)| object),
+            Self::Recipe(i, a) => db
+                .game
+                .ingredient(&db.world, state, i, a)
+                .map(|(object, _)| object),
             Self::Quest(i) => {
                 let q = db.game.quests.get(i)?;
                 let id = q.destination(
@@ -1252,7 +1220,8 @@ mod diary_tests {
             "scriptorium"
         );
         for (item, next) in [
-            ("bell", "mine"),
+            ("bell", "borrow_pickaxe"),
+            ("pickaxe", "mine"),
             ("copper", "smelt"),
             ("ingot", "cast_bell"),
             ("bell", "engrave_pair"),

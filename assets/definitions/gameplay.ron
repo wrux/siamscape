@@ -2,10 +2,10 @@
     skills: [
         (id: "muay_thai", name: "Attack", icon: Some("ui/hud-fist.png"), hint: "Every three levels across Attack and Strength add one point to your sparring hits.", color: "#b66c3b"),
         (id: "vitality", name: "Hitpoints", icon: Some("ui/vitality.png"), hint: "Each level adds one health point at the start of a bout.", color: "#7c8c5a"),
-        (id: "mining", name: "Mining", icon: Some("ui/ore.png"), hint: "Collect sea salt on the Hatyai road, dig red clay in Bagan or work copper at the temple kiln.", color: "#ac864a"),
+        (id: "mining", name: "Mining", icon: Some("ui/ore.png"), hint: "Borrow a pickaxe at a deposit. Start with copper in Bangkok, then try limestone near Ayutthaya.", color: "#ac864a"),
         (id: "strength", name: "Strength", icon: Some("ui/strength.png"), hint: "Strength and Attack count together towards your sparring damage.", color: "#b66c3b"),
         (id: "agility", name: "Agility", icon: Some("ui/agility.png"), hint: "Try the festival drum circuit in Chiang Rai or practise at Bangkok's training bag.", color: "#7c8c5a"),
-        (id: "smithing", name: "Smithing", icon: Some("ui/smithing.png"), hint: "Smelt copper at the kiln. Right-click it to cast a bell.", color: "#ac864a"),
+        (id: "smithing", name: "Smithing", icon: Some("ui/smithing.png"), hint: "Start at the copper kiln. Borrow a workshop hammer at regional kilns to shape finer metals.", color: "#ac864a"),
         (id: "defence", name: "Defence", icon: Some("ui/defence.png"), hint: "Defence reduces incoming damage by one at level 4 and every three levels after that.", color: "#b66c3b"),
         (id: "herblore", name: "Herblore", icon: Some("ui/herblore.png"), hint: "Pick tea in Sipsongbana or grind holy basil at the herbal mortar.", color: "#7c8c5a"),
         (id: "fishing", name: "Fishing", icon: Some("ui/fish.png"), hint: "Check traps in Bangkok, raise nets at Mill Bend or feed river carp in Chiang Rai.", color: "#ac864a"),
@@ -117,6 +117,23 @@
         (id: "sun_tile", market_price: Some(10), icon: Some("ui/sun-tile.png"), name: "Sun Tile", description: "Fit into the Sun Gate in Bagan.", color: "#55bcb1", stackable: true),
         (id: "tea_tips", market_price: Some(3), icon: Some("ui/tea-tips.png"), name: "Tea Shoots", description: "Steep at the riverside kettle in Sipsongbana.", color: "#95cf45", stackable: true),
         (id: "river_tea", run_energy: Some(20), energy_action: Drink, market_price: Some(4), icon: Some("ui/river-tea.png"), name: "River Tea", description: "Drink for 20% run energy or serve at the ferry.", color: "#79dad2", stackable: true),
+        (id: "work_hammer", loan: true, icon: Some("ui/work_hammer.png"), name: "Workshop Hammer", description: "Borrow at any mineral works kiln. Used for shaping metal and crushing stone.", color: "#819aa4", stackable: false),
+        (id: "limestone", market_price: Some(5), icon: Some("ui/limestone.png"), name: "Limestone", description: "Use at the Limestone Kiln near Ayutthaya to make Lime Plaster.", color: "#e9dbac", stackable: true),
+        (id: "plaster", market_price: Some(10), icon: Some("ui/plaster.png"), name: "Lime Plaster", description: "Sell to the Limestone Merchant near Ayutthaya.", color: "#e9dbac", stackable: true),
+        (id: "iron_sand", market_price: Some(7), icon: Some("ui/iron_sand.png"), name: "Iron Sand", description: "Use at the Iron Sand Kiln near Sukhothai to make Iron Fitting.", color: "#d28453", stackable: true),
+        (id: "iron_fitting", market_price: Some(14), icon: Some("ui/iron_fitting.png"), name: "Iron Fitting", description: "Temper with coal at Hatyai or sell to the Iron Sand Merchant near Sukhothai.", color: "#d28453", stackable: true),
+        (id: "silver", market_price: Some(9), icon: Some("ui/silver.png"), name: "Silver", description: "Use at the Silver Kiln near Lamphun to make Silver Wire.", color: "#e1f5fc", stackable: true),
+        (id: "silver_wire", market_price: Some(18), icon: Some("ui/silver_wire.png"), name: "Silver Wire", description: "Sell to the Silver Merchant near Lamphun.", color: "#e1f5fc", stackable: true),
+        (id: "coal", market_price: Some(11), icon: Some("ui/coal.png"), name: "Coal", description: "Use at the Coal Kiln near Hatyai to make Steel Fitting.", color: "#566072", stackable: true),
+        (id: "steel_fitting", market_price: Some(36), icon: Some("ui/steel_fitting.png"), name: "Steel Fitting", description: "Sell to the Coal Merchant near Hatyai.", color: "#566072", stackable: true),
+        (id: "gold", market_price: Some(14), icon: Some("ui/gold.png"), name: "Gold", description: "Use at the Gold Kiln near Bagan to make Gold Leaf.", color: "#ffdf55", stackable: true),
+        (id: "gold_leaf", market_price: Some(28), icon: Some("ui/gold_leaf.png"), name: "Gold Leaf", description: "Sell to the Gold Merchant near Bagan.", color: "#ffdf55", stackable: true),
+        (id: "blue_ore", market_price: Some(18), icon: Some("ui/blue_ore.png"), name: "Blue Ore", description: "Use at the Blue Ore Kiln near Chiang Mai to make Blue Ingot.", color: "#46c7ff", stackable: true),
+        (id: "blue_ingot", market_price: Some(36), icon: Some("ui/blue_ingot.png"), name: "Blue Ingot", description: "Sell to the Blue Ore Merchant near Chiang Mai.", color: "#46c7ff", stackable: true),
+        (id: "star_stone", market_price: Some(23), icon: Some("ui/star_stone.png"), name: "Star Stone", description: "Use at the Star Stone Kiln near Chiang Rai to make Inlaid Bell.", color: "#fb93bb", stackable: true),
+        (id: "inlaid_bell", market_price: Some(46), icon: Some("ui/inlaid_bell.png"), name: "Inlaid Bell", description: "Sell to the Star Stone Merchant near Chiang Rai.", color: "#fb93bb", stackable: true),
+        (id: "temple_crystal", market_price: Some(30), icon: Some("ui/temple_crystal.png"), name: "Temple Crystal", description: "Use at the Temple Crystal Kiln near Luang Prabang to make Shrine Chime.", color: "#87ffcd", stackable: true),
+        (id: "shrine_chime", market_price: Some(60), icon: Some("ui/shrine_chime.png"), name: "Shrine Chime", description: "Sell to the Temple Crystal Merchant near Luang Prabang.", color: "#87ffcd", stackable: true),
     ],
     quests: [
         (id: "silk_balm", name: "Silk and Basil", summary: "Ask Bua at Woven Shawls.",
@@ -387,6 +404,40 @@
             (item: "sticky_rice", at: "grain_1"),
             (item: "bamboo", at: "culm_4"),
             (item: "khao_lam", at: "hearth_1", needs: ["sticky_rice", "bamboo"]),
+        ],
+        [
+            (item: "limestone", at: "seam_limestone_0"),
+            (item: "plaster", at: "forge_limestone", needs: ["limestone"]),
+        ],
+        [
+            (item: "iron_sand", at: "seam_iron_sand_0"),
+            (item: "iron_fitting", at: "forge_iron_sand", needs: ["iron_sand"]),
+        ],
+        [
+            (item: "silver", at: "seam_silver_0"),
+            (item: "silver_wire", at: "forge_silver", needs: ["silver"]),
+        ],
+        [
+            (item: "iron_sand", at: "seam_iron_sand_0"),
+            (item: "iron_fitting", at: "forge_iron_sand", needs: ["iron_sand"]),
+            (item: "coal", at: "seam_coal_0"),
+            (item: "steel_fitting", at: "forge_coal", needs: ["coal", "iron_fitting"]),
+        ],
+        [
+            (item: "gold", at: "seam_gold_0"),
+            (item: "gold_leaf", at: "forge_gold", needs: ["gold"]),
+        ],
+        [
+            (item: "blue_ore", at: "seam_blue_ore_0"),
+            (item: "blue_ingot", at: "forge_blue_ore", needs: ["blue_ore"]),
+        ],
+        [
+            (item: "star_stone", at: "seam_star_stone_0"),
+            (item: "inlaid_bell", at: "forge_star_stone", needs: ["star_stone"]),
+        ],
+        [
+            (item: "temple_crystal", at: "seam_temple_crystal_0"),
+            (item: "shrine_chime", at: "forge_temple_crystal", needs: ["temple_crystal"]),
         ],
     ],
     diary: [
@@ -1438,6 +1489,113 @@
             ShowMessage(text: "The old bag swings back and forth."),
             GrantStyleExperience(amount: 12),
             GrantExperience(skill_id: "vitality", amount: 5),
+        ]),
+        (id: "borrow_work_hammer", prompt: "Borrow workshop hammer", actions: [GiveItem(item_id: "work_hammer", amount: 1)]),
+        (id: "mine_limestone", tool: Some("pickaxe"), prop: Some((model: "models/work-pickaxe.glb", grip: RightWrist, pitch: 1.39)), mastery: Some("mining"), requirement: Some(("mining", 10)), rounds: 3, motion: Gather, resource: Some("vein_limestone"), prompt: "Mine limestone", duration_ms: 2800, recovery_ms: 6500, working: Some("Mining limestone"), actions: [
+            GiveItem(item_id: "limestone", amount: 1),
+            GrantExperience(skill_id: "mining", amount: 27),
+        ]),
+        (id: "make_plaster", tool: Some("work_hammer"), prop: Some((model: "models/work-hammer.glb", grip: RightWrist, pitch: 1.39)), requirement: Some(("crafting", 10)), rounds: 10, motion: Gather, prompt: "Crush lime plaster", duration_ms: 2100, working: Some("Making lime plaster"), actions: [
+            ConsumeItem(item_id: "limestone", amount: 1),
+            GiveItem(item_id: "plaster", amount: 1),
+            GrantExperience(skill_id: "crafting", amount: 22),
+        ]),
+        (id: "trade_limestone", prompt: "Trade minerals", shop: [
+            (item: "limestone", buy: 7, sell: 2),
+            (item: "plaster", buy: 13, sell: 7),
+        ]),
+        (id: "mine_iron_sand", tool: Some("pickaxe"), prop: Some((model: "models/work-pickaxe.glb", grip: RightWrist, pitch: 1.39)), mastery: Some("mining"), requirement: Some(("mining", 15)), rounds: 3, motion: Gather, resource: Some("vein_iron_sand"), prompt: "Mine iron sand", duration_ms: 3100, recovery_ms: 7500, working: Some("Mining iron sand"), actions: [
+            GiveItem(item_id: "iron_sand", amount: 1),
+            GrantExperience(skill_id: "mining", amount: 35),
+        ]),
+        (id: "make_iron_fitting", tool: Some("work_hammer"), prop: Some((model: "models/work-hammer.glb", grip: RightWrist, pitch: 1.39)), requirement: Some(("smithing", 15)), rounds: 10, motion: Gather, prompt: "Forge iron fitting", duration_ms: 2300, working: Some("Making iron fitting"), actions: [
+            ConsumeItem(item_id: "iron_sand", amount: 1),
+            GiveItem(item_id: "iron_fitting", amount: 1),
+            GrantExperience(skill_id: "smithing", amount: 32),
+        ]),
+        (id: "trade_iron_sand", prompt: "Trade minerals", shop: [
+            (item: "iron_sand", buy: 9, sell: 3),
+            (item: "iron_fitting", buy: 17, sell: 10),
+        ]),
+        (id: "mine_silver", tool: Some("pickaxe"), prop: Some((model: "models/work-pickaxe.glb", grip: RightWrist, pitch: 1.39)), mastery: Some("mining"), requirement: Some(("mining", 20)), rounds: 3, motion: Gather, resource: Some("vein_silver"), prompt: "Mine silver", duration_ms: 3400, recovery_ms: 8500, working: Some("Mining silver"), actions: [
+            GiveItem(item_id: "silver", amount: 1),
+            GrantExperience(skill_id: "mining", amount: 40),
+        ]),
+        (id: "make_silver_wire", tool: Some("work_hammer"), prop: Some((model: "models/work-hammer.glb", grip: RightWrist, pitch: 1.39)), requirement: Some(("smithing", 20)), rounds: 10, motion: Gather, prompt: "Draw silver wire", duration_ms: 2500, working: Some("Making silver wire"), actions: [
+            ConsumeItem(item_id: "silver", amount: 1),
+            GiveItem(item_id: "silver_wire", amount: 1),
+            GrantExperience(skill_id: "smithing", amount: 36),
+        ]),
+        (id: "trade_silver", prompt: "Trade minerals", shop: [
+            (item: "silver", buy: 11, sell: 4),
+            (item: "silver_wire", buy: 21, sell: 13),
+        ]),
+        (id: "mine_coal", tool: Some("pickaxe"), prop: Some((model: "models/work-pickaxe.glb", grip: RightWrist, pitch: 1.39)), mastery: Some("mining"), requirement: Some(("mining", 30)), rounds: 3, motion: Gather, resource: Some("vein_coal"), prompt: "Mine coal", duration_ms: 3700, recovery_ms: 9500, working: Some("Mining coal"), actions: [
+            GiveItem(item_id: "coal", amount: 1),
+            GrantExperience(skill_id: "mining", amount: 50),
+        ]),
+        (id: "make_steel_fitting", tool: Some("work_hammer"), prop: Some((model: "models/work-hammer.glb", grip: RightWrist, pitch: 1.39)), requirement: Some(("smithing", 30)), rounds: 10, motion: Gather, prompt: "Temper steel fitting", duration_ms: 2700, working: Some("Making steel fitting"), actions: [
+            ConsumeItem(item_id: "coal", amount: 1),
+            ConsumeItem(item_id: "iron_fitting", amount: 1),
+            GiveItem(item_id: "steel_fitting", amount: 1),
+            GrantExperience(skill_id: "smithing", amount: 48),
+        ]),
+        (id: "trade_coal", prompt: "Trade minerals", shop: [
+            (item: "coal", buy: 13, sell: 5),
+            (item: "iron_fitting", buy: 17, sell: 7),
+            (item: "steel_fitting", buy: 39, sell: 27),
+        ]),
+        (id: "mine_gold", tool: Some("pickaxe"), prop: Some((model: "models/work-pickaxe.glb", grip: RightWrist, pitch: 1.39)), mastery: Some("mining"), requirement: Some(("mining", 40)), rounds: 3, motion: Gather, resource: Some("vein_gold"), prompt: "Mine gold", duration_ms: 4000, recovery_ms: 10500, working: Some("Mining gold"), actions: [
+            GiveItem(item_id: "gold", amount: 1),
+            GrantExperience(skill_id: "mining", amount: 65),
+        ]),
+        (id: "make_gold_leaf", tool: Some("work_hammer"), prop: Some((model: "models/work-hammer.glb", grip: RightWrist, pitch: 1.39)), requirement: Some(("smithing", 40)), rounds: 10, motion: Gather, prompt: "Beat gold leaf", duration_ms: 2900, working: Some("Making gold leaf"), actions: [
+            ConsumeItem(item_id: "gold", amount: 1),
+            GiveItem(item_id: "gold_leaf", amount: 1),
+            GrantExperience(skill_id: "smithing", amount: 55),
+        ]),
+        (id: "trade_gold", prompt: "Trade minerals", shop: [
+            (item: "gold", buy: 16, sell: 7),
+            (item: "gold_leaf", buy: 31, sell: 21),
+        ]),
+        (id: "mine_blue_ore", tool: Some("pickaxe"), prop: Some((model: "models/work-pickaxe.glb", grip: RightWrist, pitch: 1.39)), mastery: Some("mining"), requirement: Some(("mining", 55)), rounds: 3, motion: Gather, resource: Some("vein_blue_ore"), prompt: "Mine blue ore", duration_ms: 4300, recovery_ms: 11500, working: Some("Mining blue ore"), actions: [
+            GiveItem(item_id: "blue_ore", amount: 1),
+            GrantExperience(skill_id: "mining", amount: 80),
+        ]),
+        (id: "make_blue_ingot", tool: Some("work_hammer"), prop: Some((model: "models/work-hammer.glb", grip: RightWrist, pitch: 1.39)), requirement: Some(("smithing", 55)), rounds: 10, motion: Gather, prompt: "Smelt blue ingot", duration_ms: 3100, working: Some("Making blue ingot"), actions: [
+            ConsumeItem(item_id: "blue_ore", amount: 1),
+            GiveItem(item_id: "blue_ingot", amount: 1),
+            GrantExperience(skill_id: "smithing", amount: 68),
+        ]),
+        (id: "trade_blue_ore", prompt: "Trade minerals", shop: [
+            (item: "blue_ore", buy: 20, sell: 9),
+            (item: "blue_ingot", buy: 39, sell: 27),
+        ]),
+        (id: "mine_star_stone", tool: Some("pickaxe"), prop: Some((model: "models/work-pickaxe.glb", grip: RightWrist, pitch: 1.39)), mastery: Some("mining"), requirement: Some(("mining", 70)), rounds: 3, motion: Gather, resource: Some("vein_star_stone"), prompt: "Mine star stone", duration_ms: 4600, recovery_ms: 12500, working: Some("Mining star stone"), actions: [
+            GiveItem(item_id: "star_stone", amount: 1),
+            GrantExperience(skill_id: "mining", amount: 95),
+        ]),
+        (id: "make_inlaid_bell", tool: Some("work_hammer"), prop: Some((model: "models/work-hammer.glb", grip: RightWrist, pitch: 1.39)), requirement: Some(("smithing", 70)), rounds: 10, motion: Gather, prompt: "Cast inlaid bell", duration_ms: 3300, working: Some("Making inlaid bell"), actions: [
+            ConsumeItem(item_id: "star_stone", amount: 1),
+            GiveItem(item_id: "inlaid_bell", amount: 1),
+            GrantExperience(skill_id: "smithing", amount: 90),
+        ]),
+        (id: "trade_star_stone", prompt: "Trade minerals", shop: [
+            (item: "star_stone", buy: 25, sell: 11),
+            (item: "inlaid_bell", buy: 49, sell: 34),
+        ]),
+        (id: "mine_temple_crystal", tool: Some("pickaxe"), prop: Some((model: "models/work-pickaxe.glb", grip: RightWrist, pitch: 1.39)), mastery: Some("mining"), requirement: Some(("mining", 85)), rounds: 3, motion: Gather, resource: Some("vein_temple_crystal"), prompt: "Mine temple crystal", duration_ms: 4900, recovery_ms: 13500, working: Some("Mining temple crystal"), actions: [
+            GiveItem(item_id: "temple_crystal", amount: 1),
+            GrantExperience(skill_id: "mining", amount: 125),
+        ]),
+        (id: "make_shrine_chime", tool: Some("work_hammer"), prop: Some((model: "models/work-hammer.glb", grip: RightWrist, pitch: 1.39)), requirement: Some(("smithing", 85)), rounds: 10, motion: Gather, prompt: "Cast shrine chime", duration_ms: 3500, working: Some("Making shrine chime"), actions: [
+            ConsumeItem(item_id: "temple_crystal", amount: 1),
+            GiveItem(item_id: "shrine_chime", amount: 1),
+            GrantExperience(skill_id: "smithing", amount: 115),
+        ]),
+        (id: "trade_temple_crystal", prompt: "Trade minerals", shop: [
+            (item: "temple_crystal", buy: 32, sell: 15),
+            (item: "shrine_chime", buy: 63, sell: 45),
         ]),
     ],
 )

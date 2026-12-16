@@ -101,6 +101,51 @@ impl MoveTarget {
 }
 
 impl GameDefinitions {
+    // Return the next producer and its exact action, including secondary actions.
+    pub(crate) fn ingredient(
+        &self,
+        world: &WorldDefinition,
+        state: &crate::protocol::PlayerGameState,
+        object: usize,
+        action: usize,
+    ) -> Option<(usize, usize)> {
+        let mut chain =
+            self.recipe_chain(&world.objects[object].id, &self.interactions[action].id)?;
+        let mut target = (object, action);
+        while let Some((output, earlier)) = chain.split_last() {
+            let method = &self.interactions[target.1];
+            let Some(missing) = output.needs.iter().find(|id| {
+                let needed = method.item_cost(id);
+                u64::from(state.inventory.get(*id).copied().unwrap_or_default()) < needed.max(1)
+            }) else {
+                break;
+            };
+            let index = earlier.iter().position(|s| &s.item == missing)?;
+            let station = world
+                .objects
+                .iter()
+                .position(|o| o.id == earlier[index].at)?;
+            let producer = self.producer(&world.objects[station], &earlier[index])?;
+            target = (station, producer);
+            chain = &earlier[..=index];
+        }
+        // Loans are secondary actions on the same station. A stored loan must
+        // be withdrawn, and eligible upgrades already satisfy the requirement.
+        let station = &world.objects[target.0];
+        if let Some(tool) = &self.interactions[target.1].tool
+            && self.packed_tool(state, tool).is_none()
+            && !state.storage.contains_key(tool)
+            && self.items.iter().any(|item| item.id == *tool && item.loan)
+            && let Some(loan) = self
+                .interactions
+                .iter()
+                .position(|a| station.alternatives.contains(&a.id) && a.produces(tool))
+        {
+            target.1 = loan;
+        }
+        Some(target)
+    }
+
     // Keep the final training action pinned. Recompute only its immediate stop
     // as nearby players start or finish lighting the shared sites.
     pub(crate) fn training_step(
@@ -228,6 +273,44 @@ mod tests {
             ron::from_str(include_str!("../assets/definitions/world.ron")).unwrap(),
             ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap(),
         )
+    }
+
+    #[test]
+    fn workshop_routes_supply_tools_and_all_ingredients_from_an_empty_pack() {
+        let (world, game) = definitions();
+        let mut verified = 0;
+        for (object, station) in world.objects.iter().enumerate() {
+            for id in station.interaction.iter().chain(&station.alternatives) {
+                let action = game.interactions.iter().position(|d| &d.id == id).unwrap();
+                if !game.interactions[action].batch_recipe() {
+                    continue;
+                }
+                let mut state = crate::protocol::PlayerGameState::default();
+                for skill in &game.skills {
+                    state.skill_xp.insert(skill.id.clone(), 13_034_431);
+                }
+                for step in 0..16 {
+                    let (site, next) = game
+                        .ingredient(&world, &state, object, action)
+                        .unwrap_or_else(|| panic!("Missing route for {id}"));
+                    let def = &game.interactions[next];
+                    assert!(game.offers(&world.objects[site], &def.id, |_| true));
+                    assert!(
+                        crate::actions::apply_interaction(&mut state, &game, def),
+                        "{id} failed at {}: {:?}",
+                        def.id,
+                        state.journal
+                    );
+                    if next == action {
+                        assert_eq!(site, object);
+                        verified += 1;
+                        break;
+                    }
+                    assert!(step < 15, "Recipe loop for {id}");
+                }
+            }
+        }
+        assert!(verified >= 35, "Only verified {verified} recipes");
     }
 
     #[test]

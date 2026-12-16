@@ -1414,6 +1414,12 @@ mod tests {
             state
                 .inventory
                 .insert(tool.clone(), state.storage.remove(tool).unwrap());
+            // Isolate the level check from the cost of any workshop ingredients.
+            for action in &def.actions {
+                if let GameAction::ConsumeItem { item_id, amount } = action {
+                    *state.inventory.entry(item_id.clone()).or_default() += amount;
+                }
+            }
             if level > 1 {
                 state.skill_xp.insert(skill.clone(), xp - 1);
                 assert!(!apply_interaction(&mut state, &game, def));
@@ -1432,6 +1438,37 @@ mod tests {
                 assert_eq!(state.inventory.len(), if key == "old_teak" { 2 } else { 1 });
             }
         }
+    }
+
+    #[test]
+    fn steel_uses_both_inputs_atomically_without_requiring_mining() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let def = game
+            .interactions
+            .iter()
+            .find(|d| d.id == "make_steel_fitting")
+            .unwrap();
+        let mut state = PlayerGameState::default();
+        let gate = LEVEL_XP[29];
+        state.skill_xp.insert("smithing".into(), gate);
+        state.inventory.insert("work_hammer".into(), 1);
+        state.inventory.insert("coal".into(), 3);
+        assert_eq!(def.repeat_count(&state.inventory), 0);
+        assert!(!apply_interaction(&mut state, &game, def));
+        assert_eq!(state.inventory["coal"], 3);
+        assert_eq!(state.skill_xp["smithing"], gate);
+        state.inventory.insert("iron_fitting".into(), 2);
+        assert_eq!(def.repeat_count(&state.inventory), 2);
+        for _ in 0..2 {
+            assert!(apply_interaction(&mut state, &game, def));
+        }
+        assert_eq!(state.inventory["coal"], 1);
+        assert!(!state.inventory.contains_key("iron_fitting"));
+        assert_eq!(state.inventory["steel_fitting"], 2);
+        assert_eq!(state.inventory["work_hammer"], 1);
+        assert_eq!(state.skill_xp["smithing"], gate + 96);
+        assert!(!state.skill_xp.contains_key("mining"));
     }
 
     #[test]

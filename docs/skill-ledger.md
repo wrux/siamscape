@@ -17,17 +17,17 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 7 | 650 | 138 | Prayer · River Blessing |
 | 8 | 801 | 151 | — |
 | 9 | 969 | 168 | — |
-| 10 | 1154 | 185 | Thieving · Swipe blue silk<br>Magic · Sun Smelt<br>Magic · Naga Tide |
+| 10 | 1154 | 185 | Mining · Mine limestone<br>Thieving · Swipe blue silk<br>Crafting · Crush lime plaster<br>Magic · Sun Smelt<br>Magic · Naga Tide |
 | 11 | 1358 | 204 | Mining · Tempered Pickaxe<br>Woodcutting · Tempered Hatchet |
 | 12 | 1584 | 226 | Prayer · Naga Shield |
 | 13 | 1833 | 249 | — |
 | 14 | 2107 | 274 | — |
-| 15 | 2411 | 304 | Firemaking · Burn Tamarind<br>Woodcutting · Cut Tamarind |
+| 15 | 2411 | 304 | Mining · Mine iron sand<br>Smithing · Forge iron fitting<br>Firemaking · Burn Tamarind<br>Woodcutting · Cut Tamarind |
 | 16 | 2746 | 335 | Magic · Golden Leaf |
 | 17 | 3115 | 369 | — |
 | 18 | 3523 | 408 | — |
 | 19 | 3973 | 450 | — |
-| 20 | 4470 | 497 | Prayer · Sun Crest |
+| 20 | 4470 | 497 | Mining · Mine silver<br>Smithing · Draw silver wire<br>Prayer · Sun Crest |
 | 21 | 5018 | 548 | Mining · Inlaid Pickaxe<br>Woodcutting · Inlaid Hatchet |
 | 22 | 5624 | 606 | — |
 | 23 | 6291 | 667 | — |
@@ -37,7 +37,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 27 | 9730 | 990 | — |
 | 28 | 10824 | 1094 | — |
 | 29 | 12031 | 1207 | — |
-| 30 | 13363 | 1332 | Prayer · First Light<br>Firemaking · Burn Rain Tree<br>Woodcutting · Cut Rain Tree |
+| 30 | 13363 | 1332 | Mining · Mine coal<br>Smithing · Temper steel fitting<br>Prayer · First Light<br>Firemaking · Burn Rain Tree<br>Woodcutting · Cut Rain Tree |
 | 31 | 14833 | 1470 | Mining · Folded Pickaxe<br>Woodcutting · Folded Hatchet |
 | 32 | 16456 | 1623 | Magic · Moon Chime |
 | 33 | 18247 | 1791 | — |
@@ -47,7 +47,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 37 | 27473 | 2658 | — |
 | 38 | 30408 | 2935 | — |
 | 39 | 33648 | 3240 | — |
-| 40 | 37224 | 3576 | — |
+| 40 | 37224 | 3576 | Mining · Mine gold<br>Smithing · Beat gold leaf |
 | 41 | 41171 | 3947 | Mining · Blue Steel Pickaxe<br>Woodcutting · Blue Steel Hatchet |
 | 42 | 45529 | 4358 | — |
 | 43 | 50339 | 4810 | — |
@@ -62,7 +62,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 52 | 123660 | 11715 | — |
 | 53 | 136594 | 12934 | — |
 | 54 | 150872 | 14278 | — |
-| 55 | 166636 | 15764 | — |
+| 55 | 166636 | 15764 | Mining · Mine blue ore<br>Smithing · Smelt blue ingot |
 | 56 | 184040 | 17404 | — |
 | 57 | 203254 | 19214 | — |
 | 58 | 224466 | 21212 | — |
@@ -77,7 +77,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 67 | 547953 | 51699 | — |
 | 68 | 605032 | 57079 | — |
 | 69 | 668051 | 63019 | — |
-| 70 | 737627 | 69576 | — |
+| 70 | 737627 | 69576 | Mining · Mine star stone<br>Smithing · Cast inlaid bell |
 | 71 | 814445 | 76818 | Mining · Temple Pickaxe<br>Woodcutting · Temple Hatchet |
 | 72 | 899257 | 84812 | — |
 | 73 | 992895 | 93638 | — |
@@ -92,7 +92,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 82 | 2421087 | 228269 | — |
 | 83 | 2673114 | 252027 | — |
 | 84 | 2951373 | 278259 | — |
-| 85 | 3258594 | 307221 | — |
+| 85 | 3258594 | 307221 | Mining · Mine temple crystal<br>Smithing · Cast shrine chime |
 | 86 | 3597792 | 339198 | — |
 | 87 | 3972294 | 374502 | — |
 | 88 | 4385776 | 413482 | — |
@@ -141,6 +141,7 @@ Each row is a single successful action. Times are base milliseconds for work and
 | Crafting | 1 | Weave a river sash | 35 |  | 1 × Blue Silk, 1 × Raw Silk | 1 × River Sash | 2900 / 0 |
 | Crafting | 1 | Weave basket | 24 |  | 1 × Bamboo Bundle | 1 × Woven Basket | 1800 / 0 |
 | Crafting | Crafting 2 | Weave a pair | 52 |  | 2 × Bamboo Bundle | 2 × Woven Basket | 2600 / 0 |
+| Crafting | Crafting 10 | Crush lime plaster | 22 | Workshop Hammer | 1 × Limestone | 1 × Lime Plaster | 2100 / 0 |
 | Defence | 1 | Practise guard | 16 |  |  |  | 1800 / 0 |
 | Firemaking | 1 | Fire a tablet | 18 |  | 1 × Red Clay | 1 × Clay Tablet | 2200 / 0 |
 | Firemaking | 1 | Light beacon | 16 |  |  |  | 1650 / 30000 |
@@ -188,6 +189,14 @@ Each row is a single successful action. Times are base milliseconds for work and
 | Mining | 1 | Dig red clay | 16 |  |  | 1 × Red Clay | 1800 / 8000 |
 | Mining | 1 | Mine copper | 18 | Pickaxe |  | 1 × Copper Ore | 2400 / 5400 |
 | Mining | Mining 2 | Work the deep seam | 32 | Pickaxe |  | 2 × Copper Ore | 3400 / 5400 |
+| Mining | Mining 10 | Mine limestone | 27 | Pickaxe |  | 1 × Limestone | 2800 / 6500 |
+| Mining | Mining 15 | Mine iron sand | 35 | Pickaxe |  | 1 × Iron Sand | 3100 / 7500 |
+| Mining | Mining 20 | Mine silver | 40 | Pickaxe |  | 1 × Silver | 3400 / 8500 |
+| Mining | Mining 30 | Mine coal | 50 | Pickaxe |  | 1 × Coal | 3700 / 9500 |
+| Mining | Mining 40 | Mine gold | 65 | Pickaxe |  | 1 × Gold | 4000 / 10500 |
+| Mining | Mining 55 | Mine blue ore | 80 | Pickaxe |  | 1 × Blue Ore | 4300 / 11500 |
+| Mining | Mining 70 | Mine star stone | 95 | Pickaxe |  | 1 × Star Stone | 4600 / 12500 |
+| Mining | Mining 85 | Mine temple crystal | 125 | Pickaxe |  | 1 × Temple Crystal | 4900 / 13500 |
 | Prayer | 1 | Float a krathong | 22 |  | 1 × Krathong |  | 2000 / 24000 |
 | Prayer | 1 | Hang a lotus bell | 26 |  | 1 × Lotus Bell | 12 × Baht | 1800 / 0 |
 | Prayer | 1 | Light the summit lamp | 14 |  | 1 × Boat Lantern |  | 1800 / 30000 |
@@ -207,6 +216,13 @@ Each row is a single successful action. Times are base milliseconds for work and
 | Smithing | 1 | Cast a copper bell | 30 |  | 1 × Copper Ingot | 1 × Copper Bell | 2200 / 0 |
 | Smithing | 1 | Smelt copper | 23 |  | 1 × Copper Ore | 1 × Copper Ingot | 1800 / 0 |
 | Smithing | Smithing 2 | Smelt two ingots | 46 |  | 2 × Copper Ore | 2 × Copper Ingot | 2800 / 0 |
+| Smithing | Smithing 15 | Forge iron fitting | 32 | Workshop Hammer | 1 × Iron Sand | 1 × Iron Fitting | 2300 / 0 |
+| Smithing | Smithing 20 | Draw silver wire | 36 | Workshop Hammer | 1 × Silver | 1 × Silver Wire | 2500 / 0 |
+| Smithing | Smithing 30 | Temper steel fitting | 48 | Workshop Hammer | 1 × Coal, 1 × Iron Fitting | 1 × Steel Fitting | 2700 / 0 |
+| Smithing | Smithing 40 | Beat gold leaf | 55 | Workshop Hammer | 1 × Gold | 1 × Gold Leaf | 2900 / 0 |
+| Smithing | Smithing 55 | Smelt blue ingot | 68 | Workshop Hammer | 1 × Blue Ore | 1 × Blue Ingot | 3100 / 0 |
+| Smithing | Smithing 70 | Cast inlaid bell | 90 | Workshop Hammer | 1 × Star Stone | 1 × Inlaid Bell | 3300 / 0 |
+| Smithing | Smithing 85 | Cast shrine chime | 115 | Workshop Hammer | 1 × Temple Crystal | 1 × Shrine Chime | 3500 / 0 |
 | Strength | 1 | Strength drills | 16 |  |  |  | 1800 / 0 |
 | Thieving | 1 | Swipe a sprig of basil | 8 |  |  | 1 × Holy Basil | 900 / 3600 |
 | Thieving | Thieving 2 | Swipe a coconut | 14 |  |  | 1 × Coconut | 1300 / 5400 |

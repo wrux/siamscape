@@ -804,6 +804,66 @@ mod region_tests {
         }
     }
     #[test]
+    fn regional_workshops_can_be_reached_on_foot_from_their_city() {
+        let world = region();
+        let game: crate::content::GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let mut count = 0;
+        for works in world
+            .districts
+            .iter()
+            .filter(|d| d.id.starts_with("works_"))
+        {
+            let inside = |point: Vec2| {
+                let [l, t, r, b] = works.bounds;
+                (l..=r).contains(&point.x) && (t..=b).contains(&point.y)
+            };
+            let entry = Vec2::from_array(works.entry);
+            let city = world
+                .districts
+                .iter()
+                .filter(|d| d.city)
+                .min_by_key(|d| Vec2::from_array(d.entry).distance_squared(entry) as u32)
+                .unwrap();
+            let start = Vec2::from_array(city.entry);
+            let mut route = Route::default();
+            route.plan(&world, start, entry);
+            assert!(
+                route
+                    .points
+                    .first()
+                    .copied()
+                    .unwrap_or(start)
+                    .distance(entry)
+                    < 0.1,
+                "{} to {}",
+                city.name,
+                works.name
+            );
+            let mut sites = 0;
+            for obj in &world.objects {
+                let Some(id) = &obj.interaction else { continue };
+                let goal = Vec3::from_array(obj.position).xz();
+                if !inside(goal) {
+                    continue;
+                }
+                let def = game.interactions.iter().find(|d| &d.id == id).unwrap();
+                route.plan(&world, entry, goal);
+                let stop = route.points.first().copied().unwrap_or(entry);
+                assert!(
+                    stop.distance(goal) <= def.range(obj.collision_radius),
+                    "{} stops at {stop}",
+                    obj.id
+                );
+                sites += 1;
+            }
+            assert!(sites >= 4, "Missing stations in {}", works.name);
+            count += 1;
+        }
+        assert!(count >= 8);
+    }
+
+    #[test]
     fn moat_walls_bridges_and_summit() {
         let w = region();
         let p = Vec2::new(-256., -512.);
