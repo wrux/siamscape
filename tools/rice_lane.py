@@ -13,11 +13,24 @@ def paddy(ripe):
     for s in [-1,1]:
         box('979647',s*5.87,.155,0,.28,.19,10)
         box('999847',0,.155,s*4.88,11.6,.19,.26)
-    for i in range(20):
-        for j in range(15):
-            x=(i-9.5)*.55+rng.uniform(-.09,.09)
-            z=(j-7)*.61+rng.uniform(-.1,.1)
+    if ripe:
+        save('golden-paddy')
+        for cut in (False, True):
+            stalks(rng, True, cut)
+            save('rice-stubble' if cut else 'rice-patch')
+    else:
+        stalks(rng, False, False)
+        save('green-paddy')
+
+
+def stalks(rng, ripe, cut):
+    for i in range(10 if ripe else 20):
+        for j in range(8 if ripe else 15):
+            x=(i-(4.5 if ripe else 9.5))*.55+rng.uniform(-.09,.09)
+            z=(j-(3.5 if ripe else 7))*(.57 if ripe else .61)+rng.uniform(-.1,.1)
             h=rng.uniform(.79,1.17) if ripe else rng.uniform(.36,.68)
+            if cut:
+                h=rng.uniform(.2,.33)
             for k in range(4):
                 a=k*pi/2+rng.uniform(-.42,.42)
                 u,v=cos(a),sin(a)
@@ -25,13 +38,13 @@ def paddy(ripe):
                 blade=[(x-.097*v,.11,z+.097*u),(x+.097*v,.11,z-.097*u),(x+.28*u,h,z+.28*v)]
                 face(color,*blade)
                 face(color,*reversed(blade))
-            if ripe:
+            if ripe and not cut:
                 # A drooping head of grain catches the light above each clump.
                 # A horizontal flag leaf keeps the stalk visible from overhead.
                 face('ebc24b',(x-.17,h-.14,z+.04),(x+.24,h+.08,z+.15),(x+.09,h+.04,z-.12))
                 face('ffdc6a',(x-.08,h-.2,z),(x+.26,h+.1,z+.09),(x+.14,h+.18,z))
                 face('e7b345',(x+.14,h+.18,z),(x+.26,h+.1,z+.09),(x-.08,h-.2,z))
-    save('golden-paddy' if ripe else 'green-paddy')
+
 
 
 def granary():
@@ -224,7 +237,8 @@ def build(prefabs, objects, districts, place, blocked_rect, rect, dot, tup):
         ripe=i in (0,2,3,5,7)
         u,v=X+x,Z+z
         place('golden-paddy' if ripe else 'green-paddy',u,v)
-        blocked_rect(u-6,v-5,u+6,v+5)
+        if not ripe:
+            blocked_rect(u-6,v-5,u+6,v+5)
         rect(u-6,v-5,u+6,v+5,'a38439')
         rect(u-5,v-4,u+5,v+4,'d5b344' if ripe else '95af47')
     for kind,x,z,yaw,r in [('rice-granary',-14,2,pi/2,3.12),('teak_home',14,15,-pi/2,4.36),

@@ -265,7 +265,11 @@ The lamp shines for everyone for 30 seconds. You can make more offerings for Fir
 
 Teleport to **Chiang Mai** and walk south from the moat, or [start on Rice Road](http://127.0.0.1:4173/?start=rice_lane&name=Explorer). Talk to Nim in the straw hat, next to the cart. Take sticky rice from the woven bins on the west side, cut bamboo to the east and roast both at the brick hearth. Bring the first tube back to Nim for 16 baht and 36 Cooking XP. Additional tubes heal 5 HP each during a bout and can be sold at Chatuchak.
 
-The bins and bamboo regrow for everyone. Follow the dry paths between the rice paddies. The village layout and models come from `tools/rice_lane.py`, called by `python3 tools/region.py`. The quest, recipe and rewards live in `assets/definitions/gameplay.ron`.
+The bins and bamboo regrow for everyone. You can also pick sticky rice by hand from any golden field. Each of its four plots yields one portion after 1.5 seconds and shows cut stalks for 14 seconds for everyone. Green fields are decorative. No tool or Farming level is required.
+
+[Visit Buffalo Bend](http://127.0.0.1:4173/?start=buffalo) on the road north from Sukhothai. Pat a water buffalo or right-click to feed it one sticky rice. Talk to the buffalo with the ice pack if you have a spare baht. Each payment is optional and costs one in-game coin.
+
+The village layout and models come from `tools/rice_lane.py` and `tools/paddy_farms.py`, called by `python3 tools/region.py`. The quest, recipe and rewards live in `assets/definitions/gameplay.ron`.
 
 ### Storing items between cities
 

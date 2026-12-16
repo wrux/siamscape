@@ -94,6 +94,8 @@ fn draw(p: &mut ChildSpawnerCommands, s: &Speaker) {
 pub(crate) fn update(
     mut commands: Commands,
     mut state: ResMut<Conversation>,
+    db: Res<ContentDatabase>,
+    session: Res<GameSession>,
     mut pending: ResMut<PendingInteraction>,
     mut feedback: ResMut<crate::cursor::Feedback>,
     keys: Res<ButtonInput<KeyCode>>,
@@ -101,6 +103,26 @@ pub(crate) fn update(
     mut buttons: Query<(&OptionButton, &RelativeCursorPosition, &mut BackgroundColor)>,
 ) {
     let state = &mut *state;
+    let follow_up = |id: &str| {
+        db.game
+            .interactions
+            .iter()
+            .find(|d| d.id == id && !d.follow_up.is_empty())
+    };
+    // Only advance the text when the server has accepted the transaction.
+    if let Some(s) = &mut state.active {
+        for choice in &s.dialogue.choices {
+            if let Reply::Act(id) = &choice.reply
+                && let Some(def) = follow_up(id)
+                && let Some(&count) = session.state.dialogue_steps.get(id)
+                && let Some(line) = def.response(count)
+                && s.dialogue.text != line
+            {
+                s.dialogue.text = line.into();
+                state.dirty = true;
+            }
+        }
+    }
     if state.open()
         && keys.any_just_pressed([
             KeyCode::Escape,
@@ -155,10 +177,27 @@ pub(crate) fn update(
                 OptionButton::Select(i) => match &s.dialogue.choices[i].reply {
                     Reply::Ask(text) => s.answer = Some(text.clone()),
                     Reply::Act(id) => {
+                        let continuing = follow_up(id);
+                        if let Some(def) = continuing {
+                            for action in &def.actions {
+                                if let crate::content::GameAction::ConsumeItem { item_id, .. } =
+                                    action
+                                    && u64::from(
+                                        *session.state.inventory.get(item_id).unwrap_or(&0),
+                                    ) < def.item_cost(item_id)
+                                {
+                                    s.answer =
+                                        Some("Your pack comes up empty. Maybe next time.".into());
+                                    return;
+                                }
+                            }
+                        }
                         let mut target = s.target.clone();
                         target.interaction_id = id.clone();
                         pending.0 = Some(target);
-                        state.active = None;
+                        if continuing.is_none() {
+                            state.active = None;
+                        }
                     }
                 },
             }

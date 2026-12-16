@@ -384,6 +384,9 @@ pub struct WorkProp {
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct InteractionDefinition {
+    /// Cycle through these lines after successful dialogue actions, keeping choices open.
+    #[serde(default)]
+    pub follow_up: Vec<String>,
     #[serde(default)]
     pub mastery: Option<String>,
     #[serde(default)]
@@ -438,6 +441,11 @@ pub fn item_cost(actions: &[GameAction], item: &str) -> u64 {
 }
 
 impl InteractionDefinition {
+    pub fn response(&self, count: u32) -> Option<&str> {
+        let index = (count.checked_sub(1)? as usize).checked_rem(self.follow_up.len())?;
+        Some(&self.follow_up[index])
+    }
+
     pub fn repeatable(&self) -> bool {
         (2..=10).contains(&self.rounds)
             && self.duration_ms > 0

@@ -610,6 +610,8 @@ pub struct SocialEntry {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct PlayerGameState {
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub dialogue_steps: HashMap<String, u32>,
     /// Degrees about +Y, measured from +Z. Older saves and snapshots face south.
     #[serde(default)]
     pub facing: i16,

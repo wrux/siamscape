@@ -83,7 +83,7 @@
         (id: "teak_elephant", market_price: Some(15), icon: Some("ui/teak-elephant.png"), name: "Teak Elephant", description: "Leave at the Elephant Shrine in western Lamphun.", color: "#cd7634", stackable: true),
         (id: "sea_salt", market_price: Some(3), icon: Some("ui/sea-salt.png"), name: "Sea Salt", description: "White crystals from the southern pans. Toast with sticky rice.", color: "#d1ece3", stackable: true),
         (id: "rice_cracker", healing: Some(4), market_price: Some(7), icon: Some("ui/rice-cracker.png"), name: "Rice Cracker", description: "A crisp round of toasted rice and salt. Restores 4 HP in a bout.", color: "#e59943", stackable: true),
-        (id: "sticky_rice", market_price: Some(2), icon: Some("ui/sticky-rice.png"), name: "Sticky Rice", description: "Roast in bamboo, toast a rice cracker or feed carp in Chiang Rai.", color: "#fff2bc", stackable: true),
+        (id: "sticky_rice", market_price: Some(2), icon: Some("ui/sticky-rice.png"), name: "Sticky Rice", description: "Pick in golden paddies. Roast in bamboo, toast crackers or feed carp and buffalo.", color: "#fff2bc", stackable: true),
         (id: "khao_lam", healing: Some(5), market_price: Some(7), icon: Some("ui/khao-lam.png"), name: "Khao Lam", description: "Rice roasted in bamboo. Restores 5 HP in a bout.", color: "#b7c957", stackable: true),
         (id: "coconut", market_price: Some(2), icon: Some("ui/coconut.png"), name: "Coconut", description: "Squeeze it at the orchard press.", color: "#afba45", stackable: true),
         (id: "coconut_milk", market_price: Some(5), icon: Some("ui/coconut-milk.png"), name: "Coconut Milk", description: "Add a river prawn at the curry pot.", color: "#fff2ce", stackable: true),
@@ -879,9 +879,30 @@
             (label: "I'll roast him some khao lam.", reply: Act("accept_load"), when: Some(("first_load","new"))),
             (label: "Give Nim one tube of khao lam.", reply: Act("deliver_load"), when: Some(("first_load","started"))),
             (label: "Did he get his breakfast?", reply: Ask("Just in time. He ate half and saved the rest for the ride to Lamphun."), when: Some(("first_load","completed"))),
-            (label: "Where can I cook?", reply: Ask("Take sticky rice from the bins on my side of the road. Cut a bundle of bamboo opposite. Roast them together over the coals by the red bricks.")),
+            (label: "Where can I cook?", reply: Ask("Pick golden rice or use the bins beside me. Cut a bundle of bamboo opposite. Roast them together over the coals by the red bricks.")),
         ]))),
         (id: "accept_load", prompt: "Help Nim", actions: [StartQuest(quest_id: "first_load")]),
+        (id: "pick_rice", prompt: "Pick rice", motion: Lift, duration_ms: 1500, recovery_ms: 14000, resource: Some("rice_crop"), working: Some("Gathering rice"), actions: [
+            GiveItem(item_id: "sticky_rice", amount: 1),
+            ShowMessage(text: "You strip a handful of sticky rice from the golden stalks."),
+        ]),
+        (id: "pat_buffalo", prompt: "Pat buffalo", actions: [
+            ShowMessage(text: "The buffalo leans into your hand, then noses your pack for sticky rice."),
+        ]),
+        (id: "feed_buffalo", prompt: "Feed 1 sticky rice", actions: [
+            ConsumeItem(item_id: "sticky_rice", amount: 1),
+            ShowMessage(text: "A warm, wet tongue sweeps up the rice. The buffalo rings its bell."),
+        ]),
+        (id: "talk_boon", prompt: "Talk to Boon", dialogue: Some((speaker: "Boon the Sick Buffalo", text: "A terrible illness. I can barely moo. The vet prescribed one baht, taken by mouth.", choices: [
+            (label: "Since when can buffalo talk?", reply: Ask("Since the price of medicine went up. Ahem. Moo.")),
+            (label: "Feed Boon 1 baht.", reply: Act("feed_baht")),
+        ]))),
+        (id: "feed_baht", prompt: "Feed Boon 1 baht", follow_up: [
+            "Gulp. My throat feels much better. Now, about this cough. Another baht?",
+            "The cough is gone! Unfortunately I seem to have swallowed a coin. One baht for the vet?",
+            "The vet says I need a second opinion. My cousin is a vet too. One more baht?",
+            "Boon hides a bulging purse under his hoof. I feel a relapse coming on. Just one baht?"
+        ], actions: [ConsumeItem(item_id: "baht", amount: 1)]),
         (id: "take_rice", prop: Some((model: "models/work-creel.glb", grip: Both, pitch: 0.0)), prompt: "Take sticky rice", motion: Lift, duration_ms: 1250, recovery_ms: 8500, resource: Some("grain"), working: Some("Scooping sticky rice"), actions: [
             GiveItem(item_id: "sticky_rice", amount: 1),
             ShowMessage(text: "You scoop up a portion of soaked rice. Cut bamboo across the road."),

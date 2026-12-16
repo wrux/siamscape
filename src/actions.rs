@@ -277,6 +277,16 @@ fn apply_reward(
                         .push("City diary complete! You have every stamp.".into());
                 }
             }
+            if !definition.follow_up.is_empty() {
+                let count = next
+                    .dialogue_steps
+                    .entry(definition.id.clone())
+                    .or_default();
+                *count = count.saturating_add(1);
+                if let Some(line) = definition.response(*count) {
+                    next.journal.push(line.into());
+                }
+            }
             next.sync_pack(game);
             *state = next;
         }

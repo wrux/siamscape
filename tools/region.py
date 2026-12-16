@@ -484,6 +484,9 @@ moon_garden(prefabs, objects, districts, place, dot, tup)
 from hinterland import build as hinterland
 hinterland(objects, districts, hills, place, register, rect, dot, tup)
 
+from paddy_farms import build as farms
+farms(prefabs, objects, districts, place, rect, dot, tup)
+
 # A north-up route chart. City names are live UI controls in the game.
 from atlas import draw_atlas
 atlas=draw_atlas(towns,roads)
