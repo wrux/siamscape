@@ -2,7 +2,7 @@
 use crate::{
     accounts::Store,
     content::GameDefinitions,
-    protocol::{MAX_LOT, MAX_OFFERS, MAX_PRICE, MarketOrder, Offer, PlayerGameState},
+    protocol::{MAX_LOT, MAX_OFFERS, MAX_PRICE, MarketChange, MarketOrder, Offer, PlayerGameState},
 };
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -30,6 +30,7 @@ pub(crate) fn give(state: &mut PlayerGameState, item: String, count: u32) -> Res
 pub struct Trade {
     pub offers: Vec<Offer>,
     pub notice: String,
+    pub change: Option<MarketChange>,
     pub sale: Option<(String, Offer)>,
 }
 
@@ -38,6 +39,7 @@ impl Trade {
         Ok(Self {
             offers: offers(db, owner)?,
             notice,
+            change: None,
             sale: None,
         })
     }
@@ -210,7 +212,7 @@ pub fn trade(
     }
     let mut next = state.clone();
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let (notice, sale) = match perform(&tx, game, owner, &mut next, order) {
+    let (notice, sale) = match perform(&tx, game, owner, &mut next, order.clone()) {
         Ok(value) => value,
         Err(err) => {
             tx.rollback()?;
@@ -228,10 +230,29 @@ pub fn trade(
         return Err("Missing character.".into());
     }
     let rows = offers(&tx, owner)?;
+    let change = match order {
+        MarketOrder::List {
+            item,
+            quantity,
+            price,
+        } => Some(MarketChange::Listed {
+            offer: Offer {
+                id: tx.last_insert_rowid(),
+                item,
+                quantity,
+                price,
+                mine: false,
+                sold: false,
+            },
+        }),
+        MarketOrder::Buy { id } | MarketOrder::Cancel { id } => Some(MarketChange::Removed { id }),
+        MarketOrder::Browse | MarketOrder::Collect { .. } => None,
+    };
     tx.commit()?;
     *state = next;
     Ok(Trade {
         offers: rows,
+        change,
         notice,
         sale,
     })

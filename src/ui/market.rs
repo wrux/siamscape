@@ -2,7 +2,7 @@ mod shop;
 pub(crate) mod storage;
 use super::*;
 use crate::protocol::StorageOrder;
-use crate::protocol::{MAX_LOT, MAX_OFFERS, MAX_PRICE, MarketOrder as Order, Offer};
+use crate::protocol::{MAX_LOT, MAX_OFFERS, MAX_PRICE, MarketChange, MarketOrder as Order, Offer};
 
 #[derive(Default, Clone)]
 pub(crate) enum View {
@@ -113,8 +113,24 @@ impl Market {
         self.counter = None;
         self.dirty = true;
     }
+    pub fn exchange_open(&self) -> bool {
+        self.open() && self.chest.is_none() && self.shop.is_none()
+    }
+
+    pub fn update_lot(&mut self, change: MarketChange) {
+        if !self.exchange_open() || !change.apply(&mut self.offers) {
+            return;
+        }
+        // Never replace a reviewed lot with the next one in the list.
+        self.dirty |= match &self.view {
+            View::Browse => true,
+            View::Buy(lot) => matches!(change, MarketChange::Removed { id } if lot.id == id),
+            _ => false,
+        };
+    }
+
     pub fn sold(&mut self, sales: &[Offer]) {
-        if !self.open() || self.chest.is_some() || self.shop.is_some() {
+        if !self.exchange_open() {
             return;
         }
         for row in &mut self.offers {
@@ -126,7 +142,7 @@ impl Market {
     }
 
     pub fn receive(&mut self, offers: Vec<Offer>, notice: String) {
-        if self.chest.is_some() || self.shop.is_some() {
+        if !self.exchange_open() {
             return;
         }
         self.offers = offers;
@@ -348,6 +364,11 @@ fn draw(
                 goods(p, &o.item, o.quantity);
                 p.spawn(label(&format!("{} baht total", o.price), 18., GOLD));
             });
+            if !m.offers.contains(o) {
+                p.spawn(label("This lot is no longer available.", 18., GOLD));
+                button(p, "Back to listings", Show(Browse), false);
+                return;
+            }
             p.spawn(row()).with_children(|p| {
                 p.spawn(label(&unit_quote(o.price, o.quantity), 17., GOLD));
                 if can_trade && let Some(left) = count("baht").checked_sub(o.price) {
@@ -781,6 +802,50 @@ mod tests {
         assert_eq!(ids(&m), [2, 1, 4, 3, 7]);
         m.start("exchange_counter".into());
         assert!(!m.per_item && m.query.is_empty() && m.offers.is_empty());
+    }
+
+    #[test]
+    fn public_updates_keep_reviews_bound_to_the_original_lot() {
+        let lot = |id, price| Offer {
+            id,
+            quantity: 1,
+            price,
+            item: "holy_basil".into(),
+            mine: false,
+            sold: false,
+        };
+        let mut m = Market::default();
+        m.start("counter".into());
+        let reviewed = lot(3, 8);
+        let own = Offer {
+            mine: true,
+            ..lot(1, 99)
+        };
+        m.receive(
+            vec![own.clone(), lot(2, 5), reviewed.clone()],
+            String::new(),
+        );
+        m.view = View::Buy(reviewed.clone());
+        m.dirty = false;
+        m.query = "basil".into();
+        m.page = 1;
+        m.per_item = true;
+        let new = MarketChange::Listed { offer: lot(4, 5) };
+        m.update_lot(new.clone());
+        m.update_lot(new);
+        m.update_lot(MarketChange::Removed { id: 1 });
+        assert!(!m.dirty);
+        assert_eq!(m.offers, vec![own, lot(2, 5), lot(4, 5), reviewed.clone()]);
+        m.update_lot(MarketChange::Removed { id: 3 });
+        assert!(m.dirty && !m.offers.contains(&reviewed));
+        assert!(matches!(&m.view, View::Buy(o) if *o==reviewed));
+        assert!(m.per_item && m.query == "basil" && m.page == 1);
+        m.open_chest("chest".into(), true);
+        m.update_lot(MarketChange::Listed { offer: lot(8, 3) });
+        assert!(m.offers.is_empty() && m.pending);
+        m.close();
+        m.update_lot(MarketChange::Listed { offer: lot(9, 4) });
+        assert!(m.offers.is_empty());
     }
 
     #[test]

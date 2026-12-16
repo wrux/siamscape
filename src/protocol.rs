@@ -168,6 +168,7 @@ pub enum ClientMessage {
         #[serde(default)]
         yaw: f32,
     },
+    CloseMarket,
     Market {
         object_id: String,
         order: MarketOrder,
@@ -325,6 +326,9 @@ pub enum ServerMessage {
     Sales {
         offers: Vec<Offer>,
         reminder: bool,
+    },
+    MarketUpdate {
+        change: MarketChange,
     },
     Market {
         offers: Vec<Offer>,
@@ -956,6 +960,37 @@ impl Work {
 
     pub fn gathering_for(&self, player: u64) -> bool {
         self.gathering.as_ref().is_some_and(|g| g.player == player)
+    }
+}
+
+/// Public ledger changes never carry a seller, buyer or private receipt.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum MarketChange {
+    Listed { offer: Offer },
+    Removed { id: i64 },
+}
+
+impl MarketChange {
+    // Match the database order (own rows first, then total price and ID).
+    // Used both for pending server replies and live client views.
+    pub fn apply(&self, rows: &mut Vec<Offer>) -> bool {
+        match self {
+            Self::Listed { offer } => {
+                if offer.mine || offer.sold || rows.iter().any(|o| o.id == offer.id) {
+                    return false;
+                }
+                let index =
+                    rows.partition_point(|o| o.mine || (o.price, o.id) < (offer.price, offer.id));
+                rows.insert(index, offer.clone());
+                true
+            }
+            Self::Removed { id } => {
+                let before = rows.len();
+                rows.retain(|o| o.mine || o.id != *id);
+                rows.len() != before
+            }
+        }
     }
 }
 

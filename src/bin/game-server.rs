@@ -127,6 +127,7 @@ struct ServerPlayer {
     recent: RecentSpeakers,
     speech: VecDeque<ServerMessage>,
     market: Option<ServerMessage>,
+    watching_market: Option<Vec2>,
     counter_reply: Option<ServerMessage>,
 }
 
@@ -302,6 +303,7 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
                         recent: RecentSpeakers::default(),
                         speech: VecDeque::new(),
                         market: None,
+                        watching_market: None,
                         counter_reply: None,
                     },
                 );
@@ -398,6 +400,11 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
             for (id, player) in &mut shared.players {
                 if player.account_id.is_empty() {
                     continue;
+                }
+                if player.watching_market.is_some_and(|counter| {
+                    counter.distance(Vec3::from_array(player.position).xz()) > 4.5
+                }) {
+                    player.watching_market = None;
                 }
                 let mut private = std::mem::take(&mut player.updates);
                 private.extend(player.speech.drain(..));
@@ -794,23 +801,31 @@ fn read_client(
                         };
                         player.counter_reply = Some(ServerMessage::Storage { object_id, notice });
                     }
+                    ClientMessage::CloseMarket => {
+                        player.watching_market = None;
+                        continue;
+                    }
                     ClientMessage::Market { object_id, order } => {
                         if player.market.is_some() {
                             continue;
                         }
-                        let near = world.objects.iter().any(|object| {
-                            object.id == object_id
-                                && object.interaction.as_ref().is_some_and(|id| {
-                                    game.interactions
-                                        .iter()
-                                        .any(|def| def.id == *id && def.market)
-                                })
-                                && Vec3::from_array(object.position)
-                                    .xz()
-                                    .distance(Vec3::from_array(player.position).xz())
-                                    <= 4.5
-                        });
-                        let (offers, notice, sale) = if near {
+                        player.watching_market = world
+                            .objects
+                            .iter()
+                            .find(|object| {
+                                object.id == object_id
+                                    && object.interaction.as_ref().is_some_and(|id| {
+                                        game.interactions
+                                            .iter()
+                                            .any(|def| def.id == *id && def.market)
+                                    })
+                                    && Vec3::from_array(object.position)
+                                        .xz()
+                                        .distance(Vec3::from_array(player.position).xz())
+                                        <= 4.5
+                            })
+                            .map(|object| Vec3::from_array(object.position).xz());
+                        let (offers, notice, sale, change) = if player.watching_market.is_some() {
                             player.conversation = None;
                             player.gesture = None;
                             player.stop_following();
@@ -829,19 +844,48 @@ fn read_client(
                                 player.queue_state(player_id);
                             }
                             result
-                                .map(|trade| (trade.offers, trade.notice, trade.sale))
+                                .map(|trade| (trade.offers, trade.notice, trade.sale, trade.change))
                                 .unwrap_or_else(|err| {
                                     eprintln!("Exchange: {err}");
                                     (
                                         vec![],
                                         "Exchange unavailable. Use the online preview.".into(),
                                         None,
+                                        None,
                                     )
                                 })
                         } else {
-                            (vec![], "Walk closer to the exchange counter.".into(), None)
+                            (
+                                vec![],
+                                "Walk closer to the exchange counter.".into(),
+                                None,
+                                None,
+                            )
                         };
                         player.market = Some(ServerMessage::Market { offers, notice });
+                        if let Some(change) = change {
+                            for (&id, viewer) in players.iter_mut() {
+                                if id == player_id
+                                    || viewer.watching_market.is_none()
+                                    || sale
+                                        .as_ref()
+                                        .is_some_and(|(seller, _)| seller == &viewer.account_id)
+                                {
+                                    continue;
+                                }
+                                // Updates precede full replies in a tick. Patch any queued
+                                // browse in place so it cannot resurrect a removed lot.
+                                if let Some(ServerMessage::Market { offers, .. }) =
+                                    &mut viewer.market
+                                {
+                                    change.apply(offers);
+                                } else {
+                                    viewer.updates.push(ServerMessage::MarketUpdate {
+                                        change: change.clone(),
+                                    });
+                                }
+                            }
+                        }
                         if let Some((account, sold)) = sale
                             && let Some(seller) =
                                 players.values_mut().find(|p| p.account_id == account)

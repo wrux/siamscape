@@ -17,9 +17,10 @@ async function connect(name, cookie = '', start = 'exchange') {
   const socket = new WebSocket('ws://' + host + '/world', { origin });
   sockets.push(socket);
   await once(socket, 'open');
-  const player = { socket, cookie: response.cookie, sales: [] };
+  const player = { socket, cookie: response.cookie, sales: [], changes: [] };
   socket.on('message', data => {
     const packet = JSON.parse(data);
+    if (packet.type === 'market_update') player.changes.push(packet.change);
     if (packet.type === 'sales') player.sales.push(packet);
     if (packet.state) player.pack = packet.state.inventory;
   });
@@ -57,6 +58,9 @@ try {
   let buyer = await connect('Merchant');
   const visitor = await connect('Visitor', '', 'canal');
   assert.match((await visitor.trade('browse')).notice, /closer/);
+  const watcher = await connect('Shopper');
+  await watcher.trade('browse');
+  await buyer.trade('browse');
   const lot = { item: 'holy_basil', quantity: 1, price: 2 };
   assert.match((await seller.trade('list', lot)).notice, /Not enough items/);
   await seller.sort();
@@ -76,6 +80,14 @@ try {
   assert.deepEqual(seller.sales,[]);
   assert.match((await seller.trade('cancel', first)).notice, /Returned/);
   assert.equal(seller.pack.holy_basil, 1);
+  // Wait for the buyer's own next ordered reply before checking earlier events.
+  await buyer.trade('browse');
+  const added = row => ({kind:'listed',offer:{...row,...lot,mine:false,sold:false}});
+  const removed = row => ({kind:'removed',...row});
+  assert.deepEqual(buyer.changes,[added(first),removed(first)]);
+  buyer.socket.send(JSON.stringify({type:'close_market'}));
+  // Process a round trip on the buyer socket without reopening the ledger.
+  await buyer.shop('da_supplies');
   const second = await list();
   assert.notEqual(second.id, first.id);
   seller.socket.close();
@@ -83,6 +95,7 @@ try {
   await buyer.sort();
   assert.equal(buyer.pack.baht, 2);
   assert.ok((await buyer.trade('browse')).offers.some(o => !o.mine && o.id === second.id));
+  assert.deepEqual(buyer.changes,[added(first),removed(first)]);
   assert.match((await buyer.trade('buy', second)).notice, /Bought/);
   assert.match((await buyer.trade('buy', second)).notice, /unavailable/);
   buyer.socket.close();
@@ -93,6 +106,11 @@ try {
   assert.match((await seller.trade('collect', second)).notice, /Collected/);
   assert.match((await seller.trade('collect', second)).notice, /no longer/);
   assert.equal(seller.pack.baht, 4);
+  await watcher.trade('browse');
+  assert.deepEqual(watcher.changes,[added(first),removed(first),added(second),removed(second)]);
+  assert.deepEqual(watcher.sales,[]);
+  assert.deepEqual(visitor.changes,[]);
+  console.log('Live rows passed listing, cancellation, sale, failed orders, private collection, range and closing the counter.');
   buyer = await connect('Merchant', buyer.cookie);
   assert.equal(buyer.pack.holy_basil, 2);
   assert.equal(buyer.pack.baht, undefined);

@@ -29,7 +29,7 @@ impl Plugin for NetworkPlugin {
         app.add_systems(Update, receive_browser.before(apply_server_messages))
             .add_systems(Last, flush_browser);
         app.init_resource::<NetworkClient>()
-            .add_systems(PostUpdate, end_dialogue)
+            .add_systems(PostUpdate, (end_dialogue, end_market))
             .add_systems(Startup, start_network)
             .add_systems(
                 Update,
@@ -596,6 +596,21 @@ fn send_movement(
     }
 }
 
+fn end_market(
+    market: Res<crate::ui::market::Market>,
+    client: Res<NetworkClient>,
+    mut open: Local<bool>,
+) {
+    if *open
+        && !market.exchange_open()
+        && client.connected
+        && let Some(tx) = &client.outbound
+    {
+        let _ = tx.send(ClientMessage::CloseMarket);
+    }
+    *open = market.exchange_open() && client.connected;
+}
+
 fn end_dialogue(
     talk: Res<crate::ui::dialogue::Conversation>,
     client: Res<NetworkClient>,
@@ -730,6 +745,9 @@ fn apply_server_messages(
                     market.close();
                     talk.close();
                 }
+            }
+            NetworkEvent::Message(ServerMessage::MarketUpdate { change }) => {
+                market.update_lot(change)
             }
             NetworkEvent::Message(ServerMessage::Market { offers, notice }) => {
                 market.receive(offers, notice)
