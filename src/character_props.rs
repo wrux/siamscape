@@ -32,9 +32,9 @@ pub(super) fn fit_grip(stance: &mut Stance) {
     }
 }
 
-fn placement(stance: &Stance, prop: &WorkProp) -> Transform {
+fn placement(stance: &Stance, prop: &WorkProp, elapsed: f32) -> Transform {
     let [left, right] = hands(stance);
-    let pitch = Quat::from_rotation_x(prop.pitch);
+    let pitch = Quat::from_rotation_x(prop.pitch + prop.turn * (elapsed * 6.).sin());
     // Keep the basket upright as elbows bend. A two-handed grip also
     // follows the line between the palms so the crossbar stays in both.
     match prop.grip {
@@ -82,7 +82,7 @@ pub(super) fn update(
                 && let Ok((held, mut pose)) = props.get_mut(entity)
                 && held.0 == index
             {
-                *pose = placement(&gait.stance, prop);
+                *pose = placement(&gait.stance, prop, gait.action_time);
                 continue;
             }
             commands.entity(entity).despawn();
@@ -94,7 +94,7 @@ pub(super) fn update(
             commands.entity(actor).with_child((
                 Held(index),
                 WorldAssetRoot(model.0.clone()),
-                placement(&gait.stance, prop),
+                placement(&gait.stance, prop, gait.action_time),
             ));
         }
     }
@@ -104,6 +104,35 @@ pub(super) fn update(
 mod tests {
     use super::*;
     use crate::content::GameDefinitions;
+
+    #[test]
+    fn roasting_turns_the_tube_around_the_grip() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let roast = game
+            .interactions
+            .iter()
+            .find(|a| a.id == "roast_rice")
+            .unwrap();
+        let tube = roast.prop.as_ref().unwrap();
+        assert_eq!(tube.grip, Grip::Both);
+        let mut stance = Stance::sample(
+            &Gait {
+                work: 1.,
+                motion: roast.motion,
+                ..default()
+            },
+            0.,
+        );
+        fit_grip(&mut stance);
+        let a = placement(&stance, tube, std::f32::consts::PI / 12.);
+        let b = placement(&stance, tube, std::f32::consts::PI / 4.);
+        assert!(a.rotation.angle_between(b.rotation) > 2.);
+        for grip in [-0.27, 0.27] {
+            let point = Vec3::X * grip;
+            assert!(a.transform_point(point).distance(b.transform_point(point)) < 0.001);
+        }
+    }
 
     #[test]
     fn props_stay_in_hand_across_the_work_cycle() {
@@ -124,7 +153,7 @@ mod tests {
                     fit_grip(&mut stance);
                 }
                 let [left, right] = hands(&stance);
-                let pose = placement(&stance, prop);
+                let pose = placement(&stance, prop, t);
                 match prop.grip {
                     Grip::Left => assert_eq!(pose.translation, left),
                     Grip::Right | Grip::RightWrist => assert_eq!(pose.translation, right),

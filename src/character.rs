@@ -842,7 +842,8 @@ impl Stance {
         let lean = action
             * match g.motion {
                 Motion::Bow => 0.23 + 0.16 * (1. - (g.action_time * 3.).cos()),
-                Motion::Lift => 0.30 + 0.25 * wave,
+                Motion::Lift | Motion::Reap => 0.30 + 0.25 * wave,
+                Motion::Roast => 0.24 + 0.04 * circle,
                 Motion::Study => 0.27,
                 Motion::Gather => 0.22 + 0.16 * wave,
                 Motion::Drill => 0.,
@@ -859,7 +860,7 @@ impl Stance {
         let travel = stride * g.phase.sin() * walk;
         let stagger = 0.18 * (guard + drill);
         let forward = travel + stagger;
-        let squat = if g.motion == Motion::Lift {
+        let squat = if matches!(g.motion, Motion::Lift | Motion::Reap) {
             action * (0.09 + 0.08 * wave)
         } else {
             0.
@@ -904,6 +905,11 @@ impl Stance {
                 Motion::Bow => (-0.44, -1.94, 0.86),
                 Motion::Lift => (-0.74 - 0.19 * wave, -0.84 + 0.65 * wave, 0.26),
                 Motion::Study => (-0.69, -1.33 + 0.06 * wave, 0.47),
+                // Cradle the sheaf on the left while the right hand reaches
+                // down, then draw the fresh stalks across to the bundle.
+                Motion::Reap if side < 0. => (-0.64 - 0.25 * wave, -1.32, 0.23),
+                Motion::Reap => (-0.78 + 0.36 * wave, -0.83 + 0.64 * wave, 0.69 - 0.55 * wave),
+                Motion::Roast => (-1.04 + 0.10 * circle, -0.55 - 0.09 * wave, 0.19),
                 Motion::Gather => (-0.91 + 0.41 * wave, -0.72 + 0.27 * wave, 0.36),
                 Motion::Toss if side > 0. => {
                     let t = g.toss.map_or(1., |t| t.progress);
@@ -979,6 +985,74 @@ fn pose(actors: Query<&Gait>, mut joints: Query<(&Joint, &mut Transform)>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn observers_join_mid_harvest_and_put_away_props_on_recovery() {
+        let db = crate::content::ContentDatabase {
+            game: ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap(),
+            world: ron::from_str(include_str!("../assets/definitions/world.ron")).unwrap(),
+            ..default()
+        };
+        let mut app = App::new();
+        app.insert_resource(db)
+            .init_resource::<crate::ui::dialogue::Conversation>()
+            .init_resource::<Time>()
+            .init_resource::<crate::game::GameSession>()
+            .init_resource::<crate::network::NetworkClient>()
+            .add_systems(Update, track_motion);
+        let position = Vec3::new(-124.4, 0., -306.);
+        let actor = app
+            .world_mut()
+            .spawn((
+                crate::network::RemotePlayer {
+                    position,
+                    id: 17,
+                    outfit: None,
+                    running: false,
+                    facing: 0,
+                    worn: vec![],
+                },
+                Gait::default(),
+                Transform::from_translation(position),
+            ))
+            .id();
+        app.world_mut()
+            .resource_mut::<Time>()
+            .advance_by(std::time::Duration::from_millis(200));
+        for (object, action, model) in [
+            ("bend_bamboo", "cut_bamboo", "models/work-culms.glb"),
+            ("paddy_-231_-640_0", "pick_rice", "models/work-sheaf.glb"),
+            ("bend_fire", "roast_rice", "models/work-khao-lam.glb"),
+        ] {
+            app.world_mut()
+                .resource_mut::<crate::game::GameSession>()
+                .work = vec![crate::protocol::Work {
+                owner: Some(17),
+                object_id: object.into(),
+                interaction_id: action.into(),
+                remaining: 0.6,
+                gathering: None,
+                work_ms: None,
+                bout: None,
+            }];
+            app.update();
+            let gait = app.world().get::<Gait>(actor).unwrap();
+            let game = &app
+                .world()
+                .resource::<crate::content::ContentDatabase>()
+                .game;
+            let def = &game.interactions[gait.prop.unwrap()];
+            assert_eq!(def.prop.as_ref().unwrap().model, model);
+            let elapsed = def.duration_ms as f32 * 0.001 - 0.6;
+            assert!((gait.action_time - elapsed).abs() <= 0.051);
+            app.world_mut()
+                .resource_mut::<crate::game::GameSession>()
+                .work[0]
+                .owner = None;
+            app.update();
+            assert!(app.world().get::<Gait>(actor).unwrap().prop.is_none());
+        }
+    }
 
     #[test]
     fn dialogue_turns_the_player_without_starting_work() {

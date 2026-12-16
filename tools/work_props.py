@@ -1,6 +1,6 @@
 """Activity props. Origin at a palm or halfway between palms, +Z away from actor."""
 from math import pi, cos, sin
-from geometry import box, lathe, face, save, gold, wood, rim, dark
+from geometry import box, lathe, face, save, gold, wood, rim, dark, verts
 
 straw, red, jade, cream = 'edae57', 'c3392b', '288978', 'ffeab3'
 
@@ -114,7 +114,67 @@ def fishing():
     save('work-net')
 
 
+def rice_sheaf():
+    # Splayed stems converge inside the palm. Grain heads sag outwards.
+    for i in range(-3, 4):
+        a = i * .155
+        dx, dy = sin(a), cos(a)
+        z = (i % 3 - 1) * .032
+        h = .46 - .015 * abs(i)
+        box('b4b33f' if i % 2 else '839037', dx*.12, dy*.12, z,
+            .019, h + .19, .019, roll=-a)
+        tip = (dx*.62, dy*.54, z+.04)
+        base = (dx*.14, dy*.14, z)
+        leaf = [base, (dx*.42-.045, dy*.39, z+.034), tip, (dx*.42+.045, dy*.39, z+.034)]
+        face('739834', *leaf)
+        face('b5c94a', *reversed(leaf))
+        for j in range(5):
+            u = j/4
+            x = dx*(h+.17*u) + (.014 if j%2 else -.014)
+            y = dy*h + .105*u - .148*u*u
+            lathe(cream if j%3 == 0 else straw, x, y, z-.04*u,
+                  [(-.042,.006), (0,.029), (.04,.008)], 5)
+    lathe(red, 0, .066, 0, [(0,.074), (.062,.091)])
+    lathe(gold, 0, .098, 0, [(0,.09), (.014,.094)])
+    save('work-sheaf')
+
+
+def bamboo_bundle(roasting):
+    # Lathe along Y, then turn the whole assembly onto the palm-to-palm X axis.
+    stems = [(0,0,.39)] if roasting else [(0,.05,.49),(-.049,-.03,.44),(.049,-.03,.53)]
+    for i,(x,z,h) in enumerate(stems):
+        r = .077 if roasting else .046
+        lathe(['669142','91b64d','43713c'][i], x, 0, z, [(-h,r),(h,r)])
+        for end in (-1,1):
+            lathe(cream, x, h*end, z, [(-.004,r),(.004,r)])
+            lathe('f9e6c1' if roasting else dark, x, (h+.005)*end, z,
+                  [(-.002,.77*r),(.002,.77*r)])
+            lathe('b7c55e', x, (h-.063)*end, z, [(-.012,r*1.10),(.012,r*1.10)])
+    for side in (-1,1):
+        for j in (-1,0,1):
+            radius = .084 if roasting else .11
+            lathe(red if j == 0 else straw, 0, side*.17 + .026*j, 0,
+                  [(-.013,radius),(.013,radius)], 12)
+    if roasting:
+        # Toasted underside, char marks and a bright folded leaf plug.
+        for j in range(-2,3):
+            box('72452b', 0, .05*j, -.073, .065, .032, .014, roll=.3*j)
+        for side in (-1,1):
+            box('adc63d' if side > 0 else '458434', side*.017,.413,0,
+                .047,.124,.053,roll=-side*.44)
+    for i,(x,y,z,nx,ny,nz,*color) in enumerate(verts):
+        verts[i] = (y,-x,z,ny,-nx,nz,*color)
+    save('work-khao-lam' if roasting else 'work-culms')
+
+
+def harvest():
+    rice_sheaf()
+    bamboo_bundle(False)
+    bamboo_bundle(True)
+
+
 if __name__ == '__main__':
+    harvest()
     fishing()
     basket()
     screen()

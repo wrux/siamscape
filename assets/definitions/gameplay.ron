@@ -1071,7 +1071,7 @@
             (label: "Where can I cook?", reply: Ask("Pick golden rice or use the bins beside me. Cut a bundle of bamboo opposite. Roast them together over the coals by the red bricks.")),
         ]))),
         (id: "accept_load", prompt: "Help Nim", actions: [StartQuest(quest_id: "first_load")]),
-        (id: "pick_rice", prompt: "Pick rice", motion: Lift, duration_ms: 1500, recovery_ms: 14000, resource: Some("rice_crop"), working: Some("Gathering rice"), actions: [
+        (id: "pick_rice", prop: Some((model: "models/work-sheaf.glb", grip: Left, pitch: 0.28)), prompt: "Pick rice", motion: Reap, duration_ms: 1500, recovery_ms: 14000, resource: Some("rice_crop"), working: Some("Gathering rice"), actions: [
             GiveItem(item_id: "sticky_rice", amount: 1),
             ShowMessage(text: "You strip a handful of sticky rice from the golden stalks."),
         ]),
@@ -1096,7 +1096,7 @@
             GiveItem(item_id: "sticky_rice", amount: 1),
             ShowMessage(text: "You scoop up a portion of soaked rice. Cut bamboo across the road."),
         ]),
-        (id: "roast_rice", rounds: 10, prompt: "Roast khao lam", motion: Stir, duration_ms: 2600, working: Some("Turning the bamboo"), actions: [
+        (id: "roast_rice", prop: Some((model: "models/work-khao-lam.glb", grip: Both, turn: 1.12)), rounds: 10, prompt: "Roast khao lam", motion: Roast, duration_ms: 2600, working: Some("Turning the bamboo"), actions: [
             ConsumeItem(item_id: "sticky_rice", amount: 1),
             ConsumeItem(item_id: "bamboo", amount: 1),
             GiveItem(item_id: "khao_lam", amount: 1),
@@ -1539,7 +1539,7 @@
             GrantExperience(skill_id: "prayer", amount: 58),
             ShowMessage(text: "You leave the little elephant beneath the lanterns."),
         ]),
-        (id: "cut_stand", mastery: Some("woodcraft"), motion: Gather, requirement: Some(("woodcraft", 2)), resource: Some("culms"), prompt: "Cut mature culms", duration_ms: 3400, recovery_ms: 9000, working: Some("Bundling mature bamboo"), actions: [
+        (id: "cut_stand", prop: Some((model: "models/work-culms.glb", grip: Both)), mastery: Some("woodcraft"), motion: Gather, requirement: Some(("woodcraft", 2)), resource: Some("culms"), prompt: "Cut mature culms", duration_ms: 3400, recovery_ms: 9000, working: Some("Bundling mature bamboo"), actions: [
             GiveItem(item_id: "bamboo", amount: 2),
             GrantExperience(skill_id: "woodcraft", amount: 36),
         ]),
@@ -1560,7 +1560,7 @@
             GrantExperience(skill_id: "street_wok", amount: 48),
             AdvanceQuest(quest_id: "basil_for_mae", step_id: "cook_the_dish"),
         ]),
-        (id: "cut_bamboo", mastery: Some("woodcraft"), rounds: 3, motion: Gather, resource: Some("culms"), prompt: "Cut bamboo", duration_ms: 2400, recovery_ms: 9000, working: Some("Cutting bamboo"), actions: [
+        (id: "cut_bamboo", prop: Some((model: "models/work-culms.glb", grip: Both)), mastery: Some("woodcraft"), rounds: 3, motion: Gather, resource: Some("culms"), prompt: "Cut bamboo", duration_ms: 2400, recovery_ms: 9000, working: Some("Cutting bamboo"), actions: [
             GiveItem(item_id: "bamboo", amount: 1),
             GrantExperience(skill_id: "woodcraft", amount: 20),
             ShowMessage(text: "You tie the slender stems into a bundle."),

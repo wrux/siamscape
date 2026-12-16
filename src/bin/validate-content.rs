@@ -501,6 +501,8 @@ fn main() -> ExitCode {
                 || interaction.bout.is_some()
                 || interaction.motion == content::Motion::Toss
                 || !prop.pitch.is_finite()
+                || !prop.turn.is_finite()
+                || (prop.turn != 0. && prop.grip != content::Grip::Both)
                 || !prop.model.ends_with(".glb")
                 || !model.is_file()
             {

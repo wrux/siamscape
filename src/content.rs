@@ -349,6 +349,8 @@ pub enum Motion {
     Drill,
     Study,
     Gather,
+    Reap,
+    Roast,
     Toss,
 }
 
@@ -380,6 +382,9 @@ pub enum Grip {
 pub struct WorkProp {
     pub model: String,
     pub grip: Grip,
+    /// Peak rotation about the crossbar in radians during the work cycle.
+    #[serde(default)]
+    pub turn: f32,
     #[serde(default)]
     pub pitch: f32,
 }
