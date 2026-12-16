@@ -825,7 +825,11 @@ pub(super) fn update(
         .any(|(control, c)| matches!(control, MapControl::Objective) && c.cursor_over());
     let recipe_step = tracking
         .station
-        .filter(|_| matches!(tracking.source, Some(journal::Source::Recipe(..))))
+        .filter(|_| {
+            tracking.source.is_some_and(|s| {
+                matches!(s, journal::Source::Recipe(..)) || s.supply(&db, &session).is_some()
+            })
+        })
         .map(|stop| {
             let step = &db.game.interactions[stop.action];
             if let Some((skill, needed)) = &step.requirement

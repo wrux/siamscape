@@ -55,6 +55,14 @@ pub(crate) struct Book {
     pub visible: Vec<usize>,
 }
 impl Book {
+    // A quest reward is discoverable in Collections, but it isn't an
+    // unconditional recipe output for crafting or supply validation.
+    fn quest_reward(action: &crate::content::InteractionDefinition, item: &str) -> bool {
+        use crate::content::GameAction::{AdvanceQuest, GiveItem};
+        action.actions.iter().any(|a| matches!(a, AdvanceQuest { on_advance, .. }
+            if on_advance.iter().any(|reward| matches!(reward, GiveItem { item_id, amount: 1.. } if item_id == item))))
+    }
+
     pub(super) fn item_source(
         game: &crate::content::GameDefinitions,
         world: &crate::content::WorldDefinition,
@@ -94,7 +102,19 @@ impl Book {
                 }
             }
         }
-        direct.or(shop)
+        direct.or(shop).or_else(|| {
+            game.interactions
+                .iter()
+                .enumerate()
+                .filter(|(_, action)| Self::quest_reward(action, item))
+                .find_map(|(a, action)| {
+                    world
+                        .objects
+                        .iter()
+                        .position(|obj| game.offers(obj, &action.id, |_| true))
+                        .map(|o| (o, a))
+                })
+        })
     }
 
     pub fn focus(&mut self, index: usize) {
@@ -154,8 +174,13 @@ mod tests {
             assert!(game.offers(obj, &action.id, |_| true));
             assert!(
                 action.produces(&item.id)
+                    || Book::quest_reward(action, &item.id)
                     || action.shop.iter().any(|s| s.item == item.id && s.buy > 0)
             );
+            if item.id == "magpie_sash" {
+                assert_eq!(obj.id, "kwan");
+                assert_eq!(action.id, "finish_feathers");
+            }
             if item.id == "paper_parasol" {
                 assert_eq!(obj.id, "shade_bench");
                 assert!(game.recipe_chain(&obj.id, &action.id).is_some());

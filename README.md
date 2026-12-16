@@ -174,6 +174,17 @@ Open the Thieving guide in Skills for directions. Right-click the stalls for the
 | 3 | Mulberry Paper | Paper Lanterns | 20 |
 | 5 | Raw Silk | Silk and Lantern Stall, Indigo Textiles, Cotton and Cloth | 28 |
 | 10 | Blue Silk | Indigo Textiles | 42 |
+| 15 | Spice Token | Herb Stall | 48 |
+| 25 | Silk Token | Indigo Textiles | 60 |
+| 40 | Jade Token | Fresh Limes | 85 |
+| 55 | Gold Token | Silk and Lantern Stall | 115 |
+| 70 | Palace Token | Woven Shawls | 150 |
+| 85 | Mask Token | Cotton and Cloth | 190 |
+| 95 | Moon Token | Paper Lanterns | 235 |
+
+Talk to **Kwan** just north of the exchange to start **Seven Feathers**. Right-click a stall to swipe its token or trade with other players. The quest pin follows the next missing token and returns to Kwan when you have all seven. There’s no time limit. Kwan takes one of each and gives you a wearable **Magpie Sash**. You can repeat the quest and keep any spare tokens.
+
+Run `python3 tools/magpie.py` to rebuild the icons and sash. Run `node web/check-magpie.mjs` with the isolated preview variables to check shared stock, level requirements, an incomplete collection and reconnecting.
 
 For a timed quest using an existing shop, add the checkpoint interaction to the object's alternatives and set the step's `action` to its ID in `gameplay.ron`. The validator checks that the action advances that exact step and includes a message for visits out of order. Timed checkpoints without an override use the object's usual action.
 
@@ -340,6 +351,8 @@ The bins and bamboo regrow for everyone. You can also pick sticky rice by hand f
 [Visit Buffalo Bend](http://localhost:4174/?start=buffalo) on the road north from Sukhothai. Pat a water buffalo or right-click to feed it one sticky rice. Talk to the buffalo with the ice pack if you have a spare baht. Each payment is optional and costs one in-game coin.
 
 To earn your first coins, pick rice east of the road and cut bamboo on the same side. Take one of each to the **Bamboo Hearth** just south of Boon. Roasting one khao lam gives 24 Cooking XP. Keep it for a bout or sell it for four baht at the striped **Harvest Cart** opposite. Boon will happily take one coin at a time.
+
+After cutting bamboo, only the visible stump catches clicks. Click above it to reach the hearth behind it. The HUD shows **Unavailable** while a resource recovers. Prefabs with depleted models or changing stock automatically use their visible meshes for picking. Set `mesh_pick: true` on other prefabs with gaps, such as the hearth.
 
 Nearby players see you gather golden rice in one hand, lift a tied bamboo bundle and turn a roasting tube between both hands at the hearth. These props follow the current action and disappear when you stop.
 

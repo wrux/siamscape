@@ -22,7 +22,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 12 | 1584 | 226 | Prayer · Naga Shield |
 | 13 | 1833 | 249 | — |
 | 14 | 2107 | 274 | — |
-| 15 | 2411 | 304 | Mining · Mine iron sand<br>Smithing · Forge iron fitting<br>Fishing · Catch anchovy<br>Cooking · Make catfish salad<br>Firemaking · Burn Tamarind<br>Woodcutting · Cut Tamarind |
+| 15 | 2411 | 304 | Mining · Mine iron sand<br>Smithing · Forge iron fitting<br>Fishing · Catch anchovy<br>Thieving · Swipe Spice Token<br>Cooking · Make catfish salad<br>Firemaking · Burn Tamarind<br>Woodcutting · Cut Tamarind |
 | 16 | 2746 | 335 | Magic · Golden Leaf |
 | 17 | 3115 | 369 | — |
 | 18 | 3523 | 408 | Herblore · Pick lemongrass<br>Herblore · Make lemongrass oil |
@@ -32,7 +32,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 22 | 5624 | 606 | — |
 | 23 | 6291 | 667 | — |
 | 24 | 7028 | 737 | Magic · River Dye |
-| 25 | 7842 | 814 | Agility · Start the Lanna Wall Run<br>Cooking · Make clay-pot fish<br>Magic · Lotus Flare<br>Fletching · Fit rain tree ribs |
+| 25 | 7842 | 814 | Agility · Start the Lanna Wall Run<br>Thieving · Swipe Silk Token<br>Cooking · Make clay-pot fish<br>Magic · Lotus Flare<br>Fletching · Fit rain tree ribs |
 | 26 | 8740 | 898 | Magic · Tide Pot |
 | 27 | 9730 | 990 | — |
 | 28 | 10824 | 1094 | — |
@@ -47,7 +47,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 37 | 27473 | 2658 | — |
 | 38 | 30408 | 2935 | — |
 | 39 | 33648 | 3240 | — |
-| 40 | 37224 | 3576 | Mining · Mine gold<br>Smithing · Beat gold leaf<br>Fishing · Catch mud crab<br>Cooking · Make pepper crab<br>Magic · Rain Charm<br>Fletching · Shape teak fan frame |
+| 40 | 37224 | 3576 | Mining · Mine gold<br>Smithing · Beat gold leaf<br>Fishing · Catch mud crab<br>Thieving · Swipe Jade Token<br>Cooking · Make pepper crab<br>Magic · Rain Charm<br>Fletching · Shape teak fan frame |
 | 41 | 41171 | 3947 | Mining · Blue Steel Pickaxe<br>Woodcutting · Blue Steel Hatchet |
 | 42 | 45529 | 4358 | — |
 | 43 | 50339 | 4810 | — |
@@ -62,7 +62,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 52 | 123660 | 11715 | Magic · Dawn Gilt |
 | 53 | 136594 | 12934 | — |
 | 54 | 150872 | 14278 | — |
-| 55 | 166636 | 15764 | Mining · Mine blue ore<br>Smithing · Smelt blue ingot<br>Fletching · Bind festival kite |
+| 55 | 166636 | 15764 | Mining · Mine blue ore<br>Smithing · Smelt blue ingot<br>Thieving · Swipe Gold Token<br>Fletching · Bind festival kite |
 | 56 | 184040 | 17404 | — |
 | 57 | 203254 | 19214 | — |
 | 58 | 224466 | 21212 | — |
@@ -77,7 +77,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 67 | 547953 | 51699 | — |
 | 68 | 605032 | 57079 | — |
 | 69 | 668051 | 63019 | — |
-| 70 | 737627 | 69576 | Mining · Mine star stone<br>Smithing · Cast inlaid bell<br>Fletching · Raise padauk canopy |
+| 70 | 737627 | 69576 | Mining · Mine star stone<br>Smithing · Cast inlaid bell<br>Thieving · Swipe Palace Token<br>Fletching · Raise padauk canopy |
 | 71 | 814445 | 76818 | Mining · Temple Pickaxe<br>Woodcutting · Temple Hatchet |
 | 72 | 899257 | 84812 | — |
 | 73 | 992895 | 93638 | — |
@@ -92,7 +92,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 82 | 2421087 | 228269 | — |
 | 83 | 2673114 | 252027 | — |
 | 84 | 2951373 | 278259 | — |
-| 85 | 3258594 | 307221 | Mining · Mine temple crystal<br>Smithing · Cast shrine chime<br>Fletching · Bind ceremonial fan |
+| 85 | 3258594 | 307221 | Mining · Mine temple crystal<br>Smithing · Cast shrine chime<br>Thieving · Swipe Mask Token<br>Fletching · Bind ceremonial fan |
 | 86 | 3597792 | 339198 | — |
 | 87 | 3972294 | 374502 | — |
 | 88 | 4385776 | 413482 | — |
@@ -102,7 +102,7 @@ All skills use these cumulative XP totals. The last column shows explicit gates 
 | 92 | 6517253 | 614422 | Fishing · Catch moonfin<br>Crafting · Gild spirit mask |
 | 93 | 7195629 | 678376 | — |
 | 94 | 7944614 | 748985 | — |
-| 95 | 8771558 | 826944 | Fletching · Assemble spirit glider<br>Runecraft · Inscribe Eclipse Seal |
+| 95 | 8771558 | 826944 | Thieving · Swipe Moon Token<br>Fletching · Assemble spirit glider<br>Runecraft · Inscribe Eclipse Seal |
 | 96 | 9684577 | 913019 | Magic · Star Echo |
 | 97 | 10692629 | 1008052 | — |
 | 98 | 11805606 | 1112977 | — |
@@ -295,6 +295,13 @@ Each row is a single successful action. Times are base milliseconds for work and
 | Thieving | Thieving 3 | Swipe mulberry paper | 20 |  |  | 1 × Mulberry Paper | 1600 / 7200 |
 | Thieving | Thieving 5 | Swipe raw silk | 28 |  |  | 1 × Raw Silk | 1950 / 8800 |
 | Thieving | Thieving 10 | Swipe blue silk | 42 |  |  | 1 × Blue Silk | 2400 / 12000 |
+| Thieving | Thieving 15 | Swipe Spice Token | 48 |  |  | 1 × Spice Token | 2500 / 12000 |
+| Thieving | Thieving 25 | Swipe Silk Token | 60 |  |  | 1 × Silk Token | 2850 / 13500 |
+| Thieving | Thieving 40 | Swipe Jade Token | 85 |  |  | 1 × Jade Token | 3200 / 15000 |
+| Thieving | Thieving 55 | Swipe Gold Token | 115 |  |  | 1 × Gold Token | 3550 / 16500 |
+| Thieving | Thieving 70 | Swipe Palace Token | 150 |  |  | 1 × Palace Token | 3900 / 18000 |
+| Thieving | Thieving 85 | Swipe Mask Token | 190 |  |  | 1 × Mask Token | 4250 / 19500 |
+| Thieving | Thieving 95 | Swipe Moon Token | 235 |  |  | 1 × Moon Token | 4600 / 21000 |
 | Woodcutting | 1 | Cut bamboo | 20 |  |  | 1 × Bamboo Bundle | 2400 / 9000 |
 | Woodcutting | 1 | Cut mulberry | 26 | Hatchet |  | 1 × Mulberry Wood | 2700 / 9200 |
 | Woodcutting | Woodcutting 2 | Cut mature culms | 36 |  |  | 2 × Bamboo Bundle | 3400 / 9000 |

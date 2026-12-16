@@ -11,6 +11,23 @@ pub(super) enum Source {
 }
 
 impl Source {
+    pub(super) fn supply<'a>(
+        self,
+        db: &'a ContentDatabase,
+        session: &GameSession,
+    ) -> Option<&'a crate::content::QuestSupply> {
+        let Self::Quest(i) = self else { return None };
+        let q = db.game.quests.get(i)?;
+        let state = &session.state;
+        if state.quests.get(&q.id)?.as_str() != "started" {
+            return None;
+        }
+        q.missing_supply(
+            state.quest_steps.get(&q.id).copied().unwrap_or_default(),
+            &state.inventory,
+        )
+    }
+
     pub(super) fn recipe(self, db: &ContentDatabase) -> Option<Self> {
         let Self::Training(object, action) = self else {
             return None;
@@ -35,11 +52,15 @@ impl Source {
             Self::Recipe(i, action) => db.game.ingredient(&db.world, &session.state, i, action)?,
             Self::Quest(_) => {
                 let primary = self.object(db, &session.state)?;
-                let id = db.world.objects[primary].interaction.as_ref()?;
-                (
-                    primary,
-                    db.game.interactions.iter().position(|a| &a.id == id)?,
-                )
+                let object = &db.world.objects[primary];
+                let action = self
+                    .supply(db, session)
+                    .and_then(|s| db.game.producer(object, s))
+                    .or_else(|| {
+                        let id = object.interaction.as_ref()?;
+                        db.game.interactions.iter().position(|a| &a.id == id)
+                    })?;
+                (primary, action)
             }
         };
         let stop = previous
@@ -1012,6 +1033,27 @@ pub(super) fn update(
                     q.steps.get(step).map_or_else(
                         || q.summary.clone(),
                         |s| {
+                            if s.needs.len() > 1 {
+                                let held = s
+                                    .needs
+                                    .iter()
+                                    .filter(|id| {
+                                        session
+                                            .state
+                                            .inventory
+                                            .get(*id)
+                                            .copied()
+                                            .unwrap_or_default()
+                                            > 0
+                                    })
+                                    .count();
+                                return format!(
+                                    "{held} / {} held   {}\n{}",
+                                    s.needs.len(),
+                                    s.name,
+                                    s.description
+                                );
+                            }
                             format!(
                                 "{} / {}   {}\n{}",
                                 step + 1,
@@ -1103,6 +1145,35 @@ mod diary_tests {
             world: ron::from_str(include_str!("../../assets/definitions/world.ron")).unwrap(),
             ..default()
         }
+    }
+
+    #[test]
+    fn quest_pin_selects_secondary_stall_actions_and_returns_to_kwan() {
+        let db = definitions();
+        let mut session = GameSession::default();
+        let i = db
+            .game
+            .quests
+            .iter()
+            .position(|q| q.id == "seven_feathers")
+            .unwrap();
+        let route = Source::Quest(i);
+        session
+            .state
+            .quests
+            .insert("seven_feathers".into(), "started".into());
+        session.state.inventory.insert("silk_token".into(), 2);
+        let mut stop = None;
+        for key in ["spice", "jade", "gold", "palace", "mask", "moon"] {
+            stop = route.stop(&db, &session, stop);
+            assert_eq!(
+                db.game.interactions[stop.unwrap().action].id,
+                format!("lift_{key}_token")
+            );
+            session.state.inventory.insert(format!("{key}_token"), 1);
+        }
+        let end = route.stop(&db, &session, stop).unwrap();
+        assert_eq!(db.world.objects[end.chosen].id, "kwan");
     }
 
     #[test]

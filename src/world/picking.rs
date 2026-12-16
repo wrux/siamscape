@@ -225,6 +225,17 @@ mod tests {
         let full = part(4., InheritedVisibility::VISIBLE);
         let low = part(1.2, InheritedVisibility::HIDDEN);
         let stump = part(0.4, InheritedVisibility::HIDDEN);
+        // The Bamboo Hearth is behind the culms at Buffalo Bend.
+        let hearth = world
+            .spawn((VisiblePick::default(), GlobalTransform::IDENTITY))
+            .id();
+        world.spawn((
+            ChildOf(hearth),
+            Mesh3d(mesh.clone()),
+            GlobalTransform::from(Transform::from_xyz(0., 0.5, -9.)),
+            Aabb::from_min_max(Vec3::splat(-0.5), Vec3::splat(0.5)),
+            InheritedVisibility::VISIBLE,
+        ));
         let ray = |y| Ray3d::new(Vec3::new(0., y, 5.), Dir3::NEG_Z);
         // Orbit, cut, orbit again while depleted, then regrow behind the player.
         for (cut, lowered) in [
@@ -252,6 +263,18 @@ mod tests {
             assert_eq!(pick.hit(&ray(2.), &meshes).is_some(), !cut && !lowered);
             assert_eq!(pick.hit(&ray(0.9), &meshes).is_some(), !cut);
             assert!(pick.hit(&ray(0.2), &meshes).is_some());
+            let nearest = |height| {
+                [hearth, root]
+                    .into_iter()
+                    .filter_map(|entity| {
+                        let pick = app.world().get::<VisiblePick>(entity)?;
+                        Some((pick.hit(&ray(height), &meshes)?, entity))
+                    })
+                    .min_by(|a, b| a.0.total_cmp(&b.0))
+                    .map(|(_, entity)| entity)
+            };
+            assert_eq!(nearest(0.9), Some(if cut { hearth } else { root }));
+            assert_eq!(nearest(0.2), Some(root));
             let label = app
                 .world()
                 .get::<WorldInteractable>(root)

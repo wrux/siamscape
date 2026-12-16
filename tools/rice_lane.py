@@ -310,7 +310,7 @@ def build(prefabs, objects, districts, place, blocked_rect, rect, dot, tup):
     for name,extra in [
         ('rice-cart',''),('rice-path',''),('golden-paddy',''),('green-paddy',''),
         ('rice-bins','depleted_model: Some("models/rice-empty.glb"), pick_size: Some((1.82,1.6,1.74)),'),
-        ('rice-hearth','pick_size: Some((2.56,1.6,1.2)), lamps: [(kind: Flame, position: (0.,0.7,-0.25), size: 0.32, lumens: 32000.)],'),
+        ('rice-hearth','mesh_pick: true, pick_size: Some((2.56,1.6,1.2)), lamps: [(kind: Flame, position: (0.,0.7,-0.25), size: 0.32, lumens: 32000.)],'),
         ('rice-granary','cutaway_model: Some("models/rice-granary-low.glb"), sight_boxes: [(0.,0.,0.,5.,3.6,4.6),(0.,3.5,0.,4.6,1.7,4.8)], lamps: [(kind: Paper, position: (2.04,3.,1.97), size: 0.68, lumens: 75000.),(kind: Paper, position: (-2.04,3.,1.97), size: 0.68, lumens: 75000.)],'),
     ]:
         prefabs.append(f'(id: "{name}", model: Some("models/{name}.glb"), {extra} parts: []),')

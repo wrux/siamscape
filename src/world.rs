@@ -352,7 +352,8 @@ fn stream(
                     commands.entity(root).insert(Floating(transform));
                 }
                 if let Some(interaction_id) = &object.interaction {
-                    if prefab.depleted_model.is_some() || prefab.stock.is_some() {
+                    if prefab.mesh_pick || prefab.depleted_model.is_some() || prefab.stock.is_some()
+                    {
                         commands.entity(root).insert(VisiblePick::default());
                     }
                     commands.entity(root).insert(crate::chat::Sign::new(

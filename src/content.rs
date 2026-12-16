@@ -306,8 +306,18 @@ impl QuestDefinition {
             Some("started") => (),
             _ => return None,
         }
+        self.missing_supply(step, inventory)
+            .map(|s| s.at.as_str())
+            .or(self.steps.get(step)?.at.as_deref())
+    }
+
+    pub fn missing_supply(
+        &self,
+        step: usize,
+        inventory: &HashMap<String, u32>,
+    ) -> Option<&QuestSupply> {
         let step = self.steps.get(step)?;
-        let mut at = step.at.as_deref();
+        let mut supply = None;
         let mut needs = &step.needs;
         let mut sources = self.supplies.as_slice();
         while let Some(id) = needs
@@ -316,11 +326,11 @@ impl QuestDefinition {
         {
             let index = sources.iter().position(|source| source.item == *id)?;
             let source = &sources[index];
-            at = Some(&source.at);
+            supply = Some(source);
             needs = &source.needs;
             sources = &sources[..index];
         }
-        at
+        supply
     }
 }
 
@@ -1087,6 +1097,9 @@ pub struct PrefabDefinition {
     pub model: Option<String>,
     #[serde(default)]
     pub pick_size: Option<[f32; 3]>,
+    // Opt in for open frames and other silhouettes with gaps.
+    #[serde(default)]
+    pub mesh_pick: bool,
     // Offset parts of a clickable object share the same action and approach point.
     #[serde(default)]
     pub extra_pick_boxes: Vec<[f32; 6]>,

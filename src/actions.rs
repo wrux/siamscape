@@ -2773,6 +2773,53 @@ mod skill_tests {
     }
 
     #[test]
+    fn festival_tokens_gate_exactly_and_trade_as_a_complete_set() {
+        let game: GameDefinitions =
+            ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();
+        let mut state = PlayerGameState::default();
+        let act = |s: &mut PlayerGameState, id: &str| {
+            apply_interaction(
+                s,
+                &game,
+                game.interactions.iter().find(|d| d.id == id).unwrap(),
+            )
+        };
+        assert!(act(&mut state, "join_feathers"));
+        for (key, level, xp) in [
+            ("spice", 15, 48),
+            ("silk", 25, 60),
+            ("jade", 40, 85),
+            ("gold", 55, 115),
+            ("palace", 70, 150),
+            ("mask", 85, 190),
+            ("moon", 95, 235),
+        ] {
+            if key == "moon" {
+                let before = state.inventory.clone();
+                assert!(!act(&mut state, "finish_feathers"));
+                assert_eq!(state.inventory, before);
+                assert_eq!(state.quests["seven_feathers"], "started");
+            }
+            let action = format!("lift_{key}_token");
+            let threshold = LEVEL_XP[level - 1];
+            state.skill_xp.insert("streetwise".into(), threshold - 1);
+            assert!(!act(&mut state, &action));
+            state.skill_xp.insert("streetwise".into(), threshold);
+            assert!(act(&mut state, &action));
+            assert_eq!(state.inventory[&format!("{key}_token")], 1);
+            assert_eq!(state.skill_xp["streetwise"], threshold + xp);
+        }
+        state.inventory.insert("spice_token".into(), 2);
+        assert!(act(&mut state, "finish_feathers"));
+        assert_eq!(state.inventory["spice_token"], 1);
+        assert_eq!(state.inventory["magpie_sash"], 1);
+        assert_eq!(state.quests["seven_feathers"], "completed");
+        assert!(state.set_worn(&game, "magpie_sash", true));
+        assert!(act(&mut state, "join_feathers"));
+        assert_eq!(state.quests["seven_feathers"], "started");
+    }
+
+    #[test]
     fn regional_laps_gate_the_start_and_pay_once_after_every_flag() {
         let game: GameDefinitions =
             ron::from_str(include_str!("../assets/definitions/gameplay.ron")).unwrap();

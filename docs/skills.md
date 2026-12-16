@@ -182,6 +182,10 @@ Dig Red Clay on the west side of the square and fire it at the Dome Kiln. Each s
 
 Making a seal grants Runecraft XP. Each completed cast spends one seal plus its [other ingredients](hud.md#utility-magic) and grants Magic XP. Players can buy seals and cast with the required Magic level regardless of their Runecraft level. Walking away cancels the unfinished cast and keeps its ingredients.
 
+## Thieving at Chatuchak
+
+The [stall table](../README.md#thieving-at-chatuchak) lists the available items, levels and XP. Seven Feathers adds seven tradable tokens from level 15 through 95. The gate applies to swiping the token. Anyone with a complete set can give it to Kwan for a cosmetic sash. The hand-in grants no additional XP.
+
 ## Remaining skills
 
 All rows below describe **proposed extensions** to the shipped activities. Lime plaster at Crafting 10 is live. A number before a name is the required skill level. A number in parentheses is XP for completing the named action once. Each production action spends its named material and produces one item. A listed workstation is reusable. Progression between milestones preserves the base rewards. At 99 offer a cosmetic guild mark for each skill with no further level gate.
@@ -189,7 +193,6 @@ All rows below describe **proposed extensions** to the shipped activities. Lime 
 | Skill | Inputs or station | Proposed milestones and XP |
 |---|---|---|
 | Agility | Courses with ordered checkpoints | 40 river stairs (275), 55 hill race (385), 70 ridge traverse (510), 85 summit circuit (680), 95 temple relay (810) |
-| Thieving | Fictional festival challenges | 15 spice token (48), 25 silk token (60), 40 jade token (85), 55 gold token (115), 70 palace token (150), 85 masked festival (190), 95 moon festival (235) |
 | Hunter | Field journal and observation hides | 10 kingfisher (26), 20 gibbon (40), 35 hornbill (64), 50 tapir (90), 65 clouded leopard (125), 80 forest elephant (165), 95 white stag (225) |
 | Slayer | Guild assignment and matching spirit | 10 reed wisp (30), 20 clay sentinel (48), 35 rain dancer (82), 50 gate guardian (125), 65 cloud lion (180), 80 moon naga (240), 95 eclipse guardian (320) |
 
