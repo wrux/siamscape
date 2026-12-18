@@ -56,34 +56,7 @@ def courtyard():
         face('f0cd8d' if j%2 else '964b32',petal(.26),petal(1,.18),petal(r),petal(1,-.18))
 
 
-def trail(length,rng):
-    noise=Random(length)
-    widths=[(rng.uniform(2.26,2.59),rng.uniform(2.26,2.59)) for _ in range(length)]
-    widths.append(widths[0])
-    for j in range(length):
-        def cross(i):
-            t=i+j
-            left,right=widths[t]
-            a=.12*sin(t*.47)
-            return [-left-.51,-left,-1.51+a,-1.32+a,1.32+a,1.51+a,right,right+.48]
-        a,b=cross(0),cross(1)
-        def shade(x,z):
-            grain=round(6*sin(z*.83+x*.4)+4*cos(z*2.1-x))
-            return tuple(k+grain for k in (205,165,112))
-        for k in range(7):
-            pts=[(a[k],-.032,j),(b[k],-.032,j+1),(b[k+1],-.032,j+1),(a[k+1],-.032,j)]
-            if k in (0,6):face(noise.choice(['a8864e','ac8b56','a78b58']),*pts)
-            elif k in (2,4):face(noise.choice(['b18b5c','b99560','c29a66']),*pts)
-            else:painted_face(shade,*pts)
-        for n in range(10):
-            z=j+noise.random()
-            x=noise.uniform(-2.77,2.77)
-            w=noise.uniform(.018,.119)
-            h=-.029+n*.0003
-            face(noise.choice(['e2bc80','ac8352','d3aa72']),(x-w,h,z),(x,h,z+w*.61),(x+w,h,z),(x+w*.6,h,z-w*.44))
-
-
-def riverbed(x,z,length,width,vertical,bridge,rng):
+def riverbed(x,z,length,width,vertical,bridge,rng,extra_decks=()):
     a,w=length/2,width/2
     def pos(u,v):
         return (x+u,z+v) if vertical else (x+v,z+u)
@@ -109,7 +82,7 @@ def riverbed(x,z,length,width,vertical,bridge,rng):
         face(['76ada0','53978c','488286','9bc1af'][j%4],*points if vertical else points[::-1])
     for s in [-1,1]:
         for j in range(length):
-            if bridge and abs(j-a+.5)<3: continue
+            if bridge and any(abs(j-a+.5-offset)<3 for offset in (0,*extra_decks)): continue
             px,pz=pos(s*w,j-a+.5)
             c=['ad8358','b18d5e','98754f','b79365'][(j*7+j//5)%4]
             d=.52+.085*sin(j*1.7)
@@ -148,17 +121,6 @@ def reed_bank():
         if i%5==0:
             lathe('757f31',x,0,z,[(0,.023),(1.17,.017)],5)
             lathe('b77131',x,1.,z,[(0,.055),(.25,.042)],6)
-
-
-def roadside():
-    rng=Random(802)
-    for i in range(56):
-        x,z=rng.uniform(-1.1,1.1),rng.uniform(-5.3,5.3)
-        blades(rng,x,-.067,z,rng.uniform(.21,.85),['748d39','5c7937','a7ad46','879b41'])
-        if i%6==0:
-            lathe('85765d',x,-.04,z,[(0,.28),(.15,.235),(.23,.14)],6)
-        if i%8==0:
-            lathe('ffbe44' if i%3 else 'ed8e68',x,.26,z,[(0,.04),(.11,.134),(.18,.073)],7)
 
 
 def banana():

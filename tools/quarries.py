@@ -2,6 +2,7 @@
 from math import sin, cos, pi, atan2, hypot
 from random import Random
 from PIL import Image, ImageDraw
+from minerals import deposit
 from geometry import OUT, lathe, box, save, save_with_cutaway, painted_face
 
 # Key, field label, product, location of workshop, direction away from the road, palette.
@@ -117,18 +118,8 @@ def build(prefabs,objects,districts,dot,tup):
         objects.append(f'(id: "yard_{key}", name: "{name} Works", prefab: "mineral-yard", position: {tup(x,0,z)}, yaw: {atan2(-v,u)}),')
         icon(key,'#'+light,'#'+dark)
         icon(product,'#b3ccde' if key=='coal' else '#'+light,'#'+dark,True)
-        for i in range(6):
-            a=i*2.4
-            cx,cz=cos(a)*.64,sin(a)*.59
-            h=.85+i*.085
-            lathe(['756965','887c76','5e5554'][i%3],cx,0,cz,[(-.15,.53),(.39,.66),(.64,.6),(h,.31)],7)
-            for j in range(3):
-                b=a+j*2.094
-                tip=.55 if key in ('star_stone','temple_crystal') else .28
-                lathe([light,dark,light][j],cx+.17*cos(b),h-.06,cz+.17*sin(b),
-                      [(0,.17),(.14,.15),(tip-j*.046,.04)],5)
-        save('seam-'+key)
-        prefabs.append(f'(id: "seam-{key}", model: Some("models/seam-{key}.glb"), depleted_model: Some("models/spent-ore.glb"), pick_size: Some((2.4,1.7,2.4)), parts: []),')
+        deposit(key,light,dark)
+        prefabs.append(f'(id: "seam-{key}", model: Some("models/seam-{key}.glb"), depleted_model: Some("models/seam-{key}-spent.glb"), pick_size: Some((2.4,1.7,2.4)), parts: []),')
         for i,s in enumerate((-1,1)):
             pos=tup(x+4*u+s*2*v,0,z+4*v-s*2*u)
             objects.append(f'(id: "seam_{key}_{i}", name: "{name} Deposit", prefab: "seam-{key}", position: {pos}, interaction: Some("mine_{key}"), alternatives: ["borrow_pickaxe"], collision_radius: 1.15),')

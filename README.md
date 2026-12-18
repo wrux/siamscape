@@ -4,7 +4,21 @@ A Bevy 0.20 starter for a Thai-themed, old-school MMORPG. This baseline focuses 
 
 ## Browser preview
 
-Run `./web/preview.sh` from the project root and open [Chatuchak Market](http://127.0.0.1:4173/) inside Codex. The launcher builds the real Bevy client for WebGL 2 and starts a loopback web server, Laravel account service, WebSocket bridge and Rust world server. Stop them together with Ctrl+C. Use [a second character](http://127.0.0.1:4173/?name=Dao) to test multiplayer. Browser saves live in `data/world.sqlite`.
+Explore [Pak Nam](http://127.0.0.1:4173/?start=pak_nam), [Phrae Crossroads](http://127.0.0.1:4173/?start=phrae), [Jade Pass](http://127.0.0.1:4173/?start=jade_pass), [Popa Stair](http://127.0.0.1:4173/?start=popa), the [Court of Dawn](http://127.0.0.1:4173/?start=dawn_court), [Lotus Island](http://127.0.0.1:4173/?start=sa_si), [Thuriang Kilns](http://127.0.0.1:4173/?start=thuriang), [Royal Chedi Court](http://127.0.0.1:4173/?start=royal_court), [Cloth Quay](http://127.0.0.1:4173/?start=cloth_quay), [Shell Bay](http://127.0.0.1:4173/?start=shell_bay), [Khan Point](http://127.0.0.1:4173/?start=khan_point) or [Tiger Hollow](http://127.0.0.1:4173/?start=tiger_hollow). The [regional field guide](docs/regional-landscapes.md) lists district arrivals, map references and terrain generation steps. Use a test character for the tour because each arrival changes the saved position.
+
+Run `./web/preview.sh` from the project root and open the [website](http://127.0.0.1:4173/) or go straight to [Chatuchak Market](http://127.0.0.1:4173/game). The launcher builds the real Bevy client for WebGL 2 and starts a loopback web server and WebSocket bridge in Node, the TanStack Start website (`site/`), and one Laravel Rust backend (`backend/`) that serves the account API and runs the world server.
+
+## Website
+
+The [website](http://127.0.0.1:4173/) is a TanStack Start app in `site/`. The gateway serves it on the same origin as the game and proxies every path it doesn't own to the site's Vite dev server (port `SIAMSCAPE_SITE_PORT`, by default the preview port plus 2000). Pages:
+
+- **Home**: the game, its features and the top five adventurers.
+- **Sign in** (`/signin`): sign in, create an account, reset a password with the recovery code, or use the test account.
+- **Account** (`/account`): your characters, a new character form, password change and sign out.
+- **Play** (`/play?character=Dao`): the game fills the window, joins straight away as that character, and has a **Fullscreen** button. Press Escape to leave fullscreen and **Leave game** to save and return to your account. The in-game **Account** menu also returns to the site.
+- **Hiscores** (`/hiscores`, `/hiscores?skill=fishing`): characters ranked by total level and XP overall, or by level and XP in one skill. Test characters are left out. The backend reads the shared database and uses the game's own level table.
+
+The site reads accounts through the same `/api/*` gateway routes as the game, so sessions are shared. Some embedded browsers never answer fullscreen requests; the play page then suggests F11 or a normal browser tab. Older links such as `/?start=pak_nam` redirect to `/game`. If the website fails to start, the game and account API keep running. Type-check with `npx tsc --noEmit` in `site/`. Stop them together with Ctrl+C. Use [a second character](http://127.0.0.1:4173/?name=Dao) to test multiplayer. Browser saves live in `data/world.sqlite`.
 
 For a quick start, press **Play test account** on the sign-in screen. Mali Test starts at total level 601 with 16 item types including 2,500 baht. Press **2** for the pack and **1** for skills. The preview remembers this character in the same browser for a year using a separate test cookie. Signing out ends the session. Choose **Resume test account** to continue with your saved progress. Other people using this browser profile can access it too. Test characters can browse the exchange but cannot trade with players. Set `SIAMSCAPE_TEST_ACCOUNT=false` when starting the preview to disable the shortcut.
 
@@ -12,7 +26,7 @@ Choose **Create account** for a personal save. Use a separate test password of 1
 
 Select **Play** on an existing character or create a new one. Use **Account** in game to switch characters or sign out. Closing the tab keeps the browser signed in for up to seven days. Characters can be played from another browser connected to the same server after signing in. The loading screen waits for the first server snapshot to avoid temporary solo progress.
 
-The preview revalidates files on every request. Unchanged models and WebAssembly can be reused from the browser cache. Run `node --test web/check-assets.mjs web/check-ticket-response.mjs` to check file updates and ticket handling.
+The preview revalidates files on every request. Unchanged models and WebAssembly can be reused from the browser cache. Run `node --test web/check-assets.mjs web/check-ticket-response.mjs web/check-models.mjs` to check file updates, ticket handling and GLB mesh data.
 
 ## A Glint of Gold
 
@@ -26,11 +40,13 @@ Run `python3 tools/river_carp.py` to rebuild the six models. Run `node web/check
 
 Press **M** or click the **globe** at the lower right of the minimap to open the north-up travel chart. The red pin is your position. Click a city icon or label to teleport to its entrance. Click anywhere else on the chart to teleport to that point. If you click water or solid scenery, the chart looks for open ground within 12 units. Right-click a city or any point on the chart to walk there. Teleporting cancels movement and unfinished activities. The server checks the landing point and calculates the terrain height. Walking follows accessible terrain and can take shortcuts off the illustrated roads. Press **M** or **Escape** to close. Click closer ground or use WASD to change course.
 
-The map key below the chart groups **Banks**, **Shops**, **Quests**, **Fishing**, **Mining** and **Cooking**. Select a category to centre its nearest location and filter the station markers. At zoom 4 and 5, service icons match the key. At zoom 2 and 3, markers shrink to dots, with icons retained for the active filter. If a shopkeeper inside a counter only repeats its actions, the map shows one marker. Search the keeper by name to select them individually. Click the same category again to browse farther locations or right-click it to go back. The order uses straight-line distance to the listed positions when you choose a category. The pink ring follows the selected location, including nearby moving traders. Browsing leaves your position, route and tracked quest alone. **All** restores the other markers at the current zoom. **Home** returns to the overview.
+The map key below the chart groups **Banks**, **Shops**, **Quests**, **Fishing**, **Groves**, **Mining** and **Cooking**. Select a category to centre its nearest location and filter the station markers. At zoom 4 and 5, service icons match the key. At zoom 2 and 3, markers shrink to dots, with icons retained for the active filter. If a shopkeeper inside a counter only repeats its actions, the map shows one marker. Search the keeper by name to select them individually. Click the same category again to browse farther locations or right-click it to go back. The order uses straight-line distance to the listed positions when you choose a category. The pink ring follows the selected location, including nearby moving traders. Browsing leaves your position, route and tracked quest alone. **All** restores the other markers at the current zoom. **Home** returns to the overview.
+
+**Groves** centres the nearest tree in each stand. The status line lists the species, number of trees in the stand, area, Woodcutting level and tool. The count includes stumps. Select **Groves** again to move to the next stand, or right-click to go back. Use **Search** to select an individual tree.
 
 Select **Saved** or press **B** while the chart is open. Each character can keep six private places. Choose **Save here**, type a name of up to 20 characters and press **Enter**. The game records where you stand when you confirm, even if the chart is centred elsewhere. Click a saved row to preview it, then left-click the pink ring to teleport or right-click to walk. Right-click a saved row and confirm on the red row to forget it. **Escape** cancels an edit. Run `node web/check-bookmarks.mjs` with the same port and test database as an isolated preview to check privacy, reconnects and travel.
 
-Select **Search** or press **/** while the chart is open. Type a city, district, quest title, resident, station or action. Combine terms such as `chest hatyai` or `dig clay`. Matching names take priority and nearby results come first within a match category. Distances are straight lines to the published location, so a walking route may be longer.
+Select **Search** or press **/** while the chart is open. Type a city, district, quest title, resident, station or action. Combine area, skill and tool names such as `phrae woodcutting`, `shell bay crab pot` or `shell bay mining`. Shop searches also accept districts, for example `sell shell bay pepper crab`. Matching names take priority and nearby results come first within a match category. Distances are straight lines to the published location, so a walking route may be longer.
 
 Use **Up** and **Down** to browse all results. Click a result or press **Enter** to centre the map on a pink ring. This leaves your position, current route and tracked quest unchanged. Pink dots preview the walk to the ring. The preview names the selected destination and its area. **On foot** shows the route length and estimated minutes and seconds at your current run energy. Right-click the ring to walk or left-click to teleport. A quest result points to its start. Use the journal to track your current step. **Escape** cancels search. **Home** clears the ring and restores the overview.
 
@@ -85,17 +101,19 @@ These links put your character at a city entrance on login. Use a separate chara
 | [Bangkok](http://127.0.0.1:4173/?start=bangkok&name=Explorer) | Chatuchak, Wat Saphan, canal and orchard |
 | [Ayutthaya](http://127.0.0.1:4173/?start=ayutthaya&name=Explorer) | Island brick towers, four crossings and the silk workshop |
 | [Sukhothai](http://127.0.0.1:4173/?start=sukhothai&name=Explorer) | Join Lin on owl patrol or float a krathong with Nok at the southeast pond |
-| [Lamphun](http://127.0.0.1:4173/?start=lamphun&name=Explorer) | Train Ranged at the Three Lotus Rings festival court |
-| [Chiang Mai](http://127.0.0.1:4173/?start=chiang-mai&name=Explorer) | Walk north through the south gate to the parasol workshop and temple square |
-| [Chiang Rai](http://127.0.0.1:4173/?start=chiang-rai&name=Explorer) | Festival plaza and the timed Drum Run |
-| [Bagan](http://127.0.0.1:4173/?start=bagan&name=Explorer) | Brick sanctuaries, pottery court and the Sun Gate |
-| [Luang Prabang](http://127.0.0.1:4173/?start=luang-prabang&name=Explorer) | Meet Kham, follow the lanterns to the paper screens and light the summit lamp |
-| [Sipsongbana](http://127.0.0.1:4173/?start=sipsongbana&name=Explorer) | Pick tea by the crossing, brew two cups and serve Paan at the ferry |
-| [Hatyai](http://127.0.0.1:4173/?start=hatyai&name=Explorer) | Follow peacock tracks through the palm market and bind a fan for Naree |
+| [Lamphun](http://127.0.0.1:4173/?start=lamphun&name=Explorer) | Visit [Golden Court](http://127.0.0.1:4173/?start=hariphunchai), trade on [Cotton Bridge](http://127.0.0.1:4173/?start=kuang) or try Three Lotus Rings |
+| [Chiang Mai](http://127.0.0.1:4173/?start=chiang-mai&name=Explorer) | Walk north to the parasol workshop and temple square, or enter through [Saen Pung Gate](http://127.0.0.1:4173/?start=saen_pung) beside the rice fields |
+| [Chiang Rai](http://127.0.0.1:4173/?start=chiang-rai&name=Explorer) | Timed Drum Run, [Doi Chom Thong](http://127.0.0.1:4173/?start=chom_thong) and [Kok River Village](http://127.0.0.1:4173/?start=kok_bank) |
+| [Bagan](http://127.0.0.1:4173/?start=bagan&name=Explorer) | Ivory hall, stepped brick sanctuaries, pottery court and the Sun Gate |
+| [Luang Prabang](http://127.0.0.1:4173/?start=luang-prabang&name=Explorer) | Meet Kham, climb between flowering champa trees to light the summit lamp, then descend the north stair to [Lotus Court](http://127.0.0.1:4173/?start=lotus_court) |
+| [Sipsongbana](http://127.0.0.1:4173/?start=sipsongbana&name=Explorer) | Visit the [Shade Tea Garden](http://127.0.0.1:4173/?start=shade_garden) or cross the river to [Bamboo Village](http://127.0.0.1:4173/?start=dai_village) |
+| [Hatyai](http://127.0.0.1:4173/?start=hatyai&name=Explorer) | Follow peacock tracks through the palm market and bind a fan for Naree. Visit [Hat Yai Junction](http://127.0.0.1:4173/?start=junction) or trade your catch at the [Morning Fish Market](http://127.0.0.1:4173/?start=fish_market) |
 
 ### Streaming and authoring
 
-The world covers 896 × 1,408 units in 77 chunks of 128 × 128. The first chunk is centred on Bangkok. East is +X and south is +Z. A chunk starts loading when the player comes within 88 units of its square along both axes. It unloads beyond 111 units. This leaves room for the camera and reduces repeated loading if you turn around. Each active chunk owns its scenery, lights, reflections and residents. Despawning that parent releases its asset handles. Shared models can stay resident while another chunk uses them. The chart footer shows the current chunk and live count.
+The world covers 896 × 1,408 units in 77 chunks of 128 × 128. The first chunk is centred on Bangkok. East is +X and south is +Z. Inside each chunk the client groups small objects in 16-unit cells. Broad scenery such as river surfaces streams separately. Each group starts loading within 96 units of its footprint and unloads beyond 116. This gap keeps the same models resident when you turn around. The client rechecks distances after two units of movement, including teleports. Each active group owns its scenery, lights and residents. Despawning the parent releases its asset handles. The chart footer counts chunks with at least one active group.
+
+Run `python3 tools/stream_bounds.py` after editing a large scenery model outside the region generator. It reads local XZ bounds from the GLB headers and updates the generated section in `world.ron`. The client rotates these bounds with the object and includes patrol waypoints. Run `python3 tools/stream_bounds.py --check` to detect stale bounds and `cargo test --locked --bin thai-runescape world::streaming -- --nocapture` to compare initial object counts across district entries.
 
 The client keeps lightweight definitions, map textures and the collision index available to plan walks beyond the loaded area. The server runs one continuous simulation with a 16-unit spatial index and sparse path searches. Saves use world coordinates. A chunk crossing does not require a reconnect. The server groups players into 16 × 16 viewing cells. Each group receives players, patrolling residents and resource activity within 96 units of its cell. This includes a margin beyond the 90-unit avatar draw distance. A full local snapshot replaces the previous one each tick, so leaving the area removes distant actors automatically.
 
@@ -152,6 +170,16 @@ The models and placements live in `tools/mill_bend.py` and rebuild with `python3
 [Visit Sugar Palm Grove](http://localhost:4174/?start=sugar_grove) halfway along the westbound road from Mill Bend. Collect sap from either rack with red bands and boil it in the copper pan between them. Cross the road, scoop sticky rice from the bins and glaze it with the sugar on the griddle. Right-click **Sweet Rice** in the pack and choose **Eat** for up to 25 percentage points of run energy. The Sugar Merchant pays five baht per portion.
 
 Collecting sap earns 12 Herblore XP. Boiling it earns 12 Cooking XP and glazing the rice adds 22 Cooking XP. These activities are available from level 1. The two racks refill independently for everyone. Run `node web/check-sugar-grove.mjs` with the isolated preview's test port and database environment to verify the two-player route. Rebuild the grove and map layers with `python3 tools/region.py`.
+
+### Lift Net Cove
+
+[Visit Lift Net Cove](http://127.0.0.1:4173/?start=net_cove) between Painted Shore and Hat Yai. Hold Left to look east through the palms. Right-click either bamboo frame to borrow a fine net. Fishing 15 earns 40 XP per anchovy. Take the catch to the drying rack by the road for 55 Cooking XP at level 10.
+
+Edit `tools/yo_yak.py` and run `python3 tools/region.py` to rebuild the rigs and chart. With the isolated preview variables set, run `node web/check-net-cove.mjs` for the two-player fishing and save test.
+
+### Painted Shore
+
+[Visit Painted Shore](http://127.0.0.1:4173/?start=painted_shore) or follow the sandy track east across the road from Salt Gardens. The two flags mark anchovy jetties. Borrow a fine net and fish at level 15 for 40 Fishing XP per catch. Take the anchovies west to the drying rack for 55 Cooking XP at level 10. Maliwan buys each batch for 9 baht under the striped sail.
 
 ### Before the Rain
 
@@ -218,6 +246,8 @@ Making and fitting a tile earns 16 Mining, 18 Firemaking and 36 Runecraft XP bef
 
 Follow the road east from Bagan or [start at Tamarind Walk](http://127.0.0.1:4173/?start=tamarind). Look north for the calf beside the road. Click the adult beside it to **Watch the herd** for 18 Hunter XP. The observation takes 2.6 seconds and the herd rests for 12 seconds before another player can study it. Lower the camera with the down arrow to see the balloons above the temples.
 
+Borrow a hatchet from a tamarind beside the calf. At **Woodcutting 15** each successful cut gives a Tamarind Log and 38 XP. The 22 trees around the plain, town and Moon Garden share their harvest state across players.
+
 Run `python3 tools/region.py` to rebuild the models, placements and terrain maps. The elephant meshes in `tools/bagan.py` use optional `idle_parts` on a prefab. Each part rotates about its local origin at the specified pivot, with angular limits in radians and a period in seconds. The game keeps collision and click targets on the stationary parent.
 
 ### Tea for the Ferry
@@ -225,6 +255,8 @@ Run `python3 tools/region.py` to rebuild the models, placements and terrain maps
 Visit [Sipsongbana](http://127.0.0.1:4173/?start=sipsongbana) and speak to Paan, just northwest of the Lotus Chest. Pick pale shoots from either bush on the east side of the lane. Picking earns 14 Herblore XP. A picked bush stays dark for eight seconds for everyone. The second bush has its own supply.
 
 Steep a bunch at the brass kettle on the west side for two cups of River Tea and 18 Cooking XP. Serve one cup to Paan for 6 baht and 24 Herblore XP. The order is repeatable. Right-click a spare cup and choose **Drink** to recover up to 20 percentage points of run energy. A full energy bar leaves the cup in your pack. The shoots and tea can also be traded at Chatuchak.
+
+The hillside west of town has seven tea bushes and a second kettle. Follow the lane down to Paan or go east across the bridge. Cut bamboo south of the weaving table and sell baskets to the Lancang Fisher by the bridge for six baht each. The golden paddies north of the village yield sticky rice.
 
 The quest and supplies are defined in `gameplay.ron`. Use `energy_action: Drink` or `energy_action: Eat` on a consumable with `run_energy` to change its inventory action and journal message. Other energy items default to **Apply**. Run `python3 tools/ferry_tea.py` to rebuild the garden, stove and icons.
 
@@ -458,7 +490,7 @@ Open the [exchange counter](http://127.0.0.1:4173/?start=exchange) and a [second
 - **Browse** shows other characters’ offers. Press **/** to search by item name. **Enter** keeps the filter and **Esc** clears it while typing. Toggle **Lowest total** to **Lowest per item** to compare lots before rounding. New listings, purchases and cancellations update automatically while you have the exchange open at the counter. **Refresh** reloads the full list. Choose **Buy** and confirm the whole lot. If the lot disappears during review, **Back to listings** returns to the filtered results without selecting a replacement. Test accounts can **View** lot details and compare prices. Trading and direct invitations require regular accounts on both sides.
 - **My offers** lets you cancel unsold lots or collect baht, including sales made while offline. A completed sale appears in the seller's All and Game chat, including Brief mode. An open exchange updates the sold row and shows the baht ready to collect. Signing in shows a reminder of outstanding proceeds. Press **Esc** to leave.
 
-Trading requires the Laravel-backed world. The standalone JSON server supports gathering but has no exchange. Define a suggested unit price with `market_price: Some(2)` on an item in gameplay.ron to allow trading.
+Trading requires the accounts-backed world. The standalone JSON server supports gathering but has no exchange. Define a suggested unit price with `market_price: Some(2)` on an item in gameplay.ron to allow trading.
 
 ### The Evening Bell
 
@@ -500,7 +532,7 @@ To enable batches on a timed recipe in `gameplay.ron`, set `rounds` to a limit f
 
 Cut bamboo beside the west quay, click the weaving table by the bridge and right-click a fisher in orange to sell the basket for 6 baht. Gathering and weaving grant Woodcutting and Crafting XP respectively. Walking away cancels unfinished work.
 
-The first build needs Node.js 22 with npm, PHP 8.3 or newer with PDO SQLite and mbstring, Composer 2 and the following Rust tools. On macOS, `brew install php composer` supplies the PHP dependencies. The CLI version must match wasm-bindgen in Cargo.lock.
+The first build needs Node.js 22 with npm and the following Rust tools. The CLI version must match wasm-bindgen in Cargo.lock.
 
 ```sh
 rustup target add wasm32-unknown-unknown
@@ -511,7 +543,7 @@ To measure browser travel latency locally, open [the timing preview](http://127.
 
 For art and interface textures, refresh the page. After changing client Rust, run `./web/preview.sh --build-only` in another terminal and refresh. Restart the launcher after editing server code or world definitions so the server and client use matching data. The browser loads the three RON files over HTTP. F12 capture is native only.
 
-To connect a native player to the same world use `SIAMSCAPE_SERVER_ADDR=127.0.0.1:7788 SIAMSCAPE_PLAYER_NAME=Mali cargo run`. To use an already running local server, launch with `SIAMSCAPE_EXTERNAL_SERVER=1 SIAMSCAPE_GAME_PORT=7777 ./web/preview.sh`. Override the preview port with `SIAMSCAPE_WEB_PORT`. The Laravel port defaults to the preview port plus 1000 and accepts `SIAMSCAPE_API_PORT`. Run `node web/check.mjs` against the preview to exercise nearby chat, all 21 skills, NPC movement, quest completion, shared gathering, cancellation, recovery and trading with eight test clients.
+To connect a native player to the same world use `SIAMSCAPE_SERVER_ADDR=127.0.0.1:7788 SIAMSCAPE_PLAYER_NAME=Mali cargo run`. To use an already running local server, launch with `SIAMSCAPE_EXTERNAL_SERVER=1 SIAMSCAPE_GAME_PORT=7777 ./web/preview.sh`. Override the preview port with `SIAMSCAPE_WEB_PORT`. The account service port defaults to the preview port plus 1000 and accepts `SIAMSCAPE_API_PORT`. Run `node web/check.mjs` against the preview to exercise nearby chat, all 21 skills, NPC movement, quest completion, shared gathering, cancellation, recovery and trading with eight test clients.
 
 ## Browser profiles and saves
 
@@ -521,23 +553,23 @@ Character data includes item counts, private chest contents, pack layout, worn e
 
 After an online disconnect, the client pauses gameplay and clears pending commands until the server restores the character. The browser retries every two seconds and reconnects after 12 seconds without a world snapshot. The initial district override only applies to the first successful join in that page. The server may still finish an action before detecting a lost connection.
 
-The default preview starts Laravel and applies migrations automatically. For a manually managed SQLite world, set `SIAMSCAPE_ACCOUNTS_DB` and run `php accounts/artisan migrate --force` before starting the updated server. Account names are case-insensitive. Display names are unique within each account. Laravel stores Argon2id password hashes, recovery code digests and session digests. A strict HTTP-only cookie holds the browser session. The Rust server checks revocation and expiry every two seconds. The preview runs on loopback HTTP. Before hosting publicly, configure HTTPS, secure cookies, a trusted gateway with per-client limits, and database backups.
+The default preview builds and starts the backend and runs its migrations automatically. For a manually managed SQLite world, set `SIAMSCAPE_ACCOUNTS_DB` and run `laravel migrate --force` in `backend/` before starting the updated server. Account names are case-insensitive. Display names are unique within each account. The backend stores bcrypt password hashes (Laravel's `hash` module, `BCRYPT_ROUNDS` in `backend/.env`), recovery code digests and session digests. A strict HTTP-only cookie holds the browser session. The Rust server checks revocation and expiry every two seconds. The preview runs on loopback HTTP. Before hosting publicly, configure HTTPS, secure cookies, a trusted gateway with per-client limits, and database backups.
 
-Laravel issues a single-use world ticket lasting 30 seconds. Rust consumes it in SQLite before sending character state and rejects a second live session for the same character. The loopback native client can request a ticket with Artisan for a separate native profile. To override the database path set `SIAMSCAPE_ACCOUNTS_DB` to the same absolute path for every component. The standalone JSON server and an external server started without this setting use the original development login.
+The account service issues a single-use world ticket lasting 30 seconds. Rust consumes it in SQLite before sending character state and rejects a second live session for the same character. The loopback native client can request a ticket with `laravel world:ticket NAME` in `backend/` for a separate native profile. To override the database path set `SIAMSCAPE_ACCOUNTS_DB` to the same absolute path for every component. The standalone JSON server and an external server started without this setting use the original development login.
 
-To copy a pre-migration save, open the intended new character once, then disconnect it. Run `php accounts/artisan game:characters` to find the new ID. Run `php accounts/artisan game:import 1 Wayfarer` with that ID and the old name, then reconnect. This command reads `target/browser-players.json` or a file supplied with `--file=PATH`. It leaves the original untouched and refuses to replace progress.
+To copy a pre-migration save, open the intended new character once, then disconnect it. Run `laravel world:characters` in `backend/` to find the new ID. Run `laravel world:import 1 Wayfarer` in `backend/` with that ID and the old name, then reconnect. This command reads `target/browser-players.json` or a file supplied with `--file=PATH`. It leaves the original untouched and refuses to replace progress.
 
 ### Reload the local Rust world
 
-For a server-only change, build the replacement with `cargo build --locked --no-default-features --bin game-server --bin validate-content` in a second terminal. In the terminal running `./web/preview.sh`, type `restart` and press Enter. A managed preview without a terminal also accepts SIGUSR2 on the Node gateway process.
+For a server-only change, build the replacement with `cargo build --locked -p siamscape-backend && cargo build --locked --no-default-features --bin validate-content` in a second terminal. In the terminal running `./web/preview.sh`, type `restart` and press Enter. A managed preview without a terminal also accepts SIGUSR2 on the Node gateway process.
 
-The gateway checks the executable and validates content before requesting a save. If validation fails, a disconnected character still has a pending save, or a live character cannot be saved, the current world keeps running. Resolve the error and request another restart. On success the gateway keeps Laravel and HTTP running, waits for the old world to exit and launches the replacement on the same port. Browser clients reconnect with fresh tickets. Completed rewards, pins and positions persist. In-progress actions, timed runs and temporary world state reset, so finish those first.
+The gateway checks the executable and validates content before requesting a save. If validation fails, a disconnected character still has a pending save, or a live character cannot be saved, the current world keeps running. Resolve the error and request another restart. On success the backend saves everyone, shuts down gracefully and exits with code 75. The gateway keeps HTTP running and launches the rebuilt backend on the same ports. Sign-in is unavailable for a moment, but sessions live in SQLite, so nobody is signed out. Browser clients reconnect with fresh tickets. Completed rewards, pins and positions persist. In-progress actions, timed runs and temporary world state reset, so finish those first.
 
-A client or shared protocol change also needs `./web/preview.sh --build-only` and a browser refresh. Refresh after changing definitions so the client reads the same content as the world. Gateway changes require a full preview restart. The gateway never restarts an externally managed world.
+A client or shared protocol change also needs `./web/preview.sh --build-only` and a browser refresh. Refresh after changing definitions so the client reads the same content as the world. Gateway changes require a full preview restart. The gateway never restarts an externally managed backend.
 
 Run `node web/check-shutdown.mjs` after building both binaries to test with two connected characters. It starts its own preview on temporary ports and uses a disposable SQLite database. The check simulates a failed save, tests another movement command, then reloads the world and checks both characters after reconnecting.
 
-The local PHP preview handles one account request at a time. The gateway can hold up to 32 waiting requests for six seconds each, with a separate four-second timeout once processing starts. If the queue fills, the form reports that the service is busy. The browser retries world tickets automatically. It never resubmits a registration form automatically.
+The gateway forwards one account request at a time. The gateway can hold up to 32 waiting requests for six seconds each, with a separate four-second timeout once processing starts. If the queue fills, the form reports that the service is busy. The browser retries world tickets automatically. It never resubmits a registration form automatically.
 
 To run the multiplayer suites without filling the preview database with test characters, launch a separate world and run the tests from another terminal.
 
@@ -701,6 +733,10 @@ Completed actions and expired trials share one progress transaction per simulati
 
 For click-to-walk, a clear path of up to 16 world units can start on the current tick. Other clicks use a background worker with 32 queue slots and one outstanding search per player. A full queue retries on the next tick. A search can add a tick or more to the start of a walk. The server discards results if the player has moved or changed destination.
 
+The client and server plan walks in 16 × 16 tile pages. A step inside one page checks its local obstacles. A step across a boundary checks all intersected cells, including diagonal crossings. Local walks search up to 32,000 tiles. Walks longer than 128 world units use weighted A* and can search up to 64,000 tiles to find distant bridges. After 4,096 expansions, the search stops revisiting tiles as it settles them. This keeps detours around rivers affordable, though long routes can be slightly longer than the shortest path.
+
+Run `cargo test --locked -p siamscape-world mixed_walks -- --nocapture` to time 640 walks and verify their segments against world collisions. Compare timings on the same machine and map, with other builds idle. The timings measure route planning alone.
+
 Run `node web/check-routes.mjs` with the same isolated preview variables described below. Sixteen characters start in Hatyai. The check records snapshot intervals during a burst of regional walks and verifies that stopping, redirecting and teleporting override earlier clicks. A second pair checks the approach to Fresh Limes in Chatuchak. A witness sees the shopper stop within reach of the counter while leaving space for Mae Som, and the shopper receives Thieving XP.
 
 The server and client read character rigs from `prefabs.ron` to identify stationary residents. At a crowded counter, the route planner looks for an open spot along the same edge, preserving interaction distance. Map landings and guide walks also prefer a free spot. If space is tight, the usual reachable spot still works. A player can deliberately walk through a resident. Players and moving patrols do not reserve space. After 200 ms at rest, nearby players sharing a spot can appear up to 2.5 units apart from their server positions. When space runs out, extra visitors share the least crowded spot they can reach within those 2.5 units. Your own spot stays clear whenever another legal spot exists. Right-click a shared spot and scroll to choose a player. Minimap dots, interaction ranges and walking to a name still use server coordinates.
@@ -713,10 +749,10 @@ Run `node web/check-crowd.mjs` against a fresh test preview with `SIAMSCAPE_WEB_
 
 ## Native client
 
-Start the world server in one terminal:
+Start the backend, which runs the world on `127.0.0.1:7777`, in one terminal:
 
 ```sh
-cargo run --no-default-features --bin game-server
+cd backend && cargo run -- migrate --force && cargo run
 ```
 
 Start one or more clients in another terminal:
@@ -817,7 +853,7 @@ Run `python3 tools/skills.py` and `python3 tools/pointers.py` to regenerate the 
 - `src/interest.rs` groups dynamic objects by chunk and prepares local snapshots.
 - `src/social.rs` routes local speech, private messages, and ignore requests. The server keeps recent speaker identities in memory for each session and stores the ignore list with character progress.
 - `src/delivery.rs` handles ordered snapshot and private message delivery on each connection.
-- `src/bin/game-server.rs`: authoritative movement, collision, player snapshots, interaction range checks, and content-defined player state changes
+- `world/src/lib.rs`: authoritative movement, collision, player snapshots, interaction range checks, and content-defined player state changes
 - `assets/definitions/gameplay.ron`: skills, items, quests, and interaction action lists
 - `assets/definitions/prefabs.ron`: reusable low-poly models assembled from primitive parts
 - `assets/definitions/world.ron`: placed objects, prefab IDs, and interaction IDs

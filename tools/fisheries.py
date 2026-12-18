@@ -124,9 +124,8 @@ def inlet():
         x,z=rng.uniform(-11,11),rng.uniform(-39,39)
         w=rng.uniform(.12,.78)
         face(rng.choice(['53979f','83caba','68acae']),(x-w,.032,z),(x,.032,z+.09),(x+w,.032,z))
-    for s in (-1,1):
-        for i in range(80):
-            lathe(rng.choice(['c9aa73','e4ca94','d2bb87']),s*12.49,0,i-39.5,[(-.11,.94),(.086,.83)],8)
+    for i in range(80):
+        lathe(rng.choice(['c9aa73','e4ca94','d2bb87']),-12.49,0,i-39.5,[(-.11,.94),(.086,.83)],8)
     save('tide-pool')
 
 
@@ -134,10 +133,7 @@ def build(prefabs,objects,districts,place,blocked_rect,rect,dot,tup):
     inlet()
     prefabs.append('(id: "tide-pool", model: Some("models/tide-pool.glb"), parts: []),')
     place('tide-pool',-73,512)
-    blocked_rect(-85,472,-61,552)
     rect(-85,472,-61,552,'308890')
-    for z in range(476,552,10):
-        place('palm',-59,z,.78,z*.73)
     for z in (473,492,512,532,550):
         place('palm',-87,z,.78,z*.43)
         place('reed-bank',-85,z)

@@ -794,8 +794,20 @@ pub enum GameAction {
     },
 }
 
+#[cfg(feature = "client")]
+#[derive(Clone, Debug, Deserialize)]
+pub struct Watercourse {
+    /// Successive (z, western bank x, eastern bank x) cross sections.
+    pub banks: Vec<[f32; 3]>,
+    pub surf: bool,
+}
+
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct WorldDefinition {
+    /// Local XZ extents for scenery larger than a small prop, keyed by model path.
+    #[cfg(feature = "client")]
+    #[serde(default)]
+    pub stream_bounds: HashMap<String, [f32; 4]>,
     pub bounds: [i32; 4],
     #[serde(default)]
     pub station_groups: Vec<Vec<String>>,
@@ -803,6 +815,9 @@ pub struct WorldDefinition {
     stations: std::sync::OnceLock<HashMap<usize, Vec<usize>>>,
     #[serde(default)]
     pub hills: Vec<Hill>,
+    #[cfg(feature = "client")]
+    #[serde(default)]
+    pub watercourses: Vec<Watercourse>,
     #[serde(skip)]
     pub spatial: std::sync::OnceLock<crate::navigation::SpatialIndex>,
     #[serde(skip)]

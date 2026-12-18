@@ -19,7 +19,7 @@
         (id: "fletching", name: "Fletching", icon: Some("ui/feather.png"), hint: "Shape pins at Kite Meadow and fan frames in Hatyai. Borrow a hammer at either bench.", color: "#7c8c5a"),
         (id: "woodcraft", name: "Woodcutting", icon: Some("ui/hud-tree.png"), hint: "Borrow a hatchet at a tree. Try mulberry in Lamphun or gather bamboo by hand along the canal.", color: "#ac864a"),
         (id: "runecraft", name: "Runecraft", icon: Some("ui/inscription.png"), hint: "Fire clay tablets in Bagan. Borrow a stylus at the Sun or Moon Desk to make spell seals.", color: "#b66c3b"),
-        (id: "warden", name: "Slayer", icon: Some("ui/warden.png"), hint: "Challenge tiger spirits in Carvers' Grove, join Lin in Sukhothai or light both beacons west of Bagan.", color: "#7c8c5a"),
+        (id: "warden", name: "Slayer", icon: Some("ui/warden.png"), hint: "Challenge spirits in Carvers' Grove or Jade Pass, join Lin in Sukhothai or light both beacons west of Bagan.", color: "#7c8c5a"),
         (id: "hunter", name: "Hunter", icon: Some("ui/hunter.png"), hint: "Watch the elephant herd east of Bagan, read bird tracks in Hatyai or look for otter tracks at a Bangkok canal trap.", color: "#ac864a"),
     ],
     prayers: [
@@ -61,7 +61,7 @@
         (id: "agarwood_log", market_price: Some(25), icon: Some("ui/agarwood-log.png"), name: "Agarwood Log", description: "Burn at a trail hearth beside the Agarwood grove.", color: "#844345", stackable: true),
         (id: "spirit_log", market_price: Some(30), icon: Some("ui/spirit-log.png"), name: "Spirit Fig Log", description: "Burn at a trail hearth beside the Spirit Fig grove.", color: "#884f91", stackable: true),
         (id: "mulberry_wood", market_price: Some(3), icon: Some("ui/mulberry-wood.png"), name: "Mulberry Wood", description: "Make paper at the vat or light the hearth in Carvers' Grove.", color: "#96ba43", stackable: true),
-        (id: "teak_log", market_price: Some(7), icon: Some("ui/teak-log.png"), name: "Teak Log", description: "Shape at the carving table west of Lamphun's chedi.", color: "#ce8538", stackable: true),
+        (id: "teak_log", market_price: Some(7), icon: Some("ui/teak-log.png"), name: "Teak Log", description: "Carve at a table in Phrae or west of Lamphun’s chedi.", color: "#ce8538", stackable: true),
         (id: "forged_hatchet", upgrade: Some((base: "hatchet", skill: "woodcraft", level: 6, work_percent: 97)), market_price: Some(12), icon: Some("ui/forged-hatchet.png"), name: "Forged Hatchet", description: "Requires Woodcutting 6. Cuts work time by 3% while carried. Only the best usable tool applies.", color: "#dfbf76", stackable: true),
         (id: "forged_pickaxe", upgrade: Some((base: "pickaxe", skill: "mining", level: 6, work_percent: 97)), market_price: Some(12), icon: Some("ui/forged-pickaxe.png"), name: "Forged Pickaxe", description: "Requires Mining 6. Cuts work time by 3% while carried. Only the best usable tool applies.", color: "#dfbf76", stackable: true),
         (id: "tempered_hatchet", upgrade: Some((base: "hatchet", skill: "woodcraft", level: 11, work_percent: 94)), market_price: Some(35), icon: Some("ui/tempered-hatchet.png"), name: "Tempered Hatchet", description: "Requires Woodcutting 11. Cuts work time by 6% while carried. Only the best usable tool applies.", color: "#dfbf76", stackable: true),
@@ -86,6 +86,8 @@
         (id: "palace_token", market_price: Some(39), icon: Some("ui/token-palace.png"), name: "Palace Token", description: "Enamel feather 5 of 7. Bring a full set to Kwan in Chatuchak.", color: "#af74f6", stackable: true),
         (id: "mask_token", market_price: Some(55), icon: Some("ui/token-mask.png"), name: "Mask Token", description: "Enamel feather 6 of 7. Bring a full set to Kwan in Chatuchak.", color: "#59b6f8", stackable: true),
         (id: "moon_token", market_price: Some(75), icon: Some("ui/token-moon.png"), name: "Moon Token", description: "Enamel feather 7 of 7. Bring a full set to Kwan in Chatuchak.", color: "#d4f1ff", stackable: true),
+        (id: "jade_scale", market_price: Some(12), icon: Some("ui/jade-scale.png"), name: "Jade Scale", description: "Take this and Blue Silk to the Crest Loom in Jade Pass.", color: "#37d5a8", stackable: true),
+        (id: "naga_mantle", equipment: Some((slot: Back, model: "models/naga-mantle.glb")), market_price: Some(24), icon: Some("ui/naga-mantle.png"), name: "Naga Mantle", description: "A blue silk mantle with a white serpent and a scarlet crest. Wear on your back.", color: "#4261c4", stackable: true),
         (id: "tiger_seal", market_price: Some(9), icon: Some("ui/tiger-seal.png"), name: "Tiger Seal", description: "Combine with Mulberry Wood at the Carving Table in Lamphun.", color: "#ee9239", stackable: true),
         (id: "tiger_sash", equipment: Some((slot: Waist, model: "models/tiger-sash.glb", guard: 1)), market_price: Some(18), icon: Some("ui/tiger-sash.png"), name: "Tiger Sash", description: "A woven waist sash with a jade tiger seal. Adds 1 Guard.", color: "#ea894c", stackable: true),
         (id: "silver_thread", market_price: Some(26), icon: Some("ui/silver-thread.png"), name: "Silver Thread", description: "A fine silver coil for inlaying padauk chests and agarwood cases.", color: "#b7dfec", stackable: true),
@@ -94,7 +96,7 @@
         (id: "ironwood_loom", market_price: Some(45), icon: Some("ui/ironwood-loom.png"), name: "Ironwood Loom", description: "A miniature silk loom for the collector in Carvers' Grove.", color: "#11776f", stackable: true),
         (id: "agarwood_case", market_price: Some(81), icon: Some("ui/agarwood-case.png"), name: "Agarwood Case", description: "A silver-bound case that carries the scent of the wood.", color: "#94414b", stackable: true),
         (id: "spirit_mask", equipment: Some((slot: Back, model: "models/spirit-mask.glb")), market_price: Some(105), icon: Some("ui/spirit-mask.png"), name: "Spirit Mask", description: "Wear this gilded festival mask on your back. Cosmetic only.", color: "#44d6ac", stackable: true),
-        (id: "teak_elephant", market_price: Some(15), icon: Some("ui/teak-elephant.png"), name: "Teak Elephant", description: "Leave at the Elephant Shrine in western Lamphun.", color: "#cd7634", stackable: true),
+        (id: "teak_elephant", market_price: Some(15), icon: Some("ui/teak-elephant.png"), name: "Teak Elephant", description: "Offer at the Elephant Shrine in Lamphun or Pillar Shrine in Phrae.", color: "#cd7634", stackable: true),
         (id: "sea_salt", market_price: Some(3), icon: Some("ui/sea-salt.png"), name: "Sea Salt", description: "White crystals from the southern pans. Toast with sticky rice.", color: "#d1ece3", stackable: true),
         (id: "rice_cracker", healing: Some(4), market_price: Some(7), icon: Some("ui/rice-cracker.png"), name: "Rice Cracker", description: "A crisp round of toasted rice and salt. Restores 4 HP in a bout.", color: "#e59943", stackable: true),
         (id: "sticky_rice", market_price: Some(2), icon: Some("ui/sticky-rice.png"), name: "Sticky Rice", description: "Pick in golden paddies. Roast in bamboo, toast crackers or feed carp and buffalo.", color: "#fff2bc", stackable: true),
@@ -111,7 +113,7 @@
         (id: "basket", equipment: Some((slot: Back, model: "models/woven-pack.glb", guard: 0)), market_price: Some(8), icon: Some("ui/basket.png"), name: "Woven Basket", description: "Canal fishers buy these for 6 baht.", color: "#c08a44", stackable: true),
         (id: "river_prawn", market_price: Some(4), icon: Some("ui/river_prawn.png"), name: "River Prawn", description: "Cook it with basil or coconut milk.", color: "#e57138", stackable: true),
         (id: "pad_kra_pao", healing: Some(6), market_price: Some(5), icon: Some("ui/pad_kra_pao.png"), name: "Pad Kra Pao", description: "Restores 6 HP in a bout.", color: "#d27e3e", stackable: false),
-        (id: "garland", equipment: Some((slot: Waist, model: "models/marigold-sash.glb")), market_price: Some(5), icon: Some("ui/garland.png"), name: "Marigold Garland", description: "Wear it at your waist or offer it on a tray in Chiang Mai.", color: "#ffb32a", stackable: true),
+        (id: "garland", equipment: Some((slot: Waist, model: "models/marigold-sash.glb")), market_price: Some(5), icon: Some("ui/garland.png"), name: "Marigold Garland", description: "Wear it at your waist or offer it in Chiang Mai or Luang Prabang.", color: "#ffb32a", stackable: true),
         (id: "holy_basil", market_price: Some(2), icon: Some("ui/holy_basil.png"), name: "Holy Basil", description: "Fresh bai krapow from the market.", color: "#648b4d", stackable: true),
         (id: "baht", confirm_use: true, icon: Some("ui/baht.png"), name: "Baht", description: "A small handful of old Siamese coins.", color: "#d6ac4a", stackable: true),
         (id: "boxing_wraps", equipment: Some((slot: Hands, combat: Some("wraps"), model: "models/crimson-wraps.glb", guard: 1)), icon: Some("ui/boxing_wraps.png"), name: "Muay Thai Wraps", description: "Crimson cotton wraps. Wear for +1 Guard in practice bouts.", color: "#dfd4bd", stackable: false),
@@ -133,7 +135,8 @@
         (id: "raw_silk", market_price: Some(3), icon: Some("ui/raw-silk.png"), name: "Raw Silk", description: "Dye at the vats or weave with blue silk.", color: "#ffdb88", stackable: true),
         (id: "river_silk", market_price: Some(6), icon: Some("ui/river-silk.png"), name: "Blue Silk", description: "Weave with raw silk on the River Loom.", color: "#52cabe", stackable: true),
         (id: "river_sash", equipment: Some((slot: Waist, model: "models/river-belt.glb", guard: 0)), market_price: Some(12), icon: Some("ui/river-sash.png"), name: "River Sash", description: "Show Sai the pattern in Ayutthaya.", color: "#7198ff", stackable: true),
-        (id: "red_clay", market_price: Some(3), icon: Some("ui/red-clay.png"), name: "Red Clay", description: "Fire at the domed kiln in Bagan.", color: "#e47d45", stackable: true),
+        (id: "celadon_bowl", market_price: Some(9), icon: Some("ui/celadon-bowl.png"), name: "Celadon Bowl", description: "A tiny fish swims beneath the green glaze. Trade with Pim near the Thuriang Kilns.", color: "#79c5ad", stackable: true),
+        (id: "red_clay", market_price: Some(3), icon: Some("ui/red-clay.png"), name: "Red Clay", description: "Fire in Bagan or at the Thuriang Kilns in Sukhothai.", color: "#e47d45", stackable: true),
         (id: "seal_stylus", loan: true, icon: Some("ui/seal-stylus.png"), name: "Bamboo Stylus", description: "Borrow at either inscription desk in Bagan. Reusable.", color: "#e6ad58", stackable: false),
         (id: "wind_seal", market_price: Some(10), icon: Some("ui/seal-wind.png"), name: "Wind Seal", description: "Spent on Wind Fold at Magic 20. Inscribe at the Sun Desk in Bagan.", color: "#63ddd1", stackable: true),
         (id: "tide_seal", market_price: Some(14), icon: Some("ui/seal-tide.png"), name: "Tide Seal", description: "Spent on Tide Pot at Magic 26. Inscribe at the Sun Desk in Bagan.", color: "#489aec", stackable: true),
@@ -156,11 +159,11 @@
         (id: "coal", market_price: Some(11), icon: Some("ui/coal.png"), name: "Coal", description: "Use at the Coal Kiln near Hatyai to make Steel Fitting.", color: "#566072", stackable: true),
         (id: "steel_fitting", market_price: Some(36), icon: Some("ui/steel_fitting.png"), name: "Steel Fitting", description: "Sell to the Coal Merchant near Hatyai.", color: "#566072", stackable: true),
         (id: "gold", market_price: Some(14), icon: Some("ui/gold.png"), name: "Gold", description: "Use at the Gold Kiln near Bagan to make Gold Leaf.", color: "#ffdf55", stackable: true),
-        (id: "gold_leaf", market_price: Some(28), icon: Some("ui/gold_leaf.png"), name: "Gold Leaf", description: "Sell to the Gold Merchant near Bagan.", color: "#ffdf55", stackable: true),
+        (id: "gold_leaf", market_price: Some(28), icon: Some("ui/gold_leaf.png"), name: "Gold Leaf", description: "Gild the shrine at Popa Stair or sell to a gold merchant.", color: "#ffdf55", stackable: true),
         (id: "blue_ore", market_price: Some(18), icon: Some("ui/blue_ore.png"), name: "Blue Ore", description: "Use at the Blue Ore Kiln near Chiang Mai to make Blue Ingot.", color: "#46c7ff", stackable: true),
         (id: "blue_ingot", market_price: Some(36), icon: Some("ui/blue_ingot.png"), name: "Blue Ingot", description: "Sell to the Blue Ore Merchant near Chiang Mai.", color: "#46c7ff", stackable: true),
         (id: "star_stone", market_price: Some(23), icon: Some("ui/star_stone.png"), name: "Star Stone", description: "Use at the Star Stone Kiln near Chiang Rai to make Inlaid Bell.", color: "#fb93bb", stackable: true),
-        (id: "inlaid_bell", market_price: Some(46), icon: Some("ui/inlaid_bell.png"), name: "Inlaid Bell", description: "Sell to the Star Stone Merchant near Chiang Rai.", color: "#fb93bb", stackable: true),
+        (id: "inlaid_bell", market_price: Some(46), icon: Some("ui/inlaid_bell.png"), name: "Inlaid Bell", description: "Offer at the Hilltop Shrine in Chiang Rai or sell to the Star Stone Merchant.", color: "#fb93bb", stackable: true),
         (id: "temple_crystal", market_price: Some(30), icon: Some("ui/temple_crystal.png"), name: "Temple Crystal", description: "Use at the Temple Crystal Kiln near Luang Prabang to make Shrine Chime.", color: "#87ffcd", stackable: true),
         (id: "shrine_chime", market_price: Some(60), icon: Some("ui/shrine_chime.png"), name: "Shrine Chime", description: "Hang at the River Shrine for Prayer XP or sell to the Temple Crystal Merchant.", color: "#87ffcd", stackable: true),
         (id: "rod", loan: true, icon: Some("ui/gear-rod.png"), name: "Bamboo Rod", description: "Reusable fishing gear. Borrow from the jetty and keep in your pack.", color: "#ab5041", stackable: false),
@@ -192,10 +195,12 @@
         (id: "moon_basket", loan: true, icon: Some("ui/gear-moon_basket.png"), name: "Moon Basket", description: "Reusable fishing gear. Borrow from the jetty and keep in your pack.", color: "#6046a8", stackable: false),
         (id: "moonfin", market_price: Some(22), icon: Some("ui/catch-moonfin.png"), name: "Raw Moonfin", description: "Cook at the Moonfin Hearth in Chiang Rai to make Moonfin Banquet.", color: "#c5aaff", stackable: true),
         (id: "dish_moonfin", healing: Some(22), market_price: Some(44), icon: Some("ui/dish-moonfin.png"), name: "Moonfin Banquet", description: "Restores 22 HP in a bout.", color: "#df924a", stackable: true),
-        (id: "palm_sap", market_price: Some(2), icon: Some("ui/palm-sap.png"), name: "Palm Sap", description: "Boil the fresh sap in the copper pan at Sugar Palm Grove.", color: "#ffe3a2", stackable: true),
+        (id: "sesame", market_price: Some(3), icon: Some("ui/sesame.png"), name: "Sesame Seeds", description: "Toast with palm sugar at the griddle on Palm Sugar Lane.", color: "#f6d597", stackable: true),
+        (id: "sesame_brittle", market_price: Some(11), icon: Some("ui/sesame-brittle.png"), name: "Sesame Brittle", description: "Toasted seeds in crisp palm caramel. Eat for 30% run energy.", color: "#e38a32", run_energy: Some(30), energy_action: Eat, stackable: true),
+        (id: "palm_sap", market_price: Some(2), icon: Some("ui/palm-sap.png"), name: "Palm Sap", description: "Boil fresh sap in the copper pan between the racks.", color: "#ffe3a2", stackable: true),
         (id: "palm_sugar", market_price: Some(4), icon: Some("ui/palm-sugar.png"), name: "Palm Sugar", description: "Stir into sticky rice on the grove griddle.", color: "#e49839", stackable: true),
         (id: "sweet_rice", market_price: Some(9), run_energy: Some(25), energy_action: Eat, icon: Some("ui/sweet-rice.png"), name: "Sweet Rice", description: "Sticky rice glazed with palm sugar. Eat for 25% run energy.", color: "#e99b57", stackable: true),
-        (id: "clay_jar", market_price: Some(4), icon: Some("ui/clay-jar.png"), name: "Empty Jar", description: "Fill with temple herbs at a mortar. Fired at Bagan or sold by Da.", color: "#cc8646", stackable: true),
+        (id: "clay_jar", market_price: Some(4), icon: Some("ui/clay-jar.png"), name: "Empty Jar", description: "Fill with temple herbs at a mortar. Fire in Bagan or Sukhothai, or buy from Da.", color: "#cc8646", stackable: true),
         (id: "herb_ginger", market_price: Some(4), icon: Some("ui/herb-ginger.png"), name: "Ginger Root", description: "Use with an Empty Jar at the Herbal Mortar for Ginger Paste.", color: "#e79646", stackable: true),
         (id: "jar_ginger", market_price: Some(10), run_energy: Some(35), icon: Some("ui/jar-ginger.png"), name: "Ginger Paste", description: "Apply for 35% run energy.", color: "#e79646", stackable: true),
         (id: "herb_lemongrass", market_price: Some(7), icon: Some("ui/herb-lemongrass.png"), name: "Lemongrass", description: "Use with an Empty Jar at the Herbal Mortar for Lemongrass Oil.", color: "#c3d453", stackable: true),
@@ -521,6 +526,10 @@
             (item: "teak_elephant", at: "grove_table", needs: ["teak_log"]),
         ],
         [
+            (item: "teak_log", at: "phrae_teak_0"),
+            (item: "teak_elephant", at: "phrae_bench", needs: ["teak_log"]),
+        ],
+        [
             (item: "bamboo", at: "bamboo_5"),
             (item: "basket", at: "weave_1", needs: ["bamboo"]),
         ],
@@ -563,6 +572,10 @@
             (item: "steel_fitting", at: "forge_coal", needs: ["coal", "iron_fitting"]),
         ],
         [
+            (item: "gold", at: "popa_gold_0"),
+            (item: "gold_leaf", at: "popa_kiln", needs: ["gold"]),
+        ],
+        [
             (item: "gold", at: "seam_gold_0"),
             (item: "gold_leaf", at: "forge_gold", needs: ["gold"]),
             (item: "spirit_log", at: "trail_spirit_0"),
@@ -594,6 +607,14 @@
             (item: "dish_anchovy", at: "grill_anchovy", needs: ["anchovy"]),
         ],
         [
+            (item: "anchovy", at: "shore_net_0"),
+            (item: "dish_anchovy", at: "shore_rack", needs: ["anchovy"]),
+        ],
+        [
+            (item: "anchovy", at: "cove_net_0"),
+            (item: "dish_anchovy", at: "cove_rack", needs: ["anchovy"]),
+        ],
+        [
             (item: "sticky_rice", at: "bait_river_catfish"),
             (item: "river_catfish", at: "fish_river_catfish_0", needs: ["sticky_rice"]),
             (item: "dish_river_catfish", at: "grill_river_catfish", needs: ["river_catfish"]),
@@ -605,6 +626,14 @@
         [
             (item: "mud_crab", at: "fish_mud_crab_0"),
             (item: "dish_mud_crab", at: "grill_mud_crab", needs: ["mud_crab"]),
+        ],
+        [
+            (item: "mud_crab", at: "bay_pot_north"),
+            (item: "dish_mud_crab", at: "bay_hearth", needs: ["mud_crab"]),
+        ],
+        [
+            (item: "mud_crab", at: "estuary_crab_0"),
+            (item: "dish_mud_crab", at: "estuary_hearth", needs: ["mud_crab"]),
         ],
         [
             (item: "sea_bass", at: "fish_sea_bass_0"),
@@ -627,6 +656,18 @@
             (item: "palm_sugar", at: "sugar_pan", needs: ["palm_sap"]),
             (item: "sticky_rice", at: "sugar_bins"),
             (item: "sweet_rice", at: "sugar_griddle", needs: ["palm_sugar", "sticky_rice"]),
+        ],
+        [
+            (item: "palm_sap", at: "lane_west"),
+            (item: "palm_sugar", at: "lane_pan", needs: ["palm_sap"]),
+            (item: "sticky_rice", at: "lane_bins"),
+            (item: "sweet_rice", at: "lane_griddle", needs: ["palm_sugar", "sticky_rice"]),
+        ],
+        [
+            (item: "palm_sap", at: "lane_west"),
+            (item: "palm_sugar", at: "lane_pan", needs: ["palm_sap"]),
+            (item: "sesame", at: "sesame_0_west"),
+            (item: "sesame_brittle", at: "lane_griddle", needs: ["palm_sugar", "sesame"]),
         ],
         [
             (item: "red_clay", at: "clay_south"),
@@ -700,6 +741,23 @@
             (item: "lunar_seal", at: "moon_desk", needs: ["blank_tablet"]),
             (item: "eclipse_seal", at: "moon_desk", needs: ["blank_tablet"]),
         ],
+        [
+            (item: "red_clay", at: "thuriang_west"),
+            (item: "clay_jar", at: "thuriang_kiln", needs: ["red_clay"]),
+            (item: "celadon_bowl", at: "thuriang_kiln", needs: ["red_clay"]),
+        ],
+        [
+            (item: "tea_tips", at: "canopy_tea_0_2"),
+            (item: "river_tea", at: "garden_kettle", needs: ["tea_tips"]),
+        ],
+        [
+            (item: "bamboo", at: "lancang_culm_1"),
+            (item: "basket", at: "lancang_table", needs: ["bamboo"]),
+        ],
+        [
+            (item: "bamboo", at: "field_cane_0"),
+            (item: "basket", at: "field_weaver", needs: ["bamboo"]),
+        ],
     ],
     diary: [
         (city: "bangkok", action: "sort_goods", at: "exchange_counter", hint: "Right-click the exchange and sort herbs for the clerk."),
@@ -710,7 +768,7 @@
         (city: "chiang-rai", action: "tag_indigo", at: "post_indigo", hint: "Start at the drum. Pass Ruby, Sun and Jade, then finish at Indigo."),
         (city: "bagan", action: "dig_clay", at: "clay_south", hint: "Dig red clay from either bed near the tablet kiln."),
         (city: "luang-prabang", action: "fold_lantern", at: "lantern_table", hint: "Fold a boat lantern using one sheet of saa paper and one bamboo bundle."),
-        (city: "sipsongbana", action: "pick_tea", at: "tea_south", hint: "Pick fresh shoots from either tea bush beside the river."),
+        (city: "sipsongbana", action: "pick_tea", at: "tea_south", hint: "Pick tea shoots beside the river or in the Shade Tea Garden."),
         (city: "hatyai", action: "find_plumes", at: "canal_bird", hint: "Gather the feathers shed by the peacock near the canal."),
     ],
     interactions: [
@@ -1300,6 +1358,16 @@
             (label: "Where is the workshop?", reply: Ask("Follow the road south. Take two skeins on your left and dye just one. The loom is across the road. The pale strand makes the light on the water.")),
         ]))),
         (id: "accept_weft", prompt: "Learn the river pattern", actions: [StartQuest(quest_id: "river_weft")]),
+        (id: "trade_kuang", prompt: "Trade at Cotton Bridge", shop: [
+            (item: "raw_silk", buy: 5, sell: 2),
+            (item: "river_silk", buy: 9, sell: 5),
+            (item: "silver_thread", buy: 32, sell: 19),
+            (item: "teak_frame", buy: 25, sell: 15),
+        ]),
+        (id: "trade_island_silk", prompt: "Trade silk", shop: [
+            (item: "raw_silk", buy: 5, sell: 2),
+            (item: "river_silk", buy: 9, sell: 5),
+        ]),
         (id: "take_silk", prompt: "Lift two skeins", motion: Lift, duration_ms: 1400, recovery_ms: 8500, resource: Some("skeins"), working: Some("Unwinding silk"), actions: [
             GiveItem(item_id: "raw_silk", amount: 2),
             GrantExperience(skill_id: "crafting", amount: 8),
@@ -1332,7 +1400,7 @@
         (id: "string_garland", prompt: "String a garland", motion: Weave, duration_ms: 3200, working: Some("Threading marigolds"), resource: Some("marigolds"), recovery_ms: 18000, actions: [
             GiveItem(item_id: "garland", amount: 1),
             GrantExperience(skill_id: "crafting", amount: 20),
-            ShowMessage(text: "You tie off the garland. Look for a gold tray near the centre of the square."),
+            ShowMessage(text: "You tie off the garland. Look for a gold offering tray nearby."),
         ]),
         (id: "lay_garland", prompt: "Offer a garland", motion: Bow, duration_ms: 2000, working: Some("Laying a garland"), resource: Some("garland_offering"), recovery_ms: 30000, actions: [
             ConsumeItem(item_id: "garland", amount: 1),
@@ -1654,6 +1722,20 @@
             ShowMessage(text: "Open your pack during a bout and click a meal to heal."),
             ShowMessage(text: "Walk away to stop. Health and charges reset each bout."),
         ]),
+        (id: "challenge_jade", prompt: "Challenge guardian", bout: Some((health: 18, pattern: [2,3,4,3], turn_ms: 950)), recovery_ms: 19500, actions: [
+            GrantStyleExperience(amount: 54),
+            GrantExperience(skill_id: "vitality", amount: 18),
+            GrantExperience(skill_id: "warden", amount: 18),
+            GiveItem(item_id: "jade_scale", amount: 1),
+            ShowMessage(text: "The guardian slips into its pool, leaving a scale. Take it and Blue Silk to the Crest Loom south of the arch."),
+        ]),
+        (id: "weave_mantle", prompt: "Weave Naga Mantle", motion: Weave, duration_ms: 3500, working: Some("Weaving the crest"), actions: [
+            ConsumeItem(item_id: "jade_scale", amount: 1),
+            ConsumeItem(item_id: "river_silk", amount: 1),
+            GiveItem(item_id: "naga_mantle", amount: 1),
+            GrantExperience(skill_id: "crafting", amount: 38),
+            ShowMessage(text: "You tie the tassels and lift the Naga Mantle from the loom."),
+        ]),
         (id: "challenge_tiger", prompt: "Challenge tiger spirit", bout: Some((health: 15, pattern: [2,3,2,4], turn_ms: 900)), recovery_ms: 18000, actions: [
             GrantStyleExperience(amount: 45),
             GrantExperience(skill_id: "vitality", amount: 15),
@@ -1718,6 +1800,20 @@
         ]),
         (id: "mine", tool: Some("pickaxe"), prop: Some((model: "models/work-pickaxe.glb", grip: RightWrist, pitch: 1.39)), mastery: Some("mining"), rounds: 3, motion: Gather, resource: Some("vein"), prompt: "Mine copper", duration_ms: 2400, recovery_ms: 5400, working: Some("Mining copper"), actions: [
             GrantExperience(skill_id: "mining", amount: 18), GiveItem(item_id: "copper", amount: 1),
+        ]),
+        (id: "dig_pottery_clay", mastery: Some("mining"), prompt: "Dig potter’s clay", motion: Gather, rounds: 3, duration_ms: 1800, recovery_ms: 8000, resource: Some("clay"), working: Some("Digging clay"), actions: [
+            GiveItem(item_id: "red_clay", amount: 1), GrantExperience(skill_id: "mining", amount: 16),
+        ]),
+        (id: "fire_celadon", rounds: 10, motion: Lift, prompt: "Fire a celadon bowl", duration_ms: 3300, working: Some("Firing celadon"), actions: [
+            ConsumeItem(item_id: "red_clay", amount: 1),
+            GiveItem(item_id: "celadon_bowl", amount: 1),
+            GrantExperience(skill_id: "crafting", amount: 20),
+            ShowMessage(text: "The glaze clears to reveal a painted fish."),
+        ]),
+        (id: "trade_celadon", prompt: "Trade pottery", shop: [
+            (item: "basket", buy: 12, sell: 6),
+            (item: "clay_jar", buy: 4, sell: 2),
+            (item: "celadon_bowl", buy: 12, sell: 6),
         ]),
         (id: "fire_jar", rounds: 10, motion: Lift, prompt: "Fire two jars", duration_ms: 2400, working: Some("Firing clay jars"), actions: [
             ConsumeItem(item_id: "red_clay", amount: 1), GiveItem(item_id: "clay_jar", amount: 2), GrantExperience(skill_id: "crafting", amount: 16),
@@ -1994,7 +2090,7 @@
             ConsumeItem(item_id: "bamboo", amount: 1),
             GiveItem(item_id: "basket", amount: 1),
             GrantExperience(skill_id: "crafting", amount: 24),
-            ShowMessage(text: "Right-click a canal fisher to sell your basket."),
+            ShowMessage(text: "Sell your basket to a canal fisher or the Lancang Fisher."),
         ]),
         (id: "sell_basket", prompt: "Sell a basket", actions: [
             ConsumeItem(item_id: "basket", amount: 1),
@@ -2146,6 +2242,18 @@
             GiveItem(item_id: "steel_fitting", amount: 1),
             GrantExperience(skill_id: "smithing", amount: 48),
         ]),
+        (id: "trade_gulf", prompt: "Trade fresh catch", shop: [
+            (item: "anchovy", buy: 10, sell: 5),
+            (item: "mud_crab", buy: 17, sell: 9),
+            (item: "sea_bass", buy: 20, sell: 11),
+            (item: "golden_pomfret", buy: 25, sell: 14),
+        ]),
+        (id: "trade_gulf_food", prompt: "Trade cooked seafood", shop: [
+            (item: "dish_anchovy", buy: 17, sell: 9),
+            (item: "dish_mud_crab", buy: 31, sell: 17),
+            (item: "dish_sea_bass", buy: 36, sell: 20),
+            (item: "dish_golden_pomfret", buy: 48, sell: 25),
+        ]),
         (id: "trade_coal", prompt: "Trade minerals", shop: [
             (item: "coal", buy: 13, sell: 5),
             (item: "iron_fitting", buy: 17, sell: 7),
@@ -2159,6 +2267,11 @@
             ConsumeItem(item_id: "gold", amount: 1),
             GiveItem(item_id: "gold_leaf", amount: 1),
             GrantExperience(skill_id: "smithing", amount: 55),
+        ]),
+        (id: "gild_shrine", prompt: "Apply gold leaf", motion: Bow, duration_ms: 2100, working: Some("Smoothing the gold leaf"), recovery_ms: 24000, resource: Some("popa_gilding"), actions: [
+            ConsumeItem(item_id: "gold_leaf", amount: 1),
+            GrantExperience(skill_id: "prayer", amount: 42),
+            ShowMessage(text: "The leaf settles into the bronze. The little spire catches the light."),
         ]),
         (id: "trade_gold", prompt: "Trade minerals", shop: [
             (item: "gold", buy: 16, sell: 7),
@@ -2185,6 +2298,11 @@
             ConsumeItem(item_id: "star_stone", amount: 1),
             GiveItem(item_id: "inlaid_bell", amount: 1),
             GrantExperience(skill_id: "smithing", amount: 90),
+        ]),
+        (id: "offer_inlaid_bell", prompt: "Hang inlaid bell", motion: Bow, duration_ms: 2000, working: Some("Fastening the bell"), recovery_ms: 12000, recovery_sound: Some("music/sun.ogg"), resource: Some("hill_bell"), actions: [
+            ConsumeItem(item_id: "inlaid_bell", amount: 1),
+            GrantExperience(skill_id: "prayer", amount: 48),
+            ShowMessage(text: "Your bell rings out over the Kok. A boatman raises a hand."),
         ]),
         (id: "trade_star_stone", prompt: "Trade minerals", shop: [
             (item: "star_stone", buy: 25, sell: 11),
@@ -2309,6 +2427,18 @@
             GiveItem(item_id: "dish_moonfin", amount: 1),
             GrantExperience(skill_id: "street_wok", amount: 235),
         ]),
+        (id: "pick_sesame", prompt: "Gather sesame", motion: Reap, duration_ms: 1800, recovery_ms: 16000, resource: Some("sesame_crop"), working: Some("Gathering sesame"), actions: [
+            GiveItem(item_id: "sesame", amount: 1),
+            GrantExperience(skill_id: "herblore", amount: 8),
+            ShowMessage(text: "Seeds rattle out of the dry pods. Toast them with palm sugar at the lane griddle."),
+        ]),
+        (id: "toast_sesame", prompt: "Toast sesame brittle", motion: Stir, prop: Some((model: "models/work-ladle.glb", grip: Right, pitch: -0.94)), rounds: 10, duration_ms: 2800, working: Some("Toasting sesame"), actions: [
+            ConsumeItem(item_id: "palm_sugar", amount: 1),
+            ConsumeItem(item_id: "sesame", amount: 1),
+            GiveItem(item_id: "sesame_brittle", amount: 1),
+            GrantExperience(skill_id: "street_wok", amount: 24),
+            ShowMessage(text: "You snap the cooled sesame brittle into crisp squares."),
+        ]),
         (id: "collect_sap", prompt: "Collect palm sap", motion: Lift, duration_ms: 1850, recovery_ms: 12000, resource: Some("palm_sap"), working: Some("Decanting sap"), actions: [
             GiveItem(item_id: "palm_sap", amount: 1),
             GrantExperience(skill_id: "herblore", amount: 12),
@@ -2318,7 +2448,7 @@
             ConsumeItem(item_id: "palm_sap", amount: 1),
             GiveItem(item_id: "palm_sugar", amount: 1),
             GrantExperience(skill_id: "street_wok", amount: 12),
-            ShowMessage(text: "The syrup sets into golden discs. Take one and some sticky rice to the griddle across the road."),
+            ShowMessage(text: "The syrup sets into golden discs. Take the palm sugar to the griddle across the road."),
         ]),
         (id: "make_sweet_rice", prompt: "Glaze sweet rice", motion: Stir, prop: Some((model: "models/work-ladle.glb", grip: Right, pitch: -0.94)), rounds: 10, duration_ms: 2600, working: Some("Glazing rice"), actions: [
             ConsumeItem(item_id: "palm_sugar", amount: 1),

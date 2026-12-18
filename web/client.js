@@ -63,7 +63,7 @@ async function connect() {
   try {
     const response = await fetch('/api/ticket',{method:'POST',
       headers:{'Content-Type':'application/json'},body:JSON.stringify({name,username}),signal:AbortSignal.timeout(12000)});
-    if (response.status===401) { leaveWorld(); location.replace('/'); return; }
+    if (response.status===401) { leaveWorld(); (await import('./account.mjs')).leave('/signin'); return; }
     if (response.status===403) return fail('This test login is disabled. Sign out and use a regular account.',true);
     if (response.status===422) return fail((await response.json()).message,true);
     if (!response.ok) throw Error('Account service unavailable');

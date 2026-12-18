@@ -2,6 +2,14 @@ const cover = document.querySelector('#loading');
 const panel = document.querySelector('#account');
 const menu = document.querySelector('#leave');
 const params = new URLSearchParams(location.search);
+// The website's play page opens /game?play=<character> in a frame. Its sign-in and
+// account pages own those flows, so leaving sends the whole tab back to the site.
+const launched = params.get('play');
+
+export function leave(sitePath) {
+  if (!launched) return location.replace('/game');
+  (window.top || window).location.assign(sitePath);
+}
 
 async function request(path, data = {}) {
   const response = await fetch('/api/' + path, {
@@ -21,6 +29,11 @@ async function request(path, data = {}) {
 export async function chooseCharacter() {
   const session = await request('session');
   if (session.local) return {name:params.get('name') || 'Wayfarer', local:true};
+  if (launched) {
+    if (session.username) return {name:launched, username:session.username};
+    leave('/signin');
+    return new Promise(() => {});
+  }
   cover.classList.add('gate');
   panel.hidden = false;
   return new Promise((resolve,reject) => {
@@ -126,7 +139,7 @@ export async function chooseCharacter() {
         enter(name);
       });
       bind('#change',()=>credentials('password'));
-      bind('#signout',async()=>{await request('logout');location.replace('/');});
+      bind('#signout',async()=>{await request('logout');leave('/');});
     }
     if(session.username) roster(session).catch(reject);
     else credentials('login');
@@ -146,10 +159,10 @@ export function inGame(stop) {
     toggle.setAttribute('aria-expanded',String(!actions.hidden));
     if(actions.hidden) document.querySelector('canvas').focus();
   };
-  menu.querySelector('#switch').onclick=()=>{stop();location.replace('/');};
+  menu.querySelector('#switch').onclick=()=>{stop();leave('/account');};
   menu.querySelector('#logout').onclick=async()=>{
     stop();
-    try {await request('logout'); location.replace('/');}
+    try {await request('logout'); leave('/');}
     catch {menu.querySelector('span').textContent='Sign out failed. Retry.';}
   };
 }

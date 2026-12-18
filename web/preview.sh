@@ -1,19 +1,18 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-if [ "${1:-}" != "--build-only" ] && { [ -z "${SIAMSCAPE_EXTERNAL_SERVER:-}" ] || [ -n "${SIAMSCAPE_ACCOUNTS_DB:-}" ]; }; then
-  if ! command -v php >/dev/null; then
-    echo "PHP 8.3+ with SQLite and Composer are required. See README.md for setup." >&2
-    exit 1
-  fi
-  if [ ! -f accounts/vendor/autoload.php ] || [ accounts/composer.lock -nt accounts/vendor/autoload.php ]; then
-    composer --working-dir=accounts install --no-interaction --no-plugins --no-scripts
-  fi
-fi
 if [ ! -d web/node_modules/ws ]; then
   npm ci --prefix web --ignore-scripts --no-audit --no-fund
 fi
-cargo build --locked --no-default-features --bin game-server --bin validate-content
+if [ ! -d site/node_modules/@tanstack/react-start ]; then
+  npm ci --prefix site --no-audit --no-fund
+fi
+cargo build --locked -p siamscape-backend
+cargo build --locked --no-default-features --bin validate-content
+# A fresh clone has no backend/.env yet. key:generate copies .env.example and adds APP_KEY.
+if [ ! -f backend/.env ]; then
+  (cd backend && ../target/debug/siamscape-backend key:generate)
+fi
 target/debug/validate-content
 cargo build --locked --profile web --target wasm32-unknown-unknown --bin thai-runescape
 module=target/wasm32-unknown-unknown/web/thai-runescape.wasm

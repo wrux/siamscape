@@ -6,7 +6,16 @@ use std::{
 };
 
 pub const CHUNK: f32 = 128.;
-const CELL: f32 = 16.;
+const SIDE: usize = 16;
+const CELL: f32 = SIDE as f32;
+const LOCAL_TILE_LIMIT: usize = 32_000;
+// A crossing can be several search pages upstream. Allow space to find it
+// after settling tiles (the Lotus Spire to Mekong jetty walk visits ~36k).
+const REGIONAL_TILE_LIMIT: usize = 64_000;
+// Weighted regional searches can revisit the same tile many times when a
+// river forces a detour. Allow refinements for the first part of the search,
+// then settle each tile on expansion so a single walk cannot stall the queue.
+const REFINEMENT_BUDGET: usize = 4_096;
 
 pub fn chunk(p: Vec2) -> IVec2 {
     (p / CHUNK + Vec2::splat(0.5)).floor().as_ivec2()
@@ -159,6 +168,17 @@ impl WorldDefinition {
             .is_some_and(|t| t < 1.)
     }
 
+    fn water_at(&self, point: Vec2) -> Option<Rect> {
+        self.index()
+            .0
+            .get(&(point / CELL).floor().as_ivec2())?
+            .iter()
+            .find_map(|shape| match shape {
+                Shape::Water(rect) if rect.contains(point) => Some(*rect),
+                _ => None,
+            })
+    }
+
     fn index(&self) -> &SpatialIndex {
         self.spatial.get_or_init(|| {
             let mut grid = SpatialIndex::default();
@@ -211,32 +231,39 @@ pub(crate) fn clear(world: &WorldDefinition, a: Vec2, b: Vec2) -> bool {
         let Some(shapes) = index.0.get(&cell) else {
             continue;
         };
-        for shape in shapes {
-            match *shape {
-                Shape::Circle(center, radius) => {
-                    let t = ((center - a).dot(segment) / segment.length_squared().max(1e-8))
-                        .clamp(0., 1.);
-                    if center.distance_squared(a + t * segment) < radius * radius {
-                        return false;
+        if !clear_shapes(shapes, a, segment) {
+            return false;
+        }
+    }
+    true
+}
+
+fn clear_shapes(shapes: &[Shape], a: Vec2, segment: Vec2) -> bool {
+    for shape in shapes {
+        match *shape {
+            Shape::Circle(center, radius) => {
+                let t =
+                    ((center - a).dot(segment) / segment.length_squared().max(1e-8)).clamp(0., 1.);
+                if center.distance_squared(a + t * segment) < radius * radius {
+                    return false;
+                }
+            }
+            Shape::Water(r) => {
+                let (mut lo, mut hi) = (0.0_f32, 1.0_f32);
+                for axis in 0..2 {
+                    if segment[axis] == 0. {
+                        if a[axis] < r.min[axis] || a[axis] > r.max[axis] {
+                            hi = -1.;
+                        }
+                    } else {
+                        let u = (r.min[axis] - a[axis]) / segment[axis];
+                        let v = (r.max[axis] - a[axis]) / segment[axis];
+                        lo = lo.max(u.min(v));
+                        hi = hi.min(u.max(v));
                     }
                 }
-                Shape::Water(r) => {
-                    let (mut lo, mut hi) = (0.0_f32, 1.0_f32);
-                    for axis in 0..2 {
-                        if segment[axis] == 0. {
-                            if a[axis] < r.min[axis] || a[axis] > r.max[axis] {
-                                hi = -1.;
-                            }
-                        } else {
-                            let u = (r.min[axis] - a[axis]) / segment[axis];
-                            let v = (r.max[axis] - a[axis]) / segment[axis];
-                            lo = lo.max(u.min(v));
-                            hi = hi.min(u.max(v));
-                        }
-                    }
-                    if lo <= hi {
-                        return false;
-                    }
+                if lo <= hi {
+                    return false;
                 }
             }
         }
@@ -294,9 +321,9 @@ impl MoveTarget {
     }
 
     #[cfg(feature = "client")]
-    pub fn take(&mut self, item: &crate::protocol::GroundItem) {
-        self.set(Some(Vec3::new(item.position[0], 0., item.position[1])));
-        self.pickup = Some((item.id, 0.));
+    pub fn take(&mut self, id: u64, position: [f32; 2]) {
+        self.set(Some(Vec3::new(position[0], 0., position[1])));
+        self.pickup = Some((id, 0.));
     }
 
     pub fn visit(
@@ -330,6 +357,56 @@ impl MoveTarget {
     }
 }
 
+// Keep one sparse set of search pages per plan. Most of the eight neighbours
+// share the current page, avoiding a hash probe per edge. Page boundaries
+// still use the full multi-cell trace, including diagonal corner crossings.
+const STEPS: [(i32, i32, u32); 8] = [
+    (-1, 0, 10),
+    (1, 0, 10),
+    (0, -1, 10),
+    (0, 1, 10),
+    (-1, -1, 14),
+    (1, -1, 14),
+    (-1, 1, 14),
+    (1, 1, 14),
+];
+
+fn page(p: IVec2) -> IVec2 {
+    IVec2::new(p.x.div_euclid(SIDE as i32), p.y.div_euclid(SIDE as i32))
+}
+
+fn slot(p: IVec2) -> usize {
+    p.y.rem_euclid(SIDE as i32) as usize * SIDE + p.x.rem_euclid(SIDE as i32) as usize
+}
+
+struct SearchPage<'a> {
+    shapes: &'a [Shape],
+    costs: [u32; SIDE * SIDE],
+    // Direction from the previous tile, or None at a seed.
+    parents: [Option<u8>; SIDE * SIDE],
+}
+
+#[derive(Default)]
+struct Search<'a> {
+    by_cell: HashMap<IVec2, usize>,
+    pages: Vec<Box<SearchPage<'a>>>,
+    visited: usize,
+}
+
+impl<'a> Search<'a> {
+    fn locate(&mut self, index: &'a SpatialIndex, cell: IVec2) -> usize {
+        *self.by_cell.entry(cell).or_insert_with(|| {
+            let id = self.pages.len();
+            self.pages.push(Box::new(SearchPage {
+                shapes: index.0.get(&cell).map_or(&[], Vec::as_slice),
+                costs: [u32::MAX; SIDE * SIDE],
+                parents: [None; SIDE * SIDE],
+            }));
+            id
+        })
+    }
+}
+
 impl Route {
     /// Keep short, unobstructed clicks on the current tick without starting a grid search.
     #[cfg(not(target_arch = "wasm32"))]
@@ -353,29 +430,23 @@ impl Route {
             return;
         }
         let mut goal = world.clamp_point(goal);
-        // A click on a river or wall should stop at the bank, not explore the entire continent.
-        for _ in 0..4 {
-            let Some([l, t, r, b]) = world
-                .blocked
-                .iter()
-                .copied()
-                .find(|&[l, t, r, b]| Rect::new(l, t, r, b).contains(goal))
-            else {
-                break;
-            };
+        // Curved banks share edges between adjacent water strips. Only project
+        // onto exposed banks, never into the next strip or beyond the map.
+        if let Some(rect) = world.water_at(goal) {
             let candidates = [
-                Vec2::new(l - 0.06, goal.y),
-                Vec2::new(r + 0.06, goal.y),
-                Vec2::new(goal.x, t - 0.06),
-                Vec2::new(goal.x, b + 0.06),
+                Vec2::new(rect.min.x - 0.06, goal.y),
+                Vec2::new(rect.max.x + 0.06, goal.y),
+                Vec2::new(goal.x, rect.min.y - 0.06),
+                Vec2::new(goal.x, rect.max.y + 0.06),
             ];
             goal = candidates
                 .into_iter()
+                .filter(|&p| p == world.clamp_point(p) && world.water_at(p).is_none())
                 .min_by(|a, b| {
                     (a.distance(goal) + a.distance(start) * 0.12)
                         .total_cmp(&(b.distance(goal) + b.distance(start) * 0.12))
                 })
-                .unwrap();
+                .unwrap_or(start);
         }
         // Preserve sub-tile clicks, even in a gap with no reachable grid vertex.
         if clear(world, start, goal) {
@@ -394,12 +465,18 @@ impl Route {
             })
             .fold(0.0_f32, f32::max);
         // Sparse octile A*. A local click allocates only visited tiles, independent of world size.
-        let mut nodes = HashMap::<IVec2, (u32, Option<IVec2>)>::new();
+        let mut search = Search::default();
+        let index = world.index();
         let mut open = BinaryHeap::new();
         // On regional walks favour progress toward the destination over exploring
         // every equally short approach to a distant bridge. Local routes retain
         // the unweighted octile heuristic for precise movement around stalls.
         let long_walk = start.distance(goal) > CHUNK;
+        let tile_limit = if long_walk {
+            REGIONAL_TILE_LIMIT
+        } else {
+            LOCAL_TILE_LIMIT
+        };
         let key = |p: IVec2, cost: u32| {
             let d = (p.as_vec2() - goal).abs();
             let h = (d.max_element() * 10. + d.min_element() * 4.) as u32;
@@ -417,17 +494,28 @@ impl Route {
                 let p = origin + IVec2::new(dx, dz);
                 if clear(world, start, p.as_vec2()) {
                     let cost = (p.as_vec2().distance(start) * 10.) as u32;
-                    nodes.insert(p, (cost, None));
+                    let id = search.locate(index, page(p));
+                    search.pages[id].costs[slot(p)] = cost;
+                    search.visited += 1;
                     open.push(key(p, cost));
                 }
             }
         }
         let mut best = start.distance(goal);
         let mut end = None;
+        let mut expansions = 0;
         while let Some(Reverse((_, _, cost, x, y))) = open.pop() {
             let i = IVec2::new(x, y);
-            if nodes[&i].0 != cost {
+            let cell = page(i);
+            let id = search.by_cell[&cell];
+            if search.pages[id].costs[slot(i)] != cost {
                 continue;
+            }
+            expansions += 1;
+            if long_walk && expansions > REFINEMENT_BUDGET {
+                // Every incoming edge has positive cost, so zero prevents
+                // another relaxation without losing the parent direction.
+                search.pages[id].costs[slot(i)] = 0;
             }
             let p = i.as_vec2();
             let d = p.distance(goal);
@@ -460,31 +548,48 @@ impl Route {
                 }
             }
             // Bound work for completely enclosed or unreachable clicks.
-            if nodes.len() > 32000 {
+            if search.visited > tile_limit {
                 break;
             }
-            for (dx, dz, price) in [
-                (-1, 0, 10),
-                (1, 0, 10),
-                (0, -1, 10),
-                (0, 1, 10),
-                (-1, -1, 14),
-                (1, -1, 14),
-                (-1, 1, 14),
-                (1, 1, 14),
-            ] {
+            for (direction, (dx, dz, price)) in STEPS.into_iter().enumerate() {
                 let j = i + IVec2::new(dx, dz);
                 let next = cost + price;
-                if nodes.get(&j).is_some_and(|n| next >= n.0) || !clear(world, p, j.as_vec2()) {
+                let neighbour = page(j);
+                let same = cell == neighbour;
+                let dest = if same {
+                    id
+                } else {
+                    search.locate(index, neighbour)
+                };
+                let target = &mut search.pages[dest];
+                let at = slot(j);
+                if next >= target.costs[at] {
                     continue;
                 }
-                nodes.insert(j, (next, Some(i)));
+                let free = if same {
+                    let q = j.as_vec2();
+                    world.clamp_point(q) == q && clear_shapes(target.shapes, p, q - p)
+                } else {
+                    clear(world, p, j.as_vec2())
+                };
+                if !free {
+                    continue;
+                }
+                if target.costs[at] == u32::MAX {
+                    search.visited += 1;
+                }
+                target.costs[at] = next;
+                target.parents[at] = Some(direction as u8);
                 open.push(key(j, next));
             }
         }
         while let Some(i) = end {
             self.points.push(i.as_vec2());
-            end = nodes[&i].1;
+            let current = &search.pages[search.by_cell[&page(i)]];
+            end = current.parents[slot(i)].map(|dir| {
+                let (dx, dz, _) = STEPS[dir as usize];
+                i - IVec2::new(dx, dz)
+            });
         }
         // Pull the path taut around corners. Only skip waypoints when the
         // whole shortcut is clear. Bound the spatial query on long roads.
@@ -722,6 +827,71 @@ mod patrol_tests {
 #[cfg(test)]
 mod region_tests {
     use super::*;
+    #[test]
+    fn regional_walk_detours_across_mekong_to_east_bank_jetty() {
+        let world = region();
+        let start = Vec2::from_array(
+            world
+                .districts
+                .iter()
+                .find(|d| d.id == "bud_court")
+                .unwrap()
+                .entry,
+        );
+        let jetty = world
+            .objects
+            .iter()
+            .find(|o| o.id == "fish_giant_prawn_1")
+            .unwrap();
+        let goal = Vec3::from_array(jetty.position).xz();
+        let mut route = Route::default();
+        route.plan(&world, start, goal);
+        let mut from = start;
+        for &to in route.points.iter().rev() {
+            assert!(clear(&world, from, to));
+            from = to;
+        }
+        assert!(from.distance(goal) < 0.1, "stopped at {from:?}");
+    }
+
+    #[test]
+    fn mixed_walks_cross_search_pages_without_clipping() {
+        let world = region();
+        let mut route = Route::default();
+        let mut samples = Vec::new();
+        for i in 0..640 {
+            let pos = |k: usize| Vec2::from_array(world.districts[k % world.districts.len()].entry);
+            let a = pos(i);
+            let b = match i % 4 {
+                0 => pos(i * 37 + 8),
+                1 => a + Vec2::new(8.35, -5.27),
+                2 => a + Vec2::new(-38.26, 21.85),
+                _ => Vec3::from_array(world.objects[i * 137 % world.objects.len()].position).xz(),
+            };
+            let t = std::time::Instant::now();
+            route.plan(&world, a, b);
+            samples.push(t.elapsed().as_micros());
+            let mut from = a;
+            for &to in route.points.iter().rev() {
+                assert!(
+                    clear(&world, from, to),
+                    "walk {i} from {a:?} to {b:?} crosses an obstacle at {from:?} -> {to:?}"
+                );
+                from = to;
+            }
+            if i % 4 == 0 {
+                assert!(from.distance(b) < 0.1, "missed district entry on walk {i}");
+            }
+        }
+        samples.sort();
+        println!(
+            "640 routes, total {} us, median {} us, p95 {} us, max {} us",
+            samples.iter().sum::<u128>(),
+            samples[320],
+            samples[608],
+            samples[639]
+        );
+    }
     fn region() -> WorldDefinition {
         let mut world: WorldDefinition =
             ron::from_str(include_str!("../assets/definitions/world.ron")).unwrap();
@@ -730,6 +900,112 @@ mod region_tests {
         world.locate_residents(&prefabs);
         world
     }
+    #[test]
+    fn lift_net_cove_keeps_its_levers_on_land_and_mesh_over_water() {
+        check_district_access("net_cove", 3, 1);
+        let world = region();
+        let prefabs: Vec<crate::content::PrefabDefinition> =
+            ron::from_str(include_str!("../assets/definitions/prefabs.ron")).unwrap();
+        let rig = prefabs
+            .iter()
+            .find(|p| p.id == "yo-yak")
+            .unwrap()
+            .hoist
+            .as_ref()
+            .unwrap();
+        let mut count = 0;
+        for object in world.objects.iter().filter(|o| o.prefab == "yo-yak") {
+            let base = Vec3::from_array(object.position).xz();
+            assert!(walkable(&world, (base - Vec2::X * 1.45).to_array()));
+            for angle in [rig.rest, rig.raised] {
+                let centre = base + Vec2::X * (rig.pivot[0] + angle.cos() * rig.length);
+                for corner in [-3.15, 3.15] {
+                    assert!(world.water_at(centre + Vec2::new(-3.15, corner)).is_some());
+                }
+            }
+            count += 1;
+        }
+        assert_eq!(count, 2);
+    }
+
+    #[test]
+    fn painted_shore_has_a_dry_route_to_both_jetties_and_floating_boats() {
+        let w = region();
+        let path = [
+            (-128., 383.),
+            (-120., 382.28),
+            (-117., 382.69),
+            (-114., 384.32),
+            (-110., 385.09),
+            (-107., 385.18),
+            (-104., 384.79),
+        ]
+        .map(|(x, z)| Vec2::new(x, z));
+        for leg in path.windows(2) {
+            assert!(clear(&w, leg[0], leg[1]), "{leg:?}");
+        }
+        for z in [385., 389.] {
+            assert!(clear(&w, path[6], Vec2::new(-103., z)));
+            assert!(w.water_at(Vec2::new(-100., z)).is_some());
+        }
+        let mut boats = 0;
+        for o in w.objects.iter().filter(|o| o.prefab.starts_with("kolae-")) {
+            assert!(w.water_at(Vec3::from_array(o.position).xz()).is_some());
+            boats += 1;
+        }
+        assert_eq!(boats, 3);
+    }
+
+    #[test]
+    fn coast_and_confluence_landings() {
+        let world = region();
+        for (l, r, z) in [
+            (83., 103., -512.),
+            (156., 168., -512.),
+            (-208., -196., -512.),
+            (-562., -546., -640.),
+        ] {
+            assert!(clear(&world, Vec2::new(l, z), Vec2::new(r, z)));
+            assert!(!walkable(&world, [(l + r) / 2., z + 6.]));
+        }
+        assert!(clear(&world, Vec2::new(-105., 341.), Vec2::new(-79., 341.)));
+        // Both lips of the Shell Bay sandbar steepen beside the landing.
+        assert!(clear(&world, Vec2::new(-82., 346.), Vec2::new(-82., 341.)));
+        for (x, z) in [(-80.5, 336.5), (-84.5, 347.5), (-65., 342.)] {
+            assert!(walkable(&world, [x - 0.3, z]));
+            assert!(!walkable(&world, [x + 0.3, z]));
+        }
+        assert_eq!(world.height(Vec2::new(-334., -513.)), 30.);
+        assert!(clear(
+            &world,
+            Vec2::new(-308., -513.),
+            Vec2::new(-334., -513.)
+        ));
+        let mut route = Route::default();
+        route.plan(&world, Vec2::new(-95., 490.), Vec2::new(-54., 490.5));
+        let end = route.points.first().unwrap();
+        assert!((end.x + 85.).abs() < 0.2 && walkable(&world, end.to_array()));
+    }
+
+    #[test]
+    fn lotus_court_links_khan_point_to_the_north_stair() {
+        let world = region();
+        let entrance = Vec2::new(137., -546.);
+        let lane = Vec2::new(129.25, -546.);
+        let stair = Vec2::new(128., -545.);
+        assert!(clear(&world, Vec2::new(129.25, -557.), lane));
+        assert!(clear(&world, lane, stair));
+        assert!(clear(&world, stair, Vec2::new(128., -528.)));
+        assert!(walkable(&world, entrance.to_array()));
+        assert!(!clear(&world, entrance, Vec2::new(137., -559.)));
+        for x in [132., 142.] {
+            assert!(walkable(&world, [x, -558.]));
+        }
+        for x in [135., 137., 139.] {
+            assert!(!walkable(&world, [x, -553.]));
+        }
+    }
+
     #[test]
     fn temple_hill_blocks_far_targets_and_picks_the_first_surface() {
         let world = region();
@@ -947,6 +1223,245 @@ mod region_tests {
     }
 
     #[test]
+    fn shan_ridge_preserves_the_west_road_and_all_gathering_routes() {
+        let world = region();
+        for z in [-641., -640., -639.] {
+            assert!(clear(&world, Vec2::new(-353., z), Vec2::new(-285., z)));
+        }
+        check_district_access("shan_ridge", 24, 1);
+    }
+
+    #[test]
+    fn island_crossings_preserve_the_quay_and_dry_groves() {
+        let world = region();
+        let center = Vec2::new(0., -128.);
+        for axis in [Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y] {
+            assert!(clear(&world, center + axis * 26., center + axis * 46.));
+            for sign in [-1., 1.] {
+                let bank = center + axis * 37. + axis.perp() * sign * 4.;
+                assert!(world.water_at(bank).is_some());
+            }
+        }
+        for o in world.objects.iter().filter(|o| o.id.starts_with("land_")) {
+            let p = Vec3::from_array(o.position).xz();
+            assert!(world.water_at(p).is_none(), "{} lies in water", o.id);
+        }
+        for x in [20., 24.] {
+            assert!(world.water_at(Vec2::new(x, -84.88)).is_none());
+            assert!(world.water_at(Vec2::new(x, -85.12)).is_some());
+        }
+    }
+
+    #[test]
+    fn jade_pass_connects_the_road_to_both_pools_but_stops_at_the_falls() {
+        let world = region();
+        let center = Vec2::new(0., -548.);
+        assert!(clear(&world, Vec2::new(0., -512.), center));
+        for side in [-1., 1.] {
+            assert!(clear(&world, center, center + side * Vec2::X * 2.3));
+            assert!(!clear(&world, center, center + side * Vec2::X * 5.));
+            assert!(!walkable(&world, [side * 8., -540.]));
+        }
+        assert!(walkable(&world, [0., -551.]));
+        assert!(world.water_at(Vec2::new(0., -554.)).is_some());
+        assert!(clear(&world, Vec2::new(-17., -512.), Vec2::new(17., -512.)));
+    }
+
+    #[test]
+    fn popa_stair_has_one_approach_and_an_open_trade_road() {
+        let world = region();
+        let at = |x: f32, z: f32| Vec2::new(-391. + x, -670. + z);
+        assert!(clear(&world, at(-29., 30.), at(44., 30.)));
+        assert!(clear(&world, at(0., 30.), at(0., 3.5)));
+        for (z, y) in [(15., 0.), (11., 6.), (7., 12.), (3.5, 12.)] {
+            assert_eq!(world.height(at(0., z)), y);
+        }
+        for side in [-1., 1.] {
+            assert!(!clear(&world, at(side * 18., 1.), at(side * 3., 1.)));
+        }
+        assert!(clear(&world, at(-8., 17.), at(0., 17.)));
+        assert!(clear(&world, at(-21., 16.), at(-9., 17.)));
+    }
+
+    #[test]
+    fn phraya_bridge_connects_bangkok_to_the_dawn_offerings() {
+        let world = region();
+        assert!(clear(&world, Vec2::new(-38., 2.5), Vec2::new(-44., 0.)));
+        assert!(clear(&world, Vec2::new(-44., 0.), Vec2::new(-89., 0.)));
+        for z in [-8., 8.] {
+            assert!(world.water_at(Vec2::new(-60., z)).is_some());
+            assert!(!clear(&world, Vec2::new(-50., z), Vec2::new(-70., z)));
+        }
+        assert!(clear(&world, Vec2::new(-89., 1.), Vec2::new(-89., -3.)));
+        assert!(!clear(&world, Vec2::new(-97., -13.), Vec2::new(-81., -13.)));
+    }
+
+    #[test]
+    fn lower_phraya_reaches_the_gulf_with_two_dry_crossings() {
+        let world = region();
+        for (x, z) in [
+            (-46., -83.),
+            (-57., -74.),
+            (-69., -62.),
+            (-69., 61.),
+            (-73., 83.),
+            (-68., 110.),
+            (-72., 148.),
+            (-72., 181.),
+            (-68., 210.),
+            (-40., 232.),
+            (-32., 267.),
+            (-32., 283.),
+            (-32., 290.),
+        ] {
+            assert!(world.water_at(Vec2::new(x, z)).is_some(), "{x},{z}");
+        }
+        for (x, z, width) in [(-70., 128., 12.), (-32., 256., 16.)] {
+            for offset in [-2., 0., 2.] {
+                let a = Vec2::new(x - width / 2. - 2., z + offset);
+                let b = Vec2::new(x + width / 2. + 2., z + offset);
+                assert!(clear(&world, a, b), "blocked deck at {a} to {b}");
+            }
+            for offset in [-3., 3.] {
+                assert!(world.water_at(Vec2::new(x, z + offset)).is_some());
+            }
+        }
+        assert!(clear(&world, Vec2::new(-22., 256.), Vec2::new(-22., 270.)));
+    }
+
+    #[test]
+    fn hat_yai_preserves_the_canal_bridge_and_market_crossings() {
+        let world = region();
+        let origin = Vec2::new(-128., 512.);
+        let at = |x, z| origin + Vec2::new(x, z);
+        assert!(clear(&world, at(-36., 0.), at(38., 0.)));
+        assert!(clear(&world, at(-19.5, 9.), at(-5., 9.)));
+        for side in [-5., 5.] {
+            assert!(world.water_at(at(-27., side)).is_some());
+        }
+        assert!(!clear(&world, at(-17., -11.), at(-11., -11.)));
+        assert!(clear(&world, at(-12., -5.), at(-12., -19.)));
+    }
+
+    #[test]
+    fn lancang_has_one_crossing_and_an_open_garden_ascent() {
+        let world = region();
+        let town = Vec2::new(-128., -768.);
+        assert!(clear(&world, town + Vec2::X * 9., town + Vec2::X * 29.));
+        for side in [-4., 4.] {
+            assert!(world.water_at(town + Vec2::new(19., side)).is_some());
+        }
+        // The river bends back across the old north axis without a bridge.
+        assert!(world.water_at(town - Vec2::Y * 52.).is_some());
+        let kettle = town + Vec2::new(-40., 18.);
+        assert!(clear(&world, kettle + Vec2::X * 3., kettle + Vec2::X * 18.));
+        assert_eq!(world.height(kettle), 5.);
+        assert_eq!(world.height(kettle + Vec2::X * 17.), 0.);
+    }
+
+    #[test]
+    fn kok_bridge_and_chom_thong_stairs_connect_to_the_road() {
+        let world = region();
+        let center = Vec2::new(-128., -640.);
+        let bridge = center - Vec2::Y * 31.;
+        assert!(clear(&world, bridge - Vec2::Y * 8., bridge + Vec2::Y * 8.));
+        for side in [-4., 4.] {
+            assert!(world.water_at(bridge + Vec2::X * side).is_some());
+        }
+        let summit = center + Vec2::new(-40., -17.);
+        let stair = |distance| summit + Vec2::Y * distance;
+        assert!(clear(&world, stair(14.), stair(4.)));
+        for (d, h) in [(13., 0.), (9., 3.), (5., 6.)] {
+            assert_eq!(world.height(stair(d)), h);
+        }
+    }
+
+    #[test]
+    fn kuang_and_moat_leave_four_bridge_decks_open() {
+        let world = region();
+        let center = Vec2::new(-256., -384.);
+        for (axis, distance) in [
+            (Vec2::X, 29.),
+            (-Vec2::X, 41.),
+            (Vec2::Y, 49.),
+            (-Vec2::Y, 30.),
+        ] {
+            let deck = center + axis * distance;
+            assert!(clear(&world, deck - axis * 5., deck + axis * 5.));
+            for side in [-4., 4.] {
+                assert!(world.water_at(deck + axis.perp() * side).is_some());
+            }
+        }
+        let landing = center + Vec2::new(19., -21.5);
+        assert!(clear(
+            &world,
+            landing - Vec2::Y * 3.,
+            landing + Vec2::Y * 3.
+        ));
+        for side in [-1.6, 1.6] {
+            assert!(world.water_at(landing + Vec2::X * side).is_some());
+        }
+        for z in [-24., -28.] {
+            let jetty = center + Vec2::new(24., z);
+            assert!(clear(&world, jetty, jetty));
+            assert!(world.water_at(jetty + Vec2::X * 2.).is_some());
+        }
+    }
+
+    #[test]
+    fn sukhothai_gates_and_island_match_the_reservoir() {
+        let w = region();
+        let center = Vec2::new(-128., -256.);
+        for (axis, distance) in [
+            (Vec2::X, 34.),
+            (-Vec2::X, 34.),
+            (Vec2::Y, 30.),
+            (-Vec2::Y, 24.),
+        ] {
+            let gate = center + axis * distance;
+            assert!(clear(&w, gate - axis * 3., gate + axis * 3.));
+            assert!(!clear(&w, gate + axis.perp() * 6., gate + axis.perp() * 6.));
+        }
+        let shore = Vec2::new(-150., -260.);
+        let island = Vec2::new(-150., -267.25);
+        assert!(clear(&w, shore, island));
+        for side in [-2., 2.] {
+            assert!(!clear(&w, shore + Vec2::X * side, island + Vec2::X * side));
+        }
+        assert!(w.water_at(Vec2::new(-111., -237.)).is_some());
+        assert!(w.water_at(Vec2::new(-111., -244.65)).is_none());
+    }
+
+    #[test]
+    fn chiang_mai_fifth_gate_opens_a_second_lane_across_the_southern_moat() {
+        let world = region();
+        for name in [
+            "chang_phueak",
+            "suan_dok",
+            "tha_phae",
+            "chiang_mai_gate",
+            "saen_pung",
+        ] {
+            let gate = world.districts.iter().find(|d| d.id == name).unwrap();
+            assert!(walkable(&world, gate.entry), "{name}");
+        }
+        let x = -271.;
+        // The rice entrance, deck, brick gateway and narrow residential alley.
+        assert!(clear(&world, Vec2::new(x, -464.), Vec2::new(x, -501.)));
+        for offset in [-1.75, 1.75] {
+            assert!(clear(
+                &world,
+                Vec2::new(x + offset, -470.),
+                Vec2::new(x + offset, -485.)
+            ));
+        }
+        for offset in [-3., 3.] {
+            assert!(!walkable(&world, [x + offset, -482.]));
+            assert!(world.water_at(Vec2::new(x + offset, -475.)).is_some());
+        }
+    }
+
+    #[test]
     fn moat_walls_bridges_and_summit() {
         let w = region();
         let p = Vec2::new(-256., -512.);
@@ -961,7 +1476,29 @@ mod region_tests {
         assert_eq!(w.height(peak + Vec2::Y * 5.), 10.);
         assert_eq!(w.height(peak + Vec2::Y * 14.), 5.);
         assert_eq!(w.height(peak + Vec2::Y * 23.), 0.);
-        assert!(clear(&w, peak + Vec2::Y * 25., peak + Vec2::Y * 5.));
+        for side in [-1., 1.] {
+            for x in [-1.22, 0., 1.22] {
+                let axis = peak + Vec2::X * x;
+                assert!(clear(
+                    &w,
+                    axis + Vec2::Y * side * 25.,
+                    axis + Vec2::Y * side * 5.
+                ));
+            }
+        }
+        let mut trees = 0;
+        for o in w
+            .objects
+            .iter()
+            .filter(|o| o.prefab == "champa" || o.prefab == "phousi-bank")
+        {
+            let p = Vec3::from_array(o.position);
+            assert!((p.y - w.height(p.xz())).abs() < 0.001, "{}", o.id);
+            if o.prefab == "champa" {
+                trees += 1;
+            }
+        }
+        assert_eq!(trees, 8);
     }
     #[test]
     fn walks_reacquire_residents_after_streaming_and_stop_in_reach() {

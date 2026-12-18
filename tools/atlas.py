@@ -37,6 +37,22 @@ def draw_atlas(towns,roads):
             draw.line((u,v,u,v+12),fill='#785a36',width=3)
             oval(u,v,7,'#839053','#586037')
             oval(u-2,v-2,3,'#b4b465')
+    from geography import atlas
+    atlas(draw,xy,peak)
+    from ayutthaya import chart
+    chart(draw,xy,wide=True)
+    import lamphun
+    lamphun.chart(draw,xy,wide=True)
+    import chiang_rai
+    chiang_rai.chart(draw,xy)
+    import sipsongbana
+    sipsongbana.chart(draw,xy)
+    import hatyai
+    hatyai.chart(draw,xy)
+    import thonburi
+    thonburi.chart(draw,xy)
+    import phraya
+    phraya.chart(draw,xy)
     for route in roads:
         pts=[xy(x*128,z*128) for x,z in route]
         for c,w in [('#f4d9a0',16),('#83522e',9),('#fff0b8',5)]:
@@ -55,15 +71,45 @@ def draw_atlas(towns,roads):
             draw.line((x+8*k,y-15,x+8*k,y),fill=ink,width=3)
         for j in [0,9]:
             draw.polygon([(x-28,y-22-j),(x-17,y-20-j),(x,y-41-j),(x+17,y-20-j),(x+28,y-22-j),(x+21,y-13-j),(x-21,y-13-j)],fill=c,outline=ink,width=2)
+    # Teak house and the ochre outcrops flank the Phrae crossroads.
+    x,y=xy(-145,-522)
+    draw.rectangle((x-11,y-10,x+11,y),fill='#ec9780',outline=ink,width=2)
+    draw.polygon([(x-14,y-10),(x-9,y-15),(x-5,y-15),(x,y-20),(x+5,y-15),
+                  (x+9,y-15),(x+14,y-10)],fill='#9a4937',outline=ink)
+    for dx in (-7,0,7):
+        draw.line((x+dx,y-7,x+dx,y-2),fill=ink,width=3)
+    x,y=xy(-98,-526)
+    for dx,h in [(-8,9),(0,17),(8,12)]:
+        u=x+dx
+        draw.polygon([(u-4,y),(u-1,y-h),(u+1,y-h),(u+4,y)],fill='#b66a39',outline=ink)
+        draw.ellipse((u-4,y-h-2,u+4,y-h+2),fill='#dd8e4e',outline=ink)
+    px,py=xy(0,-536)
+    for side in (-1,1):
+        peak(px+side*10,py,9)
+    draw.arc((px-10,py-10,px+10,py+5),180,360,fill='#386049',width=4)
+    px,py=xy(-391,-657)
+    peak(px,py,24)
+    tower(px,py-22,29,'#f3c35e')
     for key,(_,x,z,_,_) in towns.items():
         u,v=xy(x*128,z*128)
         draw.ellipse((u-51,v-18,u+51,v+15),fill='#e9ce8a',outline=ink,width=3)
-        if key in ('luang-prabang','chiang-rai','sipsongbana','ayutthaya','chiang-mai','bangkok'):
+        if key in ('luang-prabang','chiang-rai','sipsongbana','chiang-mai','bangkok'):
             draw.arc((u-50,v-18,u+50,v+13),0,180,fill='#337e87',width=8)
         if key=='luang-prabang':
             draw.polygon([(u-37,v),(u,v-33),(u+37,v)],fill='#7b903e',outline=ink)
             tower(u,v-15,44,'#ffc237')
-        elif key in ('bagan','ayutthaya','sukhothai','lamphun'):
+        elif key=='chiang-rai':
+            draw.polygon([(u-48,v),(u-26,v-28),(u-4,v)],fill='#789043',outline=ink)
+            tower(u-26,v-15,34,'#ffd258')
+            hall(u+16,v,'#a43d29')
+        elif key=='sukhothai':
+            draw.ellipse((u-44,v-10,u+44,v+10),fill='#4c9493',outline=ink)
+            for s in [-1,1]:
+                tower(u+24*s,v,27,'#c27440')
+            tower(u,v,56,'#bf6c37')
+            draw.ellipse((u-7,v-56,u+7,v-39),fill='#efb852',outline=ink,width=2)
+            draw.line((u,v-66,u,v-52),fill=ink,width=2)
+        elif key in ('bagan','ayutthaya','lamphun'):
             for j in [-1,1,0]:
                 tower(u+j*24,v,60-24*abs(j),'#c06832' if key in ('bagan','ayutthaya') else '#ffc641')
         elif key=='chiang-mai':

@@ -12,7 +12,7 @@ pub(super) struct Chest {
     pub amount: Option<String>,
     custom: Option<u32>,
     pub quantity: Option<u32>,
-    pub withdrawal: Option<usize>,
+    pub withdrawal: Option<journal::Withdrawal>,
 }
 
 impl Chest {
@@ -262,16 +262,16 @@ pub(super) fn draw(
         if chest.searching || chest.filtering() {
             button(bar, "Clear", Action::ClearSearch, false);
         } else {
-            if let Some(tool) = chest.withdrawal.and_then(|i| db.game.items.get(i))
-                && state.storage.get(&tool.id).copied().unwrap_or_default() > 0
-                && db.game.packed_tool(state, &tool.id).is_none()
+            if let Some(order) = chest.withdrawal
+                && let Some(item) = db.game.items.get(order.item)
+                && state.storage.get(&item.id).copied().unwrap_or_default() >= order.quantity
             {
                 button(
                     bar,
-                    &format!("Take {}", tool.name),
+                    &order.label(db, "Take"),
                     Action::Transfer(StorageOrder::Withdraw {
-                        item: tool.id.clone(),
-                        quantity: 1,
+                        item: item.id.clone(),
+                        quantity: order.quantity,
                     }),
                     true,
                 );

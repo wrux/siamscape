@@ -1,4 +1,4 @@
-// Run against a disposable Laravel test world with demo login enabled.
+// Run against a disposable test world with demo login enabled.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { join, read, closePlayers } from './test-players.mjs';

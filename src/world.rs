@@ -1,10 +1,11 @@
 mod duelist;
 mod hoist;
 mod picking;
-use crate::navigation::{CHUNK, chunk};
+mod streaming;
+mod water;
 use bevy::prelude::*;
 pub(crate) use picking::VisiblePick;
-use std::collections::HashMap;
+pub(crate) use streaming::ChunkCache;
 
 use crate::content::{ContentDatabase, PrefabDefinition, ShapeDefinition, parse_color};
 
@@ -22,6 +23,7 @@ impl Plugin for WorldPlugin {
                 Update,
                 (
                     drift,
+                    water::animate.after(crate::game::move_player),
                     (animate_parts, hoist::animate).after(show_resources),
                     duelist::animate.after(animate_parts),
                 ),
@@ -63,12 +65,8 @@ pub fn setup_world(
     mut materials: ResMut<Assets<StandardMaterial>>,
     content: Res<ContentDatabase>,
 ) {
-    let mut cache = ChunkCache::default();
-    for (index, object) in content.world.objects.iter().enumerate() {
-        let key = chunk(Vec3::from_array(object.position).xz());
-        cache.objects.entry(key).or_default().push(index);
-    }
-    commands.insert_resource(cache);
+    commands.insert_resource(ChunkCache::new(&content));
+    water::spawn(&mut commands, &mut materials);
     let art = crate::lighting::LampArt::new(&mut meshes, &mut materials);
     commands.insert_resource(art);
     // Broad daylight with soft fill keeps the palette close to the supplied concept art.
@@ -94,24 +92,6 @@ pub fn setup_world(
     });
 }
 
-#[derive(Resource, Default)]
-pub(crate) struct ChunkCache {
-    objects: HashMap<IVec2, Vec<usize>>,
-    active: HashMap<IVec2, Entity>,
-}
-
-impl ChunkCache {
-    pub fn count(&self) -> usize {
-        self.active.len()
-    }
-}
-
-// Preload beyond the fog line. A wider eviction radius avoids reloading assets
-// while walking back and forth at a boundary.
-fn in_range(key: IVec2, point: Vec2, margin: f32) -> bool {
-    (key.as_vec2() * CHUNK - point).abs().max_element() <= CHUNK * 0.5 + margin
-}
-
 fn stream(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -124,26 +104,28 @@ fn stream(
     network: Res<crate::network::NetworkClient>,
     time: Res<Time<Real>>,
 ) {
-    if network.position.is_none() && time.elapsed_secs() < 1.5 {
+    // The browser always joins a server. On a slow login, avoid requesting
+    // Bangkok before the server supplies the character's actual location.
+    if network.position.is_none() && (cfg!(target_arch = "wasm32") || time.elapsed_secs() < 1.5) {
         return;
     }
     let point = player.translation.xz();
-    let center = chunk(point);
-    cache.active.retain(|&key, group| {
-        if in_range(key, point, 111.) {
-            return true;
+    if !cache.moved(point) {
+        return;
+    }
+    for area in &mut cache.chunks {
+        if !area.relevant(point) {
+            continue;
         }
-        commands.entity(*group).despawn();
-        info!("Unloaded chunk {key}");
-        false
-    });
-    for dz in -1..=1 {
-        for dx in -1..=1 {
-            let key = center + IVec2::new(dx, dz);
-            if cache.active.contains_key(&key)
-                || !in_range(key, point, 88.)
-                || !cache.objects.contains_key(&key)
-            {
+        let key = area.key;
+        for batch in &mut area.batches {
+            if !batch.wanted(point) {
+                if let Some(group) = batch.entity.take() {
+                    commands.entity(group).despawn();
+                }
+                continue;
+            }
+            if batch.entity.is_some() {
                 continue;
             }
             let group = commands
@@ -153,10 +135,9 @@ fn stream(
                     Visibility::Inherited,
                 ))
                 .id();
-            cache.active.insert(key, group);
-            let indices = &cache.objects[&key];
-            info!("Loaded chunk {key} ({} objects)", indices.len());
-            if key == IVec2::ZERO {
+            batch.entity = Some(group);
+            let indices = &batch.indices;
+            if indices.is_empty() {
                 let grass = make_material(&mut materials, Color::srgb(0.28, 0.40, 0.27));
                 let paving = make_material(&mut materials, Color::srgb(0.54, 0.50, 0.42));
                 let road = make_material(&mut materials, Color::srgb(0.29, 0.31, 0.29));
@@ -392,6 +373,33 @@ pub(crate) struct SightObstacle {
 impl SightObstacle {
     pub fn active_pick_box(&self) -> Option<[f32; 6]> {
         self.pick_box.filter(|_| self.lowered)
+    }
+}
+
+#[derive(bevy::ecs::system::SystemParam)]
+pub(crate) struct ScenerySight<'w, 's> {
+    objects: Query<'w, 's, (Entity, &'static GlobalTransform, &'static SightObstacle)>,
+    visibility: Query<'w, 's, &'static InheritedVisibility>,
+}
+
+impl ScenerySight<'_, '_> {
+    pub(crate) fn obscures(&self, eye: Vec3, target: Vec3) -> bool {
+        let delta = target - eye;
+        let Ok(direction) = Dir3::new(delta) else {
+            return false;
+        };
+        let ray = Ray3d::new(eye, direction);
+        let distance = delta.length();
+        self.objects.iter().any(|(root, transform, object)| {
+            // The standing model can also be hidden by a harvested parent.
+            let full = object.variants.map_or(root, |models| models[0]);
+            !object.lowered
+                && self.visibility.get(full).is_ok_and(|visible| visible.get())
+                && object.boxes.iter().any(|&bounds| {
+                    crate::pointer::box_hit(&ray, transform, bounds)
+                        .is_some_and(|hit| hit < distance)
+                })
+        })
     }
 }
 
@@ -829,6 +837,40 @@ fn show_resources(
 mod sight_tests {
     use super::*;
     use crate::game::{FollowCamera, OrbitCamera, Player};
+
+    #[test]
+    fn only_visible_scenery_between_camera_and_speaker_hides_names() {
+        use bevy::ecs::system::RunSystemOnce;
+        let mut world = World::new();
+        let full = world.spawn(InheritedVisibility::VISIBLE).id();
+        let low = world.spawn_empty().id();
+        let house = world
+            .spawn((
+                GlobalTransform::from_xyz(0., 0., 5.),
+                SightObstacle {
+                    boxes: vec![[0., 0., 0., 4., 5., 2.]],
+                    variants: Some([full, low]),
+                    lowered: false,
+                    pick_box: None,
+                },
+            ))
+            .id();
+        let check = |sight: ScenerySight| {
+            let eye = Vec3::new(0., 3., 0.);
+            [
+                Vec3::new(0., 2., 8.),
+                Vec3::new(0., 2., 3.),
+                Vec3::new(6., 2., 8.),
+            ]
+            .map(|target| sight.obscures(eye, target))
+        };
+        assert_eq!(world.run_system_once(check).unwrap(), [true, false, false]);
+        world.get_mut::<SightObstacle>(house).unwrap().lowered = true;
+        assert_eq!(world.run_system_once(check).unwrap(), [false; 3]);
+        world.get_mut::<SightObstacle>(house).unwrap().lowered = false;
+        world.entity_mut(full).insert(InheritedVisibility::HIDDEN);
+        assert_eq!(world.run_system_once(check).unwrap(), [false; 3]);
+    }
 
     #[test]
     fn recovery_motion_resumes_midway_and_stops_at_the_far_edge() {

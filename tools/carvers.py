@@ -2,6 +2,7 @@
 from math import sin, cos, pi
 from random import Random
 from PIL import Image, ImageDraw
+from forest import sapling, stump, trunk
 from geometry import OUT, face, box, lathe, lamp, foliage, save, wood, dark, rim, gold, verts
 
 red, cream, jade = 'ba3827','ffe1a0','218879'
@@ -17,22 +18,8 @@ def branch(a,b,width,color):
              point(u,v,w,width*.58,i+1),point(x,y,z,width,i+1))
 
 
-def low_tree(name, bark, colors, radius):
-    # Living shoots distinguish an obscuring tree from a felled one.
-    rng=Random(name)
-    lathe(bark,0,-.1,0,[(0,radius*1.6),(.48,radius),(1.05,radius*.84)],9)
-    for i in range(7):
-        x,z=cos(i*2.4),sin(i*2.4)
-        branch((0,.48,0),(.86*x,.02,.86*z),radius*.55,bark)
-        if i%2==0:
-            branch((0,.56,0),(.45*x,.88,.45*z),.09,bark)
-            foliage(rng,.45*x,.88,.45*z,.32,colors[i//3])
-    foliage(rng,0,.98,0,.4,colors[2])
-    save(name+'-low')
-
-
 def tree_sight(model, height, width):
-    base=1.6 if model=='wood-pine' else round(height*.65-width*.23,2)
+    base=2.48 if model=='wood-pine' else round(height*.65-width*.23,2)
     return (f'cutaway_model: Some("models/{model}-low.glb"), '
             f'sight_boxes: [(0.,0.,0.,0.8,{float(height)},0.8),'
             f'(0.,{base},0.,{width},{round(height+1.6-base,2)},{width})], ')
@@ -45,39 +32,24 @@ def tree(teak):
     colors=['35654c','508145','80a949'] if teak else ['69982f','92bb40','b9cf56']
     h=4.6 if teak else 3.15
     radius=.39 if teak else .26
-    low_tree(name,bark,colors,radius)
-    for standing in [False,True]:
-        lathe(bark,0,-.1,0,[(0,radius*1.6),(.42,radius),(.63,radius*.92)],9)
-        for i in range(7):
-            a=2*pi*i/7
-            def root(r,y,d=0):
-                return cos(a+d)*r,y,sin(a+d)*r
-            face(wood,root(radius,.46),root(radius,.01,-.5),root(radius,.01,.5))
-            for side in (-1,1):
-                pts=[root(radius,.46),root(radius,.01,.5*side),root(.9,.025)]
-                face(wood if side<0 else bark,*(pts if side>0 else reversed(pts)))
-        if not standing:
-            for j,c in enumerate([cream,rim,'efb868',wood]):
-                lathe(c,0,.53,0,[(0,radius*(.87-.21*j)),(.008*(j+1),radius*(.87-.21*j))],9)
-            for i in range(12):
-                box(rim if i%2 else cream,rng.uniform(-.8,.8),.04,rng.uniform(-.7,.7),.12,.02,.06,roll=i)
-            save(name+'-stump')
-            continue
-        lathe(bark,0,0,0,[(.49,radius*.94),(h*.62,radius*.72),(h,.11)],9)
-        for i in range(7):
-            a=i*2.4
-            r=(1.14 if teak else .83)*rng.uniform(.84,1.16)
-            x,z=r*cos(a),r*sin(a)
-            y=h*(.67+i*.061)
-            branch((0,y-1.14,0),(x,y,z),.16,bark)
-            foliage(rng,x,y,z,r*.93,colors[i//3])
-            foliage(rng,x*.92,y+.36,z*.92,r*.78,colors[min(2,i//3+1)])
-            for j in range(6):
-                b=j*pi/3
-                xx,zz=x+.86*r*cos(b),z+.86*r*sin(b)
-                lathe(cream if teak else 'aa2740',xx,y-.08,zz,[(0,.027),(.09,.07),(.15,.02)],5)
-        foliage(rng,0,h*1.14,0,r*1.18,colors[2])
-        save(name)
+    sapling(name,bark,colors,radius)
+    stump(name,bark,radius)
+    trunk(name,bark,radius,[(-.09,1.5),(.28,1.08),(.49,1.)])
+    lathe(bark,0,0,0,[(.49,radius*.94),(h*.62,radius*.72),(h,.11)],9)
+    for i in range(7):
+        a=i*2.4
+        r=(1.14 if teak else .83)*rng.uniform(.84,1.16)
+        x,z=r*cos(a),r*sin(a)
+        y=h*(.67+i*.061)
+        branch((0,y-1.14,0),(x,y,z),.16,bark)
+        foliage(rng,x,y,z,r*.93,colors[i//3])
+        foliage(rng,x*.92,y+.36,z*.92,r*.78,colors[min(2,i//3+1)])
+        for j in range(6):
+            b=j*pi/3
+            xx,zz=x+.86*r*cos(b),z+.86*r*sin(b)
+            lathe(cream if teak else 'aa2740',xx,y-.08,zz,[(0,.027),(.09,.07),(.15,.02)],5)
+    foliage(rng,0,h*1.14,0,r*1.18,colors[2])
+    save(name)
 
 
 def elephant(y):

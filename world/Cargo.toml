@@ -1,0 +1,21 @@
+[package]
+name = "siamscape-world"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "world"
+path = "src/lib.rs"
+
+# The shared game modules gate Bevy code on this feature. The world never enables it.
+[features]
+client = []
+
+[dependencies]
+bevy_math = { version = "0.20", default-features = false, features = ["std"] }
+ron = "0.12"
+rusqlite = { version = "0.43", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"

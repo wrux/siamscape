@@ -2,6 +2,10 @@
 
 The [live skill ledger](skill-ledger.md) lists all 99 levels, XP thresholds, explicit unlocks and direct payouts from the game. Use it to answer “what happens when my character gains this level?” The proposals below describe future content. They do not grant XP or appear in the client.
 
+## Jade Pass
+
+A Jade Serpent grants 54 combat style XP, 18 Hitpoints XP, 18 Slayer XP and a Jade Scale. At the Crest Loom combine one scale and one Blue Silk for a Naga Mantle and 38 Crafting XP. Kham sells the silk for 9 baht. The mantle is a cosmetic back item. Three limestone deposits west of the lane use the existing Mining level 10 requirement.
+
 ## Reading a level
 
 Level 1 starts at zero. For each completed level n, add floor(n + 300 × 2^(n/7)) to a running sum, then divide the sum by four and round down. The server uses the resulting threshold for the next level. The last threshold is 13,034,431. Level 92 takes 6,517,253 XP, leaving almost half the progression for the last seven levels. Keep an interesting use for late materials beyond the first unlock.
@@ -27,7 +31,7 @@ Selected permanent resources from the OSRS Wiki [Woodcutting experience table](h
 | 75 | Magic | 250 / 303.8 | Agarwood | 1 log | 250 | 304 | 8.2 / 27.5 |
 | 90 | Redwood | 380 / 350 | Spirit Fig | 1 log | 380 | 350 | 11 / 34.5 |
 
-Each new grove has three trees and a local hearth. A tree pays once per cut, even when it drops two logs. Each hearth consumes one matching log, takes 2.4 seconds and rests for six seconds. Mulberry uses the separate grove hearth. Golden and Old Teak share the same log, allowing both to supply the carving table. Golden Teak stays available early for the workshop. Its former 62 XP exceeded the next tree's reward, so new cuts give 37. Bamboo remains a hand-gathered material for baskets, kites and cooking.
+The original roadside groves have three trees and a local hearth. At Popa Stair the tamarind and old teak groves each have nine trees and a hearth. A tree pays once per cut, even when it drops two logs. Each hearth consumes one matching log, takes 2.4 seconds and rests for six seconds. Mulberry uses the separate grove hearth. Golden and Old Teak share the same log, allowing both to supply the carving table. Golden Teak stays available early for the workshop. Its former 62 XP exceeded the next tree's reward, so new cuts give 37. Bamboo remains a hand-gathered material for baskets, kites and cooking.
 
 The reference also has specialist branches. Examples include achey at 1 (25 XP), jatoba at 40 (92), hollow bark at 45 (82.5), arctic pine at 54 (40), blisterwood at 62 (76), camphor at 66 (143.5), ironwood at 80 (175) and rosewood at 92 (212.5). These show how a high level can unlock a specific material with modest XP. Local Ironwood occupies the level-60 role. Reserve future branches for recipe needs such as lacquer, dyes and incense. [Wiki source](https://oldschool.runescape.wiki/w/Woodcutting/Experience_table)
 
@@ -73,7 +77,7 @@ The [Mining reference](https://oldschool.runescape.wiki/w/Mining/Experience_tabl
 | 70 | Star stone | 95 / 1 | Smithing 70, inlaid bell for 90 XP | Live |
 | 85 | Temple crystal | 125 / 1 | Smithing 85, shrine chime for 115 XP | Live |
 
-Right-click a deposit to borrow a pickaxe and the local kiln to borrow a reusable Workshop Hammer. The Bangkok copper kiln retains its built-in tools. Each regional works has two independent deposits. A player can request three rounds at one deposit or process up to ten items at a kiln. [The live ledger](skill-ledger.md) lists base work and recovery times.
+Right-click a deposit to borrow a pickaxe and the local kiln to borrow a reusable Workshop Hammer. The Bangkok copper kiln retains its built-in tools. The original regional works have two independent deposits each. Popa Stair has three. Apply one Gold Leaf to the shrine at the top for 42 Prayer XP. The Leaf Merchant sells a sheet for 31 baht. A player can request three rounds at one deposit or process up to ten items at a kiln. [The live ledger](skill-ledger.md) lists base work and recovery times.
 
 | Works | Location | Finished item | Local sale (baht) |
 |---|---|---|---:|
@@ -81,10 +85,12 @@ Right-click a deposit to borrow a pickaxe and the local kiln to borrow a reusabl
 | Iron Sand | South of Sukhothai | Iron Fitting | 10 |
 | Silver | North of Lamphun | Silver Wire | 13 |
 | Coal | North of Hatyai | Steel Fitting | 27 |
-| Gold | East of Bagan | Gold Leaf | 21 |
+| Gold | East of Bagan and Popa Stair | Gold Leaf | 21 |
 | Blue Ore | North of Chiang Mai | Blue Ingot | 27 |
 | Star Stone | South of Chiang Rai | Inlaid Bell | 34 |
 | Temple Crystal | Luang Prabang, west bank | Shrine Chime | 45 |
+
+In Chiang Rai, climb the stairs at Doi Chom Thong and offer an Inlaid Bell at the Hilltop Shrine for 48 Prayer XP. The Star Stone Merchant sells bells for 49 baht.
 
 The River Shrine next to the crystal works accepts one Shrine Chime for 64 Prayer XP. The merchant sells finished chimes for 63 baht.
 
@@ -100,10 +106,10 @@ Live prawn traps give 15 XP and one prawn, lift nets 18 and one prawn, and a bas
 |---:|---|---|---:|---:|---|---:| --- | ---: |
 | 5 | Silver barb | Rod and rice bait | 20 | 5 | Salted barb | 40 | Lamphun | 4 |
 | 10 | Gourami | Cast net | 30 | 8 | Grilled gourami | 50 | Bagan | 5 |
-| 15 | Anchovy | Fine net | 40 | 10 | Dried anchovies | 55 | Hatyai | 6 |
+| 15 | Anchovy | Fine net | 40 | 10 | Dried anchovies | 55 | Hatyai, Painted Shore | 6 |
 | 20 | River catfish | Rod and rice bait | 50 | 15 | Catfish salad | 70 | Sipsongbana | 7 |
 | 30 | Snakehead | Basket trap | 70 | 25 | Clay-pot fish | 90 | Ayutthaya | 9 |
-| 40 | Mud crab | Crab pot | 90 | 40 | Pepper crab | 120 | Hatyai | 12 |
+| 40 | Mud crab | Crab pot | 90 | 40 | Pepper crab | 120 | Hatyai, Pak Nam, Shell Bay | 12 |
 | 50 | Sea bass | Coastal net | 100 | 45 | Lime sea bass | 140 | Hatyai | 14 |
 | 65 | Giant prawn | Reinforced trap | 125 | 60 | Grilled river prawn | 165 | Luang Prabang | 17 |
 | 80 | Golden pomfret | Offshore net | 150 | 75 | Steamed pomfret | 200 | Hatyai | 20 |
@@ -111,7 +117,7 @@ Live prawn traps give 15 XP and one prawn, lift nets 18 and one prawn, and a bas
 
 Each landing has two jetties. The raised pennant and ripples indicate an available catch. A single cast reserves one jetty. A repeat order requests up to three catches, limited by bait on hand. Each successful round lowers the flag for the shared recovery period. Other players may take the next turn during the handoff. Each cooked meal restores the listed HP in a bout.
 
-Borrow gear from the jetty’s right-click menu. Both rod sites accept the same bamboo rod and any Sticky Rice, including rice picked in the paddies. Bins on the bank supply single portions. Bringing a raw catch directly to its hearth only checks Cooking and the ingredient. A batch makes up to ten portions. See the [live ledger](skill-ledger.md#direct-rewards) for exact work times and cooldowns.
+Borrow gear from the jetty’s right-click menu. Both rod sites accept the same bamboo rod and any Sticky Rice, including rice picked in the paddies. Bins on the bank supply single portions. Bringing a raw catch directly to its hearth or drying rack only checks Cooking and the ingredient. A batch makes up to ten portions. See the [live ledger](skill-ledger.md#direct-rewards) for exact work times and cooldowns.
 
 ## Crafting in Lamphun
 
@@ -142,7 +148,7 @@ Each level below unlocks a planter and its matching recipe. Picking one plant gi
 | 75 | Jasmine | 28 | Moon | Incense Paste | 145 | 85% |
 | 90 | Moon Blossom | 36 | Moon | Moon Cordial | 190 | 100% |
 
-Da’s Provisions sells Empty Jars for four baht each. The Dome Kiln in Bagan fires one Red Clay into two jars for 16 Crafting XP at level 1. The guide’s **Supplies** button follows the clay route when you have no jar. Basil Balm still needs only one Holy Basil and awards 28 Herblore XP.
+Da’s Provisions sells Empty Jars for four baht each. The Dome Kiln in Bagan and Thuriang Kiln outside Sukhothai each fire one Red Clay into two jars for 16 Crafting XP at level 1. Right-click Thuriang Kiln for jars. Its primary action fires one Red Clay into a Celadon Bowl for 20 Crafting XP. Pim buys bowls nearby. The guide’s **Supplies** button follows the clay route when you have no jar. Basil Balm still needs only one Holy Basil and awards 28 Herblore XP.
 
 Each planter supports three gathering rounds, with a shared recovery after each harvest. Mortars allow independent batches of up to ten. **Apply** uses a finished jar, except for Moon Cordial which uses **Drink**. Each percentage is a fraction of maximum run energy. At full energy you keep the item.
 
@@ -230,7 +236,7 @@ Check region access, tool availability, a missing tool, a stored tool, one XP be
 Edit `assets/definitions/gameplay.ron` for rewards and `tools/hinterland.py` for grove placement. Run `python3 tools/region.py` after placement changes. Regenerate tool icons, hand props and shop models with `python3 tools/gathering_icons.py`. Regenerate the live ledger after balance edits with the following commands.
 
 ```sh
-cargo run --locked --no-default-features --bin game-server -- --skill-book > target/skill-ledger.md
+(cd backend && cargo run --locked -- world:skill-book) > target/skill-ledger.md
 cp target/skill-ledger.md docs/skill-ledger.md
 cargo test --locked --no-default-features --bins
 ```

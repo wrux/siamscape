@@ -435,14 +435,18 @@ enum NetworkEvent {
 #[cfg(not(target_arch = "wasm32"))]
 fn local_ticket(address: &str, name: &str) -> Option<String> {
     let server = address.parse::<std::net::SocketAddr>().ok()?;
-    if !server.ip().is_loopback()
-        || (server.port() != 7788 && env::var_os("SIAMSCAPE_ACCOUNTS_DB").is_none())
-    {
+    // The backend's world always checks tickets. Only a local backend can issue one here.
+    if !server.ip().is_loopback() {
         return None;
     }
-    let output = std::process::Command::new("php")
-        .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/accounts/artisan"))
-        .args(["game:ticket", "--", name])
+    // Prefer the backend built beside this client, else the debug build. It reads backend/.env.
+    let sibling = env::current_exe().ok().map(|exe| exe.with_file_name("siamscape-backend"));
+    let binary = sibling.filter(|path| path.exists()).unwrap_or_else(|| {
+        concat!(env!("CARGO_MANIFEST_DIR"), "/target/debug/siamscape-backend").into()
+    });
+    let output = std::process::Command::new(binary)
+        .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/backend"))
+        .args(["world:ticket", "--", name])
         .output()
         .ok()?;
     output

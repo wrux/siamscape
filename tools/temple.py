@@ -1,7 +1,8 @@
 """Generate the Wat Saphan compound, plaza and handcart."""
 from math import sin,cos,pi
 from random import Random
-from geometry import foliage,lamp,box,face,lathe,save,save_with_cutaway,gold,dark,wood,rim
+from canopy import blossom
+from geometry import lamp,box,face,lathe,save,save_with_cutaway,gold,dark,wood,rim
 
 rng=Random(40)
 ivory='f3dfb8'
@@ -151,27 +152,10 @@ for s in [-1,1]:
 spire(0,1.3,0,1.88)
 save_with_cutaway('chedi',1.4)
 
-lathe('70432d',0,0,0,[(0,.76),(.56,.49),(1.19,.42),(2.9,.34),(4.4,.22)],9)
-for i in range(7):
-    a=i*2*pi/7
-    dx,dz=cos(a),sin(a)
-    for j in range(6):
-        t=j/6
-        lathe('825239',dx*t,.02,dz*t,[(0,.45-.3*t),(.89-.82*t,.12)],6)
-        lathe('764932',dx*t*1.64,2.5+t*1.72,dz*t*1.64,[(0,.26),(.44,.23)],7)
-    x,z=dx*2.41,dz*2.41
-    h=4.43+rng.uniform(0,.74)
-    foliage(rng,x,h,z,1.84,rng.choice(['639040','70973b','41743a','5e8437']))
-    foliage(rng,x*.75,h+1.32,z*.75,1.58,rng.choice(['84a13c','759c40','9eaf48']))
-    for j in range(7):
-        spread=rng.uniform(-.73,.73)
-        ox=x+1.55*dx+spread*dz
-        oz=z+1.55*dz-spread*dx
-        foliage(rng,ox,h+rng.uniform(.08,.67),oz,.22,rng.choice(['ffd3a2','fc958a','faafa0']))
-foliage(rng,0,6.99,0,1.93,'91ad4b')
-save_with_cutaway('blossom-tree',1.22)
+blossom()
 
 # Ceramic planters for the edges of the tiled walk.
+rng=Random(924)
 lathe('217273',0,.04,0,[(0,.38),(.32,.64),(.79,.59),(.86,.7)],12)
 for y in [.16,.68,.82]:
     lathe(gold,0,y,0,[(0,.65),(.07,.66)],12)

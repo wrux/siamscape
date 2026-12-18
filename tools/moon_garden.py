@@ -1,7 +1,7 @@
 """West Bagan riverbank. Each wing pivots at the thorax of the moon moth."""
 from math import cos, sin, pi
 from geometry import face, lathe, save, gold, dark, verts
-from bagan import oval
+from bagan import oval, grove
 
 jade, mint, plum, pearl = '198b83', '8ce1b7', '43213f', 'ffedbc'
 
@@ -80,7 +80,7 @@ def models():
     wing(1,'east')
 
 
-def build(prefabs,objects,districts,place,dot,tup):
+def build(prefabs,objects,districts,place,dot,tup,groups):
     models()
     districts.insert(0,'(id: "moon_garden", name: "Moon Garden", bounds: (-548.,-652.,-531.,-630.), entry: (-540.,-633.)),')
     prefabs.extend([
@@ -95,5 +95,4 @@ def build(prefabs,objects,districts,place,dot,tup):
         dot(x,-637,1.1,'ffdc57')
         for z in (-640,-643,-646):
             place('flower-pot',x,z,.35)
-        place('tamarind',x,-649,.71)
-        dot(x,-649,3,'345132')
+    grove(objects,groups,[(-544.85,-649),(-535.15,-649)],dot,tup)

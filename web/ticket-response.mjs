@@ -6,7 +6,7 @@ function unavailable(res, message) {
   else res.writeHead(503, headers).end(JSON.stringify({message}));
 }
 
-// Finish reading Laravel's response before committing either the status or cookie.
+// Finish reading the account service's response before committing either the status or cookie.
 // A timeout can still fire after fetch resolves but before the last chunk arrives.
 export async function forwardTicket(res, upstream) {
   try {
@@ -22,8 +22,8 @@ export async function forwardTicket(res, upstream) {
   }
 }
 
-// The preview runs one PHP worker. Wait here before starting the upstream
-// timeout so a request cannot expire in PHP's socket backlog and execute later.
+// Account requests run one at a time. Wait here before starting the upstream
+// timeout so a request cannot expire in the service's backlog and execute later.
 export function accountQueue({capacity = 32, waitMs = 6000} = {}) {
   const pending = new Set();
   const busy = 'Account service busy. Please try again in a moment.';

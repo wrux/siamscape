@@ -1,4 +1,5 @@
 """Build the shrines, workshop and training props beside Wat Saphan."""
+from minerals import deposit
 from geometry import box,lathe,save,wood,dark,rim,gold,face
 from math import pi,cos,sin
 
@@ -49,19 +50,7 @@ for z in [-.42,.22]:
     for x in [-.27,0,.27]:box('6e3c38',x,1.12,z,.053,.02,.31)
 lathe('2c433c',.89,1.08,.22,[(0,.19),(.25,.18),(.32,.11)])
 save('scriptorium')
-for spent in (False,True):
-    for i in range(6):
-        x,z=cos(i*2.4)*.67,sin(i*2.4)*.6
-        h=.89+i*.087
-        lathe(['776a62','877269','63574c'][i%3],x,0,z,[(-.15,.53),(.39,.66),(.64,.6),(h,.31)],7)
-        if spent:
-            lathe('443e3b',x,h,z,[(0,.24),(.021,.19)],7)
-        else:
-            for j in range(3):
-                t=i+j*2*pi/3
-                lathe(['e7894c','c56332','ecaa58'][j],x+.156*cos(t),h-.04,z+.156*sin(t),
-                      [(0,.16),(.133,.136),(.293-j*.057,.042)],5)
-    save('spent-ore' if spent else 'ore-rock')
+deposit('copper','ec9955','af4b2a')
 for i in range(5):
     for k in range(12):
         a=(k+i%2*.5)*pi/6

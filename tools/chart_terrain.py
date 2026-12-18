@@ -9,7 +9,6 @@ class TerrainChart:
         self.image = Image.new('RGB', (1792+2*self.pad, 2816+2*self.pad), '#354736')
         self.draw = ImageDraw.Draw(self.image)
         self.rng = Random(822)
-        self.groves = []
 
     def xy(self, x, z):
         return self.pad+round(2*(x+576)), self.pad+round(2*(z+832))
@@ -62,24 +61,16 @@ class TerrainChart:
 
     def dot(self,x,z,r,c):
         i,j=self.xy(x,z)
-        if c in ('ffdc57','ffce44'):
-            # Bevy draws interactive markers using streamed entity positions.
+        # Only illustrated shrine symbols are baked at design time. The
+        # final placement pass draws vegetation, and Bevy owns live markers.
+        if c not in ('eda938','ffd36a'):
             return
         d=self.draw
-        if c in ('eda938','ffd36a'):
-            for n,color in [(9,'#613621'),(7,'#db8637'),(5,'#ffcf57'),(3,'#a05c20')]:
-                d.polygon([(i-n,j),(i,j-n),(i+n,j),(i,j+n)],color)
-            d.ellipse((i-2,j-2,i+2,j+2),'#fff2a8')
-        else:
-            self.groves.append((i,j,round(r*2)))
+        for n,color in [(9,'#613621'),(7,'#db8637'),(5,'#ffcf57'),(3,'#a05c20')]:
+            d.polygon([(i-n,j),(i,j-n),(i+n,j),(i,j+n)],color)
+        d.ellipse((i-2,j-2,i+2,j+2),'#fff2a8')
 
     def save(self,path,local_path):
-        d=self.draw
-        for i,j,r in sorted(self.groves,key=lambda p:p[1]):
-            d.ellipse((i-r+1,j-r+2,i+r+1,j+r+2),'#344f33')
-            d.ellipse((i-r,j-r,i+r,j+r),'#386137','#284531')
-            d.ellipse((i-r+1,j-r+1,i+r-2,j+r-3),self.rng.choice(['#5b883f','#547636','#628641']))
-            d.arc((i-r+2,j-r+2,i+r-2,j+r-2),195,305,'#a7b55d')
         p=self.pad
         self.image.crop((p,p,self.image.width-p,self.image.height-p)).save(path)
         self.image.save(local_path)

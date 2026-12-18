@@ -103,7 +103,7 @@ Choose **Change left-click...** and select **Check prawn trap (batch)**. The arr
 
 The [pointer handler](../src/pointer.rs) uses the [character’s preferred action](../src/protocol.rs) for hover, left-click and menu ordering. A recipe batch shrinks with available ingredients. With fewer than two rounds available the same recipe becomes a single attempt, subject to the usual requirements. Temporary checkpoint actions take priority. Item targeting and the nearby **E** shortcut keep their own rules.
 
-The [server](../src/bin/game-server.rs) validates each preference against the station’s ordinary menu before saving. Choosing a preference neither queues a job nor reserves a resource. The usual range, XP, inventory and shared recovery checks still apply when a player performs the action. Offline choices last until the session ends.
+The [server](../world/src/lib.rs) validates each preference against the station’s ordinary menu before saving. Choosing a preference neither queues a job nor reserves a resource. The usual range, XP, inventory and shared recovery checks still apply when a player performs the action. Offline choices last until the session ends.
 
 ### Reading the map at two scales
 

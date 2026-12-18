@@ -1,4 +1,4 @@
-// Run against an isolated Laravel preview. Both characters earn their supplies.
+// Run against an isolated accounts preview. Both characters earn their supplies.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';

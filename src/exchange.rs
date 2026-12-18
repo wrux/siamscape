@@ -191,7 +191,7 @@ pub fn trade(
     order: MarketOrder,
 ) -> Result<Trade> {
     let Store::Accounts(db) = store else {
-        return Err("Open the Laravel preview to use player trading.".into());
+        return Err("Open the accounts preview to use player trading.".into());
     };
     let owner = account.parse::<i64>()?;
     if matches!(order, MarketOrder::Browse) {

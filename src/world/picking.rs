@@ -186,6 +186,105 @@ mod tests {
         assert!(!hits(&app, 0., 1.25));
     }
 
+    // Load the actual exported triangles so edits to branch positions, stump
+    // heights or the placement of the hearth are covered by the picking test.
+    fn placed_model(
+        app: &mut App,
+        meshes: &mut Assets<Mesh>,
+        object: &crate::content::WorldObjectDefinition,
+        model: &str,
+    ) -> Entity {
+        use bevy::{
+            asset::RenderAssetUsages, gltf::gltf, render::render_resource::PrimitiveTopology,
+        };
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("assets")
+            .join(model);
+        let file = gltf::Gltf::open(path).unwrap();
+        let pose = GlobalTransform::from(
+            Transform::from_translation(object.position.into())
+                .with_rotation(Quat::from_rotation_y(object.yaw)),
+        );
+        let root = app.world_mut().spawn((VisiblePick::default(), pose)).id();
+        for primitive in file.meshes().flat_map(|mesh| mesh.primitives()) {
+            let reader = primitive.reader(|_| file.blob.as_deref());
+            let points: Vec<_> = reader.read_positions().unwrap().collect();
+            let indices = reader.read_indices().unwrap().into_u32().collect();
+            let bounds = primitive.bounding_box();
+            let mesh = Mesh::new(
+                PrimitiveTopology::TriangleList,
+                RenderAssetUsages::default(),
+            )
+            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, points)
+            .with_inserted_indices(Indices::U32(indices));
+            app.world_mut().spawn((
+                ChildOf(root),
+                Mesh3d(meshes.add(mesh)),
+                pose,
+                InheritedVisibility::VISIBLE,
+                Aabb::from_min_max(bounds.min.into(), bounds.max.into()),
+            ));
+        }
+        root
+    }
+
+    #[test]
+    fn buffalo_bend_hearth_is_exposed_after_cutting_the_bamboo() {
+        let world: crate::content::WorldDefinition =
+            ron::from_str(include_str!("../../assets/definitions/world.ron")).unwrap();
+        let prefabs: Vec<crate::content::PrefabDefinition> =
+            ron::from_str(include_str!("../../assets/definitions/prefabs.ron")).unwrap();
+        let station = |id: &str| {
+            let obj = world.objects.iter().find(|o| o.id == id).unwrap();
+            (obj, prefabs.iter().find(|p| p.id == obj.prefab).unwrap())
+        };
+        let (stand, bamboo) = station("bend_bamboo");
+        let (fire, hearth) = station("bend_fire");
+        let mut app = App::new();
+        app.add_systems(Update, sync);
+        let mut meshes = Assets::default();
+        let full = placed_model(
+            &mut app,
+            &mut meshes,
+            stand,
+            bamboo.model.as_deref().unwrap(),
+        );
+        let low = placed_model(
+            &mut app,
+            &mut meshes,
+            stand,
+            bamboo.cutaway_model.as_deref().unwrap(),
+        );
+        let cut = placed_model(
+            &mut app,
+            &mut meshes,
+            stand,
+            bamboo.depleted_model.as_deref().unwrap(),
+        );
+        let stove = placed_model(
+            &mut app,
+            &mut meshes,
+            fire,
+            hearth.model.as_deref().unwrap(),
+        );
+        app.update();
+        let origin = Vec3::from_array(stand.position);
+        let target = Vec3::from_array(fire.position) + Vec3::Y * 0.45;
+        let eye = origin + (origin - target) * 1.25 + Vec3::Y * 6.;
+        let hits = |entity, point: Vec3| {
+            let ray = Ray3d::new(eye, Dir3::new(point - eye).unwrap());
+            app.world()
+                .get::<VisiblePick>(entity)
+                .unwrap()
+                .hit(&ray, &meshes)
+        };
+        let stove_depth = hits(stove, target).expect("the ray must reach the hearth");
+        assert!(hits(full, target).is_some_and(|d| d < stove_depth));
+        assert_eq!(hits(low, target), None);
+        assert_eq!(hits(cut, target), None);
+        assert!(hits(cut, origin + Vec3::Y * 0.2).is_some());
+    }
+
     #[test]
     fn cutting_and_regrowth_swap_the_actual_click_surface() {
         let mut app = App::new();

@@ -60,7 +60,11 @@ pub(super) fn position(
     camera: Single<(&Camera, &GlobalTransform), With<FollowCamera>>,
     local: Single<&GlobalTransform, With<Player>>,
     players: Query<(&GlobalTransform, &Name, &RemotePlayer)>,
-    (feedback, menu): (Res<crate::cursor::Feedback>, Res<crate::pointer::Menu>),
+    (feedback, menu, scenery): (
+        Res<crate::cursor::Feedback>,
+        Res<crate::pointer::Menu>,
+        crate::world::ScenerySight,
+    ),
     mut labels: Query<(
         Entity,
         &Nameplate,
@@ -149,7 +153,14 @@ pub(super) fn position(
             text.0 = name.to_string();
         }
         let at = if transform.translation().distance_squared(view.translation()) < 42. * 42. {
-            project(transform)
+            let at = project(transform);
+            if at.is_finite()
+                && scenery.obscures(view.translation(), transform.translation() + Vec3::Y * 1.95)
+            {
+                Vec2::NAN
+            } else {
+                at
+            }
         } else {
             Vec2::NAN
         };

@@ -1,10 +1,9 @@
 import { ticketFor } from './test-login.mjs';
-// Run against an isolated Laravel-backed preview. Requires Node 22 or later.
+// Run against an isolated preview with the Rust accounts service. Requires Node 22 or later.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { WebSocket } from 'ws';
+import { issueNativeTicket, withDb } from './test-db.mjs';
 
 const host='127.0.0.1:'+(process.env.SIAMSCAPE_WEB_PORT || 4173);
 const origin='http://'+host;
@@ -65,10 +64,8 @@ try {
     // Wait through a checkpoint while the session is still open.
     const until = Date.now()+2400;
     while (Date.now()<until) await read(socket,'snapshot');
-    const query = `$db=new PDO('sqlite:'.getenv('SIAMSCAPE_ACCOUNTS_DB'));
-      $row=$db->prepare('SELECT last_x,last_z FROM characters WHERE id=?');
-      $row->execute([$argv[1]]); echo json_encode($row->fetch(PDO::FETCH_NUM));`;
-    const saved=JSON.parse(execFileSync('php',['-r',query,String(first.character_id)],{encoding:'utf8'}));
+    const row=withDb(db=>db.prepare('SELECT last_x,last_z FROM characters WHERE id=?').get(first.character_id));
+    const saved=[row.last_x,row.last_z];
     assert.ok(Math.hypot(saved[0]-walked[0],saved[1]-walked[2])<0.001);
   }
   // Disconnect well before the next periodic save.
@@ -123,8 +120,7 @@ try {
   const alt=await issue(first.cookie,'Alt'+Date.now());
   assert.notEqual(alt.character_id,first.character_id);
   if (process.env.SIAMSCAPE_ACCOUNTS_DB) {
-    const artisan=fileURLToPath(new URL('../accounts/artisan',import.meta.url));
-    const token=execFileSync('php',[artisan,'game:ticket','--',name],{encoding:'utf8'}).trim();
+    const token=await issueNativeTicket(name);
     const native=await join(token);
     assert.equal(native.packet.type,'welcome');
     assert.notEqual(native.packet.player_id,packet.player_id);

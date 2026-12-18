@@ -56,14 +56,25 @@ pub enum Service {
     Skill(&'static str),
 }
 
-pub const KEY: [(Service, &str, &str); 6] = [
+pub const GROVES: Service = Service::Skill("woodcraft");
+
+pub const KEY: [(Service, &str, &str); 7] = [
     (Service::Bank, "Banks", "ui/pack.png"),
     (Service::Shop, "Shops", "ui/baht.png"),
     (Service::Quest, "Quests", "ui/quests.png"),
     (Service::Skill("fishing"), "Fishing", "ui/fish.png"),
+    (GROVES, "Groves", "ui/hud-tree.png"),
     (Service::Skill("mining"), "Mining", "ui/ore.png"),
     (Service::Skill("street_wok"), "Cooking", "ui/hud-pot.png"),
 ];
+
+#[derive(Debug, Clone)]
+pub struct Grove {
+    group: usize,
+    pub trees: usize,
+    pub level: u8,
+    pub tool: Option<String>,
+}
 
 #[derive(Debug, Clone)]
 pub struct Place {
@@ -72,6 +83,7 @@ pub struct Place {
     pub point: Vec2,
     pub object: Option<usize>,
     pub price: Option<Price>,
+    pub grove: Option<Grove>,
     terms: String,
     services: Vec<Service>,
 }
@@ -85,6 +97,7 @@ impl Place {
             area: String::new(),
             object: None,
             price: None,
+            grove: None,
             terms: String::new(),
             services: Vec::new(),
         }
@@ -122,6 +135,7 @@ pub fn index(world: &WorldDefinition, game: &GameDefinitions) -> Vec<Place> {
             point,
             object: None,
             price: None,
+            grove: None,
             terms: String::new(),
             services: Vec::new(),
         });
@@ -131,8 +145,18 @@ pub fn index(world: &WorldDefinition, game: &GameDefinitions) -> Vec<Place> {
             continue;
         };
         let point = Vec2::new(obj.position[0], obj.position[2]);
-        let area = city(point);
-        let prompts = game
+        let nearest = city(point);
+        // Keep city queries working even when a village is the more useful label.
+        let mut areas = vec![nearest];
+        for district in &world.districts {
+            let [l, t, r, b] = district.bounds;
+            if !district.city && bevy_math::Rect::new(l, t, r, b).contains(point) {
+                areas.push(&district.name);
+            }
+        }
+        let area = areas.get(1).copied().unwrap_or(nearest);
+        let aliases = areas.join(" ");
+        let mut prompts = game
             .interactions
             .iter()
             .filter(|d| d.id == *action || obj.alternatives.contains(&d.id))
@@ -140,7 +164,10 @@ pub fn index(world: &WorldDefinition, game: &GameDefinitions) -> Vec<Place> {
             .collect::<Vec<_>>()
             .join(" ");
         let station = places.len();
+        prompts.push(' ');
+        prompts.push_str(&aliases);
         let mut services = Vec::new();
+        let mut grove = None;
         for def in game.menu_actions(obj, action) {
             if def.storage {
                 services.push(Service::Bank);
@@ -148,18 +175,61 @@ pub fn index(world: &WorldDefinition, game: &GameDefinitions) -> Vec<Place> {
             if def.market {
                 services.push(Service::Shop);
             }
-            for (service, _, _) in KEY {
-                if let Service::Skill(id) = service
-                    && def.actions.iter().any(|a|matches!(a,GameAction::GrantExperience{skill_id,amount} if skill_id==id && *amount>0))
-                    && !services.contains(&service) {
+            let tool = def
+                .tool
+                .as_ref()
+                .and_then(|id| game.items.iter().find(|i| &i.id == id));
+            if let Some(item) = tool {
+                prompts.push(' ');
+                prompts.push_str(&item.name);
+            }
+            for action in &def.actions {
+                let GameAction::GrantExperience { skill_id, amount } = action else {
+                    continue;
+                };
+                if *amount == 0 {
+                    continue;
+                }
+                if let Some(skill) = game.skills.iter().find(|s| s.id == *skill_id) {
+                    prompts.push(' ');
+                    prompts.push_str(&skill.name);
+                }
+                for (service, _, _) in KEY {
+                    if !matches!(service, Service::Skill(id) if skill_id == id)
+                        || services.contains(&service)
+                    {
+                        continue;
+                    }
                     services.push(service);
+                    if service == GROVES {
+                        // Station groups are authored by the world generator. A
+                        // lone bamboo plant is still a valid training location.
+                        let others = world.alternatives_for(i);
+                        grove = Some(Grove {
+                            group: others.iter().copied().fold(i, usize::min),
+                            trees: others.len() + 1,
+                            level: def
+                                .requirement
+                                .as_ref()
+                                .filter(|(id, _)| id == skill_id)
+                                .map_or(1, |(_, level)| *level),
+                            tool: tool.map(|item| item.name.clone()),
+                        });
+                    }
                 }
             }
         }
+        // The bank shortcut identifies its city, even inside a market district.
+        let label = if services.contains(&Service::Bank) {
+            nearest
+        } else {
+            area
+        };
         places.push(Place {
             services,
+            grove,
             name: obj.name.clone(),
-            area: area.into(),
+            area: label.into(),
             point,
             object: Some(i),
             price: None,
@@ -174,7 +244,8 @@ pub fn index(world: &WorldDefinition, game: &GameDefinitions) -> Vec<Place> {
                 area: area.into(),
                 point,
                 object: Some(i),
-                terms: words(&item.name),
+                grove: None,
+                terms: format!("{} {aliases}", item.name),
                 services: Vec::new(),
                 price: Some(Price {
                     item: id.into(),
@@ -223,7 +294,8 @@ pub fn index(world: &WorldDefinition, game: &GameDefinitions) -> Vec<Place> {
                 point,
                 object: Some(i),
                 price: None,
-                terms: obj.name.clone(),
+                grove: None,
+                terms: format!("{} {aliases}", obj.name),
                 services: vec![Service::Quest],
             });
         }
@@ -307,6 +379,16 @@ pub fn nearby(places: &[Place], service: Service, here: Vec2) -> Vec<usize> {
             .distance_squared(here)
             .total_cmp(&places[b].point.distance_squared(here))
     });
+    if service == GROVES {
+        // Sort first so the ring lands on the nearest real tree in each stand.
+        let mut seen = std::collections::HashSet::new();
+        ids.retain(|&i| {
+            places[i]
+                .grove
+                .as_ref()
+                .is_none_or(|g| seen.insert(g.group))
+        });
+    }
     ids
 }
 
@@ -362,6 +444,92 @@ pub fn matches(places: &[Place], query: &str, here: Vec2) -> Vec<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn grove_key_picks_nearest_trunk_per_stand_but_search_keeps_all_trees() {
+        let world: WorldDefinition =
+            ron::from_str(include_str!("../../assets/definitions/world.ron")).unwrap();
+        let game = ron::from_str(include_str!("../../assets/definitions/gameplay.ron")).unwrap();
+        let places = index(&world, &game);
+        let here = Vec2::new(-143., -512.);
+        let trees = matches(&places, "Phrae Woodcutting hatchet", here);
+        assert_eq!(trees.len(), 12);
+        let first = &places[trees[0]];
+        assert_eq!(first.area, "Phrae Crossroads");
+        assert_eq!(first.name, "Golden Teak");
+        assert_eq!(world.objects[first.object.unwrap()].id, "phrae_teak_0");
+        let stand = first.grove.as_ref().unwrap();
+        assert_eq!(
+            (stand.trees, stand.level, stand.tool.as_deref()),
+            (12, 5, Some("Hatchet"))
+        );
+        let list = nearby(&places, GROVES, here);
+        assert_eq!(list[0], trees[0]);
+        assert_eq!(list.iter().filter(|i| trees.contains(i)).count(), 1);
+        for &tree in &trees {
+            let other_side = nearby(&places, GROVES, places[tree].point);
+            assert_eq!(other_side[0], tree);
+        }
+        let pass = Vec2::new(-186., -512.);
+        let pines = nearby(&places, GROVES, pass);
+        let pine = &places[pines[0]];
+        assert_eq!(pine.name, "Khasi Pine");
+        assert_eq!(pine.grove.as_ref().unwrap().trees, 3);
+        assert_eq!(
+            pines
+                .iter()
+                .filter(|&&i| places[i].area == "Khasi Pass")
+                .count(),
+            1
+        );
+        assert_eq!(
+            matches(&places, "khasi pass pine", pass)
+                .iter()
+                .filter(|&&i| places[i].grove.is_some())
+                .count(),
+            3
+        );
+
+        let ridge = Vec2::new(-321., -640.);
+        let shan = matches(&places, "Shan Ridge Khasi Pine", ridge);
+        assert_eq!(shan.len(), 21);
+        let mut stands: Vec<_> = nearby(&places, GROVES, ridge)
+            .into_iter()
+            .filter(|i| shan.contains(i))
+            .map(|i| places[i].grove.as_ref().unwrap().trees)
+            .collect();
+        stands.sort_unstable();
+        assert_eq!(stands, [5, 6, 10]);
+
+        let bamboo = &places[nearby(&places, GROVES, Vec2::new(53.5, 24.))[0]];
+        let stand = bamboo.grove.as_ref().unwrap();
+        assert_eq!(bamboo.name, "Bamboo");
+        assert_eq!((stand.level, stand.tool.as_deref()), (1, None));
+    }
+
+    #[test]
+    fn district_terms_apply_to_stations_and_shop_quotes_alongside_city_names() {
+        let world: WorldDefinition =
+            ron::from_str(include_str!("../../assets/definitions/world.ron")).unwrap();
+        let game = ron::from_str(include_str!("../../assets/definitions/gameplay.ron")).unwrap();
+        let places = index(&world, &game);
+        let here = Vec2::new(-94., 334.);
+        let pots = matches(&places, "Shell Bay crab pot", here);
+        assert_eq!(pots.len(), 2);
+        assert!(pots.iter().all(|&i| places[i].area == "Shell Bay"));
+        let quote = matches(&places, "sell shell bay pepper crab", here);
+        assert_eq!(quote.len(), 1);
+        assert_eq!(places[quote[0]].name, "Nok the Crab Cook");
+        assert!(matches(&places, "sell hatyai pepper crab", here).contains(&quote[0]));
+        let deposits = matches(&places, "shell bay mining", here);
+        assert_eq!(deposits.len(), 3);
+        assert!(
+            deposits
+                .iter()
+                .all(|&i| places[i].name == "Iron Sand Deposit")
+        );
+        assert!(matches(&places, "phrae crab pot", here).is_empty());
+    }
+
     #[test]
     fn map_key_finds_nearest_services_without_duplicate_price_rows() {
         let world: WorldDefinition =

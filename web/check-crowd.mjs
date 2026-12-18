@@ -1,9 +1,9 @@
 // Disposable preview only. Run twenty synchronised ten-cast batches in one cell.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import { WebSocket } from 'ws';
 import { api } from './test-login.mjs';
+import { withDb } from './test-db.mjs';
 
 const port = process.env.SIAMSCAPE_WEB_PORT;
 assert.ok(port && process.env.SIAMSCAPE_ACCOUNTS_DB?.includes('test'));
@@ -66,17 +66,14 @@ try {
   await once(players[0].socket, 'message');
   for (const {socket} of players) socket.send(JSON.stringify({type:'cast', spell:'spell_dew', repeat:true}));
   await Promise.all(players.map(p => p.complete));
-  const saved = execFileSync('php', ['-r', `
-    $db = new PDO('sqlite:'.getenv('SIAMSCAPE_ACCOUNTS_DB'));
-    $ids = json_decode($argv[1]);
-    $query = $db->prepare('SELECT progress FROM characters WHERE id=?');
-    foreach ($ids as $id) {
-      $query->execute([$id]);
-      $p = json_decode($query->fetchColumn());
-      if ($p->inventory->balm !== 15 || $p->inventory->holy_basil !== 10 || $p->skill_xp->sak_yant !== 9290) exit(1);
+  const saved = withDb(db => {
+    const query = db.prepare('SELECT progress FROM characters WHERE id=?');
+    for (const {id} of players) {
+      const p = JSON.parse(query.get(id).progress);
+      if (p.inventory.balm !== 15 || p.inventory.holy_basil !== 10 || p.skill_xp.sak_yant !== 9290) throw Error('Unexpected save for '+id);
     }
-    echo count($ids);
-  `, JSON.stringify(players.map(p => p.id))], {encoding:'utf8'});
+    return players.length;
+  });
   assert.equal(Number(saved), count);
   const samples = [...rewards.keys()].map(t => ticks.get(t)).sort((a,b) => a-b);
   assert.ok(samples.every(Number.isFinite));

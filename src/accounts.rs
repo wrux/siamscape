@@ -1,4 +1,4 @@
-// Laravel owns the schema and issues tickets. Only the world writes progress.
+// The Laravel Rust backend owns the schema and issues tickets. Only the world writes progress.
 use crate::protocol::{PlayerGameState, Run};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -38,7 +38,7 @@ pub struct Checkpoint {
 }
 
 // Flattening keeps development saves compatible with the original JSON and
-// the Laravel importer. Position checkpoints never replace game progress.
+// the backend's world:import command. Position checkpoints never replace game progress.
 #[derive(Default, Serialize, Deserialize)]
 pub struct LocalCharacter {
     #[serde(flatten)]

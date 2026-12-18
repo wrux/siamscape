@@ -2,6 +2,8 @@
 from math import cos, sin, pi
 from random import Random
 from PIL import Image, ImageDraw
+from terrain import blades
+from forest import leaflet
 from geometry import OUT, lathe, box, face, painted_face, lamp, save, save_with_cutaway, gold, wood, dark, rim
 
 
@@ -11,12 +13,14 @@ def paddy(ripe):
     def water(x,z):
         f=.5+.22*sin(1.7*z+.4*x)+.19*cos(x+z)+.09*cos(3*z)
         deep, shallow=((94,115,77),(161,159,84)) if ripe else ((49,115,116),(115,176,152))
-        return [round(a+(b-a)*f) for a,b in zip(deep,shallow)]
-    for i in range(8):
-        for j in range(8):
+        # Shadow along the waterline, with lighter sky reflected in the centre.
+        rim=min(1.,max(0.,min(5.68-abs(x),4.68-abs(z))))
+        return [round((a+(b-a)*f)*(.65+.35*rim)) for a,b in zip(deep,shallow)]
+    for i in range(16):
+        for j in range(16):
             # End under the crest so the water never sticks through the bank.
-            x,z=(i-4)*1.45,(j-4)*1.2
-            painted_face(water,(x,.114,z),(x,.114,z+1.2),(x+1.45,.114,z+1.2),(x+1.45,.114,z))
+            x,z=(i-8)*.725,(j-8)*.6
+            painted_face(water,(x,.114,z),(x,.114,z+.6),(x+.725,.114,z+.6),(x+.725,.114,z))
     # Broken glints in the shallows. A few gaps in the rows expose open water.
     for i in range(76):
         x,z=rng.uniform(-5.1,5.1),rng.uniform(-4.45,4.45)
@@ -35,28 +39,30 @@ def paddy(ripe):
         count=span*4
         for i in range(count+1):
             t=i*2/count-1
-            h=.21 if i in (0,count) else rng.uniform(.19,.26)
-            row=[bank(t,-.065,0),bank(t,h-.04,.09),bank(t,h,.26),bank(t,.082,.41)]
+            corner=i in (0,count)
+            h=.21 if corner else rng.uniform(.17,.25)
+            d=.26 if corner else .27+.055*sin(8*t)+rng.uniform(-.045,.045)
+            row=[bank(t,-.069,0),bank(t,h*.65,d*.42),bank(t,h,d),
+                 bank(t,h*.81,d+.13),bank(t,.058,d+.26)]
             if last:
-                for k,c in enumerate([rng.choice(['996436','895632','905e36']),
-                                      rng.choice(['94a342','aec057','a6ac4a','95ab45'] if not ripe else ['b3aa48','bbab56','c4a957']),
-                                      '826639']):
+                turf=['9ba846','a3b24c','88a143'] if not ripe else ['aba343','c0ac4b','aba84b']
+                for k,c in enumerate([rng.choice(['736335','88643b','795730']),
+                                      rng.choice(turf),rng.choice(turf),'694d2e']):
                     face(c,last[k],row[k],row[k+1],last[k+1])
             last=row
-            if rng.random()<.48:
-                x,y,z=bank(t,h-.03,.17)
-                for k in range(5):
-                    a=rng.uniform(0,2*pi)
-                    u,v=.15*sin(a),.15*cos(a)
-                    blade(rng.choice(['87a838','7f9c34','ccd65b']), (x-.45*v,y,z+.45*u),
-                          (x+.45*v,y,z-.45*u),(x+u,y+rng.uniform(.11,.34),z+v))
+            if not corner and rng.random()<.83:
+                x,y,z=bank(t,h-.064,d)
+                blades(rng,x,y,z,min(d*1.46,rng.uniform(.19,.47)),['82a13e','718733','bdc452'])
+                if i%3==0:
+                    for k in range(6):
+                        leaflet((x,y,z),k*2.4,min(.34,d*.98),rng.uniform(.06,.31),.084,'67923e')
                 if i%5==0:
                     for k in range(3):
                         a=k*2*pi/3
                         x1,z1=x+.05*cos(a),z+.05*sin(a)
                         y1=y+.19+.023*k
-                        face('ffe082' if k==0 else 'fff0c5',(x1-.06,y1,z1),(x1,y1+.06,z1+.06),
-                             (x1+.06,y1,z1),(x1,y1+.02,z1-.06))
+                        blade('ffe082' if k==0 else 'fff0c5',(x1-.06,y1,z1),(x1,y1+.06,z1+.06),
+                              (x1+.06,y1,z1),(x1,y1+.02,z1-.06))
     if ripe:
         save('golden-paddy')
         for stage in ('rice-patch','rice-stubble','rice-shoots'):
@@ -76,43 +82,86 @@ def stalks(stage):
     green=stage=='green-paddy'
     ripe=stage=='rice-patch'
     cut=stage=='rice-stubble'
-    nx,nz=(18,14) if green else (10,8)
+    if ripe:
+        # A shallow mat of leaf litter belongs to the standing crop. Its
+        # geometry catches clicks through the gaps and clears with the grain.
+        def litter(x,z):
+            shade=round(13*sin(x*2.8+z)+10*cos(z*3.1-x))
+            return (132+shade,117+shade,53+shade)
+        for i in range(10):
+            for j in range(8):
+                x,z=(i-5)*.55,(j-4)*.56
+                painted_face(litter,(x,.131,z),(x,.131,z+.56),
+                             (x+.55,.131,z+.56),(x+.55,.131,z))
+                a=.7*sin(i*5+j)
+                u,v=.22*cos(a),.22*sin(a)
+                x+=.27
+                z+=.28
+                face('b39b48',(x-u,.137,z-v),(x-.032,.137,z+.055),
+                     (x+u,.137,z+v),(x+.032,.137,z-.055))
+    nx,nz=(20,16) if green else (10,8)
     for i in range(nx):
         for j in range(nz):
-            # Same planting points in each harvest state. Broad rows bend together.
+            # Identical spacing and seed across standing grain, stubble and regrowth.
             rng=Random(700+i*31+j)
-            x=(i-(nx-1)*.5)*(.58 if green else .54)+rng.uniform(-.08,.08)
-            z=(j-(nz-1)*.5)*(.64 if green else .55)+rng.uniform(-.07,.07)
-            if green and (i in (5,12) or (i+j*3)%19==0):
+            x=(i-(nx-1)*.5)*.535+rng.uniform(-.065,.065)
+            z=(j-(nz-1)*.5)*.55+rng.uniform(-.075,.075)
+            if green and (i in (5,13) or (i+j*3)%29==0):
                 continue
-            lean=.32*sin(x+z*.6)+.45
-            h=rng.uniform(.81,1.02)+.10*sin(1.6*x+z)
+            wave=sin(x*1.6+z*.82)
+            h=rng.uniform(.86,1.0)+.09*wave
             if not ripe:
-                h*=.32 if cut else .69
-            for k in range(3 if cut else 4):
-                a=k*2*pi/(3 if cut else 4)+rng.uniform(-.45,.45)
+                h*=.31 if cut else .59
+            leaves=['af922d','c2a737','d4b43b','939d32'] if ripe else (
+                ['a78038','c8a853'] if cut else ['4a902e','85b737','a5c939','5e9f32'])
+            for k in range(3 if cut else 6):
+                a=k*2.4+rng.uniform(-.32,.32)
                 u,v=cos(a),sin(a)
-                color=rng.choice(['bf9b39','b7a935','d8b53b','8f9a30'] if ripe else
-                                 ['a78038','c8a853'] if cut else ['65a22e','9abf35','aaca42','68a743'])
-                r=.056 if cut else .08
-                bend=.09 if cut else rng.uniform(.18,.35)
-                blade(color,(x-r*v,.078,z+r*u),(x+r*v,.078,z-r*u),
-                      (x+bend*u+.13*lean,h*rng.uniform(.75,1.05),z+bend*v))
+                color=rng.choice(leaves)
+                r=.039 if cut else .053
+                left,right=(x-r*v,.078,z+r*u),(x+r*v,.078,z-r*u)
+                if cut:
+                    blade(color,left,right,(x+.09*u,h,z+.09*v))
+                    continue
+                # Alternate upright blades with bent outer leaves in each tuft.
+                if k%2:
+                    blade(color,left,right,(x+.19*u,h*rng.uniform(.86,1.05),z+.19*v))
+                else:
+                    mid=(x+.13*u,h*.72,z+.13*v)
+                    l=(mid[0]-r*v,mid[1],mid[2]+r*u)
+                    rgt=(mid[0]+r*v,mid[1],mid[2]-r*u)
+                    blade(color,left,right,rgt,l)
+                    blade(color,l,rgt,(x+.32*u,h*rng.uniform(.63,.95),z+.32*v))
             if ripe:
-                # Arched seed panicles, with a sunlit ridge and darker underside.
-                u,v=cos(lean),sin(lean)
+                for k in range(3):
+                    a=2.09*k+wave
+                    u,v=cos(a),sin(a)
+                    # Lower leaves overlap neighbouring tufts as the crop fills out.
+                    crown=h*rng.uniform(.64,.92)
+                    root=(x,h*.32,z)
+                    left=(x+.21*u-.068*v,crown,z+.21*v+.068*u)
+                    right=(x+.21*u+.068*v,crown,z+.21*v-.068*u)
+                    tip=(x+.39*u,crown-.19,z+.39*v)
+                    blade(leaves[k],root,left,right)
+                    blade('d2b13e',right,left,tip)
+                # Grain hangs from the neck of a tapered stem. Each tuft leans
+                # with the neighbouring row, with a little independent variation.
+                angle=.6*wave+rng.uniform(-.8,.8)
+                u,v=cos(angle),sin(angle)
                 def seed(t,w,y):
-                    return (x+t*u-w*v,h+y,z+t*v+w*u)
-                root=seed(.04,0,-.39)
-                neck=seed(.17,0,.06)
-                blade('eac045',root,seed(.1,.052,-.17),neck)
-                end=seed(.41,0,-.075)
-                top=seed(.28,0,.102)
-                left,right=seed(.27,.071,.048),seed(.27,-.071,.048)
-                for a,b,c in [(neck,left,top),(top,left,end),(top,right,neck),(end,right,top)]:
-                    face('ffdf68' if b==left else 'ffd150',a,b,c)
-                face('d18f2d',neck,end,left)
-                face('e8ac38',neck,right,end)
+                    return (x+t*u-w*v,y,z+t*v+w*u)
+                neck=seed(.125,0,h)
+                blade('dcaf39',seed(0,-.026,.078),seed(0,.026,.078),neck)
+                for k in range(4):
+                    t=.125+.07*k
+                    y=h+.042-.021*(k-1)**2
+                    tip=seed(t+.088,0,h+.042-.021*k*k)
+                    left=seed(t+.034,.078,y-.031)
+                    right=seed(t+.034,-.078,y-.031)
+                    face('ffe27b',neck,left,tip)
+                    face('f5be3c',neck,tip,right)
+                    face('c58128',neck,right,tip,left)
+                    neck=tip
 
 
 def granary():
@@ -176,21 +225,33 @@ def hearth():
     for x in [-1.21,1.21]:
         box(dark,x,.78,0,.14,1.7,.14)
         box(gold,x,1.52,0,.19,.07,.19)
+    rng=Random(831)
     for z in [-.48,.48]:
-        box('974731',0,.17,z,2.4,.4,.22)
-        for i in range(8):
-            box('ce7344',(i-3.5)*.3,.43,z,.284,.133,.245)
-    box('472323',0,.21,0,2.26,.4,.81)
-    for i in range(12):
-        x=(i-5.5)*.17
-        box('f05821',x,.43,.13*sin(i),.135,.09,.37,roll=i)
+        box('522b23',0,.19,z,2.38,.44,.196)
+        for row in range(3):
+            # Half bricks at the ends on alternate courses.
+            edges=[-1.2]+[i*.3+.15*(row%2) for i in range(-3-row%2,4)]+[1.2]
+            for left,right in zip(edges,edges[1:]):
+                clay=rng.choice(['98452d','a54a30','bb5a35','c4663d'])
+                box(clay,(left+right)/2,.05+.177*row,z,right-left-.014,.163,.219+.012*row)
+    box('41221c',0,.19,0,2.26,.4,.81)
+    for i in range(14):
+        x=(i-6.5)*.153
+        for side in [-1,1]:
+            z=side*.21
+            box('ed501b',x,.435,z,.155,.1,.32)
+            box(rng.choice(['382526','623024','9e371a']),x,.49,z,.126,.103,.254,roll=sin(i)*.28)
+            box('ffab36',x,.55,z+.07*sin(i),.081,.021,.09)
     box('41251b',0,1.19,0,2.5,.11,.11)
     for i in range(7):
         x=(i-3)*.29
-        lathe(['636926','98913b','715129'][i%3],x,.4,.18,[(0,.13),(.98,.13)],10)
-        for y in [.63,1.26]:
-            lathe('c9964a',x,y,.18,[(0,.14),(.056,.14)],10)
-        lathe('fff4ca',x,1.38,.18,[(0,.108),(.04,.096)],10)
+        r=rng.uniform(.109,.132)
+        top=rng.uniform(1.32,1.53)
+        lathe('49261a',x,.4,.18,[(0,r),(.22,r*1.04),(.31,r)],9)
+        lathe(['838730','b29342','788238'][i%3],x,.71,.18,[(0,r),(top-.71,r)],9)
+        for y in [.71,top-.13]:
+            lathe('d8ae5f',x,y,.18,[(0,r),(.024,r*1.1),(.052,r)],9)
+        lathe('ffebbd',x,top,.18,[(0,r*.83),(.034,r*.74),(.05,.042)],9)
     save('rice-hearth')
 
 

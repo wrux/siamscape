@@ -1,0 +1,21 @@
+[package]
+name = "siamscape-backend"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+# Keep `app` as the library name when renaming the package.
+[lib]
+name = "app"
+
+[dependencies]
+laravel-rust = { version = "0.4", features = ["database-sqlite"] }
+libc = "0.2"
+mimalloc = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+siamscape-world = { path = "../world" }
+tokio = { version = "1", features = ["fs", "io-util", "macros"] }
+tracing = "0.1"

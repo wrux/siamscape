@@ -36,7 +36,9 @@ pub fn install(app: &mut App) {
         .add_systems(Update, update_panel.after(crate::game::work_feedback))
         .add_systems(
             PostUpdate,
-            overhead::position.after(TransformSystems::Propagate),
+            overhead::position
+                .after(TransformSystems::Propagate)
+                .after(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
         );
 }
 

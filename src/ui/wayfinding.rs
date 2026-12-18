@@ -831,8 +831,8 @@ pub(super) fn update(
             })
         })
         .map(|stop| {
-            if let Some(i) = tracking.withdrawal {
-                return format!("Withdraw {}", db.game.items[i].name);
+            if let Some(order) = tracking.withdrawal {
+                return order.label(&db, "Withdraw");
             }
             let step = &db.game.interactions[stop.action];
             if let Some((skill, needed)) = &step.requirement

@@ -1,4 +1,4 @@
-// Use an isolated Laravel test database with demo login enabled.
+// Use an isolated test database with demo login enabled.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { api } from './test-login.mjs';

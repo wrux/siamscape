@@ -8,9 +8,12 @@ use bevy::{
     render::render_resource::PrimitiveTopology,
 };
 
+mod horizon;
+
 pub fn install(app: &mut App) {
     app.insert_resource(Graphics::load())
         .init_resource::<Daylight>()
+        .add_systems(Startup, horizon::spawn)
         .add_systems(
             PostUpdate,
             (
@@ -18,6 +21,7 @@ pub fn install(app: &mut App) {
                 advance,
                 lamp_frames,
                 illuminate,
+                horizon::follow,
                 daylight_effects,
             )
                 .chain()

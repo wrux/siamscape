@@ -1,9 +1,9 @@
 // Run only on an isolated server with a test accounts database.
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
 import {once} from 'node:events';
 import {setTimeout as delay} from 'node:timers/promises';
 import {join, read, closePlayers} from './test-players.mjs';
+import {execSql} from './test-db.mjs';
 
 const timer=setTimeout(()=>{throw Error('Ground item check timed out')},65000);
 async function act(player,action){
@@ -14,8 +14,7 @@ async function act(player,action){
 // Fail exactly this newly registered test character's progress writes.
 async function failSave(name, player, action) {
   assert.match(name,/^[A-Za-z]+[0-9]+$/);
-  const sql=statement=>execFileSync('php',['-r',
-    "$db=new PDO('sqlite:'.getenv('SIAMSCAPE_ACCOUNTS_DB')); $db->exec($argv[1]);",statement]);
+  const sql=statement=>execSql(statement);
   const trigger='fail_ground_'+name;
   sql(`CREATE TRIGGER ${trigger} BEFORE UPDATE OF progress ON characters
     WHEN OLD.name='${name}' BEGIN SELECT RAISE(ABORT,'simulated ground save failure'); END`);

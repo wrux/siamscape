@@ -527,7 +527,12 @@ pub(crate) fn update(
     assets: Res<AssetServer>,
     keys: Res<ButtonInput<KeyCode>>,
     mouse: Res<ButtonInput<MouseButton>>,
-    mut buttons: Query<(&Action, &RelativeCursorPosition, &mut BackgroundColor)>,
+    mut buttons: Query<(
+        &Action,
+        &RelativeCursorPosition,
+        &mut BackgroundColor,
+        Has<storage::Hover>,
+    )>,
 ) {
     let m = &mut *market;
     if m.open()
@@ -549,7 +554,7 @@ pub(crate) fn update(
         m.dirty = true;
     }
     if m.open() && !m.dirty {
-        for (action, pos, mut bg) in &mut buttons {
+        for (action, pos, mut bg, slot) in &mut buttons {
             let selected = matches!(action,Action::Quantity(n) if m.chest.as_ref().is_some_and(|c|c.quantity==*n))
                 || matches!(
                     action,
@@ -575,7 +580,9 @@ pub(crate) fn update(
                 continue;
             }
             let alternate;
-            let action = if mouse.just_pressed(MouseButton::Right)
+            // Only a storage grid slot offers the leave-one right click.
+            let action = if slot
+                && mouse.just_pressed(MouseButton::Right)
                 && let Action::Transfer(StorageOrder::Withdraw { item, .. }) = action
             {
                 alternate = Action::Transfer(StorageOrder::WithdrawSpare { item: item.clone() });

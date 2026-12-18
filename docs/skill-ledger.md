@@ -117,6 +117,7 @@ Each row is a single successful action. Times are base milliseconds for work and
 | Agility | 1 | Fly a star kite | 18 |  | 1 × Star Kite |  | 1800 / 18000 |
 | Agility | 1 | Practise footwork | 16 |  |  |  | 1800 / 0 |
 | Combat style | 1 | Challenge Kru Dao | 60 |  |  | 1 × Muay Thai Wraps | 1000 per turn / 2800 |
+| Combat style | 1 | Challenge guardian | 54 |  |  | 1 × Jade Scale | 950 per turn / 19500 |
 | Combat style | 1 | Challenge tiger spirit | 45 |  |  | 1 × Tiger Seal | 900 per turn / 18000 |
 | Combat style | 1 | Spar with Somchai | 34 |  |  |  | 950 per turn / 2000 |
 | Combat style | 1 | Train on the heavy bag | 12 |  |  |  | 1800 / 0 |
@@ -141,6 +142,7 @@ Each row is a single successful action. Times are base milliseconds for work and
 | Cooking | Cooking 90 | Make moonfin banquet | 235 |  | 1 × Raw Moonfin | 1 × Moonfin Banquet | 3150 / 0 |
 | Crafting | 1 | Carve teak elephant | 54 |  | 1 × Teak Log | 1 × Teak Elephant | 3600 / 0 |
 | Crafting | 1 | Display a parasol | 12 |  | 1 × Paper Parasol |  | 1600 / 45000 |
+| Crafting | 1 | Fire a celadon bowl | 20 |  | 1 × Red Clay | 1 × Celadon Bowl | 3300 / 0 |
 | Crafting | 1 | Fire two jars | 16 |  | 1 × Red Clay | 2 × Empty Jar | 2400 / 0 |
 | Crafting | 1 | Fold a boat lantern | 26 |  | 1 × Mulberry Paper, 1 × Bamboo Bundle | 1 × Boat Lantern | 2500 / 0 |
 | Crafting | 1 | Fold a krathong | 16 |  |  | 1 × Krathong | 2200 / 8000 |
@@ -150,6 +152,7 @@ Each row is a single successful action. Times are base milliseconds for work and
 | Crafting | 1 | Press coconut milk | 16 |  | 1 × Coconut | 1 × Coconut Milk | 2100 / 0 |
 | Crafting | 1 | Press mulberry paper | 31 |  | 1 × Mulberry Wood | 2 × Mulberry Paper | 2700 / 0 |
 | Crafting | 1 | String a garland | 20 |  |  | 1 × Marigold Garland | 3200 / 18000 |
+| Crafting | 1 | Weave Naga Mantle | 38 |  | 1 × Jade Scale, 1 × Blue Silk | 1 × Naga Mantle | 3500 / 0 |
 | Crafting | 1 | Weave Tiger Sash | 32 |  | 1 × Tiger Seal, 1 × Mulberry Wood | 1 × Tiger Sash | 3200 / 0 |
 | Crafting | 1 | Weave a river sash | 35 |  | 1 × Blue Silk, 1 × Raw Silk | 1 × River Sash | 2900 / 0 |
 | Crafting | 1 | Weave basket | 24 |  | 1 × Bamboo Bundle | 1 × Woven Basket | 1800 / 0 |
@@ -220,6 +223,7 @@ Each row is a single successful action. Times are base milliseconds for work and
 | Herblore | Herblore 90 | Make moon cordial | 190 |  | 1 × Moon Blossom, 1 × Empty Jar | 1 × Moon Cordial | 2980 / 0 |
 | Herblore | Herblore 90 | Pick moon blossom | 36 |  |  | 1 × Moon Blossom | 2820 / 13100 |
 | Hitpoints | 1 | Challenge Kru Dao | 20 |  |  | 1 × Muay Thai Wraps | 1000 per turn / 2800 |
+| Hitpoints | 1 | Challenge guardian | 18 |  |  | 1 × Jade Scale | 950 per turn / 19500 |
 | Hitpoints | 1 | Challenge tiger spirit | 15 |  |  | 1 × Tiger Seal | 900 per turn / 18000 |
 | Hitpoints | 1 | Spar with Somchai | 12 |  |  |  | 950 per turn / 2000 |
 | Hitpoints | 1 | Train on the heavy bag | 5 |  |  |  | 1800 / 0 |
@@ -244,6 +248,7 @@ Each row is a single successful action. Times are base milliseconds for work and
 | Magic | Magic 78 | Moon Weave | 106 |  | 1 × Lunar Seal, 3 × Silver Wire | 3 × Silver Thread | 3900 / 0 |
 | Magic | Magic 96 | Star Echo | 145 |  | 1 × Eclipse Seal, 2 × Temple Crystal | 2 × Shrine Chime | 4200 / 0 |
 | Mining | 1 | Collect sea salt | 14 |  |  | 1 × Sea Salt | 1850 / 9000 |
+| Mining | 1 | Dig potter’s clay | 16 |  |  | 1 × Red Clay | 1800 / 8000 |
 | Mining | 1 | Dig red clay | 16 |  |  | 1 × Red Clay | 1800 / 8000 |
 | Mining | 1 | Mine copper | 18 | Pickaxe |  | 1 × Copper Ore | 2400 / 5400 |
 | Mining | Mining 2 | Work the deep seam | 32 | Pickaxe |  | 2 × Copper Ore | 3400 / 5400 |
@@ -255,8 +260,10 @@ Each row is a single successful action. Times are base milliseconds for work and
 | Mining | Mining 55 | Mine blue ore | 80 | Pickaxe |  | 1 × Blue Ore | 4300 / 11500 |
 | Mining | Mining 70 | Mine star stone | 95 | Pickaxe |  | 1 × Star Stone | 4600 / 12500 |
 | Mining | Mining 85 | Mine temple crystal | 125 | Pickaxe |  | 1 × Temple Crystal | 4900 / 13500 |
+| Prayer | 1 | Apply gold leaf | 42 |  | 1 × Gold Leaf |  | 2100 / 24000 |
 | Prayer | 1 | Float a krathong | 22 |  | 1 × Krathong |  | 2000 / 24000 |
 | Prayer | 1 | Hang a lotus bell | 26 |  | 1 × Lotus Bell | 12 × Baht | 1800 / 0 |
+| Prayer | 1 | Hang inlaid bell | 48 |  | 1 × Inlaid Bell |  | 2000 / 12000 |
 | Prayer | 1 | Hang shrine chime | 64 |  | 1 × Shrine Chime |  | 2000 / 12000 |
 | Prayer | 1 | Light the summit lamp | 14 |  | 1 × Boat Lantern |  | 1800 / 30000 |
 | Prayer | 1 | Offer a garland | 36 |  | 1 × Marigold Garland |  | 2000 / 30000 |
@@ -277,6 +284,7 @@ Each row is a single successful action. Times are base milliseconds for work and
 | Runecraft | Runecraft 80 | Inscribe Lunar Seal | 105 | Bamboo Stylus | 1 × Clay Tablet | 1 × Lunar Seal | 4250 / 0 |
 | Runecraft | Runecraft 95 | Inscribe Eclipse Seal | 135 | Bamboo Stylus | 1 × Clay Tablet | 1 × Eclipse Seal | 4700 / 0 |
 | Slayer | 1 | Calm the Moon Moth | 36 |  |  |  | 2400 / 8500 |
+| Slayer | 1 | Challenge guardian | 18 |  |  | 1 × Jade Scale | 950 per turn / 19500 |
 | Slayer | 1 | Challenge tiger spirit | 15 |  |  | 1 × Tiger Seal | 900 per turn / 18000 |
 | Slayer | 1 | Pacify river spirit | 35 |  |  | 8 × Baht | 3000 / 4800 |
 | Smithing | 1 | Cast a copper bell | 30 |  | 1 × Copper Ingot | 1 × Copper Bell | 2200 / 0 |

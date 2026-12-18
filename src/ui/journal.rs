@@ -1,8 +1,10 @@
 mod book;
+mod supplies;
 use super::*;
 use crate::navigation::Stop;
 pub(super) use book::book_x;
 use book::{Book, Filter, View};
+pub(super) use supplies::Withdrawal;
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Source {
     Quest(usize),
@@ -81,14 +83,9 @@ impl Source {
         session: &GameSession,
         previous: Option<Stop>,
         nearest_bank: impl FnOnce() -> Option<usize>,
-    ) -> Option<(Stop, Option<usize>)> {
+    ) -> Option<(Stop, Option<Withdrawal>)> {
         let stop = self.stop(db, session, previous)?;
-        let state = &session.state;
-        if (matches!(self, Self::Recipe(..)) || self.supply(db, session).is_some())
-            && let Some(tool) = &db.game.interactions[stop.action].tool
-            && state.storage.get(tool).copied().unwrap_or_default() > 0
-            && db.game.packed_tool(state, tool).is_none()
-            && let Some(item) = db.game.items.iter().position(|i| i.id == *tool)
+        if let Some(withdrawal) = self.withdrawal(db, session, stop.action)
             && let Some(bank) = nearest_bank()
             && let Some(obj) = db.world.objects.get(bank)
             && let Some(action) = db.game.interactions.iter().position(|a| {
@@ -102,7 +99,7 @@ impl Source {
                     chosen: bank,
                     action,
                 },
-                Some(item),
+                Some(withdrawal),
             ));
         }
         Some((stop, None))
@@ -135,7 +132,7 @@ impl Source {
 #[derive(Resource, Default)]
 pub(crate) struct Tracking {
     pub station: Option<Stop>,
-    pub(super) withdrawal: Option<usize>,
+    pub(super) withdrawal: Option<Withdrawal>,
     pub(super) source: Option<Source>,
     pub radius: f32,
     pub point: Option<Vec2>,
@@ -763,8 +760,8 @@ pub(super) fn update(
     }
     let source = book.selected_source(&content);
     let selected_target = source.and_then(destination);
-    let next_action = |stop: Stop, withdrawal: Option<usize>| match withdrawal {
-        Some(i) => format!("Withdraw {}", content.game.items[i].name),
+    let next_action = |stop: Stop, withdrawal: Option<Withdrawal>| match withdrawal {
+        Some(order) => order.label(&content, "Withdraw"),
         None => content.game.interactions[stop.action].prompt.clone(),
     };
     for (entry, mut text, mut color, mut node, button) in &mut entries {
@@ -1204,6 +1201,101 @@ mod diary_tests {
     }
 
     #[test]
+    fn guided_pair_prefers_stored_bells_then_ingots_and_only_takes_the_shortfall() {
+        use crate::protocol::StorageOrder;
+        let db = definitions();
+        let index = |id: &str| db.world.objects.iter().position(|o| o.id == id).unwrap();
+        let action = db
+            .game
+            .interactions
+            .iter()
+            .position(|a| a.id == "engrave_pair")
+            .unwrap();
+        let desk = index("scriptorium");
+        let bank = index("chest_bangkok");
+        let route = Source::Recipe(desk, action);
+        let mut session = GameSession::default();
+        let next = |s: &GameSession| route.route(&db, s, None, || Some(bank)).unwrap();
+        for (id, n) in [("bell", 1), ("ingot", 8), ("copper", 5), ("pickaxe", 1)] {
+            session.state.storage.insert(id.into(), n);
+        }
+        for id in ["bell", "ingot"] {
+            let (stop, order) = next(&session);
+            assert_eq!(stop.chosen, bank);
+            let order = order.unwrap();
+            assert_eq!(db.game.items[order.item].id, id);
+            assert_eq!(order.quantity, 1);
+            session.state = session
+                .state
+                .transfer(
+                    &db.game,
+                    &StorageOrder::Withdraw {
+                        item: id.into(),
+                        quantity: order.quantity,
+                    },
+                )
+                .unwrap()
+                .0;
+        }
+        assert_eq!(session.state.storage["ingot"], 7);
+        let (kiln, order) = next(&session);
+        assert!(order.is_none());
+        let cast = &db.game.interactions[kiln.action];
+        assert_eq!(cast.id, "cast_bell");
+        assert!(apply_interaction(&mut session.state, &db.game, cast));
+        let (stop, order) = next(&session);
+        assert!(order.is_none());
+        assert_eq!((stop.chosen, stop.action), (desk, action));
+        session.state.inventory.clear();
+        session.state.storage.insert("bell".into(), 10);
+        assert_eq!(
+            next(&session).1.unwrap().label(&db, "Take"),
+            "Take 2 x Copper Bell"
+        );
+        assert_eq!(route.route(&db, &session, None, || None).unwrap().1, None);
+    }
+
+    #[test]
+    fn quest_counts_shared_silk_once_and_skips_inputs_for_a_banked_sash() {
+        let db = definitions();
+        let quest = db
+            .game
+            .quests
+            .iter()
+            .position(|q| q.id == "river_weft")
+            .unwrap();
+        let bank = db
+            .world
+            .objects
+            .iter()
+            .position(|o| o.id == "chest_ayutthaya")
+            .unwrap();
+        let mut session = GameSession::default();
+        let take = |s: &GameSession| {
+            Source::Quest(quest)
+                .route(&db, s, None, || Some(bank))
+                .unwrap()
+                .1
+                .map(|w| (db.game.items[w.item].id.as_str(), w.quantity))
+        };
+        session.state.storage.insert("raw_silk".into(), 8);
+        assert_eq!(take(&session), None);
+        session
+            .state
+            .quests
+            .insert("river_weft".into(), "started".into());
+        assert_eq!(take(&session), Some(("raw_silk", 2)));
+        session.state.inventory.insert("raw_silk".into(), 1);
+        assert_eq!(take(&session), Some(("raw_silk", 1)));
+        session.state.storage.insert("river_silk".into(), 2);
+        assert_eq!(take(&session), Some(("river_silk", 1)));
+        session.state.storage.insert("river_sash".into(), 1);
+        assert_eq!(take(&session), Some(("river_sash", 1)));
+        session.state.inventory.insert("river_sash".into(), 1);
+        assert_eq!(take(&session), None);
+    }
+
+    #[test]
     fn stored_hammer_redirects_supplies_until_withdrawn_and_keeps_direct_travel() {
         use crate::protocol::StorageOrder;
         let db = definitions();
@@ -1244,7 +1336,7 @@ mod diary_tests {
             .unwrap();
         assert_eq!(chest.chosen, bank);
         assert!(db.game.interactions[chest.action].storage);
-        assert_eq!(db.game.items[needed.unwrap()].id, item);
+        assert_eq!(db.game.items[needed.unwrap().item].id, item);
         assert_eq!(
             direct
                 .route(&db, &session, None, || Some(bank))

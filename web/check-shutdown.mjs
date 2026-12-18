@@ -1,6 +1,6 @@
-// Starts its own disposable Laravel database and gateway. Never signals an existing preview.
+// Starts its own disposable accounts database and gateway. Never signals an existing preview.
 import assert from 'node:assert/strict';
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
 import { ticketFor } from './test-login.mjs';
+import { execSql, withDb } from './test-db.mjs';
 
 const reservations=await Promise.all([0,1,2].map(async()=>{
   const listener=createServer().listen(0,'127.0.0.1');
@@ -32,7 +33,7 @@ async function start() {
   await new Promise((resolve,reject)=>{
     function output(bytes) {
       log+=bytes;
-      if(log.includes('world server listening') && log.includes('Development Server')) resolve();
+      if(log.includes('world server listening') && log.includes('Server running at')) resolve();
     }
     preview.stdout.on('data',output);
     preview.stderr.on('data',output);
@@ -108,10 +109,8 @@ try {
   walker.send({type:'teleport_to',point:[-517,-636]});
   await read(walker.socket,'snapshot',frame=>walker.position(frame)[2]===-636);
   await stop('SIGTERM');
-  const positions=JSON.parse(execFileSync('php',['-r',`
-    $db=new PDO('sqlite:'.getenv('SIAMSCAPE_ACCOUNTS_DB'));
-    echo json_encode($db->query("select name,last_z from characters")->fetchAll(PDO::FETCH_KEY_PAIR));
-  `],{env,encoding:'utf8'}));
+  const positions=Object.fromEntries(withDb(db=>db.prepare('select name,last_z from characters').all()
+    .map(row=>[row.name,row.last_z]),env.SIAMSCAPE_ACCOUNTS_DB));
   assert.equal(positions.Walker,-636);
   await start();
   const resumed=await enter('Miner',miner);
@@ -122,14 +121,11 @@ try {
   assert.ok(!frame.work.some(job=>job.object_id==='clay_south'));
   // Simulate a storage error while both clients are live. The original world
   // must remain authoritative, including commands sent after the failed save.
-  const sql=statement=>execFileSync('php',['-r',
-    "$db=new PDO('sqlite:'.getenv('SIAMSCAPE_ACCOUNTS_DB')); $db->exec($argv[1]);",statement],{env});
+  const sql=statement=>execSql(statement,env.SIAMSCAPE_ACCOUNTS_DB);
   // Reject a completed action independently of the restart path. A running
   // character must be retried from memory without requiring a new command.
-  const clayOnDisk=()=>Number(execFileSync('php',['-r',`
-    $db=new PDO('sqlite:'.getenv('SIAMSCAPE_ACCOUNTS_DB'));
-    echo json_decode($db->query("SELECT progress FROM characters WHERE name='Miner'")->fetchColumn())->inventory->red_clay;
-  `],{env,encoding:'utf8'}));
+  const clayOnDisk=()=>Number(withDb(db=>JSON.parse(db.prepare("SELECT progress FROM characters WHERE name='Miner'")
+    .get().progress).inventory.red_clay,env.SIAMSCAPE_ACCOUNTS_DB));
   const rejectMiner=()=>sql("CREATE TRIGGER stall BEFORE UPDATE OF progress ON characters WHEN OLD.name='Miner' BEGIN SELECT RAISE(ABORT,'test save failure'); END");
   rejectMiner();
   try {
@@ -161,7 +157,8 @@ try {
   const restartLog=await restart('world server listening');
   await closes;
   assert.match(restartLog,/Restart ready. Saved 2 character/);
-  assert.doesNotMatch(restartLog,/Development Server/);
+  // The world runs inside the Laravel Rust backend, so a reload relaunches sign-in with it.
+  assert.match(restartLog,/Server running at/);
   const [rejoined,moved]=await Promise.all([enter('Miner',resumed),enter('Walker',arrived)]);
   assert.deepEqual(rejoined.state,pinned);
   assert.deepEqual(moved.position(await read(moved.socket,'snapshot')),[-517,0,-631]);

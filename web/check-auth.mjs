@@ -2,9 +2,9 @@
 import { api,credentials } from './test-login.mjs';
 import assert from 'node:assert/strict';
 import { randomBytes,createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import { WebSocket } from 'ws';
+import { execSql, withDb } from './test-db.mjs';
 
 const host='127.0.0.1:'+(process.env.SIAMSCAPE_WEB_PORT||4174);
 const origin='http://'+host;
@@ -17,11 +17,9 @@ const hash=v=>createHash('sha256').update(v).digest('hex');
 const cookie='siam_guest_'+hash(db).slice(0,12)+'='+guest;
 const saved={inventory:{baht:110},pack_slots:[null,'baht'],skill_xp:{fishing:60},flags:{spirit_task:true},
   quests:{patch_of_sky:'active'},quest_steps:{patch_of_sky:1},journal:['A saved entry'],outfit:'outfit-jade'};
-const seed=`$db=new PDO('sqlite:'.getenv('SIAMSCAPE_ACCOUNTS_DB'));
-  $q=$db->prepare("INSERT INTO characters(owner_hash,name,name_key,progress,last_x,last_z,run_energy,energy_saved_ms,created_at,updated_at)
-    VALUES(?,?,lower(?),?,43,0,54,unixepoch()*1000,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)");
-  $q->execute([$argv[1],$argv[2],$argv[2],$argv[3]]);echo $db->lastInsertId();`;
-const id=Number(execFileSync('php',['-r',seed,hash(guest),name,JSON.stringify(saved)]));
+const id=Number(withDb(db=>db.prepare(`INSERT INTO characters(owner_hash,name,name_key,progress,last_x,last_z,run_energy,energy_saved_ms,created_at,updated_at)
+    VALUES(?,?,lower(?),?,43,0,54,unixepoch()*1000,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`)
+  .run(hash(guest),name,name,JSON.stringify(saved)).lastInsertRowid));
 const sockets=[];
 const timeout=setTimeout(()=>{throw Error('Account flow timed out');},35000);
 function read(socket,type){
@@ -154,8 +152,7 @@ try {
   renewed.socket.send(JSON.stringify({type:'set_pin',pin:null}));
   assert.equal((await read(renewed.socket,'player_state')).state.map_pin,undefined);
   // Simulate a write failure scoped to this test character, including its final save.
-  const runSql=sql=>execFileSync('php',['-r',`$db=new PDO('sqlite:'.getenv('SIAMSCAPE_ACCOUNTS_DB'));
-    $db->exec($argv[1]);`,sql]);
+  const runSql=sql=>execSql(sql);
   const trigger='simulate_full_disk_'+id;
   runSql(`CREATE TRIGGER ${trigger} BEFORE UPDATE OF progress ON characters WHEN OLD.id=${id}
     BEGIN SELECT RAISE(ABORT,'simulated write failure'); END`);

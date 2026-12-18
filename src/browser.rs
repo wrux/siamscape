@@ -107,7 +107,7 @@ fn check_scene(
         }
     }
     // Never let a signed-in character accumulate unsaved local progress.
-    let waiting = client.tick.is_none();
+    let waiting = client.tick.is_none() || client.position.is_none();
     siamLoading(ready, total, waiting);
     if total == 0 || ready != total || waiting || !boot.pipelines_ready {
         boot.stable_frames = 0;

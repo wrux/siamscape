@@ -1,6 +1,7 @@
 """Eastern Bagan. Meshes use local coordinates with the elephant facing +Z."""
 from math import cos, sin, pi
 from random import Random
+from bagan_temples import BRICK
 from geometry import face, lathe, box, save, save_with_cutaway, foliage, gold, dark, wood, verts
 
 
@@ -82,7 +83,7 @@ def elephant(calf):
 def tamarind():
     rng=Random(378)
     bark='64432a'
-    loft(bark,[(0,-.1,0,.65,.58),(-.16,.7,0,.34,.37),(.1,2.31,.1,.28,.29),
+    loft(bark,[(0,-.1,0,.65,.58),(-.16,.7,0,.34,.37),(-.03,1.54,.05,.31,.33),(.1,2.31,.1,.28,.29),
                (.42,3.75,.12,.153,.15),(.36,5.14,.26,0,0)],9)
     for i in range(9):
         a=i*2.4
@@ -94,10 +95,19 @@ def tamarind():
         foliage(rng,x,y,z,1.53,rng.choice(['838333','788037','677039','656b27']))
         foliage(rng,x-.5,y+.64,z+.23,1.06,rng.choice(['a29a34','919531','90953b']))
     foliage(rng,0,5.63,0,2.08,'9a982e')
+    skirt=len(verts)
     for i in range(7):
         a=i*2.4
         foliage(rng,.78*cos(a),.19,.65*sin(a),.46,'838636',6)
+    ground=verts[skirt:]
+    lathe(bark,-.03,1.52,.05,[(0,.30),(.02,.30)],9)
     save_with_cutaway('tamarind',1.7)
+    verts.extend(ground)
+    loft(bark,[(0,-.1,0,.65,.58),(-.09,.39,0,.45,.45),(-.09,.47,0,.43,.43)],9)
+    lathe('daac64',-.09,.46,0,[(0,.43),(.015,.4)],9)
+    lathe('a06735',-.09,.475,0,[(0,.27),(.009,.27)],9)
+    lathe('f1c582',-.09,.484,0,[(0,.22),(.009,.22)],9)
+    save('tamarind-stump')
 
 
 def grass():
@@ -135,7 +145,19 @@ def balloon():
     save('dawn-balloon')
 
 
-def build(prefabs,objects,districts,place,dot,tup):
+def grove(objects,groups,points,dot,tup):
+    ids=[]
+    for x,z in points:
+        key=f'bagan_tamarind_{round(-100*x)}_{-z}'
+        ids.append(f'"{key}"')
+        objects.append(f'(id: "{key}", name: "Tamarind", prefab: "tamarind", position: {tup(x,0,z)}, '
+                       f'yaw: {(x*.73)%(2*pi):.3f}, collision_radius: 0.71, '
+                       'interaction: Some("cut_tamarind"), alternatives: ["borrow_hatchet"]),')
+        dot(x,z,3,'345132')
+    groups.append('['+', '.join(ids)+'],')
+
+
+def build(prefabs,objects,districts,place,dot,tup,groups):
     elephant(False)
     elephant(True)
     tamarind()
@@ -152,7 +174,7 @@ def build(prefabs,objects,districts,place,dot,tup):
         ('plains-calf',joints('plains-calf',.58)),
         ('dry-grass',''),
         ('dawn-balloon','floating: true, '),
-        ('tamarind','sight_boxes: [(0.,2.7,0.,7.,4.,7.)], cutaway_model: Some("models/tamarind-low.glb"), '),
+        ('tamarind','sight_boxes: [(0.,2.7,0.,7.,4.,7.)], cutaway_model: Some("models/tamarind-low.glb"), depleted_model: Some("models/tamarind-stump.glb"), pick_size: Some((1.7,4.0,1.7)), '),
     ]:
         prefabs.append(f'(id: "{name}", model: Some("models/{name}.glb"), {extra}parts: []),')
     districts.insert(0,'(id: "tamarind", name: "Tamarind Walk", bounds: (-485.,-661.,-436.,-620.), entry: (-474.75,-640.)),')
@@ -163,13 +185,15 @@ def build(prefabs,objects,districts,place,dot,tup):
     place('plains-calf',-456,-634,1.06,3.7)
     for x,z,y in [(-471,-675,4.8),(-452,-677,5),(-483,-674,7)]:
         place('dawn-balloon',x,z,y=y)
-    for x,z in [(-486,-657),(-493,-666),(-480,-668),(-460,-673),(-479,-647),(-462,-648),(-469,-655),(-481,-633),(-466,-631),
-                (-454,-650),(-447,-633),(-441,-649),(-434,-634),(-428,-651),
-                (-527,-635),(-498,-646),(-526,-621),(-502,-621),(-519,-655),(-493,-659)]:
-        place('tamarind',x,z,.71,(x*.73)%(2*pi))
-        dot(x,z,3,'345132')
+    for patch in [
+        [(-486,-657),(-493,-666),(-486,-669),(-460,-673),(-493,-659)],
+        [(-479,-647),(-462,-648),(-469,-655),(-481,-633),(-466,-631)],
+        [(-454,-650),(-447,-633),(-439,-649),(-434,-634),(-428,-651)],
+        [(-525,-636),(-498,-644),(-526,-621),(-502,-621),(-518,-657)],
+    ]:
+        grove(objects,groups,patch,dot,tup)
     for x,z in [(-475,-661),(-456,-663),(-446,-653),(-433,-622)]:
-        place('brick-prang',x,z,4.6)
+        place(BRICK if x in (-456,-433) else 'brick-prang',x,z,4.6)
         dot(x,z,4,'ffd36a')
     for x,z in [(-476,-635),(-477,-646),(-469,-645),(-465,-646),(-459,-646),
                 (-452,-645),(-445,-646),(-438,-646),(-431,-646),(-424,-646),

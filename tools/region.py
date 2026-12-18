@@ -2,9 +2,34 @@
 from math import pi, sin, cos, hypot, atan
 from random import Random
 from pathlib import Path
+import roads as roadside
 import re
 from chart_terrain import TerrainChart
 import terrain
+import geography
+import suthep
+import kolae
+import bagan_temples
+import chart_relief
+import phraya
+import ayutthaya
+import sukhothai
+import lamphun
+import chiang_rai
+import chiang_mai
+import luang_prabang
+import phousi
+import sipsongbana
+import hatyai
+import thonburi
+import popa
+import jade_pass
+import shell_bay
+import phrae
+import forest
+import minerals
+import field_shelter
+import canopy
 import crossings
 import garlands
 from geometry import lamp, save_with_cutaway, box, lathe, face, save, gold, wood, dark
@@ -44,9 +69,15 @@ def register(name,extra=''):
     save(name)
     prefabs.append(f'(id: "{name}", model: Some("models/{name}.glb"), {extra}parts: []),')
 
+# Some landscape passes prune old scenery after adding new objects.
+# Never reuse an allocated ID when the list shrinks.
+next_scenery_id=0
 def place(kind,x,z,r=0,yaw=0,y=0,name=None):
+    global next_scenery_id
+    scenery_id=max(next_scenery_id,len(objects))
+    next_scenery_id=scenery_id+1
     name=name or kind.replace('_',' ').replace('-',' ').title()
-    objects.append(f'(id: "region_{len(objects)}", name: "{name}", prefab: "{kind}", position: {tup(x,y,z)}, yaw: {num(yaw)}, collision_radius: {num(r)}),')
+    objects.append(f'(id: "region_{scenery_id}", name: "{name}", prefab: "{kind}", position: {tup(x,y,z)}, yaw: {num(yaw)}, collision_radius: {num(r)}),')
 
 def panel(c,l,t,r,b,y):
     face(c,(l,y,t),(l,y,b),(r,y,b),(r,y,t))
@@ -54,13 +85,14 @@ def panel(c,l,t,r,b,y):
 def blocked_rect(x,z,r,b):
     blocked.append(tup(x,z,r,b)+',')
 
-def tufts(rng, light, salt=False):
+def tufts(rng, light, salt=False, west_bank=False):
     for k in range(340):
         x,z=rng.uniform(-63,63),rng.uniform(-63,63)
         if min(abs(x),abs(z))<4: continue
         for j in range(5):
             a=j*pi*.4
             w,h=.12,rng.uniform(.18,.54)
+            if west_bank and x>23 and -29<z<4: continue
             if salt and -27<x<-7 and abs(z)<19: continue
             p=[(x-w*sin(a),-.07,z+w*cos(a)),(x+w*sin(a),-.07,z-w*cos(a)),(x+h*cos(a),h,z+h*sin(a))]
             face(light,*p)
@@ -73,6 +105,12 @@ for i,(grass,light) in enumerate(palettes):
         # Reuse this field's seed, leaving the salt beds and dikes bare.
         salt_rng = Random()
         salt_rng.setstate(rng.getstate())
+    if i==0:
+        river_rng=Random()
+        river_rng.setstate(rng.getstate())
+        terrain.pasture(grass)
+        tufts(river_rng,light,west_bank=True)
+        register('country-thonburi')
     terrain.pasture(grass)
     tufts(rng,light)
     register('country-'+str(i))
@@ -82,8 +120,11 @@ for i,(grass,light) in enumerate(palettes):
         register('country-salt')
 # Half-road assets meet at chunk centres. Roads sit below bridge decks.
 for length in (64,35):
-    terrain.trail(length,rng)
-    register('track-'+str(length))
+    widths=[(rng.uniform(2.26,2.59),rng.uniform(2.26,2.59)) for _ in range(length)]
+    for zone in roadside.SOILS:
+        if length==35 and zone not in ('plain','coast'): continue
+        roadside.trail(length,widths,zone)
+        register(roadside.model(zone,length))
 for width in crossings.FINISH:
     crossings.bridge(width)
     register('crossing-'+str(width))
@@ -162,6 +203,8 @@ for side in [-1,1]:
     box('97462e',side*3.16,.46,0,1.4,1.08,2.47)
     box('d98a4e',side*3.16,1.,0,1.55,.17,2.65)
 save('lanna-gate-low')
+luang_prabang.hall(register)
+bagan_temples.build(register)
 # Brick sanctuary spires for the plains of Bagan and the old river capital.
 for n in range(4):
     box('a95932',0,.31+n*.65,0,8-n*.81,.63,8-n*.81)
@@ -196,25 +239,7 @@ for i in range(9):
     lathe('b96b38',0,6+.58*i,0,[(0,2.86-i*.27),(.21,2.91-i*.27),(.61,2.48-i*.26)],8)
 lathe(gold,0,11,0,[(0,.67),(.53,.47),(2.93,.02)],12)
 register('brick-prang','sight_boxes: [(0.,0.,0.,8.,7.,8.),(0.,6.,0.,5.,8.,5.)], ')
-# Luang Prabang. The square frustum uses the exact height function of the shared navigation model.
-for s in [-1,1]:
-    for d in range(8):
-        a,b=22-2*d,20-2*d
-        for k in range(16):
-            def pt(r,t):
-                return (s*r*(t/8-1),(22-r)*.625,s*r)
-            part=[pt(a,k),pt(a,k+1),pt(b,k+1),pt(b,k)]
-            for ring in [part,[(z,y,-x) for x,y,z in part]]:
-                face(rng.choice(['637d38','62803e','6d8a45']),*ring)
-    for j in range(40):
-        box('cfaa7c',0,10-j*.25-.14,s*(6.2+j*.4),3.4,.29,.402)
-    for x in [-1.82,1.82]:
-        box('a1422d',x,5.23,s*14,.32,1.16,hypot(16,10),pitch=s*atan(.625))
-        box(gold,x,5.84,s*14,.39,.09,hypot(16,10),pitch=s*atan(.625))
-        for d in range(0,17,4):
-            lathe(gold,x,10.78-d*.625,s*(6+d),[(0,.2),(.14,.24),(.32,.11),(.54,0)],8)
-panel('ccaa7b',-6,-6,6,6,10)
-register('phousi')
+phousi.build(register,rng)
 # Atlas and rotating minimap are baked from the same roads, buildings and water as the world.
 detail=TerrainChart()
 rect=detail.rect
@@ -228,7 +253,7 @@ for x in range(-4,3):
         rect(X-64,Z-64,X+64,Z+64,['547445','59804a','717945','a78053'][biome])
         if key and key!='bangkok':
             town_grass[key]=palettes[biome][0]
-        if not key: place('country-salt' if (x,z)==(-1,3) else 'country-'+str(biome),X,Z)
+        if not key: place({(-1,3):'country-salt',(-1,0):'country-thonburi'}.get((x,z),'country-'+str(biome)),X,Z)
         if key: continue
         for j in range(12):
             dx,dz=rng.choice([-1,1])*rng.uniform(10,57),rng.choice([-1,1])*rng.uniform(11,58)
@@ -249,7 +274,7 @@ for route in roads:
             u,v=q[0]-p[0],q[1]-p[1]
             inset=29 if (x,z)==(0,0) else 0
             yaw={(1,0):pi/2,(-1,0):-pi/2,(0,1):0,(0,-1):pi}[(u,v)]
-            place('track-'+str(64-inset),x+u*inset,z+v*inset,0,yaw,.006 if u else 0)
+            place(roadside.model(roadside.zone(x+32*u,z+32*v),64-inset),x+u*inset,z+v*inset,0,yaw,.006 if u else 0)
             if p not in cities:
                 scatter=Random(str((p,q)))
                 for s in [-1,1]:
@@ -285,10 +310,20 @@ for key,(name,cx,cz,ex,ez) in towns.items():
     def obj(kind,x,z,r=0,yaw=0,h=0):
         place(kind,X+x,Z+z,r,yaw,h)
         if kind in ('palm','small_palm','tree'): dot(X+x,Z+z,3,'345132')
-        elif kind in ('temple','brick-prang','chedi','bell_pavilion'): dot(X+x,Z+z,4,'ffd36a')
+        elif kind in ('temple','brick-prang','chedi','bell_pavilion',bagan_temples.IVORY,bagan_temples.BRICK): dot(X+x,Z+z,4,'ffd36a')
         elif r>2: rect(X+x-r,Z+z-r,X+x+r,Z+z+r,'864531')
     # Tiled centre, radial lanes and narrow verges.
     terrain.pasture(town_grass[key])
+    old_water = {'ayutthaya': (86,62,86,62), 'lamphun': (106,), 'chiang-rai': (110,),
+                 'sukhothai': (19,)*4, 'sipsongbana': (116,), 'hatyai': (104,)}
+    if key in old_water:
+        register('plaza-'+key)
+        place('plaza-'+key,X,Z)
+        # Preserve glint sequences in the remaining legacy towns.
+        for length in old_water[key]:
+            for _ in range(2*int(length*1.4)):
+                rng.random()
+        continue
     landscape.append(('plaza-paving',X,Z))
     rect(X-27,Z-26,X+27,Z+26,'b19360')
     for j in [-1,1]:
@@ -302,7 +337,9 @@ for key,(name,cx,cz,ex,ez) in towns.items():
             return (x+u,z+v) if vertical else (x+v,z+u)
         a=length/2; w=width/2
         l,t=pos(-w,-a);r,b=pos(w,a)
-        terrain.riverbed(x,z,length,width,vertical,bridge,rng)
+        second = key=='chiang-mai' and z==37 and not vertical
+        terrain.riverbed(x,z,length,width,vertical,bridge,rng,
+                         (chiang_mai.WEST,) if second else ())
         # Use each reach's own seed so changes on one river leave the others alone.
         scatter=Random(str((key,x,z)))
         for s in [-1,1]:
@@ -310,9 +347,6 @@ for key,(name,cx,cz,ex,ez) in towns.items():
             for direction in [-1,1]:
                 for j in range(7 if bridge else 4,int(a)-2,13):
                     offset=direction*(j+scatter.uniform(-.36,.36))
-                    # Leave both feeding decks clear without changing the scatter sequence.
-                    if key == 'chiang-rai' and s == 1 and direction == -1:
-                        offset = {7: -5.8, 20: -22.5}.get(j, offset)
                     dx,dz=pos(s*w,offset)
                     if bridge or s==1:
                         landscape.append(('reed-bank',X+dx,Z+dz,0,yaw))
@@ -320,7 +354,11 @@ for key,(name,cx,cz,ex,ez) in towns.items():
                         dx,dz=pos(s*(w-1.58),offset)
                         landscape.append(('lotus',X+dx,Z+dz,0,yaw,.018))
         if bridge:
-            barrier(l,t,*pos(w,-crossings.HALF_LANE))
+            if second:
+                barrier(l,t,*pos(w,chiang_mai.WEST-crossings.HALF_LANE))
+                barrier(*pos(-w,chiang_mai.WEST+crossings.HALF_LANE),*pos(w,-crossings.HALF_LANE))
+            else:
+                barrier(l,t,*pos(w,-crossings.HALF_LANE))
             barrier(*pos(-w,crossings.HALF_LANE),r,b)
             obj('crossing-'+str(width),x,z,0,pi/2 if vertical else 0)
             rect(X+l if vertical else X+x-2,Z+z-2 if vertical else Z+t,X+r if vertical else X+x+2,Z+z+2 if vertical else Z+b,'cd9848')
@@ -329,76 +367,44 @@ for key,(name,cx,cz,ex,ez) in towns.items():
         for i,(x,z) in enumerate(points):
             yaw=0 if z<0 else pi
             obj(['teak_home','canal_stilt_house'][i%2],x,z,4.35,yaw)
-    if key in ('chiang-mai','ayutthaya'):
-        width=8 if key=='chiang-mai' else 12
+    if key=='chiang-mai':
+        width=8
         for side in [-1,1]:
             river(0,side*37,74+width,width,False)
             river(side*37,0,74-width,width,True)
-        if key=='chiang-mai':
-            for s in [-1,1]:
-                obj('lanna-gate',0,30*s)
-                obj('lanna-gate',30*s,0,0,pi/2)
-                for t in [-1,1]:
-                    obj('court_lamp',3.8*t,42*s,.45,-t*1.57)
-                    obj('tree',11*t,44*s,.9)
-                    obj('lanna-wall',16.5*t,30*s)
-                    obj('lanna-wall',30*s,16.5*t,0,pi/2)
-                    obj('lanna-corner',30*s,30*t,3.4)
-                    a,b=sorted([t*2.37,t*30])
+        for s in [-1,1]:
+            obj('lanna-gate',0,30*s)
+            obj('lanna-gate',30*s,0,0,pi/2)
+            for t in [-1,1]:
+                obj('court_lamp',3.8*t,42*s,.45,-t*1.57)
+                obj('tree',11*t,44*s,.9)
+                southwest=s==1 and t==-1
+                obj('lanna-saen-pung' if southwest else 'lanna-wall',16.5*t,30*s)
+                obj('lanna-wall',30*s,16.5*t,0,pi/2)
+                obj('lanna-corner',30*s,30*t,3.4)
+                a,b=sorted([t*2.37,t*30])
+                if southwest:
+                    barrier(a,29,chiang_mai.WEST-crossings.HALF_LANE,31,'923926')
+                    barrier(chiang_mai.WEST+crossings.HALF_LANE,29,b,31,'923926')
+                else:
                     barrier(a,30*s-1,b,30*s+1,'923926')
-                    barrier(30*s-1,a,30*s+1,b,'923926')
-            obj('temple',-11,-10,5.65)
-            obj('chedi',12,-12,3.26)
-            homes([(-20,16),(-10,16),(10,16),(20,16),(21,-14)])
-        else:
-            for x,z in [(-13,-10),(13,-10),(-13,12),(13,12)]: obj('brick-prang',x,z,4.65)
-            homes([(-22,-22),(22,-22),(22,22),(-22,22)])
+                barrier(30*s-1,a,30*s+1,b,'923926')
+        obj('temple',-11,-10,5.65)
+        obj('chedi',12,-12,3.26)
+        homes([(-20,16),(-10,16),(10,16),(20,16),(21,-14)])
     if key=='luang-prabang':
-        river(-35,0,116,16,True)
-        river(34,0,108,8,True)
         hills.append(f'(center: {tup(X,Z-11)}, radius: 22., summit: 6., height: 10.),')
         obj('phousi',0,-11)
         rect(X-22,Z-33,X+22,Z+11,'6c8738')
-        obj('chedi',0,-11,3.1,0,10)
+        place('phousi-spire',X,Z-11,3.1,0,10,name='Phousi Spire')
         obj('temple',-14,22,5.5)
-        homes([(11,25),(22,25),(-13,-43),(11,-43)])
+        homes([(11,25),(22,25),(-4,-42)])
+        place('khan-lotus-hall',luang_prabang.X,luang_prabang.Z,name='Lotus Hall')
     if key=='bagan':
-        river(-42,0,115,12,True)
         for i,(x,z) in enumerate([(-11,-10),(11,-10),(-16,11),(17,13),(32,-29),(-23,-28),(44,21),(-16,33),(20,38),(-14,-46),(8,-45)]):
-            obj('brick-prang' if i%3!=2 else 'chedi',x,z,4.7)
-    if key=='sukhothai':
-        for s in [-1,1]:
-            for t in [-1,1]:
-                river(s*17,t*18,19,12,False,False)
-                obj('chedi',s*7,t*8,3.1)
-        obj('brick-prang',0,-16,4.5)
-        homes([(-33,14),(33,14)])
-    if key=='lamphun':
-        river(29,0,106,8,True)
-        obj('chedi',-7,-7,3.2)
-        obj('temple',9,-9,5.3)
-        homes([(-19,-15),(-20,13),(-9,13),(9,13),(20,13)])
-        for x in [-34,-26,38]:
-            for z in [-24,-12,12,24]: obj('tree',x,z,1)
-    if key=='chiang-rai':
-        river(0,-31,110,12,False)
-        obj('temple',0,-11,5.5)
-        for s in [-1,1]:
-            obj('bell_pavilion',s*14,-10,3)
-            obj('chedi',s*22,-10,3)
-        homes([(-20,16),(-10,16),(10,16),(20,16)])
-    if key=='sipsongbana':
-        river(19,0,116,16,True)
-        homes([(-19,-15),(-9,-15),(-19,12),(-9,12),(36,12),(36,-12)])
-        obj('chedi',-12,-31,3.3)
-        obj('temple',-25,-31,5.6)
-        for z in range(-44,45,9): obj('small_palm',-33,z,1)
-    if key=='hatyai':
-        river(-27,0,104,8,True)
-        for s in [-1,1]:
-            for j in range(5): obj(['market_stall','saffron_stall','herb_stall'][j%3],s*9,-18+j*8,3.6,-s*pi/2)
-            for z in range(-23,25,6): obj('palm',18*s,z,.81)
-        homes([(-10,28),(10,28)])
+            kind={1:bagan_temples.IVORY,3:bagan_temples.BRICK,7:bagan_temples.BRICK,
+                  9:bagan_temples.BRICK}.get(i,'brick-prang' if i%3!=2 else 'chedi')
+            obj(kind,x,z,4.7)
     for s in [-1,1]:
         for t in [-1,1]:
             if key=='luang-prabang':
@@ -409,9 +415,6 @@ for key,(name,cx,cz,ex,ez) in towns.items():
                 obj('court_lamp',s*3,t*23-11,.45,-s*1.57)
                 for u,v in [(8,16),(14,10),(18,18)]:
                     obj('tree',s*u,t*v-11,.9,0,(22-max(u,v))*.625-.35)
-            elif key=='lamphun' and t==1:
-                # Frame the ring court without obscuring the two southern throws.
-                obj('court_lamp',s*10,5,.45,-s*1.57)
             else:
                 obj('court_lamp',s*4,t*5,.45,-s*1.57)
             obj('tree' if key!='bagan' else 'palm',s*49,t*45,.95)
@@ -425,14 +428,21 @@ terrain.courtyard()
 register('plaza-paving')
 terrain.reed_bank()
 register('reed-bank')
-terrain.roadside()
-register('wild-verge')
+for zone in roadside.SOILS:
+    roadside.verge(zone)
+    register(roadside.verge_model(zone))
 terrain.banana()
 save_with_cutaway('banana-clump',1.2)
 prefabs.append('(id: "banana-clump", model: Some("models/banana-clump.glb"), sight_boxes: [(0.,1.2,0.,2.8,2.4,2.8)], cutaway_model: Some("models/banana-clump-low.glb"), parts: []),')
 garlands.build()
 for extra in landscape:
-    place(*extra)
+    kind,x,z,*_=extra
+    if kind=='wild-verge' and abs(x-popa.X)<6 and -646<z<-643:
+        continue
+    if kind=='wild-verge':
+        place(roadside.verge_model(roadside.zone(x,z)),*extra[1:],name='Wild Verge')
+    else:
+        place(*extra)
 for side in [-1,1]:
     for s in [-1,1]:
         for dx,dz in [(7,44),(18,43),(44,9),(43,19),(23,24),(8,24)]:
@@ -461,7 +471,8 @@ from ring_court import build as ring_court
 ring_court(prefabs, objects, dot, tup)
 
 from bagan import build as bagan_plains
-bagan_plains(prefabs, objects, districts, place, dot, tup)
+trail_groups=[]
+bagan_plains(prefabs, objects, districts, place, dot, tup, trail_groups)
 
 from mill_bend import build as mill_bend
 mill_bend(prefabs, objects, districts, place, blocked_rect, rect, dot, tup)
@@ -479,11 +490,13 @@ from carvers import build as carvers
 carvers(prefabs, objects, districts, place, dot, tup)
 
 from moon_garden import build as moon_garden
-moon_garden(prefabs, objects, districts, place, dot, tup)
+moon_garden(prefabs, objects, districts, place, dot, tup, trail_groups)
 
 from hinterland import build as hinterland
-hinterland(objects, districts, hills, place, register, rect, dot, tup)
+hinterland(objects, districts, hills, place, register, rect, dot, tup, trail_groups)
 
+geography.fields(place,detail)
+sipsongbana.fields(place,detail)
 from paddy_farms import build as farms
 paddy_groups=farms(prefabs, objects, districts, place, rect, dot, tup)
 from quarries import build as quarries, SITES
@@ -497,15 +510,62 @@ from crystal_bank import build as crystal_bank
 bank = next(site for site in SITES if site[0]=='temple_crystal')
 crystal_bank(prefabs,objects,dot,rect,tup,*bank[3:5])
 seam_groups.extend(paddy_groups)
+seam_groups.extend(trail_groups)
 from artisans import build as artisans
 artisans(prefabs, objects, dot, tup)
 
 from sugar_grove import build as sugar_grove
 seam_groups.append(sugar_grove(prefabs,objects,districts,place,dot,tup))
 
+ayutthaya.build(objects,districts,place,register,detail,blocked_rect,tup)
+sukhothai.build(objects,districts,place,register,detail,blocked_rect,tup,seam_groups)
+lamphun.build(objects,districts,place,register,detail,blocked_rect,tup)
+chiang_rai.build(objects,districts,hills,place,register,detail,blocked_rect,tup)
+sipsongbana.build(objects,districts,hills,place,register,detail,blocked_rect,tup,seam_groups)
+hatyai.build(objects,districts,place,register,detail,blocked_rect,tup)
+thonburi.build(objects,districts,place,register,detail,blocked_rect,tup)
+geography.build(objects,districts,hills,place,register,detail,blocked_rect,tup,seam_groups)
+
+popa.build(objects,districts,hills,place,register,detail,blocked_rect,tup,seam_groups)
+
+jade_pass.build(objects,districts,place,register,detail,blocked_rect,tup,seam_groups)
+shell_bay.build(objects,place,register,detail,blocked_rect,tup,seam_groups)
+
+phrae.build(objects,districts,place,register,detail,blocked_rect,tup,seam_groups)
+
+forest.forest_floor(objects,register,place)
+minerals.landmarks(SITES,register,place,blocked_rect,detail)
+
+field_shelter.build(objects,districts,seam_groups,register,place,detail,tup)
+
+canopy.regional(objects,register,geography.RIDGE)
+
+phraya.build(objects,districts,place,register,detail,blocked_rect,tup,seam_groups)
+
+chiang_mai.build(place,register,detail,districts,tup)
+
+kolae.build(objects,districts,place,register,detail,blocked_rect,tup,seam_groups)
+
+luang_prabang.build(objects,districts,register,place,detail,blocked_rect,tup,seam_groups)
+
+phousi.plant(place,detail)
+
+import shan
+shan.build(objects,districts,place,register,detail,tup,seam_groups)
+
+import yo_yak
+yo_yak.build(objects,districts,register,tup,seam_groups,detail)
+
+# Grade-specific roots are part of the hillside. Skip the flat forest mats.
+suthep.grove(objects,seam_groups,tup,geography.RIDGE[0])
+
+import palm_lane
+palm_lane.build(objects,districts,register,place,detail,tup,seam_groups)
+
 # A north-up route chart. City names are live UI controls in the game.
 from atlas import draw_atlas
 atlas=draw_atlas(towns,roads)
+chart_relief.plot(detail,world.splitlines()+objects)
 detail.save(assets/'ui/terrain.png', assets/'ui/region.png')
 atlas.save(assets/'ui/routes.png')
 
@@ -515,7 +575,17 @@ world=world.replace('    blocked: [(33.55,-45.4,52.45,-1.01),(33.55,1.01,52.45,4
 for name,lines in [("station_groups",seam_groups),("districts",districts),('blocked',blocked),('objects',objects)]:
     a=world.index('    ],',world.index('    '+name+': ['))
     world=world[:a]+section(name,lines)+world[a:]
+# Reuse the rendered banks for client-side currents and breaking waves.
+watercourses=['watercourses: [']
+for path in [*(river[1] for river in geography.RIVERS), phraya.CANAL, phraya.LOWER]:
+    watercourses.append('(surf:false, banks:['+','.join(tup(*row) for row in path)+']),')
+watercourses.append('(surf:true, banks:[')
+for z in range(192,577):
+    watercourses.append(tup(z,geography.coast(z),320)+',')
+watercourses.extend([']),','],'])
+world=world.replace('    districts: [',section('watercourses',watercourses)+'    districts: [')
 world=world.replace('    districts: [',section('hills',['hills: [',*hills,'],'])+'    districts: [')
-(defs/'world.ron').write_text(world)
+from stream_bounds import bake
+(defs/'world.ron').write_text(bake(world, assets))
 prefab=strip((defs/'prefabs.ron').read_text())
 (defs/'prefabs.ron').write_text(prefab.replace('[\n','[\n'+section('prefabs',prefabs),1))

@@ -3,15 +3,17 @@ from math import cos, sin
 from random import Random
 import re
 from PIL import Image, ImageDraw
-from carvers import branch, low_tree, tree_sight
-from geometry import OUT, face, foliage, lathe
+from carvers import branch, tree_sight
+from forest import pine, sapling, stump, trunk
+from geometry import OUT, face, foliage, lathe, painted_face
+from terrain import blades
 
 # Species, display, position, bark, three canopy colours, tree height.
 GROVES = [
     ('tamarind','Tamarind',-9,-205,'965031','476f30 78a33f abbf50',4),
     ('rain','Rain Tree',9,-238,'9b6841','285840 488346 86af46',5),
     ('old_teak','Old Teak',-137,-347,'b88241','416637 66893a a9aa43',6),
-    ('pine','Khasi Pine',-186,-503,'e2af6f','1c4844 30624b 508b60',6),
+    ('pine','Khasi Pine',-186,-503,'995b40','1c4844 30624b 518857',6),
     ('padauk','Padauk',9,179,'b44726','536633 a5a034 f6c544',5),
     ('ironwood','Ironwood',-137,302,'683a35','214539 386447 61944f',6),
     ('agarwood','Agarwood',-9,220,'844345','275048 467951 89ae5f',5),
@@ -21,14 +23,10 @@ GROVES = [
 
 def canopy(key, bark, colors, height):
     rng = Random(key)
-    lathe(bark,0,-.1,0,[(0,.64),(.65,.36),(height*.56,.28),(height,.09)],9)
-    for i in range(7):
-        x,z=cos(i*2.4),sin(i*2.4)
-        branch((0,.84,0),(.94*x,.02,.94*z),.26,bark)
     if key=='pine':
-        for i in range(4):
-            lathe(colors[min(i,2)],0,1.7+i*1.1,0,[(0,1.65-.24*i),(2.3,.03)],9)
+        pine('wood-pine',bark,colors,height)
         return
+    trunk('wood-'+key,bark,.36,[(-.09,1.5),(.28,1.08),(.49,1.),(height*.56,.78),(height,.25)])
     for i in range(10):
         r=(1.65 if key in ('rain','spirit') else 1.27)*rng.uniform(.8,1.15)
         x,z=r*cos(i*2.4),r*sin(i*2.4)
@@ -58,6 +56,10 @@ def icon(key, bark):
 def ridge(radius, top, height):
     # Every triangle lies on a face of the server's square hill height function.
     rng=Random(radius)
+    def shade(x,z):
+        t=(radius-max(abs(x),abs(z)))/(radius-top)
+        light=9*sin(.73*x+z*.42)+7*cos(.91*z-x*.27)
+        return (round(104+29*t+light),round(130+15*t+light),round(70+9*t+light*.6))
     for side in [-1,1]:
         for i in range(8):
             for j in range(16):
@@ -66,12 +68,26 @@ def ridge(radius, top, height):
                     return side*r*(t/8-1),height*k/8,side*r
                 quad=[pt(i,j),pt(i,j+1),pt(i+1,j+1),pt(i+1,j)]
                 for points in (quad,[(z,y,-x) for x,y,z in quad]):
-                    palette=['536c3f','607540','567646'] if i<5 else ['79785a','83815a','75824e']
-                    face(rng.choice(palette),*points)
-    face('8a994e',(-top,height,-top),(-top,height,top),(top,height,top),(top,height,-top))
+                    painted_face(shade,*points)
+                    if i==0:
+                        # Pasture is recessed below the server walking plane.
+                        # Join it with a skirt, keeping the original slope intact.
+                        a,b=points[:2]
+                        painted_face(shade,(a[0],-.09,a[2]),(b[0],-.09,b[2]),b,a)
+    painted_face(shade,(-top,height,-top),(-top,height,top),(top,height,top),(top,height,-top))
+    # Break up the straight foot of each slope without changing walking height.
+    for i in range(radius*14):
+        a=rng.random()*6.283
+        r=radius-rng.uniform(.08,2.18)
+        scale=r/max(abs(cos(a)),abs(sin(a)))
+        x,z=cos(a)*scale,sin(a)*scale
+        y=(radius-r)*height/(radius-top)
+        blades(rng,x,y-.081,z,rng.uniform(.28,.91),['617931','8b9b43','7d993c'])
+        if i%7==0:
+            lathe('857a56',x,y-.11,z,[(-.23,.51),(.08,.45),(.29,.24)],6)
 
 
-def build(objects, districts, hills, place, register, rect, dot, tup):
+def build(objects, districts, hills, place, register, rect, dot, tup, groups):
     rng=Random(184)
     occupied=[]
     for obj in objects:
@@ -84,10 +100,11 @@ def build(objects, districts, hills, place, register, rect, dot, tup):
 
     for key,name,x,z,bark,palette,h in GROVES:
         model='wood-'+key
-        low_tree(model,bark,palette.split(),.36)
+        sapling(model,bark,palette.split(),.36)
+        stump(model,bark,.36)
         canopy(key,bark,palette.split(),h)
-        width=7.0 if key in ('rain','spirit') else (3.3 if key=='pine' else 5.4)
-        register(model, tree_sight(model,h,width)+f'depleted_model: Some("models/grove-teak-stump.glb"), pick_size: Some({tup(1.7,h,1.7)}), ')
+        width=7.0 if key in ('rain','spirit') else (4.6 if key=='pine' else 5.4)
+        register(model, tree_sight(model,h,width)+f'depleted_model: Some("models/{model}-stump.glb"), pick_size: Some({tup(1.7,h,1.7)}), ')
         if key!='old_teak':
             icon(key,bark)
         # Orient the clearing along its road, keeping a broad shoulder.
@@ -103,6 +120,9 @@ def build(objects, districts, hills, place, register, rect, dot, tup):
             objects.append(f'(id: "trail_{key}_{i}", name: "{label}", prefab: "{kind}", position: {tup(a,0,b)}, yaw: {i*1.4}, {extra}interaction: Some("{action}"), collision_radius: 0.9),')
             occupied.append((a,b,1.7))
             dot(a,b,2,'508145' if i<3 else 'ffdc57')
+
+        # Group the three harvestable trees, leaving the hearth independent.
+        groups.append('['+', '.join(f'"trail_{key}_{i}"' for i in range(3))+'],')
 
     # Flood plain mosaics, including the narrow seam at Bangkok's north gate.
     for x0,z0,n,m in [(-19,-64,2,1),(19,-64,2,1),(-18,-225,2,5),(18,-220,2,5),

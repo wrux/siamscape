@@ -1,6 +1,7 @@
 """Vertex-painted canal scenery. All dimensions are in world units."""
 from math import pi,cos,sin,hypot
 from random import Random
+from bamboo import build as build_bamboo
 from characters import head, woven_hat, oval, skin
 from geometry import foliage,verts,lamp,box,lathe,face,painted_face,save,wood,dark,rim,gold
 
@@ -296,36 +297,8 @@ def grove():
 
 grove()
 
-def bamboo(cut,low=False):
-    rng=Random(77)
-    for i in range(11):
-        a=i*2.399
-        dx,dz=cos(a),sin(a)
-        h=3.+rng.random()*2.
-        def node(t):
-            return (dx*(.47+.13*t),t,dz*(.47+.13*t))
-        color=rng.choice(['587d36','769234','819c45','486839'])
-        for j in range(1 if cut else 9):
-            if low and j>=2:
-                break
-            t=j*h/9
-            tip=t+h/9
-            rod(color,node(t),node(tip),.092)
-            rod('acaf51',node(tip-.066),node(tip-.022),.112)
-            if cut:
-                rod('ecda92',node(tip),node(tip+.018),.073)
-            elif j>=4 or (low and j==1):
-                x,y,z=node(tip)
-                for angle in [a-1.3,a+.3,a+1.1]:
-                    u,v=cos(angle),sin(angle)
-                    points=[(x,y,z),(x+.49*u-.115*v,y+.23,z+.49*v+.115*u),(x+u,y+.06,z+v),(x+.49*u+.115*v,y+.16,z+.49*v-.115*u)]
-                    face('689435',*points)
-                    face('406931',*reversed(points))
-    save('cut-bamboo' if cut else ('bamboo-low' if low else 'bamboo'))
+build_bamboo()
 
-bamboo(False)
-bamboo(True)
-bamboo(False,low=True)
 for i in range(10):
     box(boards[i%5],0,.86,(i-4.5)*.15,2.58,.09,.146)
 for x in [-1.09,1.09]:

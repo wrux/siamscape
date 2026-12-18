@@ -1377,7 +1377,7 @@ pub fn point(
                 Choice::Take(id) => {
                     if let Some(item) = network.pile(*id) {
                         feedback.mark(menu.origin, Intent::Use);
-                        target.take(item);
+                        target.take(item.id, item.position);
                         pending.0 = None;
                         selection.0 = None;
                     }
@@ -2278,7 +2278,7 @@ pub fn point(
         ));
         if left {
             feedback.mark(pointer, Intent::Use);
-            target.take(item);
+            target.take(item.id, item.position);
             pending.0 = None;
         }
         menu.consumed = left || right;

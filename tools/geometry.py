@@ -81,7 +81,9 @@ def finish(name):
     normals = {}
     for v in verts:
         normals.setdefault(v[:3],set()).add(v[3:6])
-    if name in ('wat-plaza','market-stonework','water-glints','meadow','quay-paving'):
+    # Flat roads and waterways share edges. Baking each section independently
+    # shades coincident ends differently, leaving a stripe across the join.
+    if name.startswith(('track-','lower-phraya-','western-canal-')) or name in ('wat-plaza','market-stonework','water-glints','meadow','quay-paving'):
         visibility = [1.] * len(verts)
     else:
         xyz = b''.join(struct.pack('<3f',*v[:3]) for v in verts)
@@ -101,6 +103,8 @@ def finish(name):
     return list(unique), ids
 
 def save(name, *, glow_from=None):
+    if not verts:
+        raise ValueError(f"{name}: refusing to export an empty mesh. Check the cutaway height.")
     points,ids = finish(name)
     data=b''.join(struct.pack('<10f',*v) for v in points)
     small=len(points)<65535
@@ -164,3 +168,11 @@ def foliage(rng,x,y,z,r,color,sides=8):
         face(color,(x,y-.57*r,z),rings[0][i-1],rings[0][i])
         for a,b in zip(rings,rings[1:]):
             face(color,a[i-1],b[i-1],b[i],a[i])
+
+
+def lower(name, ceiling, sight, register, extra=''):
+    base = [v for i in range(0,len(verts),3) if max(p[1] for p in verts[i:i+3])<=ceiling
+            for v in verts[i:i+3]]
+    register(name,f'sight_boxes: [{sight}], cutaway_model: Some("models/{name}-low.glb"), '+extra)
+    verts.extend(base)
+    save(name+'-low')

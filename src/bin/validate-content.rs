@@ -924,6 +924,19 @@ fn validate_workshops(game: &GameDefinitions, world: &WorldDefinition) -> Result
             }
         }
     }
+    // Every kiln needs its own route, even when it shares the recipe with another town.
+    for station in &world.objects {
+        for id in station.interaction.iter().chain(&station.alternatives) {
+            if game
+                .interactions
+                .iter()
+                .any(|d| d.id == *id && d.batch_recipe())
+                && game.recipe_chain(&station.id, id).is_none()
+            {
+                return Err(format!("Missing workshop route for {id} at {}", station.id));
+            }
+        }
+    }
     Ok(())
 }
 
@@ -1036,14 +1049,27 @@ mod tests {
         let world: WorldDefinition =
             ron::from_str(include_str!("../../assets/definitions/world.ron")).unwrap();
         validate_workshops(&game, &world).unwrap();
-        let original = game.workshop_routes[0].clone();
-        game.workshop_routes[0][0].at = "kiln".into();
+        let mut missing = game.clone();
+        missing
+            .workshop_routes
+            .retain(|chain| !chain.iter().any(|supply| supply.at == "popa_kiln"));
+        assert_eq!(
+            validate_workshops(&missing, &world).unwrap_err(),
+            "Missing workshop route for make_gold_leaf at popa_kiln"
+        );
+        let recipe = game
+            .workshop_routes
+            .iter()
+            .position(|route| route.last().is_some_and(|step| step.item == "pad_kra_pao"))
+            .expect("Pad kra pao requires two ingredients and a wok");
+        let original = game.workshop_routes[recipe].clone();
+        game.workshop_routes[recipe][0].at = "kiln".into();
         assert!(validate_workshops(&game, &world).is_err());
-        game.workshop_routes[0] = original.clone();
-        game.workshop_routes[0].swap(0, 2);
+        game.workshop_routes[recipe] = original.clone();
+        game.workshop_routes[recipe].swap(0, 2);
         assert!(validate_workshops(&game, &world).is_err());
-        game.workshop_routes[0] = original;
-        game.workshop_routes[0][2].needs.remove(0);
+        game.workshop_routes[recipe] = original;
+        game.workshop_routes[recipe][2].needs.remove(0);
         assert!(validate_workshops(&game, &world).is_err());
     }
 

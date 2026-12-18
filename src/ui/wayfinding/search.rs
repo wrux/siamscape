@@ -1,6 +1,6 @@
 mod saved;
 use super::*;
-use crate::chart::search::{KEY, Place, Service, index, matches, nearby};
+use crate::chart::search::{GROVES, KEY, Place, Service, index, matches, nearby};
 use bevy::input::keyboard::KeyboardInput;
 
 const ROWS: usize = crate::protocol::BOOKMARK_SLOTS;
@@ -84,8 +84,22 @@ impl Search {
     }
 
     pub(super) fn caption(&self, db: &ContentDatabase, network: &NetworkClient) -> Option<String> {
-        self.category?;
+        let category = self.category?;
         let (place, point) = self.target(db, network)?;
+        if category == GROVES
+            && let Some(grove) = &place.grove
+        {
+            return Some(format!(
+                "{}/{}   {} ×{}   /   {}   /   Woodcutting {}   /   {}",
+                self.location + 1,
+                self.locations.len(),
+                place.name,
+                grove.trees,
+                place.area,
+                grove.level,
+                grove.tool.as_deref().unwrap_or("By hand")
+            ));
+        }
         let area = db
             .world
             .districts
@@ -270,7 +284,7 @@ pub(super) fn legend(root: &mut ChildSpawnerCommands, assets: &AssetServer) {
     root.spawn(Node {
         width: px(600),
         height: px(32),
-        column_gap: px(4),
+        column_gap: px(2),
         ..default()
     })
     .with_children(|row| {
@@ -285,7 +299,7 @@ pub(super) fn legend(root: &mut ChildSpawnerCommands, assets: &AssetServer) {
                     height: px(32),
                     align_items: AlignItems::Center,
                     justify_content: JustifyContent::Center,
-                    column_gap: px(4),
+                    column_gap: px(2),
                     border: UiRect::all(px(1)),
                     ..default()
                 },
@@ -297,13 +311,13 @@ pub(super) fn legend(root: &mut ChildSpawnerCommands, assets: &AssetServer) {
                     button.spawn((
                         ImageNode::new(assets.load(path)),
                         Node {
-                            width: px(20),
-                            height: px(20),
+                            width: px(18),
+                            height: px(18),
                             ..default()
                         },
                     ));
                 }
-                button.spawn(lettering(assets, title, 15., CREAM, true));
+                button.spawn(lettering(assets, title, 14., CREAM, true));
             });
         }
     });
