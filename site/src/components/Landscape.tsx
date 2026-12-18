@@ -66,12 +66,3 @@ export function Landscape({ className }: { className?: string }) {
       </svg>
   )
 }
-
-export function Emblem({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 100 60" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M50 55Q21 34 50 3Q79 34 50 55ZM50 55Q17 54 13 16L35 30M50 55Q83 54 87 16L65 30M24 40L3 35Q18 59 50 55Q82 59 97 35L76 40" />
-      <path fill="currentColor" d="M50 45Q40 35 50 21Q60 35 50 45" />
-    </svg>
-  )
-}

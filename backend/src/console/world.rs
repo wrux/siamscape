@@ -5,6 +5,7 @@ use laravel::db;
 use serde_json::Value;
 
 use crate::actions::tickets;
+use crate::config::siamscape::Siamscape;
 
 /// Print a world ticket for a local native client profile.
 #[command("world:ticket")]
@@ -91,6 +92,18 @@ pub async fn import(
     console.success("Copied legacy progress. Reconnect to load it.");
 
     Ok(0)
+}
+
+/// Recount every saved character's hiscores from its progress.
+#[command("world:hiscores")]
+pub async fn hiscores(console: &mut Console) -> laravel::Result<()> {
+    let database = laravel::config().section::<Siamscape>().database_path();
+    let counted = laravel::task::spawn_blocking(move || world::rebuild_hiscores(database))
+        .await?
+        .map_err(|error| laravel::abort_with(500, error))?;
+    console.success(format!("Rolled up {counted} character(s)."));
+
+    Ok(())
 }
 
 /// Print the skill ledger published as docs/skill-ledger.md.

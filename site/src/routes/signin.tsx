@@ -2,6 +2,8 @@ import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 
+import { Journey, Lockup } from '#/components/Brand'
+import { Landscape } from '#/components/Landscape'
 import { RecoveryCode } from '#/components/RecoveryCode'
 import { api } from '#/lib/api'
 import { useSession } from '#/lib/session'
@@ -16,11 +18,28 @@ export const Route = createFileRoute('/signin')({
   component: SignIn,
 })
 
-const TITLES: Record<Mode, string> = {
-  login: 'Sign in',
-  register: 'Create your account',
-  recover: 'Reset your password',
+const COPY: Record<Mode, { title: string; action: string; welcome: string; pitch: string }> = {
+  login: {
+    title: 'Welcome back',
+    action: 'Sign in',
+    welcome: 'The river remembers you',
+    pitch: 'Your characters are where you left them, with their packs, skills and quests intact.',
+  },
+  register: {
+    title: 'Create your account',
+    action: 'Create account',
+    welcome: 'Four steps to the pier',
+    pitch: 'An account keeps your characters safe and puts their names on the hiscores. It’s free, and there’s no email to confirm.',
+  },
+  recover: {
+    title: 'Reset your password',
+    action: 'Reset password',
+    welcome: 'Lost your way in?',
+    pitch: 'Use the recovery code you saved when you created the account. You’ll get a new code afterwards.',
+  },
 }
+
+const MIN_PASSWORD = 15
 
 function SignIn() {
   const { mode = 'login' } = Route.useSearch()
@@ -28,10 +47,12 @@ function SignIn() {
   const navigate = useNavigate()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [recovery, setRecovery] = useState<string>()
+  const [typed, setTyped] = useState(0)
+  const [recovery, setRecovery] = useState<{ code: string; firstTime: boolean }>()
 
   useEffect(() => {
     setError('')
+    setTyped(0)
   }, [mode])
 
   useEffect(() => {
@@ -50,7 +71,7 @@ function SignIn() {
     await attempt(async () => {
       const result = await api<{ recovery: string | null }>(mode, body)
       form.reset()
-      if (result.recovery) setRecovery(result.recovery)
+      if (result.recovery) setRecovery({ code: result.recovery, firstTime: mode === 'register' })
       await refresh()
     })
   }
@@ -68,111 +89,134 @@ function SignIn() {
   }
 
   if (recovery) {
-    return (
-      <main className="page auth">
-        <RecoveryCode code={recovery} onDone={() => navigate({ to: '/account' })} />
-      </main>
-    )
+    return <RecoveryCode code={recovery.code} firstTime={recovery.firstTime} onDone={() => navigate({ to: '/account' })} />
   }
 
+  const copy = COPY[mode]
   const guests = mode === 'register' ? (session?.characters ?? []) : []
+  const short = MIN_PASSWORD - typed
 
   return (
-    <main className="page auth">
-      <div className="card auth-card">
-        <p className="eyebrow">Your account</p>
-        <h1>{TITLES[mode]}</h1>
-        <form onSubmit={submit} aria-busy={busy}>
-          <label>
-            Account name
-            <input
-              name="username"
-              required
-              minLength={3}
-              maxLength={24}
-              pattern="[a-zA-Z0-9_\-]{3,24}"
-              autoComplete="username"
-              autoCapitalize="none"
-              spellCheck={false}
-            />
-          </label>
-          {mode === 'register' && <small>3–24 letters, numbers, underscores or hyphens. Your character names are separate.</small>}
-          {mode === 'recover' && (
+    <main>
+      <div className="gate">
+        <aside className="gate-art">
+          <Landscape className="landscape" />
+          <Lockup />
+          <div>
+            <h2>{copy.welcome}</h2>
+            <p>{copy.pitch}</p>
+            {mode === 'register' && <Journey at="account" />}
+          </div>
+        </aside>
+
+        <section className="gate-form">
+          <p className="eyebrow">Your account</p>
+          <h1>{copy.title}</h1>
+          <form onSubmit={submit} aria-busy={busy}>
             <label>
-              Recovery code
-              <input name="recovery" required autoComplete="off" spellCheck={false} />
+              Account name
+              <input
+                name="username"
+                required
+                minLength={3}
+                maxLength={24}
+                pattern="[a-zA-Z0-9_\-]{3,24}"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+              />
             </label>
-          )}
-          <label>
-            {mode === 'recover' ? 'New password' : 'Password'}
-            <input
-              name="password"
-              type="password"
-              required
-              minLength={15}
-              maxLength={128}
-              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-            />
-          </label>
-          {mode !== 'login' && (
-            <>
-              <small>Use at least 15 characters. A short phrase works well.</small>
+            {mode === 'register' && <small>3–24 letters, numbers, underscores or hyphens. Only you see it. Character names come next.</small>}
+            {mode === 'recover' && (
               <label>
-                Confirm password
-                <input name="confirm" type="password" required autoComplete="new-password" />
+                Recovery code
+                <input name="recovery" required autoComplete="off" spellCheck={false} />
               </label>
-            </>
-          )}
-          {guests.length > 0 && (
-            <label className="check">
-              <input type="checkbox" name="import" />
-              <span>
-                Bring my guest characters into this account
-                <small>{guests.map((c) => c.name).join(', ')}</small>
-              </span>
+            )}
+            <label>
+              {mode === 'recover' ? 'New password' : 'Password'}
+              <input
+                name="password"
+                type="password"
+                required
+                minLength={MIN_PASSWORD}
+                maxLength={128}
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                onChange={(event) => setTyped(event.target.value.length)}
+              />
             </label>
+            {mode !== 'login' && (
+              <>
+                <small className={short <= 0 ? 'met' : ''} aria-live="polite">
+                  {short <= 0
+                    ? 'Long enough. A phrase you’ll remember works well.'
+                    : typed === 0
+                      ? 'At least 15 characters. A short phrase works well.'
+                      : `${short} more ${short === 1 ? 'character' : 'characters'} to go.`}
+                </small>
+                <label>
+                  Confirm password
+                  <input name="confirm" type="password" required autoComplete="new-password" />
+                </label>
+              </>
+            )}
+            {guests.length > 0 && (
+              <label className="check">
+                <input type="checkbox" name="import" />
+                <span>
+                  Bring my guest characters into this account
+                  <small>{guests.map((c) => c.name).join(', ')}</small>
+                </span>
+              </label>
+            )}
+            <p role="alert" className="error">
+              {error}
+            </p>
+            <button className="button wide" disabled={busy}>
+              {busy ? 'Please wait…' : copy.action}
+            </button>
+          </form>
+
+          {mode === 'login' && session?.test_available && (
+            <button
+              type="button"
+              className="test-account"
+              disabled={busy}
+              onClick={() => attempt(async () => void (await api('demo'), await refresh()))}
+            >
+              <img src="/assets/ui/pack.png" alt="" width={36} height={36} />
+              <span>
+                {session.test_saved ? 'Resume test account' : 'Play test account'}
+                <small>
+                  {session.test_saved ? 'Mali Test · continue your saved progress' : '21 trained skills · 2,500 baht · no sign-up'}
+                </small>
+              </span>
+            </button>
           )}
-          <p role="alert" className="error">
-            {error}
+
+          <p className="switch">
+            {mode === 'login' ? (
+              <>
+                <span>
+                  New here?{' '}
+                  <Link to="/signin" search={{ mode: 'register' }}>
+                    Create an account
+                  </Link>
+                </span>
+                <Link to="/signin" search={{ mode: 'recover' }}>
+                  Forgot password?
+                </Link>
+              </>
+            ) : (
+              <span>
+                Already have an account?{' '}
+                <Link to="/signin" search={{ mode: undefined }}>
+                  Sign in
+                </Link>
+              </span>
+            )}
           </p>
-          <button className="button wide" disabled={busy}>
-            {busy ? 'Please wait…' : TITLES[mode]}
-          </button>
-        </form>
-
-        {mode === 'login' && session?.test_available && (
-          <button
-            type="button"
-            className="test-account"
-            disabled={busy}
-            onClick={() => attempt(async () => void (await api('demo'), await refresh()))}
-          >
-            <img src="/assets/ui/pack.png" alt="" width={36} height={36} />
-            <span>
-              {session.test_saved ? 'Resume test account' : 'Play test account'}
-              <small>
-                {session.test_saved ? 'Mali Test · continue your saved progress' : '21 trained skills · 2,500 baht · no sign-up'}
-              </small>
-            </span>
-          </button>
-        )}
-
-        <div className="auth-links">
-          {mode === 'login' ? (
-            <>
-              <Link to="/signin" search={{ mode: 'register' }}>
-                Create account
-              </Link>
-              <Link to="/signin" search={{ mode: 'recover' }}>
-                Forgot password?
-              </Link>
-            </>
-          ) : (
-            <Link to="/signin" search={{ mode: undefined }}>
-              Back to sign in
-            </Link>
-          )}
-        </div>
+        </section>
       </div>
     </main>
   )

@@ -23,6 +23,19 @@ export type Hiscores = {
   rows: HiscoreRow[]
 }
 
+/** One of the account's characters, with standings from its last sign-out of the world. */
+export type Standing = {
+  name: string
+  updated_at: string | null
+  started: boolean
+  recorded_at: number | null
+  total_level: number
+  total_xp: number
+  rank: number | null
+  skills: { id: string; level: number; xp: number }[]
+}
+export type Roster = { characters: Standing[]; skills: HiscoreSkill[] }
+
 export class ApiError extends Error {
   constructor(
     message: string,

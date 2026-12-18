@@ -49,6 +49,41 @@ pub struct LocalCharacter {
     rest: Option<Rest>,
 }
 
+/// One line of a character's hiscores: a skill, or `overall` for total level.
+#[derive(Debug, PartialEq)]
+pub struct Standing {
+    pub skill: String,
+    pub level: u32,
+    pub xp: u64,
+}
+
+pub const OVERALL: &str = "overall";
+
+/// Every character gets an overall line, so the rollup can tell who has been counted.
+pub fn standings(skills: &[String], skill_xp: &HashMap<String, u64>) -> Vec<Standing> {
+    let mut overall = Standing {
+        skill: OVERALL.into(),
+        level: 0,
+        xp: 0,
+    };
+    let mut lines = vec![];
+    for skill in skills {
+        let xp = skill_xp.get(skill).copied().unwrap_or(0);
+        let level = u32::from(crate::actions::level_progress(xp).0);
+        overall.level += level;
+        overall.xp += xp;
+        if xp > 0 {
+            lines.push(Standing {
+                skill: skill.clone(),
+                level,
+                xp,
+            });
+        }
+    }
+    lines.push(overall);
+    lines
+}
+
 pub enum Store {
     Local(PathBuf, HashMap<String, LocalCharacter>),
     Accounts(Connection),
@@ -70,6 +105,7 @@ impl Store {
             db.busy_timeout(Duration::from_millis(1500))?;
             db.prepare("SELECT id, name, progress, last_x, last_z, run_energy, energy_saved_ms FROM characters LIMIT 0")?;
             db.prepare("SELECT session_digest FROM world_tickets LIMIT 0")?;
+            db.prepare("SELECT character_id, skill, level, xp FROM hiscores LIMIT 0")?;
             Ok(Self::Accounts(db))
         } else {
             let states = if file.exists() {
@@ -220,6 +256,62 @@ impl Store {
             }
         }
         Ok(())
+    }
+
+    // The website reads hiscores from this rollup instead of parsing every character's
+    // progress. Test and native-profile characters are never ranked.
+    pub fn roll_up(&mut self, id: &str, standings: &[Standing]) -> Result<()> {
+        let Self::Accounts(db) = self else {
+            return Ok(());
+        };
+        let tx = db.transaction()?;
+        tx.prepare_cached("DELETE FROM hiscores WHERE character_id=?")?
+            .execute([id])?;
+        {
+            let mut write = tx.prepare_cached(
+                "INSERT INTO hiscores(character_id,skill,level,xp,recorded_at)
+                 SELECT id,?,?,?,unixepoch() FROM characters
+                 WHERE id=? AND owner_hash NOT LIKE 'demo:%' AND owner_hash<>'local-native'",
+            )?;
+            for line in standings {
+                write.execute(params![line.skill, line.level, line.xp as i64, id])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Rolls up saved characters that have no hiscores yet, or everyone, and
+    /// returns how many were counted.
+    pub fn roll_up_saved(&mut self, skills: &[String], everyone: bool) -> Result<usize> {
+        let Self::Accounts(db) = self else {
+            return Ok(0);
+        };
+        let saved: Vec<(i64, String)> = db
+            .prepare(
+                "SELECT id, progress FROM characters WHERE progress IS NOT NULL
+                 AND (?1 OR id NOT IN (SELECT character_id FROM hiscores))
+                 AND owner_hash NOT LIKE 'demo:%' AND owner_hash<>'local-native'",
+            )?
+            .query_map([everyone], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        // Old saves can lack newer fields, and only XP matters here.
+        #[derive(Deserialize)]
+        struct Progress {
+            #[serde(default)]
+            skill_xp: HashMap<String, u64>,
+        }
+        let mut counted = 0;
+        for (id, progress) in saved {
+            match serde_json::from_str::<Progress>(&progress) {
+                Ok(saved) => {
+                    self.roll_up(&id.to_string(), &standings(skills, &saved.skill_xp))?;
+                    counted += 1;
+                }
+                Err(err) => eprintln!("Hiscores skipped character {id}: {err}"),
+            }
+        }
+        Ok(counted)
     }
 
     pub fn save_checkpoints(&mut self, positions: &[(String, Checkpoint)]) -> Result<()> {
@@ -476,5 +568,70 @@ mod tests {
                 .unwrap()
                 .is_none()
         );
+    }
+
+    #[test]
+    fn sign_out_rollup_replaces_standings_and_skips_test_characters() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            "CREATE TABLE characters(id INTEGER PRIMARY KEY, owner_hash TEXT, progress TEXT);
+             CREATE TABLE hiscores(character_id INTEGER, skill TEXT, level INTEGER, xp INTEGER,
+               recorded_at INTEGER, PRIMARY KEY(character_id, skill));
+             INSERT INTO characters VALUES
+               (1,'abc','{\"skill_xp\":{\"fishing\":83,\"retired\":500}}'),
+               (2,'demo:abc','{\"skill_xp\":{\"fishing\":83}}'),
+               (3,'abc',NULL),
+               (4,'abc','{}');
+             INSERT INTO hiscores VALUES (4,'overall',2,0,0);",
+        )
+        .unwrap();
+        let skills = ["fishing".to_owned(), "cooking".to_owned()];
+        let mut store = Store::Accounts(db);
+        let rows = |store: &Store| {
+            let Store::Accounts(db) = store else {
+                unreachable!()
+            };
+            db.prepare("SELECT character_id, skill, level, xp FROM hiscores ORDER BY 1, 2")
+                .unwrap()
+                .query_map([], |row| {
+                    Ok((
+                        row.get::<_, i64>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, u32>(2)?,
+                        row.get::<_, i64>(3)?,
+                    ))
+                })
+                .unwrap()
+                .collect::<rusqlite::Result<Vec<_>>>()
+                .unwrap()
+        };
+
+        // Only the saved, unranked player character is new to the rollup.
+        assert_eq!(store.roll_up_saved(&skills, false).unwrap(), 1);
+        assert_eq!(
+            rows(&store),
+            [
+                (1, "fishing".to_owned(), 2, 83),
+                (1, "overall".to_owned(), 3, 83),
+                (4, "overall".to_owned(), 2, 0),
+            ]
+        );
+
+        let mut state = PlayerGameState::default();
+        state.skill_xp.insert("cooking".into(), 174);
+        for id in ["1", "2"] {
+            store
+                .roll_up(id, &standings(&skills, &state.skill_xp))
+                .unwrap();
+        }
+        assert_eq!(
+            rows(&store)[..2],
+            [
+                (1, "cooking".to_owned(), 3, 174),
+                (1, "overall".to_owned(), 4, 174),
+            ]
+        );
+        assert_eq!(rows(&store).len(), 3);
+        assert_eq!(store.roll_up_saved(&skills, true).unwrap(), 2);
     }
 }

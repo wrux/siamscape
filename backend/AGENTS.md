@@ -6,9 +6,9 @@ The single game backend: the account API the Node gateway forwards to (`/api/*`)
 
 - `src/app.rs` — Application configuration: migrations, API routes, gateway middleware and the world ticks.
 - `src/routes/api.rs` — Account API routes.
-- `src/http/handlers/` — Sessions, accounts, passwords, recoveries, tickets and the test account.
+- `src/http/handlers/` — Sessions, accounts, characters, passwords, recoveries, tickets, hiscores and the test account.
 - `src/http/middleware/` — `gateway_only`, which accepts only the Node gateway's JSON requests.
-- `src/actions/` — Session cookies, world tickets and the test character.
+- `src/actions/` — Session cookies, world tickets, the test character and hiscores, read from the rollup the world writes at sign-out.
 - `src/world.rs` — Starts, restarts and stops the world loop beside the HTTP server.
 - `src/config/` — The shared SQLite connection and the `Siamscape` config section.
 - `src/console/` — `world:*` commands.

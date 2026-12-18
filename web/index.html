@@ -19,7 +19,7 @@
   .detail {display:flex;align-items:center;justify-content:center;gap:14px;
     font:14px Georgia,serif;letter-spacing:.24em;text-transform:uppercase}
   .detail::before,.detail::after {content:"";width:min(7vw,76px);height:1px;background:#e4b874}
-  .emblem {height:clamp(32px,7vh,72px);width:auto;display:block;margin:auto}
+  .emblem {height:clamp(40px,9vh,84px);width:auto;display:block;margin:auto}
   .foot {position:absolute;bottom:7vh;width:min(80vw,430px);font:15px/1.45 Georgia,serif}
   p {margin:.65em 0;overflow-wrap:anywhere}
   #hint {font:13px/1.5 system-ui,sans-serif;color:#dbcbaf}
@@ -153,9 +153,12 @@
     <use href="#lantern" x="1041" y="462"/><use href="#lantern" x="1166" y="415"/><use href="#lantern" x="1276" y="346"/><use href="#lantern" x="1375" y="251"/>
   </svg>
   <header class="heading">
-    <svg class="emblem" viewBox="0 0 100 60" aria-hidden="true" fill="none" stroke="#f7cf80" stroke-width="2">
-      <path d="M50 55Q21 34 50 3Q79 34 50 55ZM50 55Q17 54 13 16L35 30M50 55Q83 54 87 16L65 30M24 40L3 35Q18 59 50 55Q82 59 97 35L76 40"/>
-      <path fill="#f7cf80" d="M50 45Q40 35 50 21Q60 35 50 45"/>
+    <svg class="emblem" viewBox="0 0 64 64" aria-hidden="true" fill="#f7cf80" stroke="#f7cf80">
+      <path fill="none" stroke-width="2.5" d="M32 3 37 8h5v5l14 14 5 5-5 5-14 14v5h-5l-5 5-5-5h-5v-5L8 37l-5-5 5-5 14-14V8h5Z"/>
+      <path stroke="none" d="M32 11c6 8 8 15 0 26-8-11-6-18 0-26Z"/>
+      <path stroke="none" opacity=".72" d="M32 39c-9-1-14-8-13-17 6 3 11 9 13 17Zm0 0c9-1 14-8 13-17-6 3-11 9-13 17Z"/>
+      <path stroke="none" opacity=".45" d="M32 40c-9 2-16-1-20-8 8-1 15 2 20 8Zm0 0c9 2 16-1 20-8-8-1-15 2-20 8Z"/>
+      <path stroke-width="2" stroke-linecap="round" d="M23 44.5h18M26.5 48.5h11M30 52.5h4"/>
     </svg>
     <h1>Siamscape</h1>
     <div class="detail">Krung Thep</div>

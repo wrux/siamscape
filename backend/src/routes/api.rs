@@ -1,6 +1,6 @@
 use laravel::prelude::*;
 
-use crate::http::handlers::{accounts, hiscores, password_recoveries, passwords, sessions, test_accounts, tickets};
+use crate::http::handlers::{accounts, characters, hiscores, password_recoveries, passwords, sessions, test_accounts, tickets};
 
 pub fn routes(route: &mut Router) {
     route.post("/session", sessions::show);
@@ -12,4 +12,5 @@ pub fn routes(route: &mut Router) {
     route.post("/demo", test_accounts::store);
     route.post("/ticket", tickets::store);
     route.post("/hiscores", hiscores::show);
+    route.post("/characters", characters::index);
 }

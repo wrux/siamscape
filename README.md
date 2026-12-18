@@ -12,11 +12,15 @@ Run `./web/preview.sh` from the project root and open the [website](http://127.0
 
 The [website](http://127.0.0.1:4173/) is a TanStack Start app in `site/`. The gateway serves it on the same origin as the game and proxies every path it doesn't own to the site's Vite dev server (port `SIAMSCAPE_SITE_PORT`, by default the preview port plus 2000). Pages:
 
-- **Home**: the game, its features and the top five adventurers.
-- **Sign in** (`/signin`): sign in, create an account, reset a password with the recovery code, or use the test account.
-- **Account** (`/account`): your characters, a new character form, password change and sign out.
+- **Home**: the game, the three steps from the page to the pier, a screenshot of Chatuchak Market, every skill and the top five adventurers.
+- **Sign in** (`/signin`): sign in, create an account, reset a password with the recovery code, or use the test account. A new account is walked through four steps: account, recovery code, character, play.
+- **Account** (`/account`): your characters, most recently played first, each with its total level, XP, overall rank and skills, plus a new character form. **Security** (`/account/security`) changes the password. Sign out is at the top of both.
 - **Play** (`/play?character=Dao`): the game fills the window, joins straight away as that character, and has a **Fullscreen** button. Press Escape to leave fullscreen and **Leave game** to save and return to your account. The in-game **Account** menu also returns to the site.
-- **Hiscores** (`/hiscores`, `/hiscores?skill=fishing`): characters ranked by total level and XP overall, or by level and XP in one skill. Test characters are left out. The backend reads the shared database and uses the game's own level table.
+- **Hiscores** (`/hiscores`, `/hiscores?skill=fishing`): characters ranked by total level and XP overall, or by level and XP in one skill. Test characters are left out.
+
+Hiscores are a rollup. When a character signs out of the world (leaving the game, signing out of the account, an expired session, or a world stop or restart) the world replaces that character's rows in the `hiscores` table: one per trained skill and one `overall` row, using the game's own level table. Boards, ranks and the account page read only those rows, so a character in play shows its standings from its last visit. Characters saved before the table existed are added when the world starts. Run `laravel world:hiscores` in `backend/` with the world stopped to recount everyone after changing the level table or skill list.
+
+The brand (mark, colours, type and voice) is described in [docs/brand.md](docs/brand.md).
 
 The site reads accounts through the same `/api/*` gateway routes as the game, so sessions are shared. Some embedded browsers never answer fullscreen requests; the play page then suggests F11 or a normal browser tab. Older links such as `/?start=pak_nam` redirect to `/game`. If the website fails to start, the game and account API keep running. Type-check with `npx tsc --noEmit` in `site/`. Stop them together with Ctrl+C. Use [a second character](http://127.0.0.1:4173/?name=Dao) to test multiplayer. Browser saves live in `data/world.sqlite`.
 

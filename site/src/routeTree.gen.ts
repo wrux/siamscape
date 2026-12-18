@@ -14,6 +14,8 @@ import { Route as AccountRouteImport } from './routes/account'
 import { Route as HiscoresRouteImport } from './routes/hiscores'
 import { Route as PlayRouteImport } from './routes/play'
 import { Route as SigninRouteImport } from './routes/signin'
+import { Route as AccountIndexRouteImport } from './routes/account.index'
+import { Route as AccountSecurityRouteImport } from './routes/account.security'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,40 +42,70 @@ const SigninRoute = SigninRouteImport.update({
   path: '/signin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountIndexRoute = AccountIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AccountRoute,
+} as any)
+const AccountSecurityRoute = AccountSecurityRouteImport.update({
+  id: '/security',
+  path: '/security',
+  getParentRoute: () => AccountRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/account': typeof AccountRoute
+  '/account': typeof AccountRouteWithChildren
   '/hiscores': typeof HiscoresRoute
   '/play': typeof PlayRoute
   '/signin': typeof SigninRoute
+  '/account/security': typeof AccountSecurityRoute
+  '/account/': typeof AccountIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/account': typeof AccountRoute
   '/hiscores': typeof HiscoresRoute
   '/play': typeof PlayRoute
   '/signin': typeof SigninRoute
+  '/account/security': typeof AccountSecurityRoute
+  '/account': typeof AccountIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/account': typeof AccountRoute
+  '/account': typeof AccountRouteWithChildren
   '/hiscores': typeof HiscoresRoute
   '/play': typeof PlayRoute
   '/signin': typeof SigninRoute
+  '/account/security': typeof AccountSecurityRoute
+  '/account/': typeof AccountIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/account' | '/hiscores' | '/play' | '/signin'
+  fullPaths:
+    | '/'
+    | '/account'
+    | '/hiscores'
+    | '/play'
+    | '/signin'
+    | '/account/security'
+    | '/account/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/account' | '/hiscores' | '/play' | '/signin'
-  id: '__root__' | '/' | '/account' | '/hiscores' | '/play' | '/signin'
+  to: '/' | '/hiscores' | '/play' | '/signin' | '/account/security' | '/account'
+  id:
+    | '__root__'
+    | '/'
+    | '/account'
+    | '/hiscores'
+    | '/play'
+    | '/signin'
+    | '/account/security'
+    | '/account/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AccountRoute: typeof AccountRoute
+  AccountRoute: typeof AccountRouteWithChildren
   HiscoresRoute: typeof HiscoresRoute
   PlayRoute: typeof PlayRoute
   SigninRoute: typeof SigninRoute
@@ -116,12 +148,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SigninRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account/': {
+      id: '/account/'
+      path: '/'
+      fullPath: '/account/'
+      preLoaderRoute: typeof AccountIndexRouteImport
+      parentRoute: typeof AccountRoute
+    }
+    '/account/security': {
+      id: '/account/security'
+      path: '/security'
+      fullPath: '/account/security'
+      preLoaderRoute: typeof AccountSecurityRouteImport
+      parentRoute: typeof AccountRoute
+    }
   }
 }
 
+interface AccountRouteChildren {
+  AccountSecurityRoute: typeof AccountSecurityRoute
+  AccountIndexRoute: typeof AccountIndexRoute
+}
+
+const AccountRouteChildren: AccountRouteChildren = {
+  AccountSecurityRoute: AccountSecurityRoute,
+  AccountIndexRoute: AccountIndexRoute,
+}
+
+const AccountRouteWithChildren =
+  AccountRoute._addFileChildren(AccountRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AccountRoute: AccountRoute,
+  AccountRoute: AccountRouteWithChildren,
   HiscoresRoute: HiscoresRoute,
   PlayRoute: PlayRoute,
   SigninRoute: SigninRoute,

@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 
 import { displayName, useSession } from '#/lib/session'
-import { Emblem } from './Landscape'
+import { Lockup, Weave } from './Brand'
 
 export function SiteHeader() {
   const { session } = useSession()
@@ -9,10 +9,7 @@ export function SiteHeader() {
 
   return (
     <header className="site-header">
-      <Link to="/" className="brand">
-        <Emblem className="brand-emblem" />
-        <span>Siamscape</span>
-      </Link>
+      <Lockup />
       <nav aria-label="Main">
         <Link to="/" activeOptions={{ exact: true }}>
           Home
@@ -28,9 +25,15 @@ export function SiteHeader() {
           </Link>
         )}
       </nav>
-      <Link to={signedIn ? '/account' : '/signin'} className="button button-small">
-        Play now
-      </Link>
+      {signedIn ? (
+        <Link to="/account" className="button button-small">
+          Play now
+        </Link>
+      ) : (
+        <Link to="/signin" search={{ mode: 'register' }} className="button button-small">
+          Play free
+        </Link>
+      )}
     </header>
   )
 }
@@ -38,21 +41,31 @@ export function SiteHeader() {
 export function SiteFooter() {
   return (
     <footer className="site-footer">
-      <div>
-        <Emblem className="footer-emblem" />
-        <strong>Siamscape</strong>
-        <p>An old-school adventure across the river kingdoms. Free to play in your browser.</p>
+      <Weave />
+      <div className="footer-grid">
+        <div>
+          <Lockup />
+          <p>An old-school adventure on the rivers of Siam. Free to play in your browser, in one world shared by everyone.</p>
+        </div>
+        <nav aria-label="Game">
+          <strong>The game</strong>
+          <Link to="/signin" search={{ mode: 'register' }}>
+            Create an account
+          </Link>
+          <Link to="/hiscores" search={{ skill: undefined }}>
+            Hiscores
+          </Link>
+        </nav>
+        <nav aria-label="Account">
+          <strong>Your account</strong>
+          <Link to="/account">Characters</Link>
+          <Link to="/account/security">Password and security</Link>
+          <Link to="/signin" search={{ mode: 'recover' }}>
+            Reset a password
+          </Link>
+        </nav>
+        <small>© {new Date().getFullYear()} Siamscape. A proof of concept, so saves may be reset.</small>
       </div>
-      <nav aria-label="Footer">
-        <Link to="/hiscores" search={{ skill: undefined }}>
-          Hiscores
-        </Link>
-        <Link to="/signin" search={{ mode: 'register' }}>
-          Create account
-        </Link>
-        <Link to="/account">Your account</Link>
-      </nav>
-      <small>© {new Date().getFullYear()} Siamscape. A proof of concept, so saves may be reset.</small>
     </footer>
   )
 }

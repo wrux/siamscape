@@ -94,6 +94,8 @@ struct SharedState {
     work: Vec<protocol::Work>,
     hits: Vec<protocol::Hit>,
     players: HashMap<u64, ServerPlayer>,
+    /// Skill IDs the hiscores count.
+    ranked: Arc<[String]>,
 }
 
 struct ServerPlayer {
@@ -198,6 +200,14 @@ pub fn level(xp: u64) -> u8 {
     actions::level_progress(xp).0
 }
 
+/// Recounts every saved character's hiscores, for after the level table or skill list changes.
+pub fn rebuild_hiscores(database: PathBuf) -> Result<usize, String> {
+    let game = load_game().map_err(|e| e.to_string())?;
+    accounts::Store::open(Some(database), PathBuf::new())
+        .and_then(|mut store| store.roll_up_saved(&ranked_skills(&game), true))
+        .map_err(|e| e.to_string())
+}
+
 /// The skill ledger published as docs/skill-ledger.md.
 pub fn skill_book() -> Result<String, String> {
     load_game().map(|game| skill_book::render(&game)).map_err(|e| e.to_string())
@@ -234,7 +244,14 @@ fn serve(settings: Settings, control: Control) -> Result<Exit, Box<dyn std::erro
             "local development JSON"
         }
     );
-    let store = Arc::new(Mutex::new(accounts::Store::open(db, save_path)?));
+    let mut store = accounts::Store::open(db, save_path)?;
+    // Characters saved before the rollup existed join the hiscores here.
+    match store.roll_up_saved(&ranked_skills(&game), false) {
+        Ok(0) => {}
+        Ok(count) => println!("Added {count} saved character(s) to the hiscores"),
+        Err(err) => eprintln!("Hiscores rollup failed: {err}"),
+    }
+    let store = Arc::new(Mutex::new(store));
 
     let Control { stopping, restart } = control;
     let listener = TcpListener::bind(&addr)?;
@@ -258,7 +275,10 @@ fn serve(settings: Settings, control: Control) -> Result<Exit, Box<dyn std::erro
         .iter()
         .map(|o| (o.id.as_str(), Vec3::from_array(o.position).xz()))
         .collect();
-    let mut initial = SharedState::default();
+    let mut initial = SharedState {
+        ranked: ranked_skills(&game),
+        ..Default::default()
+    };
     for object in &world.objects {
         if let Some(patrol) = navigation::Patrol::new(&world, object)? {
             initial.patrols.insert(object.id.clone(), patrol);
@@ -293,6 +313,11 @@ fn serve(settings: Settings, control: Control) -> Result<Exit, Box<dyn std::erro
                     player.persist(&mut storage);
                     failed |= player.unsaved;
                     count += 1;
+                }
+                if !failed {
+                    for player in shared.players.values() {
+                        rank(&mut storage, &shared.ranked, &player.account_id, &player.state);
+                    }
                 }
                 if failed {
                     eprintln!("Restart cancelled: character save failed. World still running.");
@@ -477,6 +502,7 @@ fn serve(settings: Settings, control: Control) -> Result<Exit, Box<dyn std::erro
     let mut storage = store.lock().unwrap();
     for (_, player) in std::mem::take(&mut shared.players) {
         if !player.account_id.is_empty() {
+            rank(&mut storage, &shared.ranked, &player.account_id, &player.state);
             let checkpoint = player.checkpoint();
             shared
                 .pending_saves
@@ -1399,6 +1425,21 @@ fn spawn_point(
         .find(|&point| navigation::walkable(world, point))
 }
 
+fn ranked_skills(game: &GameDefinitions) -> Arc<[String]> {
+    game.skills.iter().map(|skill| skill.id.clone()).collect()
+}
+
+// Signing out is when a character's hiscores change. The standings come from
+// memory, so they are right even while the full save is still pending.
+fn rank(storage: &mut accounts::Store, skills: &[String], id: &str, state: &PlayerGameState) {
+    if id.is_empty() {
+        return;
+    }
+    if let Err(err) = storage.roll_up(id, &accounts::standings(skills, &state.skill_xp)) {
+        eprintln!("Could not roll up hiscores for character {id}: {err}");
+    }
+}
+
 fn disconnect(shared: &mut SharedState, store: &Mutex<accounts::Store>, id: u64) {
     actions::cancel(&mut shared.work, id);
     swaps::leave(shared, id);
@@ -1414,7 +1455,10 @@ fn disconnect(shared: &mut SharedState, store: &Mutex<accounts::Store>, id: u64)
         );
         social::refresh_presence(&mut shared.players);
         // Keep the final full save serialized with the next join.
-        player.persist(&mut store.lock().unwrap());
+        let mut storage = store.lock().unwrap();
+        player.persist(&mut storage);
+        rank(&mut storage, &shared.ranked, &player.account_id, &player.state);
+        drop(storage);
         if player.unsaved {
             let checkpoint = player.checkpoint();
             shared

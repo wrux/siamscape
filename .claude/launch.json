@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "design-preview",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["SIAMSCAPE_WEB_PORT=4273", "SIAMSCAPE_ACCOUNTS_DB=target/design-preview.sqlite", "SIAMSCAPE_BIND=127.0.0.1:7877", "SIAMSCAPE_TEST_ACCOUNT=true", "node", "web/serve.mjs"],
+      "port": 4273
+    }
+  ]
+}

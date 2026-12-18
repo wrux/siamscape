@@ -22,6 +22,8 @@ pub fn configure() -> ApplicationBuilder {
             ("QUEUE_CONNECTION", "sync"),
             ("SEARCH_ENGINE", "database"),
             ("SESSION_DRIVER", "memory"),
+            // Tests get numbered copies of this file, never the live world's saves.
+            ("SIAMSCAPE_ACCOUNTS_DB", concat!(env!("CARGO_MANIFEST_DIR"), "/../target/test-world.sqlite")),
             ("SMS_SENDER", "log"),
             ("WORKFLOW_STORE", "memory"),
         ])

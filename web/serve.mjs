@@ -61,7 +61,7 @@ const server = createServer(async (req, res) => {
   if (!hosts.has(req.headers.host)) return res.writeHead(403).end();
   try {
     const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
-    if (/^\/api\/(session|demo|login|register|logout|password|recover|ticket|hiscores)$/.test(path)) return await accountRequest(req,res,path);
+    if (/^\/api\/(session|demo|login|register|logout|password|recover|ticket|hiscores|characters)$/.test(path)) return await accountRequest(req,res,path);
     // Older links such as /?start=pak_nam open the game directly.
     const search = new URL(req.url, 'http://localhost').search;
     if (path === '/' && /[?&](start|name|timings)=/.test(search)) return res.writeHead(302,{location:'/game'+search}).end();

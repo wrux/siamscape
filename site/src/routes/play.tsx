@@ -1,7 +1,7 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 
-import { Emblem } from '#/components/Landscape'
+import { Lockup } from '#/components/Brand'
 import { CHARACTER_NAME } from '#/lib/api'
 import { useSession } from '#/lib/session'
 
@@ -68,10 +68,7 @@ function Play() {
   return (
     <div className="play" ref={stage}>
       <div className="play-bar">
-        <Link to="/" className="brand">
-          <Emblem className="brand-emblem" />
-          <span>Siamscape</span>
-        </Link>
+        <Lockup />
         <span className="playing">
           Playing as <strong>{character}</strong>
         </span>

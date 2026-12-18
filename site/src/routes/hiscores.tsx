@@ -1,8 +1,10 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 
+import { Mark } from '#/components/Brand'
 import { api } from '#/lib/api'
 import type { Hiscores as Board } from '#/lib/api'
 import { useSession } from '#/lib/session'
+import { Leaf } from './index'
 
 export const Route = createFileRoute('/hiscores')({
   validateSearch: (search): { skill?: string } => ({
@@ -41,26 +43,26 @@ function Hiscores() {
         <h1>{overall ? 'Overall' : current?.name}</h1>
         <p>
           {overall ? 'Ranked by total level across all 21 skills, then by total XP.' : 'Ranked by level, then by XP.'}{' '}
-          {board.ranked.toLocaleString()} {board.ranked === 1 ? 'adventurer' : 'adventurers'} ranked. Test characters are
-          not included.
+          {board.ranked.toLocaleString()} {board.ranked === 1 ? 'adventurer' : 'adventurers'} ranked. Standings update
+          when a character signs out of the world.
         </p>
       </header>
 
       <div className="hiscores-grid">
-        <nav className="card skill-list" aria-label="Skills">
+        <nav className="panel quiet skill-list" aria-label="Skills">
           <Link to="/hiscores" search={{ skill: undefined }} className={overall ? 'active' : ''}>
-            <img src="/assets/ui/crest.png" alt="" width={24} height={24} />
+            <Mark className="mini-mark" />
             Overall
           </Link>
           {board.skills.map((skill) => (
             <Link key={skill.id} to="/hiscores" search={{ skill: skill.id }} className={skill.id === board.skill ? 'active' : ''}>
-              {skill.icon ? <img src={'/assets/' + skill.icon} alt="" width={24} height={24} /> : <span className="icon-gap" />}
+              {skill.icon && <img src={'/assets/' + skill.icon} alt="" />}
               {skill.name}
             </Link>
           ))}
         </nav>
 
-        <section className="card table-card">
+        <section className="panel table-card">
           {board.rows.length === 0 ? (
             <p className="muted">No one has trained {overall ? 'yet' : current?.name + ' yet'}. Be the first on the board.</p>
           ) : (
@@ -80,7 +82,9 @@ function Hiscores() {
               <tbody>
                 {board.rows.map((row) => (
                   <tr key={row.rank} className={mine.has(row.name) ? 'mine' : undefined}>
-                    <td>{row.rank}</td>
+                    <td>
+                      <Leaf rank={row.rank} />
+                    </td>
                     <td>
                       {row.name}
                       {mine.has(row.name) && <span className="tag">You</span>}

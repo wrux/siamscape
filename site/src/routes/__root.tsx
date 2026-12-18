@@ -1,4 +1,4 @@
-import { HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
+import { HeadContent, Link, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
 import { SiteFooter, SiteHeader } from '#/components/SiteChrome'
@@ -10,16 +10,16 @@ export const Route = createRootRoute({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'Siamscape · Old-school adventure in the river kingdoms' },
+      { title: 'Siamscape · Old-school adventure on the rivers of Siam' },
       {
         name: 'description',
         content: 'Siamscape is a free browser MMORPG set across Bangkok, Chiang Mai, Bagan and Luang Prabang. Train 21 skills, quest, trade and climb the hiscores.',
       },
-      { name: 'theme-color', content: '#141728' },
+      { name: 'theme-color', content: '#14172b' },
     ],
     links: [
       { rel: 'stylesheet', href: appCss },
-      { rel: 'icon', href: '/assets/ui/crest.png' },
+      { rel: 'icon', type: 'image/svg+xml', href: '/mark.svg' },
     ],
   }),
   shellComponent: RootDocument,
@@ -57,6 +57,9 @@ function NotFound() {
       <p className="eyebrow">Lost on the river</p>
       <h1>That page drifted away</h1>
       <p>Check the address, or head back to the market square.</p>
+      <Link to="/" className="button">
+        Back to the landing
+      </Link>
     </main>
   )
 }
